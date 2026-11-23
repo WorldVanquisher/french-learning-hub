@@ -4,7 +4,20 @@ import { VIEW_COPY, VIEW_GROUPS, type View } from "./workbenchViews";
 // The workspace styles travel with the workbench module, so the public demo
 // build (which replaces ./App, and with it this file, by an empty module) carries
 // none of them. Every rule is scoped to :root[data-shell="workspace"] anyway.
+// workspace-tokens.css is the shared look (tokens, type, the shell layout, shared
+// component colours); workspace.css the workbench-only rules, after it (RST-004).
+import "./workspace-tokens.css";
 import "./workspace.css";
+// The opt-in Endfield theme (theme.tsx sets data-theme only in the workbench)
+// travels with the workbench too, so the public demo build does not ship it
+// (RST-003; DemoBuild.test.ts). Every rule is scoped to :root[data-theme="endfield"].
+// It must still come after styles.css, as it did when main.tsx imported both:
+// some of its rules tie with styles.css rules and win only by coming later. So
+// styles.css is imported here first (main.tsx imports it too, for the demo; a
+// stylesheet is placed where it is first imported), and the workbench keeps its
+// cascade: the workspace look, styles.css, then the theme (RST-004 check).
+import "./styles.css";
+import "./theme-endfield.css";
 
 // The private workspace shell (workspace.css): a sidebar of grouped sections on
 // wide screens and a single scrolling row of sections on narrow ones, beside or

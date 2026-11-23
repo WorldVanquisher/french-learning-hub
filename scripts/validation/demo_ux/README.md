@@ -8,6 +8,12 @@ It covers three sizes in English and 简体中文:
   (`isMobile`, touch, DPR 2);
 - a 1280 px desktop.
 
+Elements are found by role, accessible name, visible text, the element ids the
+components set for focus and links, and the address, never by a demo style
+class (RST-002, `docs/plans/DEMO-WORKSPACE-STYLE.md` step 1), so a restyle of
+the demo does not change what the matrix checks. The selectors are collected
+in `S` at the top of the script.
+
 ## What it checks
 
 **Start screen**

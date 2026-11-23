@@ -101,13 +101,30 @@ describe("the shell attribute and the scoped stylesheet", () => {
     expect(document.documentElement.dataset.shell).toBeUndefined();
   });
 
-  it("scopes every rule in workspace.css to the private shell", () => {
-    const css = readFileSync(resolve(process.cwd(), "src/workspace.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  // RST-004: the shared look (workspace-tokens.css) and the workbench-only rules
+  // (workspace.css) are both scoped to the private shell until the public demo
+  // takes the look (docs/plans/DEMO-WORKSPACE-STYLE.md step 5).
+  it.each([
+    ["workspace-tokens.css", 60],
+    ["workspace.css", 30],
+  ])("scopes every rule in %s to the private shell", (file, atLeast) => {
+    const css = readFileSync(resolve(process.cwd(), "src", file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     // Every selector list before a "{" (outside @media headers) starts each selector with the shell attribute.
     const selectors = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((s) => !s.startsWith("@"));
-    expect(selectors.length).toBeGreaterThan(40);
+    expect(selectors.length).toBeGreaterThan(atLeast);
     for (const list of selectors)
       for (const sel of list.split(",").map((s) => s.trim())) expect(sel, sel).toMatch(/^:root\[data-shell="workspace"\]/);
+  });
+
+  it("loads the shared look before the workbench-only rules, and the Endfield theme with the workbench (RST-003/004)", () => {
+    const src = readFileSync(resolve(process.cwd(), "src/workspace.tsx"), "utf8");
+    const at = (s: string) => src.indexOf(`import "./${s}";`);
+    expect(at("workspace-tokens.css")).toBeGreaterThan(-1);
+    expect(at("workspace-tokens.css")).toBeLessThan(at("workspace.css"));
+    expect(at("workspace.css")).toBeLessThan(at("styles.css"));
+    expect(at("styles.css")).toBeLessThan(at("theme-endfield.css"));
+    // The shared entry no longer ships the theme to the public demo.
+    expect(readFileSync(resolve(process.cwd(), "src/main.tsx"), "utf8")).not.toMatch(/theme-endfield\.css/);
   });
 });
 

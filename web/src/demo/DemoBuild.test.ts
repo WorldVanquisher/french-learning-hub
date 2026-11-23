@@ -15,7 +15,9 @@ import { zhCN } from "../i18n/zh-CN";
 //  - R6-DEM-027: index.html names the build (<meta name="flh-build">) and the
 //    API base, and an invalid build identity stops the build;
 //  - R6-DEM-034: no private workspace shell rule or attribute (data-shell)
-//    reaches the demo's code or styles.
+//    reaches the demo's code or styles;
+//  - RST-003: no rule of the opt-in Endfield theme (data-theme="endfield"),
+//    which only the workbench sets, is in the demo's styles.
 // One build serves every check. It runs `vite build` in a child Node process
 // (esbuild refuses jsdom's globals) into a temporary directory removed after.
 
@@ -144,10 +146,26 @@ describe("the public demo build's output", () => {
   it("contains none of the private workspace shell (R6-DEM-034)", () => {
     expect(css).not.toMatch(/data-shell/);
     expect(js).not.toMatch(/data-shell|dataset\.shell/);
-    // The workspace stylesheet's own class names stay out too.
-    const wsClasses = [...readFileSync(resolve(web, "src/workspace.css"), "utf8").matchAll(/\.(ws-[a-z0-9-]+)/g)].map((m) => m[1]);
+    // The workspace stylesheets' own class names stay out too (RST-004 split them
+    // into the shared look and the workbench-only rules; both stay out for now).
+    const wsClasses = ["src/workspace-tokens.css", "src/workspace.css"].flatMap((f) =>
+      [...readFileSync(resolve(web, f), "utf8").matchAll(/\.(ws-[a-z0-9-]+)/g)].map((m) => m[1]),
+    );
     expect(wsClasses.length).toBeGreaterThan(5);
     expect([...new Set(wsClasses)].filter((c) => css.includes(`.${c}`))).toEqual([]);
+  });
+
+  it("carries no rule of the workbench's Endfield theme (RST-003)", () => {
+    // Minified CSS may drop the quotes: [data-theme=endfield].
+    const endfield = /\[data-theme=(["']?)endfield\1\]/;
+    // The pattern finds the theme's selector where it is (the source file).
+    expect(readFileSync(resolve(web, "src/theme-endfield.css"), "utf8")).toMatch(endfield);
+    // A rule for the standard look may exclude the theme (styles.css:
+    // `:root:not([data-theme="endfield"]) nav.view-tabs …`): it applies in the
+    // demo and is not a theme rule. Every other mention of the theme is one.
+    const required = css.replace(/:not\(\[data-theme=(["']?)endfield\1\]\)/g, "");
+    expect(required).not.toMatch(endfield);
+    expect(required).not.toMatch(/endfield/i);
   });
 });
 

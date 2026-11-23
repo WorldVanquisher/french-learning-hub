@@ -4,7 +4,8 @@ import App from "./App";
 import PublicDemoApp from "./PublicDemoApp";
 import { installKeepFieldInView } from "./keepFieldInView";
 import "./styles.css";
-import "./theme-endfield.css";
+// The opt-in Endfield theme travels with the workbench (workspace.tsx), so the
+// public demo, which never sets data-theme, does not ship it (RST-003).
 
 // VITE_FLH_PUBLIC_DEMO=1 at build time produces the FLH-073 read-only public
 // demo; every other build is the unchanged workbench.
