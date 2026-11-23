@@ -116,11 +116,16 @@ To continue an analyzed Entry into the Concept workflow, configure the existing
 extractor adapter with placeholder values and restart the backend:
 
 ```bash
-export EXTRACTOR_PROVIDER=openai
-export OPENAI_API_KEY=replace-with-your-key
-export OPENAI_MODEL=replace-with-your-model
+export EXTRACTOR_PROVIDER=anthropic
+export ANTHROPIC_API_KEY=replace-with-your-key
+export ANTHROPIC_MODEL=replace-with-your-model
 make run
 ```
+
+`openai` with `OPENAI_API_KEY` / `OPENAI_MODEL` works the same way. No model has a
+built-in default; [DAILY_USE.md](DAILY_USE.md#choosing-and-changing-the-model)
+lists the recommended ones and how to change them. A wrong or retired model
+answers `502` with code `provider_model_unavailable`.
 
 Then explicitly start an extraction, using the real Entry ID:
 
@@ -205,13 +210,13 @@ process environment wins over `.env`, even when empty. Single-quote values that
 contain `$` or `#`.
 
 For example, the Analyzer can remain local while knowledge extraction uses the
-OpenAI adapter:
+Anthropic adapter (or `openai` with `OPENAI_*`):
 
 ```bash
 export AI_PROVIDER=rule-based
-export EXTRACTOR_PROVIDER=openai
-export OPENAI_API_KEY=replace-with-your-key
-export OPENAI_MODEL=replace-with-your-model
+export EXTRACTOR_PROVIDER=anthropic
+export ANTHROPIC_API_KEY=replace-with-your-key
+export ANTHROPIC_MODEL=replace-with-your-model
 make run
 ```
 

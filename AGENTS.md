@@ -26,10 +26,11 @@ incremental milestones. Implemented so far:
   exist: a local deterministic rule-based analyzer (the default, no cost) — an
   explainable, uncertainty-aware named rule engine that reports matched rules,
   a heuristic confidence score, and an advisory `NeedsAI` signal (which never
-  triggers an API call) — and an opt-in OpenAI-backed analyzer selected by
-  `AI_PROVIDER`. Provenance is stored in the existing `analyzer` field, versioned
+  triggers an API call) — and opt-in Anthropic- or OpenAI-backed analyzers
+  selected by `AI_PROVIDER` (R6: `anthropic`, sharing one strict decoder). Provenance is stored in the existing `analyzer` field, versioned
   per implementation (e.g. `rule-based:v2:fr_l2_taxonomy_v1`,
-  `openai:<model>:fr_l2_taxonomy_v1`). Persisted categories use the shared
+  `openai:<model>:fr_l2_taxonomy_v1.explanation_en_zh_v1`,
+  `anthropic:<model>:fr_l2_taxonomy_v1.explanation_en_zh_v1`). Persisted categories use the shared
   `fr_l2_taxonomy_v1` domain taxonomy; the database never stores
   provider-specific category systems.
 * Immutable human feedback and corrections attached to analyses.
@@ -79,10 +80,10 @@ incremental milestones. Implemented so far:
   analyses/feedback never mutate it. There is no `stale` flag and no staleness
   feature yet — the provenance is merely sufficient to derive staleness later.
   Kinds use a dedicated `fr_l2_knowledge_v1` vocabulary, separate from the
-  interaction taxonomy. The only extractor is an opt-in OpenAI one selected by
-  `EXTRACTOR_PROVIDER` (default `disabled`; independent of `AI_PROVIDER`; no
-  rule-based extractor, no silent fallback — disabled returns `503`); provenance
-  is `openai:<model>:knowledge_extraction_v1`. A fixed, conservative
+  interaction taxonomy. The extractors are opt-in provider ones (`openai`,
+  `anthropic`) selected by `EXTRACTOR_PROVIDER` (default `disabled`; independent
+  of `AI_PROVIDER`; no rule-based extractor, no silent fallback — disabled
+  returns `503`); provenance is `<provider>:<model>:knowledge_extraction_v2`. A fixed, conservative
   `knowledge_admission_v1` ruleset recommends `active`/`suppressed`/`needs_review`
   per unit (exact duplicate = same kind + normalized canonical → suppressed, not
   deleted; low confidence → needs_review; no embeddings or semantic similarity).
@@ -321,6 +322,14 @@ v1.0 release verification:
 - Root `make verify` is the non-mutating release check: Go formatting, tests,
   vet, server/capture builds, and frontend typecheck/tests/production build. It
   expects `web/node_modules` to have been installed separately with `npm ci`.
+- Toolchains are pinned, and every worker host uses them (R6-REL-012/013): Go is
+  the `go` line of `go.mod` (run with `GOTOOLCHAIN=go<that version>` when the
+  host's `go` differs; a newer host Go is not a substitute), Node is `.nvmrc`
+  (`web/package.json` `engines` admits only that 22.x line). Record the versions
+  used in task evidence; do not run checks on another version and report them.
+- CI fails on paths that differ only by case (`scripts/ci/case_collisions.py`;
+  the allowlist holds the two known pairs until they are renamed) and on any
+  tracked `*.pyc` or `__pycache__` path. Python commands use `-B`.
 
 v1.0 personal-use release packaging:
 
@@ -360,6 +369,28 @@ v1.0 personal-use release packaging:
 - Publishable metadata (commit messages, PR bodies, squash messages) carries no
   Claude/Anthropic co-author trailer or identity and no private `claude.ai` link;
   check it with `scripts/release/publish_metadata_check.py`.
+
+R6 release lane (opt-in sign-in, route inventory, release checks):
+
+- `FLH_AUTH_MODE=off` (default) leaves `Routes()` unchanged. `session` (opt-in; adopted by
+  recommendation, owner confirmation pending: `docs/validation/R6-AUTH-DECISION.md`) gates every API
+  route at the root and under `/api` before any handler: anonymous only `/healthz`, `/readyz`,
+  `GET`/`POST /auth/login`; password from `FLH_AUTH_PASSWORD_FILE` (0600), CLI `Authorization: Bearer`
+  from `FLH_AUTH_TOKEN_FILE`; in-memory sessions, HttpOnly + SameSite=Strict cookie. Failed sign-ins
+  are limited per client (`X-Forwarded-For` only from `FLH_AUTH_TRUSTED_PROXIES`); never make the
+  limit global again. Compose forwards `FLH_AUTH_*`; `compose.auth.yaml` mounts the secrets directory
+  read-only and `flh-daily.sh` layers it only in session mode. The public demo never wires it. It is
+  single-learner access control, not accounts: do not build pilot accounts or invitations on it unasked.
+- `docs/validation/R6-ROUTES.json` is generated (`go run ./scripts/release/routeinventory -o …`) and
+  drift-tested; regenerate it with every route change. `pilot_check.py` and
+  `scripts/release/anonymous_probe.py` read it.
+- Test counts in documents are generated (`scripts/release/suite_counts.py`, committed
+  `docs/validation/R6-PYTHON-SUITES.json`); never hand-write a count. Before a release,
+  `suite_counts.py check … --fresh` must say OK.
+- `flh-daily.sh up` stops the service and takes a verified backup before an image would apply pending
+  migrations, then records it in `app.db.migrate-backup.json` for the migration gate; keep that path
+  when changing `up`.
+- `CLAUDE.md` is the one line `@AGENTS.md` (not a symlink); put rules here, not there.
 
 FLH-023 extraction selection mode:
 
@@ -936,6 +967,12 @@ owner is waiting, slow, or has hit a usage limit.
 * Schema/migration allocation, shared domain types, HTTP DTOs, API client types,
   dependency manifests/lockfiles, global configuration, Makefile and CI changes
   require one designated owner. Agree on these before dependent implementation.
+* Migration numbers are allocated only by the human owner, in the round plan that
+  assigns the implementing task (number, file name, owning lane). A lane never takes
+  a number by writing `migrations/0NN_*.sql` first, and a proposal names the number
+  it asks for as "proposed". A reserved number does not exist until its file merges;
+  documents say "reserved", not "used". (R6-WB-009: 022 was taken by vocabulary while
+  practice storage still proposed it.)
 * If a task needs another owner's file or a contract change, report the dependency
   and continue independent in-scope work. Do not make a competing edit.
 * Do not run repository-wide formatting, auto-fixes, dependency upgrades, or

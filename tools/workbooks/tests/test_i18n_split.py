@@ -1,5 +1,10 @@
 """Tests of the catalog split (R6-WB-032/033): run from tools/workbooks with
-python3 -B -m unittest discover -s tests. They read web/src/i18n and write only temporary dirs."""
+python3 -B -m unittest discover -s tests. They read web/src/i18n and tests/fixtures/i18n_monolith
+and write only temporary dirs.
+
+The generator's behaviour is tested twice: on a fixed single-file fixture (always; R6-FIN-007, so
+the tests keep running after the split has been applied to web/src/i18n) and on the real catalogs
+while they are still single files."""
 
 import shutil
 import tempfile
@@ -10,6 +15,8 @@ from flh_workbooks import i18n_split as s
 from flh_workbooks import model
 
 I18N = model.ROOT / "web" / "src" / "i18n"
+# 129 keys in all 65 namespaces of the single-file catalogs, cut from integ/v1.1.0 (see its README.md).
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "i18n_monolith"
 
 
 def monolithic(d):
@@ -17,19 +24,21 @@ def monolithic(d):
     return (d / "en.ts").exists() and not (d / "en").is_dir()
 
 
-@unittest.skipUnless(monolithic(I18N), "web/src/i18n is already split")
-class SplitTheRealCatalogs(unittest.TestCase):
+class SplitTheFixedFixture(unittest.TestCase):
+    """The generator on a fixed single-file catalog: runs whatever layout web/src/i18n has."""
+    SOURCE = FIXTURE
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp())
-        cls.order, cls.written = s.split(I18N, cls.tmp / "out")
+        cls.order, cls.written = s.split(cls.SOURCE, cls.tmp / "out")
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp)
 
     def test_every_key_and_value_kept_byte_for_byte(self):
-        self.assertEqual(s.verify(I18N, self.tmp / "out"), [])
+        self.assertEqual(s.verify(self.SOURCE, self.tmp / "out"), [])
 
     def test_one_module_per_namespace_and_language_plus_entries(self):
         self.assertGreater(len(self.order), 40)
@@ -59,7 +68,7 @@ class SplitTheRealCatalogs(unittest.TestCase):
 
     def test_deterministic(self):
         again = self.tmp / "again"
-        s.split(I18N, again)
+        s.split(self.SOURCE, again)
         for p in (self.tmp / "out").rglob("*.ts"):
             self.assertEqual(p.read_bytes(), (again / p.relative_to(self.tmp / "out")).read_bytes(), p.name)
 
@@ -69,7 +78,7 @@ class SplitTheRealCatalogs(unittest.TestCase):
         f = bad / "en" / "app.ts"
         t = f.read_text(encoding="utf-8")
         f.write_text(t.replace("French Learning Hub", "French Learning Hu8", 1), encoding="utf-8")
-        self.assertTrue(any("values differ" in p for p in s.verify(I18N, bad)))
+        self.assertTrue(any("values differ" in p for p in s.verify(self.SOURCE, bad)))
         # A key moved into another namespace's file.
         shutil.rmtree(bad)
         shutil.copytree(self.tmp / "out", bad)
@@ -79,7 +88,7 @@ class SplitTheRealCatalogs(unittest.TestCase):
         (bad / "zh-CN" / "app.ts").write_text("\n".join(app), encoding="utf-8")
         nav = (bad / "zh-CN" / "nav.ts").read_text(encoding="utf-8").replace("= {\n", "= {\n" + moved + "\n", 1)
         (bad / "zh-CN" / "nav.ts").write_text(nav, encoding="utf-8")
-        problems = s.verify(I18N, bad)
+        problems = s.verify(self.SOURCE, bad)
         self.assertTrue(any("belongs in app.ts" in p for p in problems), problems)
 
     def test_parity_finds_a_key_missing_in_one_language(self):
@@ -92,6 +101,19 @@ class SplitTheRealCatalogs(unittest.TestCase):
         f.write_text("\n".join(lines), encoding="utf-8")
         problems, _ = s.parity(bad)
         self.assertIn("namespace common: en and zh-CN keys differ", problems)
+
+
+class FixtureIsASingleFileCatalog(unittest.TestCase):
+    def test_fixture_layout(self):
+        self.assertTrue(monolithic(FIXTURE))
+        _h, entries, _t = s.parse_monolith((FIXTURE / "en.ts").read_text(encoding="utf-8"), "en")
+        self.assertGreater(len(s.group(entries)), 40)
+
+
+@unittest.skipUnless(monolithic(I18N), "web/src/i18n is already split")
+class SplitTheRealCatalogs(SplitTheFixedFixture):
+    """The same tests on the real catalogs, while they are still single files."""
+    SOURCE = I18N
 
 
 class ParserRefusesWhatItDoesNotUnderstand(unittest.TestCase):

@@ -1,7 +1,8 @@
 # Private daily use with real providers
 
-This is the repeatable way to run your own workbench on your own data, with the
-OpenAI-backed analyzer and extractor that already exist. It reuses the
+This is the repeatable way to run your own workbench on your own data, with a
+real analyzer and extractor: Anthropic (recommended) or OpenAI (optional
+backup). It reuses the
 personal-use release ([RELEASE.md](RELEASE.md)): one Docker image, one Compose
 service on `127.0.0.1`, SQLite in a host directory. The only addition is
 `scripts/daily/flh-daily.sh`, which runs that same Compose service with **one
@@ -60,10 +61,12 @@ repository checkout.
    |---|---|
    | `FLH_DATA_DIR` | the absolute path from step 1, e.g. `/home/<you>/flh-daily-data` |
    | `FLH_UID`, `FLH_GID` | your `id -u` and `id -g` (the owner of the data directory) |
-   | `AI_PROVIDER`, `EXTRACTOR_PROVIDER` | `openai` for real analysis and extraction. `rule-based` / `disabled` keep a step local or off. Both must be stated |
-   | `OPENAI_MODEL` | the model **you** choose; nothing here picks one |
-   | `OPENAI_API_KEY` | your key, in single quotes |
-   | `OPENAI_TIMEOUT`, `HTTP_WRITE_TIMEOUT` | the template's `60` / `75`; the provider timeout must stay below the write timeout |
+   | `AI_PROVIDER`, `EXTRACTOR_PROVIDER` | `anthropic` (recommended) or `openai` for real analysis and extraction. `rule-based` / `disabled` keep a step local or off. Both must be stated |
+   | `ANTHROPIC_MODEL` | the model **you** choose ([Choosing and changing the model](#choosing-and-changing-the-model)); the code has no default |
+   | `ANTHROPIC_API_KEY` | your key, in single quotes |
+   | `ANTHROPIC_WORKSPACE_ID` | only if your key is not bound to one workspace (the API otherwise answers 400 "must include the anthropic-workspace-id header") |
+   | `ANTHROPIC_TIMEOUT`, `HTTP_WRITE_TIMEOUT` | the template's `60` / `75`; the provider timeout must stay below the write timeout |
+   | `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_TIMEOUT` | only when a provider is `openai` (the backup, and the optional Listening, Reading, Writing, Speaking and suggestion features, which use OpenAI only) |
    | `FLH_HOST_PORT` | `8080` unless that port is taken |
 
    To use another settings file, set `FLH_DAILY_ENV=/path/to/file` in front of
@@ -79,9 +82,9 @@ repository checkout.
    The check prints only non-secret facts, for example:
 
    ```text
-   analysis:   openai — explicit requests call the provider and may be billed
-   extraction: openai — explicit requests call the provider and may be billed
-   OPENAI_MODEL: set · OPENAI_API_KEY: set · OPENAI_BASE_URL: default (public OpenAI API) · timeouts: provider 60s < write 75s
+   analysis:   anthropic — explicit requests call the provider and may be billed
+   extraction: anthropic — explicit requests call the provider and may be billed
+   ANTHROPIC_MODEL: set · ANTHROPIC_API_KEY: set · ANTHROPIC_WORKSPACE_ID: not set · ANTHROPIC_BASE_URL: default (public Anthropic API) · timeouts: provider 60s < write 75s
    database:   /home/<you>/flh-daily-data/app.db
    browser:    http://127.0.0.1:8080/  (loopback only)
    ```
@@ -98,6 +101,29 @@ repository checkout.
    make a verified backup of it with RELEASE.md's **Migrate the daily
    database** block. Then restore that backup here:
    `bash scripts/daily/flh-daily.sh restore <that backup directory>`.
+
+### Choosing and changing the model
+
+The model is one line in your settings file; nothing in the code picks one.
+
+| Provider | Recommended (2026-11-22) | Why |
+|---|---|---|
+| Anthropic (daily) | `ANTHROPIC_MODEL=claude-opus-5-5` | Anthropic's current default model. Measured 2026-11-22: about $0.03 per question (one analysis plus one extraction); the 472-request extraction baseline extrapolates to about $4.9. For lower cost, `claude-sonnet-5-5` or `claude-haiku-5-5` use the same settings; the choice is yours (recommended default, pending the owner's confirmation) |
+| OpenAI (backup) | `OPENAI_MODEL=gpt-5.6-luna` | In the owner's 2026-11-22 run (same questions, fresh databases) it passed 51/51 steps, answered faster than `gpt-4o-mini` and wrote clean vocabulary headwords |
+
+To change models: edit `ANTHROPIC_MODEL` (or `OPENAI_MODEL`), run
+`flh-daily.sh check`, then `flh-daily.sh restart`. New analyses and extractions
+record the new model in their provenance (`anthropic:<model>:…`); earlier
+versions keep the model that produced them.
+
+When a model is retired or the name is wrong, nothing is stored and the
+workbench shows `(502) analysis provider does not offer the configured model;
+change OPENAI_MODEL or ANTHROPIC_MODEL` (code `provider_model_unavailable`). The
+server log has one line such as `provider call failed: provider=anthropic
+model="…" contract=… status=404 reason=provider_model_unavailable`.
+
+Each answered call also logs its token counts (`provider usage: … input_tokens=…
+output_tokens=…`), so `flh-daily.sh logs` shows what a session used.
 
 ## 2. Start, stop, restart [NAS]
 
@@ -135,14 +161,34 @@ Then open `http://127.0.0.1:8080/`.
 - **Port taken on the Mac:** use another local port
   (`-L 18080:127.0.0.1:8080`) and open that port instead.
 
+**Password (optional).** The tunnel above needs no password: the service is on
+the NAS loopback. If the service is ever reachable from other machines without
+the tunnel, turn on sign-in first (full rules: RELEASE.md "Signing in"):
+
+1. On the NAS: `install -d -m 700 ~/.config/flh/auth`, then
+   `install -m 600 /dev/null ~/.config/flh/auth/password` and write the password
+   (12+ characters) into it. Optionally a `token` file (32+ characters) in the
+   same directory for the command-line tools.
+2. Add to `~/.config/flh/daily.env`: `FLH_AUTH_MODE=session`,
+   `FLH_AUTH_SECRETS_DIR=/home/you/.config/flh/auth`,
+   `FLH_AUTH_PASSWORD_FILE=/run/flh-auth/password` (and
+   `FLH_AUTH_TOKEN_FILE=/run/flh-auth/token`). Run `flh-daily.sh check`, then `up`.
+3. In the browser open `/api/auth/login` once, sign in, and you land on the
+   workbench. The session lasts 12 hours (`FLH_AUTH_SESSION_TTL`) and ends when
+   the service restarts (`up`, `restart`, `backup`, `restore`). Five wrong
+   passwords from one machine within a minute make that machine wait a minute;
+   other machines are not affected.
+
+Without `FLH_AUTH_MODE` nothing changes. `/healthz` and `/readyz` stay open.
+
 ## 4. What calls a model, and what never does
 
 | Step in the workbench | Model call? | Result |
 |---|---|---|
 | 1. **Add a learning question** → **Save question** | **No** | A record with your text as typed (outer whitespace trimmed), state `unanalyzed` |
 | 2. **Capture JSON** → **Import capture** | **No** | The record and, if the JSON has one, its analysis as an `unreviewed` candidate (`imported:<source>:…` provenance). Importing never means you accepted it |
-| 3. **Request analysis…** → **Create a new analysis version** | **Yes**, once, `AI_PROVIDER` | A new immutable analysis version, `unreviewed`, provenance `openai:<your model>:fr_l2_taxonomy_v1.explanation_en_zh_v1`, with English and Chinese explanations from the same call. **Accept**, **Correct** or **Reject** are your separate decisions and call nothing |
-| 4. **Request extraction…** → **Send to the extraction provider** | **Yes**, once, `EXTRACTOR_PROVIDER` | Refused before any call when the record has no analysis or its latest analysis was rejected. Otherwise a new extraction version with **zero or more** units, provenance `openai:<your model>:knowledge_extraction_v2`, each statement in English and Chinese from the same call |
+| 3. **Request analysis…** → **Create a new analysis version** | **Yes**, once, `AI_PROVIDER` | A new immutable analysis version, `unreviewed`, provenance `anthropic:<your model>:fr_l2_taxonomy_v1.explanation_en_zh_v1` (or `openai:…`), with English and Chinese explanations from the same call. **Accept**, **Correct** or **Reject** are your separate decisions and call nothing |
+| 4. **Request extraction…** → **Send to the extraction provider** | **Yes**, once, `EXTRACTOR_PROVIDER` | Refused before any call when the record has no analysis or its latest analysis was rejected. Otherwise a new extraction version with **zero or more** units, provenance `anthropic:<your model>:knowledge_extraction_v2` (or `openai:…`), each statement in English and Chinese from the same call |
 | 5. **Concept Review**: SAME, NEW CONCEPT, … | **No** | Only your explicit decision is recorded. Nothing is filed automatically |
 | 6. **Concept Review → AI suggestions** → select at most 10 units → **Generate suggestions** | **Yes**, once per request, `SUGGESTION_PROVIDER` (optional, default `disabled`) | A stored suggestion run, provenance `openai:<your model>:concept_suggestion_v1`: for each unit an existing Concept from at most 5 candidates, *no suitable candidate* or *uncertain*, with a short reason. Nothing is filed. A unit with no candidate is not sent |
 | 7. **Confirm SAME to Concept #n** on one suggestion | **No** | A human SAME, recorded only if the unit and Concept are still in the state the suggestion saw; otherwise it is refused as stale. **Leave unused** records nothing: the item stays open and it is not DISTINCT or any other label |
@@ -288,8 +334,36 @@ bash scripts/daily/flh-daily.sh up              # rebuilds the image, starts, wa
 curl -fsS http://127.0.0.1:8080/readyz
 ```
 
+`up` also protects you when you forget the first line: if the database lacks a
+migration the new version ships, it prints "this version applies N pending
+migration(s) … when it starts" and takes the same verified backup before it
+builds anything. If that backup fails, nothing is upgraded ("pre-upgrade backup
+FAILED; nothing was built, started or migrated"). The manual backup above is
+still the one to note down, together with the image tag.
+
 When `up` fails, it says so after 60 s: "the service did not become healthy
 … See: … logs". `bash scripts/daily/flh-daily.sh logs --tail 50` shows why.
+
+**The server itself refuses an unbacked upgrade** (R6-WB-003). When the
+database holds learner data and the new version has migrations it lacks, the
+server migrates only if `<FLH_DATA_DIR>/app.db.migrate-backup.json` records a
+verified backup whose files are byte-identical to the database (the wrapper
+writes it right after the pre-upgrade backup above), or if `FLH_MIGRATE=apply`
+is set (not forwarded by Compose). Otherwise it migrates nothing and stays up
+with `/readyz` answering 503 `{"status":"not_ready","reason":"migration_backup_required"}`,
+so `up` reports "did not become healthy". The log names the pending migrations
+and the commands:
+
+```bash
+bash scripts/daily/flh-daily.sh logs --tail 20   # "migrations: REFUSED, not ready: …"
+bash scripts/daily/flh-daily.sh up               # takes the backup, records it, starts again
+```
+
+Outside the wrapper (`go run ./cmd/server`, a hand-run container): stop the
+server, back up `app.db*` with a `SHA256SUMS` file, then
+`go run ./cmd/flh-migrate mark-backup -db <DB_PATH> -backup <BACKUP_DIR>`;
+`go run ./cmd/flh-migrate status -db <DB_PATH>` says what the server would do
+and never writes. A write after the backup makes the record stale; take a new one.
 
 ### Roll back a failed upgrade [NAS]
 
@@ -312,6 +386,10 @@ curl -fsS http://127.0.0.1:8080/readyz
   needs no settings and starts nothing.
 - **Data written after that backup is not carried back.** The replaced data
   stays in `<FLH_DATA_DIR>.before-restore-<time>`.
+- **A newer image will not silently migrate the restored data again.** The
+  restore replaces the data directory, so the backup record from the failed
+  upgrade is not in the new one; a newer image started on it refuses with
+  `migration_backup_required` until you back up and upgrade on purpose.
 - **Rehearsed:** this order was exercised end to end with real Docker in an
   isolated project. See
   [V1-RELEASE-REHEARSAL](validation/V1-RELEASE-REHEARSAL.md).
@@ -726,10 +804,16 @@ number of different exams is small.
 | Symptom | Cause / action |
 |---|---|
 | `flh-daily: … must be set` / `refused` | Fix the named setting in your settings file, then run `check` |
-| Service restarts repeatedly | A configuration error (e.g. `AI_PROVIDER=openai requires OPENAI_API_KEY to be set`); see `logs`. Values are never logged |
+| Service restarts repeatedly | A configuration error (e.g. `AI_PROVIDER=anthropic requires ANTHROPIC_API_KEY to be set`); see `logs`. Values are never logged |
 | `unable to open database file` | `FLH_UID`/`FLH_GID` do not own `FLH_DATA_DIR` |
 | Extraction says it is not enabled | `EXTRACTOR_PROVIDER` is `disabled` in the settings, or the browser reached another server (check the tunnel's port) |
-| Analysis or extraction reports a provider failure | Nothing was stored. Check the model name, key, quota and network; request again explicitly |
-| An outcome is "unknown" | No response arrived; often a provider slower than `OPENAI_TIMEOUT`. Use the workbench's check, or raise both timeouts, keeping the provider timeout below the write timeout |
+| Analysis or extraction: `provider_auth_failed` ("rejected the credentials") | Nothing was stored. The key is wrong, revoked or lacks access; for Anthropic, check `ANTHROPIC_WORKSPACE_ID` |
+| `provider_model_unavailable` ("does not offer the configured model") | The model name is wrong or retired: change `ANTHROPIC_MODEL` / `OPENAI_MODEL` ([above](#choosing-and-changing-the-model)) |
+| `provider_rate_limited` / `provider_billing` | Rate limit, quota or credit; wait, or check the provider console |
+| `provider_workspace_required` | The Anthropic key is an organization key that is not scoped to a workspace: set `ANTHROPIC_WORKSPACE_ID` to the ID of the key's workspace |
+| `provider_request_rejected` | The provider refused the request as built; `logs` shows the upstream status |
+| `provider_unavailable` | The provider or the network is down; request again later. `logs` shows the upstream status |
+| `invalid_output` | The model answered outside the contract (wrong or extra fields); nothing was stored. Request again, or try another model |
+| An outcome is "unknown" | No response arrived; often a provider slower than its timeout (`ANTHROPIC_TIMEOUT` / `OPENAI_TIMEOUT`). Use the workbench's check, or raise both timeouts, keeping the provider timeout below the write timeout |
 | `request host is not allowed` (403) | Browse through the tunnel at `127.0.0.1` or `localhost` |
 | Port in use | Change `FLH_HOST_PORT` in the settings file and the tunnel |

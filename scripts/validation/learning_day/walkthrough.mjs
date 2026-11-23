@@ -20,17 +20,26 @@ const OUT = process.env.OUT || "/out";
 const combos = JSON.parse(process.env.COMBOS);
 const results = [];
 const ACCENT = "Pourquoi Hélène préfère-t-elle étudier le soir ?\n« Ça dépend… » — c’est l’hôpital Saint-Éloi.";
+// catalog-reader:begin (tested by scripts/release/test_catalog_readers.py on both layouts)
+// The catalog's text, as one file or split by namespace (R6-WB-032): the entry plus every
+// module in <I18N>/<locale>/ when that directory exists. A long message may be wrapped onto
+// the next line ("key":\n    "text"; R6-WB-048). Finding no key at all is an error, so a
+// layout this reader does not know never turns into an empty check.
+const I18N = process.env.I18N_DIR || "/i18n";
+const catalogText = (locale) =>
+  [`${I18N}/${locale}.ts`, ...(fs.existsSync(`${I18N}/${locale}`) ? fs.readdirSync(`${I18N}/${locale}`).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).sort().map((f) => `${I18N}/${locale}/${f}`) : [])]
+    .map((p) => fs.readFileSync(p, "utf8"))
+    .join("\n");
 const catalog = (locale) => {
   const cat = {};
-  for (const line of fs.readFileSync(`/i18n/${locale}.ts`, "utf8").split("\n")) {
-    const r = line.match(/^\s*"([^"]+)":\s*("(?:[^"\\]|\\.)*"),?\s*$/);
-    if (r) cat[r[1]] = JSON.parse(r[2]);
-  }
+  for (const m of catalogText(locale).matchAll(/^\s*"([^"]+)":\s*("(?:[^"\\\n]|\\.)*"),?\s*$/gm)) cat[m[1]] = JSON.parse(m[2]);
+  if (Object.keys(cat).length === 0) throw new Error(`no message keys found for ${locale} under ${I18N}`);
   return (key, vars = {}) => {
     if (cat[key] === undefined) throw new Error(`missing ${key}`);
     return cat[key].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
   };
 };
+// catalog-reader:end
 
 // The accessibility and layout smoke run at every step.
 const smoke = (page) =>

@@ -1,7 +1,8 @@
 // Command routeinventory writes the machine-readable route inventory of the
 // HTTP API (R6-REL-021): every `mux.HandleFunc("METHOD /path", …)` registration
-// in internal/transport/http (non-test files except workbench.go, the static
-// and /api prefix mux), read with go/ast, plus for each
+// in internal/transport/http (non-test files except ExcludedFiles: workbench.go,
+// the static and /api prefix mux, and migration_blocked.go, the migration-gate
+// blocked-mode mux), read with go/ast, plus for each
 // route whether the FLH-073 public demo boundary lets it through, whether it
 // writes, and whether it exists only in public demo mode.
 //
@@ -97,6 +98,19 @@ func repoRoot() (string, error) {
 	return filepath.Abs(filepath.Join(filepath.Dir(file), "..", "..", ".."))
 }
 
+// ExcludedFiles are the non-test files of internal/transport/http that build a
+// mux which is not the API route table; their registrations are never listed.
+// Each entry says why. TestExcludedFilesExist keeps the list from going stale.
+var ExcludedFiles = map[string]string{
+	// The static and /api prefix mux (/, /assets/, /api) around the API.
+	"workbench.go": "static/prefix mux, not an API route table",
+	// R6-WB-004: the separate mux a server serves *instead of* the API when the
+	// migration gate refused to open its database. It repeats /healthz and
+	// /readyz and answers every other path with a method-less "/" catch-all
+	// (503); none of it is a route of a normal server.
+	"migration_blocked.go": "migration-gate blocked-mode mux (R6-WB-004), served instead of the API",
+}
+
 // Collect parses the transport package and returns its sorted inventory.
 func Collect(root string) (Inventory, error) {
 	dir := filepath.Join(root, "internal", "transport", "http")
@@ -109,8 +123,8 @@ func Collect(root string) (Inventory, error) {
 	seen := map[string]bool{}
 	for _, e := range entries {
 		name := e.Name()
-		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || name == "workbench.go" {
-			continue // workbench.go is the static/prefix mux (/, /assets/, /api), not an API route table
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || ExcludedFiles[name] != "" {
+			continue
 		}
 		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, 0)
 		if err != nil {

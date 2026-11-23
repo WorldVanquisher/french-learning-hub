@@ -220,9 +220,11 @@ analyzers map onto it: the rule-based analyzer emits taxonomy values directly
 (e.g. `comprehension`/`grammar`/`vocabulary`/`other`), and the OpenAI analyzer
 constrains output via the schema enum and is validated again before storage.
 
-Configuration is validated at startup (`config.Load`): an unknown `AI_PROVIDER`,
-or `openai` without `OPENAI_API_KEY`/`OPENAI_MODEL`, is a fatal startup error
-rather than a silent fallback. The API key is never logged or placed in error
+Configuration is validated at startup (`config.Load`): an unknown `AI_PROVIDER`
+(including `disabled`: the analyzer has no off state, `rule-based` is the local
+no-cost choice), `openai` without `OPENAI_API_KEY`/`OPENAI_MODEL`, or `anthropic`
+without `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL`, is a fatal startup error rather
+than a silent fallback. No model has a built-in default. The API key is never logged or placed in error
 messages. `OPENAI_TIMEOUT` (default 8s) is kept below `HTTP_WRITE_TIMEOUT`
 (default 10s) so a provider request cannot normally outlive the response
 deadline.
@@ -239,10 +241,41 @@ key, Authorization header, full provider response, or original learning content.
 Provider error bodies are read through a bounded reader. No retries are
 performed.
 
+Failure reason codes (R6-EXT-046). Analysis and extraction failures keep the
+statuses above and add a stable `code` to the JSON body; the provider client logs
+one line per failed call with the upstream status and the code (never the key,
+headers, bodies or learner text), and one line per answered call with the token
+counts (`provider usage: … input_tokens=N output_tokens=N`). Usage is logged, not
+stored.
+
+| Upstream | `code` | Status |
+|---|---|---|
+| 401, 403 | `provider_auth_failed` | 502 |
+| 402 | `provider_billing` | 502 |
+| 429 | `provider_rate_limited` | 502 |
+| 404, 410 (model unknown, retired or not available to the key) | `provider_model_unavailable` | 502 |
+| 4xx asking for the `anthropic-workspace-id` header (organization key, `ANTHROPIC_WORKSPACE_ID` not set) | `provider_workspace_required` | 502 |
+| other 4xx | `provider_request_rejected` | 502 |
+| 5xx, overloaded, network failure | `provider_unavailable` | 502 |
+| deadline | `provider_timeout` | 504 |
+| refusal | `provider_refused` | 502 |
+| unusable output (not JSON, no tool call, truncated) | `invalid_output` | 502 |
+| parsed output with an unexpected, missing or null field, or a value the domain rejects | `invalid_output` | 422 |
+
+Structured output is decoded strictly for both providers: an extra key, a
+missing key or a null where none is allowed is `invalid_output`; nothing is
+dropped or zero-filled.
+
 Operational notes:
 
 - `AI_PROVIDER=openai` calls the OpenAI Responses API; that usage is billed by
   OpenAI and is separate from any ChatGPT subscription.
+- `AI_PROVIDER=anthropic` calls the Anthropic Messages API (raw HTTP,
+  `anthropic-version: 2026-10-21`) with the same instruction and payload; the
+  result is the input of one strict tool (`record_analysis`) and goes through the
+  same decoding and validation. Provenance is
+  `anthropic:<model>:fr_l2_taxonomy_v1.explanation_en_zh_v1`. Design note:
+  `docs/plans/R6-EXT-anthropic-provider.md`.
 - Enable providers only through the process environment or an untracked `.env`
   file ([§10.2](#102-configuration)); never place credentials in Git.
 - Automatic hybrid routing between the local engine and OpenAI is not
@@ -1228,8 +1261,11 @@ feeds the learning workflow only through §4.1. Migration `017`.
   `not_found` otherwise. A report is never re-attached to another version: a
   revision has no feedback until it is requested for that version.
 - **Generation:** `WRITING_PROVIDER=openai` (default `disabled`, reuses
-  `OPENAI_*`) enables one explicit `POST /writing/drafts/{id}/feedback` per
-  click.
+  `OPENAI_*`) or `WRITING_PROVIDER=anthropic` (reuses `ANTHROPIC_*`; one strict tool,
+  `record_writing_feedback`; provenance `anthropic:<model>:writing_feedback_v1`; same
+  decoding, grounding, error classes and unknown-outcome rule) enables one explicit
+  `POST /writing/drafts/{id}/feedback` per click. The request deadline follows the
+  selected provider's timeout.
   - The request discipline is the Listening generator's. The model sees the
     task, its content points and range, the word count and the draft.
   - **Attempts before calls:** `writing_feedback_requests` follows §4.4's
@@ -1651,11 +1687,20 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 **Portable learning history** (`learning_history_export_v1`, workbench and `cmd/history-export`):
 - The export is NDJSON: a header, records with a portable `key`, and a footer with a count and
   SHA-256.
+- Scope: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records only.
+  Everyday questions, analyses, Concepts and saved vocabulary are **not** exported (the page says
+  so; extending it is an owner decision, `docs/plans/R6-WB-HISTORY-EXPORT-SCOPE.md`).
 - Texts (transcripts; notes and drafts) are included only on request. Each is `included`,
   `omitted` or `absent`. Audio and credentials are never exported.
+- Each Speaking transcript version carries `transcriber` (the provenance of the machine
+  transcription it was confirmed from; `null` for a typed version). Additive (R6-WB-055).
+- `exported_at` has a fixed nine-digit fraction, so the export preview's byte count equals the
+  downloaded file's (R6-WB-045).
 - `POST /learning-history/import-preview` reports integrity and `new`/`same`/`conflict` per key,
-  with the resolution "keep stored", and reads older `speaking_attempt_export_v1` files. It never
-  writes; there is no import.
+  with the resolution "keep stored", and reads older `speaking_attempt_export_v1` files. A file
+  that fails its integrity check (`truncated`, `corrupted`) gets no per-line comparison: every
+  line is `untrusted` and counted in `untrusted` (R6-WB-045). `transcriber` is compared only when
+  both sides carry it. It never writes; there is no import.
 - Details: `docs/validation/PORTABLE-HISTORY.md`.
 
 **Make practice from notes** (Mistake Notebook mode, `practice_draft_v1`, workbench only):
@@ -1826,15 +1871,22 @@ they are modeled as distinct types with distinct validation.
 
 #### One real extractor, decoupled configuration
 
-Only a semantic OpenAI extractor ships; there is no rule-based extractor by
-design. It closely mirrors the milestone-4 OpenAI analyzer: standard-library
-HTTP, explicit timeout via context, no retries, `store:false`, no tools, no
-conversation state, strict JSON-schema structured output, bounded error-body
-reads, and validation of the parsed result before it is returned. Provenance is
-`openai:<model>:knowledge_extraction_v1`.
+Only semantic provider extractors ship (OpenAI, and Anthropic since R6); there is
+no rule-based extractor by design. The OpenAI one closely mirrors the milestone-4
+OpenAI analyzer: standard-library HTTP, explicit timeout via context, no retries,
+`store:false`, no tools, no conversation state, strict JSON-schema structured
+output, bounded error-body reads, and validation of the parsed result before it
+is returned. Both decode through one strict contract and the same layout
+normalization. Provenance is `openai:<model>:knowledge_extraction_v2` (FLH-095
+bilingual statements) or `anthropic:<model>:knowledge_extraction_v2`.
+`EXTRACTOR_CONTRACT=knowledge_extraction_v3` (opt-in, R6-EXT-056) sends the v2 instruction plus
+classification rules for depuis / pendant (always grammar; one unit for a contrast) with the same output
+schema and decoding; provenance then ends in `knowledge_extraction_v3`. v2 stays the default, unchanged.
 
 Extractor selection is a separate `EXTRACTOR_PROVIDER` knob (`disabled` default,
-or `openai`), independent of `AI_PROVIDER`, so a deployment may run the
+`openai` or `anthropic`; the Anthropic extractor returns the units through one
+strict tool, `record_knowledge_units`, with provenance
+`anthropic:<model>:knowledge_extraction_v2`), independent of `AI_PROVIDER`, so a deployment may run the
 rule-based analyzer and the OpenAI extractor together. When disabled, the factory
 returns a nil extractor: the server runs normally and the extraction endpoint
 returns `503` — never a silent fallback to another provider.
@@ -2419,7 +2471,10 @@ confirmation records a human SAME.
 the provider):
 - Opt-in with `SUGGESTION_PROVIDER=openai` (default `disabled`), independent of
   the analyzer and extractor, reusing `OPENAI_*`. Generator provenance:
-  `openai:<model>:concept_suggestion_v1`. No other provider, no fallback, no
+  `openai:<model>:concept_suggestion_v1`. `SUGGESTION_PROVIDER=anthropic` (R6-EXT-061)
+  reuses `ANTHROPIC_*` with the same instruction, output (one strict tool,
+  `record_concept_suggestions`), validation and failure codes; provenance
+  `anthropic:<model>:concept_suggestion_v1`. No fallback between providers, no
   retry, no background work, nothing on startup or on reading.
 - A UUID `Idempotency-Key` is required. A committed run under the key is the
   answer for that key: the same `unit_ids` replay it (header
@@ -3241,12 +3296,13 @@ empty values behave as unset. Defaults work out of the box:
 | `DB_PATH`            | `data/app.db`               | SQLite database file path                     |
 | `HTTP_READ_TIMEOUT`  | `10`                        | Read timeout (seconds)                        |
 | `HTTP_WRITE_TIMEOUT` | `10`                        | Write timeout (seconds)                       |
-| `AI_PROVIDER`        | `rule-based`                | Analyzer provider: `rule-based` or `openai`   |
-| `EXTRACTOR_PROVIDER` | `disabled`                  | Knowledge extractor: `disabled` or `openai`   |
-| `SUGGESTION_PROVIDER` | `disabled`                 | Concept suggester (FLH-097): `disabled` or `openai`; reuses `OPENAI_*` |
+| `AI_PROVIDER`        | `rule-based`                | Analyzer provider: `rule-based`, `anthropic` or `openai` (no `disabled`) |
+| `EXTRACTOR_PROVIDER` | `disabled`                  | Knowledge extractor: `disabled`, `anthropic` or `openai` |
+| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2`   | Extraction contract: `knowledge_extraction_v2` or `knowledge_extraction_v3` (depuis/pendant rules) |
+| `SUGGESTION_PROVIDER` | `disabled`                 | Concept suggester (FLH-097): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`, R6-EXT-061) |
 | `LISTENING_PROVIDER` | `disabled`                  | Listening exercise generator ([§4.3](#43-listening-lessons-exam-listening-lesson-v1)): `disabled` or `openai`; reuses `OPENAI_*` |
 | `READING_PROVIDER`   | `disabled`                  | Reading exercise generator ([§4.5](#45-exam-reading-v1)): `disabled` or `openai`; reuses `OPENAI_*`; authored examples work without it |
-| `WRITING_PROVIDER`   | `disabled`                  | Writing feedback generator ([§4.6](#46-exam-writing-v1)): `disabled` or `openai`; reuses `OPENAI_*`; tasks and drafts work without it |
+| `WRITING_PROVIDER`   | `disabled`                  | Writing feedback generator ([§4.6](#46-exam-writing-v1)): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`, R6-EXT-063); tasks and drafts work without it |
 | `SPEAKING_PROVIDER`  | `disabled`                  | Speaking feedback generator ([§4.7](#47-speaking-v1)): `disabled` or `openai`; reuses `OPENAI_*`; recording and typed transcripts work without it |
 | `SPEAKING_TRANSCRIPTION_PROVIDER` | `disabled`     | Speaking transcription ([§4.7](#47-speaking-v1)): `disabled`, `openai` (reuses `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_TIMEOUT`) or `local` (the local service, `tools/speaking`; no key); sends one take's audio per explicit request, never stores it |
 | `SPEAKING_TRANSCRIPTION_MODEL` | _(none)_          | Required for `openai` transcription (the operator's transcription model, e.g. `gpt-transcribe`) and for `local` (the service's `deployment_id` from `GET /manifest`) |
@@ -3269,6 +3325,12 @@ empty values behave as unset. Defaults work out of the box:
 | `OPENAI_MODEL`       | _(none)_                    | Required for `openai`; the model to use       |
 | `OPENAI_BASE_URL`    | `https://api.openai.com/v1` | API base URL (override for gateways/testing)  |
 | `OPENAI_TIMEOUT`     | `8`                         | Per-request provider timeout (seconds)        |
+| `ANTHROPIC_API_KEY`  | _(none)_                    | Required for `anthropic`; sent as `x-api-key`; never logged |
+| `ANTHROPIC_MODEL`    | _(none)_                    | Required for `anthropic`; the model to use (no default) |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | API root; `/v1/messages` is appended          |
+| `ANTHROPIC_TIMEOUT`  | `8`                         | Per-request provider timeout (seconds)        |
+| `ANTHROPIC_WORKSPACE_ID` | _(none)_                | Optional; sent as `anthropic-workspace-id` (keys not bound to one workspace) |
+| `ANTHROPIC_EFFORT`   | _(none)_                    | Optional `output_config.effort`: `low`, `medium`, `high`, `xhigh`, `max` |
 | `EMBEDDING_PROVIDER` | `disabled`                  | Semantic retrieval provider: `disabled` or `http` |
 | `EMBEDDING_MODEL`    | _(none)_                    | Required when embedding provider is `http`    |
 | `EMBEDDING_BASE_URL` | _(none)_                    | Required OpenAI-compatible API base for `http` |
@@ -3287,7 +3349,8 @@ empty values behave as unset. Defaults work out of the box:
 separate, opt-in capability, so `AI_PROVIDER=rule-based` together with
 `EXTRACTOR_PROVIDER=openai` is a valid combination (and so is enabling the
 analyzer but not the extractor). When `EXTRACTOR_PROVIDER=openai`, the extractor
-reuses the same `OPENAI_*` settings above. See
+reuses the same `OPENAI_*` settings above; when it is `anthropic`, it reads the
+`ANTHROPIC_*` settings, validated separately from the analyzer's. See
 [§5](#5-knowledge-extraction-and-admission) for details.
 
 `EMBEDDING_PROVIDER` is a third, independent selection boundary used only by the
@@ -3410,12 +3473,18 @@ forward-only; there are no down migrations.
 | `012_bilingual_explanations` | nullable explanation/statement language variants, per-language corrections and reviewed languages on feedback (FLH-095; see [§3.9](#39-bilingual-explanations-flh-095)) |
 | `013_concept_suggestions` | advisory `concept_suggestion_runs`, `concept_suggestion_items`, `concept_suggestion_confirmations` (FLH-097; see [§7.6](#76-ai-assisted-concept-suggestions-flh-097)) |
 | `014_listening_lessons` | `listening_materials`, `listening_transcripts`, `listening_exercises`, all append-only (Listening v1; see [§4.3](#43-listening-lessons-exam-listening-lesson-v1)) |
-| `016_reading_lessons` | `reading_lessons`, `reading_passages`, `reading_exercises`, `reading_preparations` (Reading v1; see [§4.5](#45-exam-reading-v1)) |
 | `015_listening_daily` | `listening_pull_runs`, `listening_playlist_items`, `listening_preparations`, `listening_notifications`: receipts inserted before each outside call and finished once (Daily Listening; see [§4.4](#44-daily-listening-pull-prepare-notify)) |
+| `016_reading_lessons` | `reading_lessons`, `reading_passages`, `reading_exercises`, `reading_preparations` (Reading v1; see [§4.5](#45-exam-reading-v1)) |
 | `017_writing_tasks` | `writing_tasks`, `writing_drafts`, `writing_feedback`, `writing_feedback_requests` (Writing v1; see [§4.6](#46-exam-writing-v1)) |
 | `018_speaking_exercises` | `speaking_exercises`, `speaking_takes` (audio metadata only), `speaking_transcriptions`, `speaking_transcription_requests`, `speaking_transcripts`, `speaking_feedback`, `speaking_feedback_requests` (Speaking v1; see [§4.7](#47-speaking-v1)) |
 | `019_mistake_notebook` | `learning_capture_sources` (one structured source per capture, written with it), `mistake_retry_marks` (append-only) (Mistake Notebook v1; see [§4.8](#48-mistake-notebook-v1)) |
 | `020_mock_exams` | `exam_sessions`, `exam_session_items` (frozen authored questions with content hashes), `exam_answers` (append-only), `exam_submissions` (at most one per session) (Mock Exam v1; see [§4.9](#49-mock-exam-v1)) |
+| `021_listening_authored_scripts` | rebuilds `listening_materials` with `source_kind` (`youtube`/`authored_script`) and a unique `pack_script_id`, keeping IDs and the AUTOINCREMENT counter (authored listening scripts; see [§4.3](#43-listening-lessons-exam-listening-lesson-v1)) |
+| `022_vocabulary` | `vocabulary_marks`, `vocabulary_examples`, both append-only (saved vocabulary; see [§4.8.2](#482-saved-vocabulary-private-workbench-migration-022)) |
+
+Migration numbers are allocated by the owner in each round's plan; a lane never takes one by
+writing the file first. `023` is reserved (R6-20261122) for practice storage or `review_defers`
+and does not exist yet.
 
 The optional Qdrant index is not part of the database: it holds no authority
 and is recreated with `semantic-index rebuild` from the embedding cache in
@@ -3424,8 +3493,13 @@ SQLite, so only the SQLite database needs backing up.
 Consequences that operators must respect, documented with exact procedures in
 [RELEASE.md](RELEASE.md#upgrades-and-migration-rollback-limits):
 
-- Back up before every upgrade; a newer binary may migrate the database as soon
-  as it starts.
+- Back up before every upgrade. A newer binary migrates a new or empty database
+  as soon as it starts, but a database with learner data only behind a matching
+  backup marker (`<DB_PATH>.migrate-backup.json`, written by
+  `cmd/flh-migrate mark-backup` or the daily wrapper after its verified backup)
+  or with `FLH_MIGRATE=apply`. Otherwise it migrates nothing and stays up with
+  `/readyz` 503 `migration_backup_required` (R6-WB-003,
+  `docs/plans/R6-WB-MIGRATION-GATE.md`).
 - An older binary does not refuse a newer database; never run one on it.
 - Back up only while the service is stopped, copying the database and its
   WAL/SHM sidecars; restore into a staging directory and swap it in at the same
@@ -3951,9 +4025,9 @@ disabled by default and returns `503` until an extractor is configured:
 
 ```bash
 # Enable knowledge extraction (independent of AI_PROVIDER):
-export EXTRACTOR_PROVIDER=openai
-export OPENAI_API_KEY=sk-your-key-here
-export OPENAI_MODEL=gpt-4o-mini
+export EXTRACTOR_PROVIDER=anthropic            # or openai with OPENAI_*
+export ANTHROPIC_API_KEY=replace-with-your-key
+export ANTHROPIC_MODEL=replace-with-your-model  # see docs/DAILY_USE.md for the recommendation
 go run ./cmd/server
 ```
 
@@ -3962,7 +4036,7 @@ go run ./cmd/server
 ```bash
 curl -sS -X POST http://localhost:8080/entries/1/extractions
 # 201 -> {"id":10,"entry_id":1,"version":1,"source_analysis_id":3,
-#         "source_feedback_id":null,"extractor":"openai:...:knowledge_extraction_v1",
+#         "source_feedback_id":null,"extractor":"anthropic:...:knowledge_extraction_v2",
 #         "created_at":"...","units":[{"id":100,"ordinal":1,"kind":"grammar",
 #         "canonical":"vouloir + infinitif","statement":"...","example":null,
 #         "confidence":0.9,"admission":{"ruleset":"knowledge_admission_v1",
@@ -4013,6 +4087,9 @@ The `GET` endpoints never call the extractor. Only `POST
 | Extractor disabled                              | `503`  |
 | Provider timeout                                | `504`  |
 | Provider unavailable / invalid provider output  | `502`  |
+
+Provider failures carry a `code` (`provider_auth_failed`, `provider_rate_limited`,
+`provider_model_unavailable`, …) as listed in [§3.3](#33-analyzer-providers).
 | Unexpected storage failure                      | `500`  |
 
 On any failure nothing partial is persisted, and a result whose source
@@ -4467,7 +4544,7 @@ Review Today (§4.8.1):
 | `GET /learning-week?zone=Z` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `400` unknown zone; `503` not wired. Read-only, private |
 | `GET /learning-history/export-preview?transcripts=&notes=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials` or a non-boolean. Read-only |
 | `GET /learning-history/export?transcripts=&notes=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
-| `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`, `fields`, `resolution`], `new`, `same`, `conflicts`, `writes: false`. `413` too large. Never writes |
+| `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |
 
 ### A.21 Mock Exam (Mock Exam v1)
 

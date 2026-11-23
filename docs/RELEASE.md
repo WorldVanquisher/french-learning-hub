@@ -79,7 +79,9 @@ disabled extraction and `./data/release`.
   `OPENAI_BASE_URL`, `OPENAI_TIMEOUT`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`,
   `EMBEDDING_BASE_URL`, `EMBEDDING_TIMEOUT`, `HTTP_READ_TIMEOUT`,
   `HTTP_WRITE_TIMEOUT`, `SPEAKING_TRANSCRIPTION_BASE_URL`,
-  `SPEAKING_TRANSCRIPTION_TIMEOUT` (local transcription, R6-EXT-011), which default to empty. Empty means unset, so the
+  `SPEAKING_TRANSCRIPTION_TIMEOUT` (local transcription, R6-EXT-011), `ANTHROPIC_API_KEY`,
+  `ANTHROPIC_MODEL`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_TIMEOUT`, `ANTHROPIC_WORKSPACE_ID`,
+  `ANTHROPIC_EFFORT` (R6-EXT Anthropic provider), `EXTRACTOR_CONTRACT` (R6-EXT-056), which default to empty. Empty means unset, so the
   server applies its own defaults (see [`.env.example`](../.env.example)).
 - Daily Listening settings are forwarded the same way, all off by default:
   `LISTENING_PLAYLIST_SOURCE` and `LISTENING_AUTO_PREPARE` and
@@ -640,7 +642,9 @@ The helper scripts' tests: `python3 -B -m unittest discover -s scripts/release -
 
 - **Toolchains.** `.nvmrc` pins Node (22.23.5); every workflow's
   `actions/setup-node` reads it with `node-version-file`, and `web/package.json`
-  `engines` admits `>=22.23.0 <23` (Node 22.12.0 fails ten recorder tests). Go
+  `engines` admits `>=22.23.0 <23`, the version CI pins. (Node 22.12.0 failed ten
+  recorder tests until EXT-019's digest fix; since then it passes the whole web
+  suite, R6-WB-042 and R6-DEM-003, so the lower bound follows CI rather than a known failure.) Go
   comes from `go.mod` (`go-version-file: go.mod`); on a host whose `go` differs,
   run with `GOTOOLCHAIN=go1.26.5`. The release image builds the web stage with its
   own pinned Node image (`Dockerfile`); see the R6 owner decisions.
