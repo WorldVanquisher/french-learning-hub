@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEMO_MESSAGE_NAMESPACES } from "./catalogScope";
+import { zhCN } from "../i18n/zh-CN";
 
 // The real public demo build (VITE_FLH_PUBLIC_DEMO=1), checked on its output
 // rather than on the sources. CatalogScope.test.ts proves what pruneCatalog
@@ -22,8 +23,15 @@ const web = process.cwd();
 const BUILD_ID = "r6-dem-test.1+demo";
 const VITE = resolve(web, "node_modules/vite/bin/vite.js");
 
-function catalogKeys(file: string): string[] {
-  return [...readFileSync(resolve(web, file), "utf8").matchAll(/^\s*"([^"]+)":/gm)].map((m) => m[1]);
+// The catalog's keys, read from the sources: the entry plus, since the split by
+// namespace (R6-WB-032), every module in <locale>/. Finding none is an error, so a
+// layout this reader does not know never turns into an empty check.
+function catalogKeys(locale: string): string[] {
+  const dir = resolve(web, "src/i18n", locale);
+  const paths = [resolve(web, "src/i18n", `${locale}.ts`), ...(existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".ts")).sort().map((f) => join(dir, f)) : [])];
+  const keys = paths.flatMap((p) => [...readFileSync(p, "utf8").matchAll(/^\s*"([^"]+)":/gm)].map((m) => m[1]));
+  if (keys.length === 0) throw new Error(`no message keys found for ${locale}`);
+  return keys;
 }
 const ns = (k: string) => k.slice(0, k.indexOf("."));
 
@@ -50,6 +58,7 @@ function files(dir: string): string[] {
 }
 
 let js = "";
+const jsFiles = new Map<string, string>(); // path under the build directory → text
 let css = "";
 let html = "";
 
@@ -58,7 +67,10 @@ beforeAll(() => {
   expect(b.status, b.output.slice(-2000)).toBe(0);
   for (const f of files(b.dir)) {
     const text = f.endsWith(".js") || f.endsWith(".css") || f.endsWith(".html") ? readFileSync(f, "utf8") : "";
-    if (f.endsWith(".js")) js += `\n/* ${f.slice(b.dir.length + 1)} */\n${text}`;
+    if (f.endsWith(".js")) {
+      js += `\n/* ${f.slice(b.dir.length + 1)} */\n${text}`;
+      jsFiles.set(f.slice(b.dir.length + 1), text);
+    }
     else if (f.endsWith(".css")) css += text;
     else if (f.endsWith("index.html")) html = text;
   }
@@ -69,8 +81,8 @@ afterAll(() => {
 });
 
 describe("the public demo build's output", () => {
-  const en = catalogKeys("src/i18n/en.ts");
-  const zh = catalogKeys("src/i18n/zh-CN.ts");
+  const en = catalogKeys("en");
+  const zh = catalogKeys("zh-CN");
   const kept = en.filter((k) => DEMO_MESSAGE_NAMESPACES.includes(ns(k)));
   const dropped = en.filter((k) => !DEMO_MESSAGE_NAMESPACES.includes(ns(k)));
 
@@ -95,6 +107,32 @@ describe("the public demo build's output", () => {
     expect(missing).toEqual([]);
     const shipped = new Set([...js.matchAll(/"([a-z][A-Za-z0-9]*\.[A-Za-z0-9_.-]+)":/g)].map((m) => m[1]).filter((k) => en.includes(k)));
     expect([...shipped].sort()).toEqual([...kept].sort());
+  });
+
+  it("loads the Chinese catalog on demand: none of it in the entry script, all of the demo's in one chunk (R6-I18N-006)", () => {
+    const entryName = /<script type="module"[^>]*src="\/?(assets\/[^"]+\.js)"/.exec(html)?.[1];
+    expect(entryName).toBeDefined();
+    const entry = jsFiles.get(entryName!)!;
+    const zhChunks = [...jsFiles.keys()].filter((f) => /^assets\/zh-CN-[\w-]+\.js$/.test(f));
+    expect(zhChunks).toHaveLength(1);
+    const chunk = jsFiles.get(zhChunks[0])!;
+    // The chunk holds every demo key once, with its Chinese text; the entry
+    // holds the English catalog and no Chinese message (a code reference such
+    // as `t ? "a.b" : "a.c"` also reads `"a.b":`, so the entry is checked by
+    // text: every Chinese message of five or more characters is absent).
+    const count = (text: string, k: string) => text.split(`"${k}":`).length - 1;
+    expect(kept.filter((k) => count(chunk, k) !== 1)).toEqual([]);
+    expect(kept.filter((k) => count(entry, k) < 1)).toEqual([]);
+    const zhText = kept.map((k) => (zhCN as Record<string, string>)[k]).filter((v) => /[\u4e00-\u9fff]/.test(v) && [...v].length >= 5);
+    expect(zhText.length).toBeGreaterThan(100);
+    expect(zhText.filter((v) => !chunk.includes(JSON.stringify(v).slice(1, -1)) && !chunk.includes(v))).toEqual([]);
+    expect(zhText.filter((v) => entry.includes(v) || entry.includes(JSON.stringify(v).slice(1, -1)))).toEqual([]);
+    const chunkKeys = [...chunk.matchAll(/"([a-z][A-Za-z0-9]*\.[A-Za-z0-9_.-]+)":/g)].map((m) => m[1]);
+    expect([...chunkKeys].sort()).toEqual([...kept].sort());
+    // Requested only by a dynamic import, never preloaded or statically imported.
+    expect(entry).toContain(zhChunks[0].slice("assets/".length));
+    expect(entry).not.toMatch(/(?:^|[;\n])\s*import\s*[^(]*from\s*["'][^"']*zh-CN-/);
+    expect(html).not.toContain("zh-CN-");
   });
 
   it("names the build and the API base in index.html (R6-DEM-027)", () => {

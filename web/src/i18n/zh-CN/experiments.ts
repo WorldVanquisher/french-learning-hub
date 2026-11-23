@@ -1,0 +1,41 @@
+// Namespace "experiments" (zh-CN): every key starts with "experiments.". Split from the single catalog by
+// tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
+import type { messages as en } from "../en/experiments";
+
+export const messages: Record<keyof typeof en, string> = {
+  // Experiment Dashboard
+  "experiments.valid": "有效",
+  "experiments.invalid": "无效",
+  "experiments.valid.detail": "未报告结构性数据集错误。",
+  "experiments.invalid.detail": "结构性数据集错误阻止了检索评估。",
+  "experiments.qualitySummary": "数据集质量摘要",
+  "experiments.errors": "错误",
+  "experiments.warnings": "警告",
+  "experiments.totalRecords": "记录总数",
+  "experiments.totalEntries": "条目总数",
+  "experiments.humanSame": "人工 SAME",
+  "experiments.humanDistinct": "人工 DISTINCT",
+  "experiments.humanInvalid": "人工 INVALID",
+  "experiments.unlabeled": "未标注的未归入",
+  "experiments.resolvedHuman": "经人工 SAME 归入",
+  "experiments.resolvedAutomatic": "经自动 SAME 归入",
+  "experiments.qualityMeta": "报告 {report} · 数据集 {dataset}",
+  "experiments.context": "检索实验上下文",
+  "experiments.state": "实验状态",
+  "experiments.datasetValid": "数据集有效",
+  "experiments.candidates": "候选概念",
+  "experiments.samples": "合格样本",
+  "experiments.caption": "按后端提供的实验顺序排列的检索基线",
+  "experiments.retriever": "检索器",
+  "experiments.rowState": "状态",
+  "experiments.comparisonMeta": "报告 {report}。指标由后端提供；— 表示不可用或无法评估，而不是零。",
+  "experiments.notice": "来自后端质量与检索报告的只读实验摘要。此页面不计算指标，也不创建标注权威。",
+  "experiments.quality": "数据集质量",
+  "experiments.quality.description": "来自 M11-D 的结构健康状况与当前人工监督清单。",
+  "experiments.quality.loading": "正在加载数据集质量…",
+  "experiments.quality.failed": "无法加载数据集质量：{message}",
+  "experiments.comparison": "检索对比",
+  "experiments.comparison.description": "基于共享的 M12/M13 实验总体、由后端计算的指标。",
+  "experiments.comparison.loading": "正在加载检索对比…",
+  "experiments.comparison.failed": "无法加载检索对比：{message}",
+};

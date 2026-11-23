@@ -1,0 +1,32 @@
+// Namespace "record" (en): every key starts with "record.". Split from the single catalog by
+// tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
+export const messages = {
+  // Record detail
+  "record.back": "← Back to records",
+  "record.heading": "Record #{id}",
+  "record.original": "Original input and context",
+  "record.evidence": "Source evidence",
+  "record.originalLoading": "Loading the original record…",
+  "record.originalFailed": "Could not load the original record: {message}",
+  "record.originalInput": "Original input",
+  "record.originalContext": "Original context",
+  "record.noContext": "(no context recorded)",
+  "record.created": "Created",
+  "record.analyses": "Analysis versions",
+  "record.analysesLoading": "Loading analysis versions…",
+  "record.analysesFailed": "Could not load analysis versions: {message}",
+  "record.noAnalysis": "No analysis.",
+  "record.noAnalysis.detail": "This record has not been analyzed, so it has no interpretation to show.",
+  "record.analysesHint": "Analyses are immutable versions. The record's state reflects the latest version; selecting another version only changes what is shown here.",
+  "record.version": "v{version}",
+  "record.versionLatest": "v{version} (latest)",
+  "record.selectedAnalysis": "Selected analysis",
+  "record.analysisHeading": "Analysis v{version}",
+  "record.analyzer": "Analyzer",
+  "record.confidence": "Confidence",
+  "record.uncertainty": "Uncertainty",
+  "record.noneStated": "(none stated)",
+  "record.evidenceMeta": "The learner's own words (record #{id}), stored as written and never rewritten.",
+  "record.explanation": "Explanation",
+  "record.analysesPurpose": "An analysis describes and classifies your question. It does not create knowledge statements; extraction does.",
+} satisfies Record<string, string>;

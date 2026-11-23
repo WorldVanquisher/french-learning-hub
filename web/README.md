@@ -1006,11 +1006,14 @@ selector.
   INVALID, RESTORE, CURRENT SAME) and raw server error details, which appear
   verbatim inside the translated message.
 - **Mechanism:** `src/i18n/` — a typed English catalog (`en.ts`, the
-  reference), `zh-CN.ts` typed to exactly the same keys, `{name}`
+  reference), `zh-CN.ts` typed to exactly the same keys, each gathering one
+  module per namespace (`en/<ns>.ts`, `zh-CN/<ns>.ts`; R6-WB-032), `{name}`
   interpolation, `.one`/`.other` plural pairs, and whole-sentence templates
   whose placeholders take React nodes (no markup inside messages). No
-  translation service, model call or network request is involved;
-  `i18n.test.tsx` checks key and placeholder parity.
+  translation service or model call is involved; the workbench bundles both
+  catalogs, and the public demo fetches its Chinese catalog chunk from its own
+  server on first need (`zhCatalog.onDemand.ts`, R6-I18N-006).
+  `catalogKeys.test.ts` and `i18n.test.tsx` check key and placeholder parity.
 
 ## Theme (Endfield preview)
 

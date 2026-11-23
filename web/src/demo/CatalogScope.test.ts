@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { en } from "../i18n/en";
 import { zhCN } from "../i18n/zh-CN";
-import { DEMO_MESSAGE_NAMESPACES, pruneCatalog } from "./catalogScope";
+import { DEMO_MESSAGE_NAMESPACES, inlineCatalogEntry, pruneCatalog, pruneCatalogEntry } from "./catalogScope";
 
 // A public demo build ships only DEMO_MESSAGE_NAMESPACES (vite.config.ts). These
 // tests keep that list exact: every namespace the demo's code can reference is
@@ -78,20 +78,38 @@ describe("the public demo's message scope", () => {
     expect([...used.keys()].sort()).toEqual([...DEMO_MESSAGE_NAMESPACES].sort());
   });
 
-  it("prunes both catalogs to the same keys, with their text unchanged", () => {
-    for (const [file, catalog] of [
-      ["i18n/en.ts", en],
-      ["i18n/zh-CN.ts", zhCN],
-    ] as const) {
-      const pruned = pruneCatalog(readFileSync(resolve(src, file), "utf8"), DEMO_MESSAGE_NAMESPACES);
-      const expected = Object.keys(catalog).filter((k) => DEMO_MESSAGE_NAMESPACES.includes(k.slice(0, k.indexOf("."))));
-      expect(pruned.kept.map((e) => e.key), file).toEqual(expected);
-      for (const e of pruned.kept) expect(e.value, e.key).toBe((catalog as Record<string, string>)[e.key]);
-      expect(pruned.dropped, file).toBe(Object.keys(catalog).length - expected.length);
-      expect(pruned.dropped, file).toBeGreaterThan(expected.length);
-      expect(pruned.code).toMatch(/^\s+"demo\.title": /m);
-      expect(pruned.code).not.toMatch(/"speaking\./);
+  it("prunes both catalog entries to the demo's namespaces (R6-WB-032 split catalogs)", () => {
+    const all = [...namespaces].sort();
+    for (const file of ["i18n/en.ts", "i18n/zh-CN.ts"]) {
+      const pruned = pruneCatalogEntry(readFileSync(resolve(src, file), "utf8"), DEMO_MESSAGE_NAMESPACES);
+      expect([...pruned.kept].sort(), file).toEqual([...DEMO_MESSAGE_NAMESPACES].sort());
+      expect([...pruned.kept, ...pruned.dropped].sort(), file).toEqual(all);
+      expect(pruned.dropped.length, file).toBeGreaterThan(pruned.kept.length);
+      expect(pruned.code).toMatch(/^ {2}\.\.\.ns_demo,$/m);
+      expect(pruned.code).toMatch(/^import \{ messages as ns_demo \} from "\.\/(en|zh-CN)\/demo";$/m);
+      expect(pruned.code).not.toMatch(/ns_speaking/);
     }
+  });
+
+  it("inlines the demo's namespaces into one object, every message unchanged (R6-WB-034)", () => {
+    for (const [locale, catalog] of [["en", en], ["zh-CN", zhCN]] as const) {
+      const read = (ns: string) => readFileSync(resolve(src, `i18n/${locale}/${ns}.ts`), "utf8");
+      const out = inlineCatalogEntry(readFileSync(resolve(src, `i18n/${locale}.ts`), "utf8"), DEMO_MESSAGE_NAMESPACES, read);
+      expect(out.code).not.toMatch(/^import \{ messages/m);
+      expect(out.code).not.toMatch(/\.\.\.ns_/);
+      const entries = [...out.code.matchAll(/^ {2}("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),$/gm)].map((x) => [JSON.parse(x[1]) as string, JSON.parse(x[2]) as string]);
+      const expected = Object.keys(catalog).filter((k) => DEMO_MESSAGE_NAMESPACES.includes(k.slice(0, k.indexOf("."))));
+      expect(entries.map(([k]) => k).sort(), locale).toEqual([...expected].sort());
+      for (const [k, v] of entries) expect(v, k).toBe((catalog as Record<string, string>)[k]);
+    }
+  });
+
+  it("refuses a catalog entry it does not understand instead of guessing", () => {
+    const entry = (body: string) => `import { messages as ns_demo } from "./en/demo";\nexport const en = {\n${body}\n} satisfies Record<string, string>;\n`;
+    expect(pruneCatalogEntry(entry("  ...ns_demo,"), ["demo"]).kept).toEqual(["demo"]);
+    expect(() => pruneCatalogEntry(entry('  "demo.a": "x",'), ["demo"])).toThrow(/not understood/);
+    expect(() => pruneCatalogEntry(entry("  ...ns_demo, ...ns_home,"), ["demo"])).toThrow(/not understood/);
+    expect(() => pruneCatalogEntry('import { messages as ns_demo } from "./en/home";\nexport const en = {\n  ...ns_demo,\n};\n', ["demo"])).toThrow(/alias/);
   });
 
   it("refuses a catalog it does not understand instead of guessing", () => {

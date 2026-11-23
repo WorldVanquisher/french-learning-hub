@@ -7,6 +7,7 @@ These tools measure how long a packaged public demo takes to become usable on a 
 | `measure.mjs` | Loads one served demo `RUNS` times. Each run uses a new browser, so nothing is cached. Reports FCP, LCP, ready, TTI (lab) and the entry script's timing and bytes, as medians. |
 | `run.py` | Serves each given package with its own server binary on `127.0.0.1`, runs `measure.mjs` against it, stops the server, and writes `results.json` / `results.md`. Raw and gzip -9 sizes are computed from the package files. |
 | `bundle_diff.mjs` | Compares two builds' entry scripts per source file, through their source maps. |
+| `zh_on_demand.mjs` | Checks the 简体中文 catalog on demand (R6-I18N-006) in a served package: no request on a first visit, the first switch, back and forth, a failed request and its explicit retry, a reload with a stored choice. Not a timing tool. |
 
 ## Method (fixed; change it only with a new version of this README)
 
@@ -49,4 +50,4 @@ node scripts/validation/demo_perf/bundle_diff.mjs OLD.js OLD.js.map NEW.js NEW.j
 ## Reading the numbers
 
 - These are lab numbers from one host. Compare builds measured in the same session; do not compare them with field data.
-- A packaged entry script carries its build label, so its size can differ by tens of bytes from a plain `vite build` of the same tree. Results: `docs/validation/demo-perf-20261123.md`.
+- A packaged entry script carries its build label, so its size can differ by tens of bytes from a plain `vite build` of the same tree. Results: `docs/validation/demo-perf-20261123.md`, `docs/validation/demo-perf-20261123-zh-on-demand.md`.

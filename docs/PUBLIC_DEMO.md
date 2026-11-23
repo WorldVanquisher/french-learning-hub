@@ -846,6 +846,11 @@ workbench build is unchanged):
   references (`src/demo/catalogScope.ts`):
   `app common demo effective explanationLanguage explanationText inspector
   language library practice status`. That is 443 of 2,144 keys.
+- **Chinese on demand** (R6-I18N-006, 2026-11-23): the demo's 简体中文
+  messages are a separate chunk (`assets/zh-CN-….js`) requested only when
+  Chinese is chosen or stored; the entry script carries English only
+  (321,344 instead of 371,724 bytes, `docs/validation/demo-perf-20261123-zh-on-demand.md`).
+  `DemoBuild.test.ts` checks the split on the build output.
 - **Guards:** `CatalogScope.test.ts` walks the demo's import graph and fails
   when the list misses a namespace the graph uses, or names one it no longer
   uses. It also fails if the pruner meets a catalog format it does not
@@ -1319,7 +1324,8 @@ evidence).
    comparison and the `"compare": "present-en-train-de"` of the `en-train-de`
    example.
 2. In `web/src/demo/comparisons.ts`, delete its `COMPARISON_TEXT` entry.
-3. Delete these keys from both `web/src/i18n/en.ts` and `zh-CN.ts`:
+3. Delete these keys from both `web/src/i18n/en/demo.ts` and `zh-CN/demo.ts`
+   (`en.ts` and `zh-CN.ts` before the R6-WB-032 split):
    `demo.compare.enTrainDe.{title,summary}`,
    `demo.practice.enTrainDe.{alternate,hint}.1`.
 4. In tests: update the comparison list in `DiscoverySpec.test.ts` and delete

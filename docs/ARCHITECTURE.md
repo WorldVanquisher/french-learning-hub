@@ -3414,7 +3414,13 @@ a typed catalog in `web/src/i18n/` translates application text, while learner
 and stored content, identities, IDs, wire values, provenance, the decision
 vocabulary and raw server errors are rendered unchanged. The choice is a
 browser-local preference; it never reaches the server and changes no API,
-schema or stored data.
+schema or stored data. The catalogs are one module per namespace and language
+(`en/<ns>.ts`, `zh-CN/<ns>.ts`, gathered by `en.ts` and `zh-CN.ts`;
+R6-WB-032). In the public demo the Chinese catalog is a separate chunk
+requested on first need (`zhCatalog.onDemand.ts`, R6-I18N-006): English
+visitors never load it; a stored Chinese choice shows a loading status until
+it arrives; a failed request leaves English with a notice and is retried only
+when the visitor chooses again. The workbench bundles both catalogs.
 
 The private workbench also offers an opt-in **Endfield preview** theme
 (`web/src/theme.tsx`, `web/src/theme-endfield.css`); the standard theme stays

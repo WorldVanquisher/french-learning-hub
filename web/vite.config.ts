@@ -1,7 +1,9 @@
 /// <reference types="vitest/config" />
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { DEMO_MESSAGE_NAMESPACES, pruneCatalog } from "./src/demo/catalogScope";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { DEMO_MESSAGE_NAMESPACES, inlineCatalogEntry } from "./src/demo/catalogScope";
 
 // The Go backend is the source of data. In development the frontend talks to it
 // through a "/api" prefix that Vite proxies to the backend, so the browser makes
@@ -36,6 +38,9 @@ if (buildId !== "" && !/^[A-Za-z0-9._:+-]{1,80}$/.test(buildId)) {
 //    in these builds, so the stub never renders.
 //  - The message catalogs keep only the namespaces the demo's code references
 //    (src/demo/catalogScope.ts; its test walks the same graph without ./App).
+//  - The 简体中文 catalog is loaded on demand: src/i18n/index.tsx's ./zhCatalog
+//    resolves to ./zhCatalog.onDemand.ts, so zh-CN is its own chunk
+//    (docs/plans/R6-I18N-CATALOG-ON-DEMAND.md).
 const NO_WORKBENCH = "\0flh-demo-no-workbench";
 function demoScope(): Plugin {
   return {
@@ -43,14 +48,21 @@ function demoScope(): Plugin {
     enforce: "pre",
     resolveId(source, importer) {
       if (source === "./App" && importer && /[\\/]src[\\/]main\.tsx$/.test(importer)) return NO_WORKBENCH;
+      // The 简体中文 catalog is a chunk requested on first need, not part of the
+      // entry script (R6-I18N-006; English is the default on first use).
+      if (source === "./zhCatalog" && importer && /[\\/]src[\\/]i18n[\\/]index\.tsx$/.test(importer)) return join(dirname(importer), "zhCatalog.onDemand.ts");
       return null;
     },
     load(id) {
       return id === NO_WORKBENCH ? "export default function App() { return null; }\n" : null;
     },
     transform(code, id) {
-      if (!/[\\/]src[\\/]i18n[\\/](en|zh-CN)\.ts$/.test(id)) return null;
-      return { code: pruneCatalog(code, DEMO_MESSAGE_NAMESPACES).code, map: null };
+      const m = /[\\/]src[\\/]i18n[\\/](en|zh-CN)\.ts$/.exec(id);
+      if (!m) return null;
+      // The entries gather one module per namespace (R6-WB-032): keep the demo's
+      // namespaces, written into the one object (no module per namespace).
+      const read = (ns: string) => readFileSync(join(dirname(id), m[1], `${ns}.ts`), "utf8");
+      return { code: inlineCatalogEntry(code, DEMO_MESSAGE_NAMESPACES, read).code, map: null };
     },
   };
 }
