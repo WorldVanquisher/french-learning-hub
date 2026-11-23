@@ -320,6 +320,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/blog/](docs/blog/README.md) | Retrospective article drafts |
 | [docs/plans/](docs/plans/), [docs/validation/](docs/validation/) | Original task contracts and validation reports |
 | [AGENTS.md](AGENTS.md) | Instructions for coding agents working in this repository |
+| [docs/contracts/](docs/contracts/README.md) | Per-feature contracts for coding agents, indexed from AGENTS.md |
 
 ## Repository layout
 

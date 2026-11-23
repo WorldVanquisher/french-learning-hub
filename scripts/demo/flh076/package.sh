@@ -77,8 +77,13 @@ chmod u+w "$STAGE/artifact"/*
 python3 -I "$REPO/scripts/demo/flh076/public_provenance.py" project "$STAGE/artifact" > "$TOOLS/public-provenance.txt" \
   || { cat "$TOOLS/public-provenance.txt" >&2; echo "refused: the artifact's provenance could not be made public" >&2; exit 1; }
 tail -n 1 "$TOOLS/public-provenance.txt"
-(cd "$REPO" && go run ./scripts/demo/flh073/prepare validate -artifact "$STAGE/artifact" -release > "$TOOLS/public-artifact-validate.txt" 2>&1) \
-  || { cat "$TOOLS/public-artifact-validate.txt" >&2; echo "refused: the public artifact does not validate" >&2; exit 1; }
+# The projected copy must validate with the same release status as the input artifact: exit 0 for a
+# CANDIDATE, 3 for a BLOCKED (mechanical) one. R6-DEM-008: this step used `go run`, which reports any
+# non-zero exit as 1, and accepted only 0, so every mechanical artifact was refused instead of packaged
+# as BLOCKED. The binary built above returns the tool's own exit code.
+set +e; "$TOOLS/prepare" validate -artifact "$STAGE/artifact" -release > "$TOOLS/public-artifact-validate.txt" 2>&1; PRC=$?; set -e
+[ "$PRC" = "$RC" ] \
+  || { cat "$TOOLS/public-artifact-validate.txt" >&2; echo "refused: the public artifact does not validate (release validation exit $PRC, the input artifact's $RC)" >&2; exit 1; }
 # The page names its package (<meta name="flh-build">) and calls the API on its
 # own origin under /api, so a deployed page can be matched to its release.
 (cd "$REPO/web" && VITE_FLH_PUBLIC_DEMO=1 VITE_FLH_API_BASE=/api VITE_FLH_BUILD_ID="$NAME" \

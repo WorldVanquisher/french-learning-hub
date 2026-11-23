@@ -209,6 +209,7 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/blog/](docs/blog/README.md) | 回顾性文章草稿 |
 | [docs/plans/](docs/plans/)、[docs/validation/](docs/validation/) | 原始任务约定与验证报告 |
 | [AGENTS.md](AGENTS.md) | 面向在本仓库工作的编码代理的说明 |
+| [docs/contracts/](docs/contracts/README.md) | 按功能划分的编码代理契约，由 AGENTS.md 索引 |
 
 除 `docs/LOCAL_LEARNING_WORKFLOW.zh-CN.md`、`docs/CAPTURE_PROMPT.zh-CN.md` 与 `docs/LISTENING_WORKBOOK.zh-CN.md` 外，上述文档均为英文。
 

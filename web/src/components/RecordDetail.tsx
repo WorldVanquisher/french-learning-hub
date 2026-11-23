@@ -8,7 +8,7 @@ import type { RefreshState } from "./ExplicitAction";
 import { ExtractionPanel } from "./ExtractionPanel";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { RecordStage } from "./RecordStage";
-import { deriveRecordStage, type AnalysisFacts, type ExtractionFacts } from "./recordStage";
+import { deriveRecordStage, type AnalysisFacts, type ExtractionFacts } from "./recordStageModel";
 import { recordHeadingId, type UnitTarget } from "../navigation";
 import type { SourceOpen } from "../types/notebook";
 import { RecordSource } from "./RecordSource";

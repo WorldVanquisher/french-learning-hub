@@ -120,3 +120,66 @@ describe("the entry preview's copy (UI-078)", () => {
     }
   });
 });
+
+// R6-DEM-033: what the entry preview shows when GET /api/readyz fails, for every
+// answer the FLH server (internal/transport/http handler.go, migration_blocked.go)
+// or the network can give. Each failure stays on the page as an alert with its
+// cause, never opens the workspace, never echoes the server's body and keeps a
+// working retry; the cause is a message reference, so a language switch
+// re-renders it.
+describe("the entry preview when the readiness check fails (R6-DEM-033)", () => {
+  afterEach(() => {
+    try {
+      window.localStorage.removeItem("flh.ui-locale.v1");
+    } catch {
+      /* storage unavailable: nothing was stored */
+    }
+  });
+  const open = () => fireEvent.click(screen.getByRole("button", { name: "Open the private workspace" }));
+  const answers: [string, () => Promise<Response>, RegExp][] = [
+    ["storage read-only (503)", async () => new Response(JSON.stringify({ status: "not_ready", reason: "storage_read_only" }), { status: 503 }), /status 503\./],
+    ["migration backup required (503)", async () => new Response(JSON.stringify({ status: "not_ready", reason: "migration_backup_required" }), { status: 503 }), /status 503\./],
+    ["server error (500)", async () => new Response("internal", { status: 500 }), /status 500\./],
+    ["no such route (404)", async () => new Response("404 page not found", { status: 404 }), /status 404\./],
+    ["no answer (network error)", async () => { throw new TypeError("Failed to fetch"); }, /It could not be reached\./],
+    ["timeout (5 s)", async () => { throw new DOMException("signal timed out", "TimeoutError"); }, /did not answer within 5 seconds\./],
+  ];
+  for (const [name, answer, cause] of answers) {
+    it(`${name}: an alert with the cause; the workspace stays closed; the body is not shown`, async () => {
+      globalThis.fetch = vi.fn(answer) as unknown as typeof fetch;
+      const navigate = renderPortal();
+      open();
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("The local FLH server is not ready, so the workspace was not opened. Nothing was sent or stored.");
+      expect(alert).toHaveTextContent(cause);
+      expect(alert.textContent).not.toMatch(/not_ready|storage_read_only|migration_backup_required|internal|page not found|Failed to fetch|signal timed out/);
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByRole("button", { name: "Open the private workspace" })).toBeEnabled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(vi.mocked(globalThis.fetch).mock.calls).toHaveLength(1);
+    });
+  }
+
+  it("re-renders the failure in the chosen language, cause included", async () => {
+    globalThis.fetch = vi.fn(async () => new Response("{}", { status: 503 })) as unknown as typeof fetch;
+    renderPortal();
+    open();
+    await screen.findByRole("alert");
+    fireEvent.change(screen.getByRole("combobox", { name: /Language/ }), { target: { value: "zh-CN" } });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("本地 FLH 服务器尚未就绪，因此没有打开工作区。没有发送或保存任何内容。");
+    expect(alert).toHaveTextContent("它返回的状态为 503。");
+    expect(alert.textContent).not.toMatch(/The local FLH server/);
+  });
+
+  it("opens the workspace on a retry once the server is ready, with one request per click", async () => {
+    globalThis.fetch = vi.fn(async () => new Response("{}", { status: 503 })) as unknown as typeof fetch;
+    const navigate = renderPortal();
+    open();
+    const alert = await screen.findByRole("alert");
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ status: "ready" }), { status: 200 })) as unknown as typeof fetch;
+    await act(async () => fireEvent.click(within(alert).getByRole("button", { name: "Try again" })));
+    expect(navigate).toHaveBeenCalledWith(WORKSPACE_ENTRY);
+    expect(vi.mocked(globalThis.fetch).mock.calls).toEqual([["/api/readyz", expect.objectContaining({ cache: "no-store" })]]);
+  });
+});

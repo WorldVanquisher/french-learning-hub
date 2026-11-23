@@ -1478,6 +1478,26 @@ HOSTFILE=/abs/private-host.txt        # the owner's private host value, compared
 8. **Owner decisions:** the stage, DNS and publication (`docs/AWS_DEMO.md`). This checklist
    performs none of them.
 
+## Measured cold start (R6, 2026-11-23)
+
+Lab measurement, not field data:
+- one NAS host, Chromium 156;
+- CPU 4×, DevTools Slow 4G, 390×844 mobile;
+- a new browser per run, medians of 5;
+- each package served by its own server with gzip.
+
+Method and tools: `scripts/validation/demo_perf/`. Record: [demo-perf-20261123.md](validation/demo-perf-20261123.md).
+
+| build | entry script raw / gzip | LCP | usable (search box ready) |
+|---|---|---|---|
+| before #157 (d1118-base) | 547,523 / 148,663 B | 2,136 ms | 2,779 ms |
+| after #157 (d1118-final) | 287,580 / 85,022 B | 1,776 ms | 2,418 ms |
+| integ/v1.1.0 (R6 base) | 371,726 / 106,994 B | 1,920 ms | 2,588 ms |
+
+- **#157's bundle split:** the demo became usable 13.0 % sooner (LCP −16.9 %). R2–R5's features then added 7.0 %.
+- **"About 60 % faster on a slow phone"** (#152's commit message) is not a measurement of either change. It summarised server-side gzip, measured as "render −57 %" in [demo-performance-evidence-20261119.md](validation/demo-performance-evidence-20261119.md). Do not quote it.
+- **Where the 29 % growth since #157 comes from:** the demo screens (+49 KB) and their catalog text in both languages (+36 KB). A proposed split, with the Chinese catalog loaded on demand, is in the record.
+
 ## Limits
 
 - **Synthetic data:** 11 questions (3 written in French), 16 units and 14

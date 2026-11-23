@@ -19,15 +19,22 @@
 #              stage must fail, on "a malformed link opens the start with a notice".
 #              Needs CHROME and --node-modules; NOT RUN without them or without
 #              --control-package.
+#   fields     (R6-DEM-022, the FLH-074/R3 public-field gate) a copy of the package
+#              whose RELEASE.json carries injected private fields (an unknown
+#              top-level key with a private host, a nested unknown key with an
+#              http URL, and a local path in an allowed field), with SHA256SUMS
+#              regenerated so only the field gate can catch it: check_package.sh
+#              must exit 1 with the identity stage FAIL naming each key path under
+#              "public fields", and no injected value may appear in its output.
 #
-# Ports N..N+4 on loopback (default 18986). Nothing outside WORK is written.
+# Ports N..N+5 on loopback (default 18986). Nothing outside WORK is written.
 # Exit: 0 every control that ran detected its failure; 1 a control was missed;
 # 2 usage or refused.
 set -uo pipefail
 REPO=$(cd "$(dirname "$0")/../../.." && pwd)
 HERE=$REPO/scripts/validation/demo_candidate
 PKG=${1:-}; WORK=${2:-}
-[ -n "$PKG" ] && [ -n "$WORK" ] || { sed -n '2,25p' "$0" >&2; exit 2; }
+[ -n "$PKG" ] && [ -n "$WORK" ] || { sed -n '2,32p' "$0" >&2; exit 2; }
 shift 2
 CONTROL_PKG= PORT=18986 NODE_MODULES=
 while [ $# -gt 0 ]; do
@@ -103,10 +110,36 @@ else
   fi
 fi
 
-python3 -I - "$WORK/controls.json" "${RESULT[identity-version]}" "${RESULT[identity-manifest]}" "${RESULT[write]}" "${RESULT[link]}" <<'PY'
+# fields: injected private metadata must be refused by the public-field gate, by key path, never by value.
+F=$WORK/fields; FP=$F/pkg; mkdir -p "$F"
+cp -R "$PKG" "$FP" && chmod -R u+w "$FP"
+python3 -I - "$FP/RELEASE.json" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+d["embedding_host"] = "e5-gpu.example-tailnet.ts.net"          # unknown key, private host
+d["artifact"]["embedding_base_url"] = "http://192.0.2.10:8000/v1"  # nested unknown key, URL
+d["label"] = "/home/someone/private/build"                       # allowed key, local path value
+json.dump(d, open(p, "w"), indent=2)
+PY
+(cd "$FP" && rm -f SHA256SUMS && find . -type f | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r f; do sha256sum "$f"; done > "$F/SHA256SUMS" && mv "$F/SHA256SUMS" SHA256SUMS)
+bash "$HERE/check_package.sh" "$FP" "$F/check" --port "$((PORT + 4))" --skip-browser > "$F/check.out" 2>&1
+rc=$?
+idstage=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["stages"]["identity"])' "$F/check/summary.json" 2>/dev/null)
+named=0
+for key in embedding_host artifact.embedding_base_url label; do
+  grep -q "^FAIL public fields: .*$key" "$F/check/identity.txt" 2>/dev/null && named=$((named + 1))
+done
+leaked=$(cat "$F/check.out" "$F/check"/*.txt "$F/check/summary.json" 2>/dev/null | grep -c -e 'example-tailnet' -e '192\.0\.2\.10' -e '/home/someone' || true)
+if [ "$rc" = 1 ] && [ "$idstage" = FAIL ] && [ "$named" = 3 ] && [ "${leaked:-0}" = 0 ]; then
+  verdict fields DETECTED "exit 1; identity FAIL naming 3 of 3 injected key paths; no injected value in the output"
+else
+  verdict fields MISSED "exit $rc, identity [$idstage], key paths named $named of 3, injected values printed $leaked time(s)"
+fi
+
+python3 -I - "$WORK/controls.json" "${RESULT[identity-version]}" "${RESULT[identity-manifest]}" "${RESULT[write]}" "${RESULT[link]}" "${RESULT[fields]}" <<'PY'
 import json, sys
 out, *r = sys.argv[1:]
-json.dump({"schema": "demo_candidate_negative_controls_v1", "controls": dict(zip(["identity-version", "identity-manifest", "write", "link"], r))}, open(out, "w"), indent=1)
+json.dump({"schema": "demo_candidate_negative_controls_v1", "controls": dict(zip(["identity-version", "identity-manifest", "write", "link", "fields"], r))}, open(out, "w"), indent=1)
 PY
 if [ "$MISSED" = 1 ]; then note "NEGATIVE CONTROLS: A FAILURE WAS MISSED"; exit 1; fi
 note "NEGATIVE CONTROLS PASSED (every control that ran was detected)"

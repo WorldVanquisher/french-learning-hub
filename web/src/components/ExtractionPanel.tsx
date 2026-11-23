@@ -4,7 +4,7 @@ import { ApiError, NetworkError } from "../api/client";
 import { providerFailureReason } from "./providerFailure";
 import type { CurrentExtraction, Extraction } from "../types/learning";
 import type { EffectiveAnnotationItem } from "../types/concept";
-import type { ExtractionFacts } from "./recordStage";
+import type { ExtractionFacts } from "./recordStageModel";
 import { unitFocusId, type UnitTarget } from "../navigation";
 import {
   ExplicitAction,

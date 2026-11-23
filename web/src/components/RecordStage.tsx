@@ -1,6 +1,6 @@
 import type { UnitTarget } from "../navigation";
 import { useI18n, type MessageKey } from "../i18n";
-import type { NextAction, RecordStage as Stage, StepState } from "./recordStage";
+import type { NextAction, RecordStage as Stage, StepState } from "./recordStageModel";
 
 const stepTag: Record<StepState, MessageKey> = {
   done: "stage.tag.done",

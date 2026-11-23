@@ -192,10 +192,22 @@ for (const sz of SIZES) {
     check(`${tag}: start: read-only and synthetic labels`, (await page.locator(".demo-labels .demo-label").count()) >= 2);
     check(`${tag}: start: development-build label matches the vectors`, (await page.locator(".demo-label.warn").count()) === (expectVectors === "mechanical" ? 1 : 0));
     // The first example is whole on the first screen from 390 px up; on a 320 px
-    // phone its title line is (a mechanical build's warning takes the room).
+    // phone its title line is. A mechanical (never public) build adds a
+    // development-only banner above it; R6-DEM-028: since R5's start actions,
+    // that banner alone pushed the title off a 320 px screen, so for mechanical
+    // vectors the check measures the layout a released build has, i.e. without
+    // the banner's height. A model build is measured as it is.
     const card = await page.locator(`#demo-example-${EXAMPLES[0].key}`).boundingBox();
+    // Found by role and name (the status inside the "Start here" region,
+    // PublicDemoApp.tsx), not by its style, so the check survives a restyle.
+    let devBanner = 0;
+    if (expectVectors === "mechanical") {
+      const st = page.getByRole("region", { name: /^(Start here|从这里开始)$/ }).getByRole("status").first();
+      const box = (await st.count()) ? await st.boundingBox() : null;
+      devBanner = box ? box.height + (await st.evaluate((b) => parseFloat(getComputedStyle(b).marginTop) + parseFloat(getComputedStyle(b).marginBottom))) : 0;
+    }
     const need = sz.width >= 390 ? card?.height ?? 0 : 64;
-    check(`${tag}: start: first example on the first screen`, card && card.y >= 0 && card.y + need <= sz.height, JSON.stringify(card));
+    check(`${tag}: start: first example on the first screen`, card && card.y >= 0 && card.y - devBanner + need <= sz.height, JSON.stringify({ ...card, devBanner }));
     metrics[`${tag}: first example card top (px)`] = Math.round(card?.y ?? -1);
     await fits(page, sz, tag, "start");
     await shot("start");
