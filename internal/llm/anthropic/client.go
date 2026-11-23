@@ -112,6 +112,11 @@ type Tool struct {
 	Name        string
 	Description string
 	InputSchema map[string]any
+	// NotStrict sends the tool without strict: true (ANT-018, Reading only:
+	// grammar-constrained decoding let claude-opus-5-5 submit an empty but
+	// schema-valid exercise). The zero value keeps every other caller strict;
+	// the caller still decodes strictly and validates in code.
+	NotStrict bool
 }
 
 // Request is one structured-output call. System holds trusted instructions;
@@ -208,7 +213,7 @@ func (c *Client) CallTool(ctx context.Context, req Request) (res Result, err err
 			Name:        req.Tool.Name,
 			Description: req.Tool.Description,
 			InputSchema: req.Tool.InputSchema,
-			Strict:      true,
+			Strict:      !req.Tool.NotStrict,
 		}},
 		// Forced tool choice ("any"/"tool") is rejected by current models; the
 		// system prompt asks for the call and a missing call is invalid output.

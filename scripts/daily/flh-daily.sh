@@ -126,10 +126,10 @@ if anthropic_used:
 ls = envr.get("LISTENING_PROVIDER", "") or "disabled"
 if ls not in ("openai", "disabled"): problems.append("LISTENING_PROVIDER must be openai or disabled")
 rd = envr.get("READING_PROVIDER", "") or "disabled"
-if rd not in ("openai", "disabled"): problems.append("READING_PROVIDER must be openai or disabled")
+if rd not in ("anthropic", "openai", "disabled"): problems.append("READING_PROVIDER must be anthropic, openai or disabled")
 wr = envr.get("WRITING_PROVIDER", "") or "disabled"
 if wr not in ("anthropic", "openai", "disabled"): problems.append("WRITING_PROVIDER must be anthropic, openai or disabled")
-if wr == "anthropic" and not anthropic_used:
+if "anthropic" in (rd, wr) and not anthropic_used:
     anthropic_used = True
     if not envr.get("ANTHROPIC_API_KEY"): problems.append("ANTHROPIC_API_KEY must be set (the value is never shown)")
     if not envr.get("ANTHROPIC_MODEL"): problems.append("ANTHROPIC_MODEL must be set to the model you chose")
@@ -255,7 +255,7 @@ if mode == "summary":
     print(f"extraction: {ex}" + (" — explicit requests call the provider and may be billed" if ex in ("openai", "anthropic") else " — off"))
     print(f"suggestions: {sg}" + (" — explicit requests call the provider and may be billed" if sg in ("openai", "anthropic") else " — off"))
     print(f"listening:  {ls}" + (" — explicit requests call the provider and may be billed" if ls == "openai" else " — off"))
-    print(f"reading:    {rd}" + (" — explicit requests call the provider and may be billed" if rd == "openai" else " — off (authored examples still work)"))
+    print(f"reading:    {rd}" + (" — explicit requests call the provider and may be billed" if rd in ("openai", "anthropic") else " — off (authored examples still work)"))
     print(f"writing:    {wr}" + (" — explicit feedback requests call the provider and may be billed" if wr in ("openai", "anthropic") else " — off (drafting and revising still work)"))
     print(f"speaking transcription: {stt}" + (" — each explicit click sends the audio of one take to the provider (never stored) and may be billed" if stt == "openai"
           else " — each explicit click sends the audio of one take to your local service (never stored, not billed)" if stt == "local" else " — off (type the transcript)"))

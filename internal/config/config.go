@@ -315,7 +315,7 @@ const (
 //	ANTHROPIC_EFFORT   -> *.Anthropic.Effort (optional: low, medium, high, xhigh, max)
 //	SUGGESTION_PROVIDER -> Suggestion.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	LISTENING_PROVIDER  -> Listening.Provider, default disabled (reuses OPENAI_*)
-//	READING_PROVIDER    -> Reading.Provider, default disabled (reuses OPENAI_*)
+//	READING_PROVIDER    -> Reading.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	WRITING_PROVIDER    -> Writing.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	SPEAKING_PROVIDER   -> Speaking.Feedback, default disabled (reuses OPENAI_*)
 //	SPEAKING_TRANSCRIPTION_PROVIDER, SPEAKING_TRANSCRIPTION_MODEL ->
@@ -408,6 +408,7 @@ func load(src source) (Config, error) {
 			OpenAIModel:   strings.TrimSpace(src.get("OPENAI_MODEL")),
 			OpenAIBaseURL: getenv("OPENAI_BASE_URL", defaultOpenAIBaseURL),
 			OpenAITimeout: getdur("OPENAI_TIMEOUT", defaultOpenAITimeout),
+			Anthropic:     loadAnthropic(src, getenv, getdur),
 		},
 		Writing: WritingConfig{
 			Provider:      WritingProvider(getenv("WRITING_PROVIDER", string(WritingDisabled))),

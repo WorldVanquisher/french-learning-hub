@@ -158,8 +158,21 @@ run "listening defaults to disabled when unset" 0 "listening:  disabled — off"
 good "$WORK/listenon.env"; echo "LISTENING_PROVIDER=openai" >> "$WORK/listenon.env"
 run "openai listening is accepted and labelled as billable" 0 "listening:  openai — explicit requests call the provider" "$WORK/listenon.env" check
 # Reading v1: READING_PROVIDER follows the same rules as LISTENING_PROVIDER.
-good "$WORK/badread.env"; echo "READING_PROVIDER=anthropic" >> "$WORK/badread.env"
-run "an unknown reading provider is refused" 2 "READING_PROVIDER must be openai or disabled" "$WORK/badread.env" check
+good "$WORK/badread.env"; echo "READING_PROVIDER=claude" >> "$WORK/badread.env"
+run "an unknown reading provider is refused" 2 "READING_PROVIDER must be anthropic, openai or disabled" "$WORK/badread.env" check
+# ANT-004: anthropic reading exercises use ANTHROPIC_* only.
+good "$WORK/readanth.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_/d' "$WORK/readanth.env"
+{ echo "READING_PROVIDER=anthropic"; echo "ANTHROPIC_MODEL=owner-chosen-model-placeholder"; echo "ANTHROPIC_API_KEY='$SECRET'"; } >> "$WORK/readanth.env"
+run "anthropic reading needs no OpenAI key and is labelled as billable (ANT-004)" 0 "reading:    anthropic — explicit requests call the provider" "$WORK/readanth.env" check
+good "$WORK/readanthnokey.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/' "$WORK/readanthnokey.env"
+echo "READING_PROVIDER=anthropic" >> "$WORK/readanthnokey.env"
+run "anthropic reading without an Anthropic key is refused (ANT-004)" 2 "ANTHROPIC_API_KEY must be set" "$WORK/readanthnokey.env" check
+good "$WORK/readanthtimeout.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_/d; /^ANTHROPIC_TIMEOUT=/d; /^HTTP_WRITE_TIMEOUT=/d' "$WORK/readanthtimeout.env"
+{ echo "READING_PROVIDER=anthropic"; echo "ANTHROPIC_MODEL=owner-chosen-model-placeholder"; echo "ANTHROPIC_API_KEY='$SECRET'"; echo "ANTHROPIC_TIMEOUT=80"; echo "HTTP_WRITE_TIMEOUT=75"; } >> "$WORK/readanthtimeout.env"
+run "anthropic reading with a timeout not below the write timeout is refused (ANT-004)" 2 "ANTHROPIC_TIMEOUT \\(80s\\) must be below HTTP_WRITE_TIMEOUT" "$WORK/readanthtimeout.env" check
 good "$WORK/readnokey.env"
 sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_API_KEY=/d' "$WORK/readnokey.env"
 echo "READING_PROVIDER=openai" >> "$WORK/readnokey.env"

@@ -199,7 +199,7 @@ func run() error {
 		return err
 	}
 	readingSvc, err := application.NewReadingService(sqlite.NewReadingRepository(db), selectedReading, reading.ExamplePack(),
-		application.WithReadingDeadline(cfg.Reading.OpenAITimeout+30*time.Second))
+		application.WithReadingDeadline(cfg.Reading.ProviderTimeout()+30*time.Second))
 	if err != nil {
 		return err
 	}

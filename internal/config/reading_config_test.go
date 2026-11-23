@@ -35,7 +35,9 @@ func TestLoad_ReadingRequiresKeyAndModelWithoutLeakingKey(t *testing.T) {
 	for name, env := range map[string]map[string]string{
 		"no key":   {"READING_PROVIDER": "openai", "OPENAI_MODEL": "m"},
 		"no model": {"READING_PROVIDER": "openai", "OPENAI_API_KEY": secret},
-		"unknown":  {"READING_PROVIDER": "anthropic", "OPENAI_API_KEY": secret},
+		"unknown":  {"READING_PROVIDER": "claude", "OPENAI_API_KEY": secret},
+		// anthropic reads ANTHROPIC_*, never OPENAI_*.
+		"anthropic without ANTHROPIC_API_KEY": {"READING_PROVIDER": "anthropic", "OPENAI_API_KEY": secret, "OPENAI_MODEL": "m", "ANTHROPIC_MODEL": "claude-test"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			clearAIEnv(t)
@@ -48,5 +50,45 @@ func TestLoad_ReadingRequiresKeyAndModelWithoutLeakingKey(t *testing.T) {
 				t.Fatalf("err = %v", err)
 			}
 		})
+	}
+}
+
+// ANT-002: READING_PROVIDER=anthropic reads ANTHROPIC_* (shared with the other
+// Anthropic selections) and its timeout drives the preparation deadline.
+func TestLoad_ReadingAnthropic(t *testing.T) {
+	clearAIEnv(t)
+	setAnthropic(t)
+	t.Setenv("READING_PROVIDER", "anthropic")
+	t.Setenv("ANTHROPIC_TIMEOUT", "45")
+	t.Setenv("ANTHROPIC_WORKSPACE_ID", "wrkspc_reading")
+	t.Setenv("ANTHROPIC_EFFORT", "low")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	a := cfg.Reading.Anthropic
+	if cfg.Reading.Provider != ReadingAnthropic || a.Model != "claude-test" || a.WorkspaceID != "wrkspc_reading" || a.Effort != "low" ||
+		cfg.Reading.ProviderTimeout() != 45*time.Second || cfg.Writing.Provider != WritingDisabled || cfg.Listening.Provider != ListeningDisabled {
+		t.Fatalf("reading config: %s %v %+v", cfg.Reading.Provider, cfg.Reading.ProviderTimeout(), cfg.Writing.Provider)
+	}
+	t.Setenv("ANTHROPIC_EFFORT", "turbo")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "ANTHROPIC_EFFORT") {
+		t.Fatalf("bad effort: %v", err)
+	}
+	t.Setenv("ANTHROPIC_EFFORT", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "READING_PROVIDER=anthropic") || strings.Contains(err.Error(), anthropicSecret) {
+		t.Fatalf("missing key: %v", err)
+	}
+	clearAIEnv(t)
+	t.Setenv("READING_PROVIDER", "claude")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "supported: disabled, openai, anthropic") {
+		t.Fatalf("unknown: %v", err)
+	}
+	// The default stays disabled even when ANTHROPIC_* is set for other features.
+	clearAIEnv(t)
+	setAnthropic(t)
+	if cfg, err := Load(); err != nil || cfg.Reading.Provider != ReadingDisabled {
+		t.Fatalf("default: %v %v", cfg.Reading.Provider, err)
 	}
 }
