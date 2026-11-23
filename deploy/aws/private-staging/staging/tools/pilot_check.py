@@ -2,12 +2,17 @@
 """Invite-only pilot acceptance: validate the isolation case and probe a LOCAL server for anonymous access.
 
   pilot_check.py validate [CASE.json]
-  pilot_check.py probe URL [--routes-from GO_DIR] [--json]
+  pilot_check.py probe URL [--routes-from R6-ROUTES.json|GO_DIR] [--json]
         GET every private GET route anonymously (path parameters replaced by 1). READY only if all answer 401.
+        Routes come from the committed inventory docs/validation/R6-ROUTES.json (private, not demo-only; the
+        generator reads the route registrations with go/ast), or from a Go directory's HandleFunc lines.
+        It also reports whether the server has the access gate (GET /auth/session answers 401, not 404).
         URL must be loopback (127.0.0.1, ::1 or localhost): live hosts are probed by the owner, never here.
         Only GET is sent, so a server without authentication is never written to.
   pilot_check.py run URL --case CASE.json
-        BLOCKED until the server has accounts, sessions and invitations (the pilot API does not exist).
+        Probes first, then reports BLOCKED with the reason that applies: the anonymous probe is NOT READY, or
+        (even when it is READY under the single-learner gate) the isolation case needs accounts, invitations and
+        per-account scoping that the server does not have.
 
 Exit codes: 0 valid / ready, 1 finding / not ready / blocked, 2 usage or unreadable.
 """
@@ -22,7 +27,9 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CASE = os.path.join(HERE, "..", "pilot", "isolation_case_v1.json")
-DEFAULT_GO = os.path.realpath(os.path.join(HERE, "..", "..", "..", "..", "..", "internal", "transport", "http"))
+REPO = os.path.realpath(os.path.join(HERE, "..", "..", "..", "..", ".."))
+DEFAULT_GO = os.path.join(REPO, "internal", "transport", "http")
+DEFAULT_ROUTES = os.path.join(REPO, "docs", "validation", "R6-ROUTES.json")
 PUBLIC = {"/healthz", "/readyz"}
 NEEDED_KINDS = {"enroll", "invite-reuse", "invite-expiry", "write", "read", "cross-read", "cross-write", "export", "anonymous",
                 "revoke", "backup", "restore-isolation", "restore-revocation"}
@@ -63,43 +70,60 @@ def validate(case):
     return problems
 
 
-def private_get_routes(go_dir):
+def private_get_routes(src):
+    """Private GET routes a normal server can register (demo-only routes excluded)."""
+    if os.path.isfile(src):
+        inv = load(src)
+        if inv.get("format") != "flh-route-inventory/v1":
+            print(f"pilot_check: {src}: not a flh-route-inventory/v1 file", file=sys.stderr)
+            raise SystemExit(2)
+        return sorted(r["path"] for r in inv["routes"]
+                      if r["method"] == "GET" and not r["public"] and r["registered_when"] != "public_demo_mode")
     routes = set()
-    for f in sorted(os.listdir(go_dir)):
-        if f.endswith(".go") and not f.endswith("_test.go"):
-            with open(os.path.join(go_dir, f), encoding="utf-8") as fh:
+    for f in sorted(os.listdir(src)):
+        # workbench.go is the static/prefix mux: its "GET /{$}" is the workbench page, not an API route
+        if f.endswith(".go") and not f.endswith("_test.go") and f != "workbench.go":
+            with open(os.path.join(src, f), encoding="utf-8") as fh:
                 routes |= set(re.findall(r'HandleFunc\("GET (/[^" ]*)"', fh.read()))
     return sorted(r for r in routes if r not in PUBLIC)
 
 
-def probe(url, go_dir):
+def status_of(url, path):
+    req = urllib.request.Request(url.rstrip("/") + path, method="GET", headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except (urllib.error.URLError, OSError) as e:
+        return f"error: {type(e).__name__}"
+
+
+def probe(url, routes_src):
     u = urllib.parse.urlparse(url)
     if u.scheme != "http" or u.hostname not in ("127.0.0.1", "::1", "localhost"):
         raise SystemExit("pilot_check: refused: probe only a loopback http URL (a local stand-in); the owner probes live hosts")
     rows = []
-    for r in private_get_routes(go_dir):
+    for r in private_get_routes(routes_src):
         p = re.sub(r"\{[^}]+\}", "1", r)
-        req = urllib.request.Request(url.rstrip("/") + p, method="GET", headers={"Accept": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                code = resp.status
-        except urllib.error.HTTPError as e:
-            code = e.code
-        except (urllib.error.URLError, OSError) as e:
-            code = f"error: {type(e).__name__}"
-        rows.append({"route": r, "path": p, "status": code})
+        rows.append({"route": r, "path": p, "status": status_of(url, p)})
     open_ = [x for x in rows if isinstance(x["status"], int) and 200 <= x["status"] < 300]
     other = [x for x in rows if x["status"] != 401 and x not in open_]
+    gate = status_of(url, "/auth/session")
     return {"routes": len(rows), "anonymous_2xx": len(open_), "not_401": len(other) + len(open_),
-            "ready": not open_ and not other, "open_examples": [x["route"] for x in open_[:8]], "rows": rows}
+            "ready": bool(rows) and not open_ and not other, "open_examples": [x["route"] for x in open_[:8]],
+            "access_gate": "present" if gate == 401 else ("absent" if gate == 404 else f"unknown ({gate})"),
+            "routes_source": os.path.basename(routes_src), "rows": rows}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("validate"); s.add_argument("case", nargs="?", default=DEFAULT_CASE)
-    s = sub.add_parser("probe"); s.add_argument("url"); s.add_argument("--routes-from", default=DEFAULT_GO); s.add_argument("--json", action="store_true")
+    default_routes = DEFAULT_ROUTES if os.path.isfile(DEFAULT_ROUTES) else DEFAULT_GO
+    s = sub.add_parser("probe"); s.add_argument("url"); s.add_argument("--routes-from", default=default_routes); s.add_argument("--json", action="store_true")
     s = sub.add_parser("run"); s.add_argument("url"); s.add_argument("--case", default=DEFAULT_CASE)
+    s.add_argument("--routes-from", default=default_routes)
     a = ap.parse_args()
     if a.cmd == "validate":
         problems = validate(load(a.case))
@@ -109,15 +133,22 @@ def main():
               "anonymous, revocation and restore" if not problems else f"INVALID: {len(problems)} finding(s)")
         return 1 if problems else 0
     if a.cmd == "run":
-        print("BLOCKED: the server has no accounts, sessions or invitations; the isolation case cannot run until the pilot "
-              "authentication is implemented and `pilot_check.py probe` is READY")
+        res = probe(a.url, a.routes_from)
+        print(f"anonymous probe: {res['routes']} private GET routes, {res['anonymous_2xx']} answered 2xx, "
+              f"{res['not_401']} did not answer 401; access gate {res['access_gate']}")
+        if not res["ready"]:
+            print("BLOCKED: the anonymous probe is NOT READY (private routes answer without authentication); the isolation "
+                  "case cannot run until every private route answers 401")
+        else:
+            print("BLOCKED: the anonymous probe is READY under the single-learner gate, but the isolation case needs two "
+                  "accounts, invitations, revocation and per-account scoping, which the server does not have")
         return 1
     res = probe(a.url, a.routes_from)
     if a.json:
         print(json.dumps(res, indent=1))
     else:
-        print(f"{res['routes']} private GET routes probed anonymously: {res['anonymous_2xx']} answered 2xx, "
-              f"{res['not_401']} did not answer 401")
+        print(f"{res['routes']} private GET routes ({res['routes_source']}) probed anonymously: {res['anonymous_2xx']} "
+              f"answered 2xx, {res['not_401']} did not answer 401; access gate {res['access_gate']}")
         print("READY: every private route rejects anonymous requests" if res["ready"] else
               "NOT READY: private routes answer anonymous requests, e.g. " + ", ".join(res["open_examples"]))
     return 0 if res["ready"] else 1

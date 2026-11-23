@@ -126,6 +126,11 @@ func Run(client *http.Client, base, dir, name string, opts Options) ([]File, err
 		return nil, err
 	}
 	if err := WriteNew(txt, text); err != nil {
+		// R6-WB-046: never leave half an export. The .ndjson was created by
+		// this run a moment ago (O_EXCL), so removing it removes nothing else.
+		if rmErr := os.Remove(nd); rmErr != nil {
+			return nil, fmt.Errorf("%w; %s could not be removed: %v", err, filepath.Base(nd), rmErr)
+		}
 		return nil, err
 	}
 	return []File{{Path: nd, OpensText: true, AppImport: "preview only"}, {Path: txt, OpensText: true, AppImport: "none"}}, nil

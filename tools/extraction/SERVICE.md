@@ -11,7 +11,7 @@ The service is standard library only:
 - it holds no state between requests and keeps no request body;
 - it contacts no model, provider or network.
 
-FLH's own extractor setting (`EXTRACTOR_PROVIDER`: `disabled` | `openai`) is unchanged; the Go
+FLH's own extractor setting (`EXTRACTOR_PROVIDER`: `disabled` | `openai` | `anthropic`) is separate; the Go
 app does not call this service yet. Wiring it in is a separate, owner-approved change (§7).
 
 ```sh

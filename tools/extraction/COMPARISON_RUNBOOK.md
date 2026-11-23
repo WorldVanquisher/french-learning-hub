@@ -67,6 +67,19 @@ python3 -B -m flh_extraction review-agreement --packet OUT/review-sample-v1.fill
 # 3-8. AWS: deploy/aws/sagemaker-extractor/readiness/README.md (smoke, untuned shards, experiment, adapter shards).
 # 9. Current extractor, one paid request per input (owner decision; the provider model is recorded at run time):
 EXTRACTOR_PROVIDER=openai "$B" run -in OUT/slice/comparison-inputs.jsonl -out OUT/current-results.jsonl -max-requests 472 -confirm-paid-calls
+#    Or, with a hard dollar cap, metered usage and resume (R6-EXT-032; prices are yours, USD per 1M tokens,
+#    from the provider's price page on the day; -dry-run first prints two labelled plan lines on stderr: the worst
+#    case, which the cap enforces (8,000 in + 16,000 out tokens reserved per request, so it shows few requests), and
+#    an estimate from measured usage, never a cap (R6-EXT-053). -usage-log takes earlier budget-run results or the
+#    server log's "provider usage" lines; answered rows already in -out count too):
+EXTRACTOR_PROVIDER=anthropic "$B" budget-run -in OUT/slice/comparison-inputs.jsonl -out OUT/current-results.jsonl \
+  -max-requests 472 -max-usd 15 -price-input 4 -price-output 20 -dry-run [-usage-log EARLIER-results.jsonl]
+EXTRACTOR_PROVIDER=anthropic "$B" budget-run -in OUT/slice/comparison-inputs.jsonl -out OUT/current-results.jsonl \
+  -max-requests 472 -max-usd 15 -price-input 4 -price-output 20 -confirm-paid-calls
+#    Rerun the same command after any interruption: answered inputs are skipped; an input sent without a recorded
+#    result is "unknown" (it may have been billed) and is resent only with -resend-unknown. Each result line carries
+#    usage, cost_usd and reason; OUT/current-results.jsonl.ledger records every request sent. Scoring reads the
+#    lines by key, so the extra fields are ignored (checked: `flh_extraction quality` reads a budget-run file, R6-EXT-032).
 # 10. Scoring: concatenate each model's shards a then b, then compare and decide.
 cat base-a/predictions.jsonl base-b/predictions.jsonl > OUT/untuned.jsonl
 cat eval-a/predictions.jsonl eval-b/predictions.jsonl > OUT/tuned.jsonl

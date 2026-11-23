@@ -1,10 +1,10 @@
 // Package writing holds the Exam Writing v1 feedback generator. It asks the
-// configured OpenAI model, once per explicit request, for focused feedback on
+// configured model (OpenAI, or Anthropic since R6-EXT-063), once per explicit request, for focused feedback on
 // one exact draft version of a short practical French text: task fulfilment,
 // clarity and at most eight actionable language corrections, each quoting the
 // learner's words. The output is decoded strictly and validated; the server,
 // not the model, then grounds each quote against that exact draft. There is no
-// score, no other implementation and no fallback.
+// score and no fallback between providers.
 package writing
 
 import (
@@ -195,15 +195,7 @@ func (o *OpenAI) Generate(ctx context.Context, req domain.WritingFeedbackInput) 
 		ctx, cancel = context.WithTimeout(ctx, o.client.Timeout)
 		defer cancel()
 	}
-	userPayload, err := json.Marshal(map[string]any{
-		"task":           "Give focused feedback on this one draft.",
-		"title":          req.Title,
-		"prompt":         req.Prompt,
-		"content_points": req.Requirements,
-		"word_range":     map[string]int{"min": req.WordMin, "max": req.WordMax},
-		"word_count":     req.WordCount,
-		"draft":          req.Draft,
-	})
+	userPayload, err := userPayload(req)
 	if err != nil {
 		return none, fmt.Errorf("%w: encode user payload", domain.ErrProviderUnavailable)
 	}
@@ -277,22 +269,7 @@ func (o *OpenAI) Generate(ctx context.Context, req domain.WritingFeedbackInput) 
 	if err != nil {
 		return none, err
 	}
-	// The model's own type has no grounding or position fields, so output
-	// that tries to claim a location is refused as an unknown field.
-	var out modelFeedback
-	dec := json.NewDecoder(strings.NewReader(text))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&out); err != nil {
-		return none, fmt.Errorf("%w: structured output does not match the feedback schema", domain.ErrValidation)
-	}
-	if dec.More() {
-		return none, fmt.Errorf("%w: structured output has trailing content", domain.ErrValidation)
-	}
-	content := out.toContent()
-	if err := domain.ValidateWritingFeedback(req.Draft, &content); err != nil {
-		return none, err
-	}
-	return content, nil
+	return decodeFeedback(text, req.Draft)
 }
 
 func outputText(output []outputItem) (string, error) {

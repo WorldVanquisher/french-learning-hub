@@ -147,6 +147,12 @@ reaches the owner's daily database:
    embedded migrations. The two new tables are classified empty for the demo
    (`internal/publicdemo/database.go`).
 
+Update (R6-20261122, R6-WB-003): step 2's backup is now enforced by the server. A database with
+learner data and pending migrations is migrated only with a matching backup marker
+(`go run ./cmd/flh-migrate mark-backup …`, or the daily wrapper after its verified backup) or with
+`FLH_MIGRATE=apply`; otherwise `/readyz` is 503 `migration_backup_required` and nothing is
+migrated. See `docs/plans/R6-WB-MIGRATION-GATE.md`.
+
 ## 6. Decisions (reversible)
 
 | # | Decision | Why | Reverse |

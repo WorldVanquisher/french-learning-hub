@@ -69,7 +69,7 @@ func TestMigration_UpgradeFromPreM8(t *testing.T) {
 	seedDB.Close()
 
 	// 2. Open normally: this applies migration 004 on top of the existing schema.
-	db, err := Open(dbPath)
+	db, err := openApplying(t, dbPath)
 	if err != nil {
 		t.Fatalf("open (apply migration 004): %v", err)
 	}

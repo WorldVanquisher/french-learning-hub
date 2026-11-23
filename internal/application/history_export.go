@@ -58,6 +58,12 @@ type historyEntryReader interface {
 	GetByID(ctx context.Context, id int64) (*domain.Entry, error)
 }
 
+// historyTranscriptionLister is the optional part of the Speaking reader
+// that names transcribers (the SQLite repository has it).
+type historyTranscriptionLister interface {
+	ListTranscriptions(ctx context.Context, exerciseID int64) ([]domain.SpeakingTranscription, error)
+}
+
 type historyListeningReader interface {
 	ListMaterials(ctx context.Context) ([]domain.ListeningMaterial, error)
 	LatestTranscript(ctx context.Context, materialID int64) (*domain.ListeningTranscript, error)
@@ -91,6 +97,13 @@ type HistoryExport struct {
 	Footer  map[string]any
 	Body    []byte // the NDJSON file
 }
+
+// exportedAtLayout is RFC 3339 with a fixed nine-digit fraction (R6-WB-045):
+// RFC3339Nano drops trailing zeros, so two exports a moment apart differed in
+// length and the export preview's byte count could be off by one or more.
+const exportedAtLayout = "2006-01-02T15:04:05.000000000Z07:00"
+
+func exportedAt(t time.Time) string { return t.UTC().Format(exportedAtLayout) }
 
 func rfc(t time.Time) string {
 	if t.IsZero() {
@@ -154,6 +167,21 @@ func (s *HistoryExportService) records(ctx context.Context, opts HistoryExportOp
 			if err != nil {
 				return nil, nil, err
 			}
+			// R6-WB-055 (additive, learning_history_export_v1): each version names
+			// the transcriber of the machine transcription it was confirmed from
+			// (provenance, e.g. "openai:…" or "local:<deployment_id>:…"), null for
+			// a typed version. Readers without transcriptions omit the field.
+			var transcriberOf map[int64]string
+			if tl, ok := s.speaking.(historyTranscriptionLister); ok {
+				xs, err := tl.ListTranscriptions(ctx, ex.ID)
+				if err != nil {
+					return nil, nil, err
+				}
+				transcriberOf = make(map[int64]string, len(xs))
+				for _, x := range xs {
+					transcriberOf[x.ID] = x.Transcriber
+				}
+			}
 			for _, k := range takes {
 				rec := HistoryRecord{"kind": "speaking_take", "ref": fmt.Sprintf("speaking:take:%d", k.ID),
 					"key":      fmt.Sprintf("speaking:prompt:%s:take:%d", ex.PromptID, k.Number),
@@ -168,6 +196,14 @@ func (s *HistoryExportService) records(ctx context.Context, opts HistoryExportOp
 						continue
 					}
 					v := map[string]any{"version": tr.Version, "origin": tr.Origin, "word_count": tr.WordCount, "created_at": rfc(tr.CreatedAt)}
+					if transcriberOf != nil {
+						v["transcriber"] = nil
+						if tr.TranscriptionID != nil {
+							if name, ok := transcriberOf[*tr.TranscriptionID]; ok && name != "" {
+								v["transcriber"] = name
+							}
+						}
+					}
 					if opts.Transcripts {
 						v["text"] = tr.Text
 					}
@@ -262,7 +298,7 @@ func (s *HistoryExportService) Export(ctx context.Context, opts HistoryExportOpt
 			}
 		}
 	}
-	header := map[string]any{"kind": "header", "format": HistoryExportFormat, "exported_at": rfc(s.now()),
+	header := map[string]any{"kind": "header", "format": HistoryExportFormat, "exported_at": exportedAt(s.now()),
 		"included":       map[string]any{"transcripts": opts.Transcripts, "notes": opts.Notes, "audio": false, "credentials": false},
 		"never_exported": []string{"audio bytes (never stored)", "credentials and configuration (never read)"},
 		"parts":          parts, "counts": counts, "omitted_texts": omitted}
@@ -302,10 +338,14 @@ func HistoryText(x *HistoryExport) string {
 			ex, _ := r["exercise"].(map[string]any)
 			fmt.Fprintf(&b, "Speaking · %v · take %v (%v) · %v\n", ex["title"], r["number"], r["audio_source"], r["created_at"])
 			for _, v := range r["transcripts"].([]map[string]any) {
+				how := fmt.Sprint(v["origin"])
+				if name, ok := v["transcriber"].(string); ok {
+					how += ", " + name
+				}
 				if t, ok := v["text"].(string); ok {
-					fmt.Fprintf(&b, "  v%v (%v): %s\n", v["version"], v["origin"], t)
+					fmt.Fprintf(&b, "  v%v (%s): %s\n", v["version"], how, t)
 				} else {
-					fmt.Fprintf(&b, "  v%v (%v): [text omitted]\n", v["version"], v["origin"])
+					fmt.Fprintf(&b, "  v%v (%s): [text omitted]\n", v["version"], how)
 				}
 			}
 		case "writing_draft":
@@ -336,6 +376,10 @@ const (
 	PreviewNew      = "new"      // no stored record has this key
 	PreviewSame     = "same"     // a stored record with this key matches
 	PreviewConflict = "conflict" // a stored record with this key differs
+	// PreviewUntrusted (R6-WB-045): the file failed its integrity check
+	// (truncated or corrupted), so no line is compared; a changed byte could
+	// otherwise be reported as "same" because some fields are not compared.
+	PreviewUntrusted = "untrusted"
 )
 
 // HistoryPreviewRow is one record of the file, compared with the store.
@@ -359,6 +403,7 @@ type HistoryImportPreview struct {
 	Rows        []HistoryPreviewRow
 	New, Same   int
 	Conflicts   int
+	Untrusted   int // lines not compared because the integrity check failed
 	Included    map[string]any
 	WritesNever bool
 }
@@ -398,7 +443,7 @@ func diff(kind string, in, stored HistoryRecord) []string {
 	return out
 }
 
-// stripTexts drops transcript texts unless both sides have them.
+// stripTexts drops transcript texts, and transcriber names, unless both sides have them.
 func stripTexts(a, b any) (any, any) {
 	list := func(v any) []map[string]any {
 		out := []map[string]any{} // null and [] are both "no version"
@@ -419,11 +464,25 @@ func stripTexts(a, b any) (any, any) {
 		return false
 	}
 	both := has(x) && has(y)
+	// The transcriber (R6-WB-055) is compared only when both sides carry it:
+	// exports made before it was added, and older Speaking exports, lack it.
+	hasTranscriber := func(l []map[string]any) bool {
+		for _, v := range l {
+			if _, ok := v["transcriber"]; ok {
+				return true
+			}
+		}
+		return false
+	}
+	bothTranscriber := hasTranscriber(x) && hasTranscriber(y)
 	for _, l := range [][]map[string]any{x, y} {
 		for _, v := range l {
 			delete(v, "created_at") // formats differ between export versions; version numbers identify
 			if !both {
 				delete(v, "text")
+			}
+			if !bothTranscriber {
+				delete(v, "transcriber")
 			}
 		}
 	}
@@ -537,6 +596,9 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 		row := HistoryPreviewRow{Line: l.n, Kind: kind, Key: key}
 		stored, ok := byKey[key]
 		switch {
+		case p.Integrity == "truncated" || p.Integrity == "corrupted":
+			row.Status, p.Untrusted = PreviewUntrusted, p.Untrusted+1
+			row.Resolution = "not compared: the file failed its integrity check, so its lines cannot be trusted; export again from the source"
 		case !ok:
 			row.Status, row.Resolution, p.New = PreviewNew, "not on this server; an import would add it (there is no import yet: nothing is written)", p.New+1
 		default:

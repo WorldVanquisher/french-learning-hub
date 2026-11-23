@@ -107,5 +107,39 @@ class OldServerOption(unittest.TestCase):
             self.assertEqual(os.listdir(work), [], "nothing may run or be written")
 
 
+class LaterMigrations(unittest.TestCase):
+    """R6-REL-007: since #175 the current server also applies 022; the rehearsal is 020 -> head."""
+
+    def test_later_migrations_follow_021(self):
+        later = rehearse.later_migrations()
+        self.assertTrue(all(n > rehearse.UPGRADE for n in later))
+        self.assertIn("022_vocabulary.sql", later)
+
+    def test_later_tables_come_from_their_create_statements(self):
+        self.assertTrue({"vocabulary_marks", "vocabulary_examples"} <= rehearse.later_tables())
+        self.assertNotIn("listening_materials", rehearse.later_tables())
+
+    def _state(self, ledger, tables, schema=()):
+        mat = {"rows": 0, "projection_sha256": "x", "max_id": 0, "columns": []}
+        return {"ledger": ledger, "integrity": ["ok"], "foreign_key_check": [], "sequence": {},
+                "tables": tables, "materials": dict(mat), "schema": list(schema)}
+
+    def test_upgrade_comparison_admits_only_empty_tables_of_later_migrations(self):
+        pre_ledger = rehearse.migration_names(before=rehearse.UPGRADE[:3])
+        post_ledger = pre_ledger + [rehearse.UPGRADE] + rehearse.later_migrations()
+        same = {"captures": {"rows": 2, "sha256": "a"}}
+        pre = self._state(pre_ledger, dict(same))
+        ok = self._state(post_ledger, dict(same, vocabulary_marks={"rows": 0, "sha256": "e"},
+                                           vocabulary_examples={"rows": 0, "sha256": "e"}),
+                         [["table", "vocabulary_marks", "vocabulary_marks", "CREATE TABLE vocabulary_marks (...)"]])
+        self.assertEqual(rehearse.compare_upgrade(pre, ok), [])
+        filled = self._state(post_ledger, dict(same, vocabulary_marks={"rows": 1, "sha256": "f"}))
+        self.assertTrue(any("not empty" in p for p in rehearse.compare_upgrade(pre, filled)))
+        stray = self._state(post_ledger, dict(same, surprise={"rows": 0, "sha256": "e"}))
+        self.assertTrue(any("no later migration creates" in p for p in rehearse.compare_upgrade(pre, stray)))
+        only021 = self._state(pre_ledger + [rehearse.UPGRADE], dict(same))
+        self.assertTrue(any(p.startswith("ledger") for p in rehearse.compare_upgrade(pre, only021)))
+
+
 if __name__ == "__main__":
     unittest.main()

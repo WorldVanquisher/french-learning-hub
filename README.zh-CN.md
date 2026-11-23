@@ -19,7 +19,7 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 ```text
 学习者的问题（直接输入，或导入事先准备好的 capture 文档）
   -> Entry                    学习者的原始输入与上下文，永不改写
-  -> Analysis（版本化）       默认本地规则分析器，可选 OpenAI
+  -> Analysis（版本化）       默认本地规则分析器，可选 Anthropic 或 OpenAI
   -> Feedback（只追加）       接受 / 更正 / 拒绝；有效解释由此推导
   -> 知识抽取                 显式触发、依赖外部提供方；产生不可变的单元
   -> Concept Review          由人工把单元归入长期稳定的 Concept
@@ -39,11 +39,11 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 ## 当前功能
 
 - 保存学习 **Entry**，并追加版本化的 **Analysis**：默认使用本地确定性规则分析器（无需 API key），也可选用
-  OpenAI 分析器。
+  Anthropic 或 OpenAI 分析器。
 - 记录不可变的人工 **Feedback**，读取推导出的有效解释，以及支持 JSONL 导出的跨条目**学习清单**。
 - 在工作台中把输入的学习问题保存为未分析的记录；或通过 API、工作台或 `cmd/capture` 命令行幂等导入事先准备好的
   `learning_capture_v1` 文档。两者都不调用模型。
-- 显式运行**知识抽取**（OpenAI 适配器，默认关闭），配合固定的准入规则集和只追加的人工覆盖。
+- 显式运行**知识抽取**（Anthropic 或 OpenAI，默认关闭），配合固定的准入规则集和只追加的人工覆盖。
 - 以**英文和简体中文**阅读生成的说明和单元陈述；两种语言由同一次显式提供方请求返回。独立的“说明语言”偏好决定显示哪种语言；
   旧记录仍可阅读，未记录语言时会明确标注。反馈会记录您审阅过的语言，并可分别更正每种语言。
 - 为显式选择的一小批可审阅单元请求 **AI 辅助的概念建议**（可选，`SUGGESTION_PROVIDER`）。模型只会从有限的候选列表中提议
@@ -151,7 +151,9 @@ docker compose stop
 ```
 
 现有的 `data/app.db` 不会被自动迁移。只在服务停止时备份，通过暂存目录恢复，并在每次升级前备份：迁移只能向前
-执行，旧镜像不得运行在新版本数据库上。完整流程见 [docs/RELEASE.md](docs/RELEASE.md)（英文）。
+执行，旧镜像不得运行在新版本数据库上。对于已有学习数据的数据库，服务在记录一份校验通过的备份之前（`go run
+./cmd/flh-migrate mark-backup`，或日常包装脚本自己的备份）或设置 `FLH_MIGRATE=apply` 之前，不会执行迁移；此时
+`/readyz` 返回 503 `migration_backup_required`，数据库不做任何改动。完整流程见 [docs/RELEASE.md](docs/RELEASE.md)（英文）。
 
 如需在私人日常使用中启用真实的分析器与抽取器，请通过 `scripts/daily/flh-daily.sh` 运行同一服务，并使用仓库之外的
 一个私有设置文件（数据目录、提供方、模型、密钥）。脚本检查设置时不会打印密钥，并提供 `up`、`stop`、`backup` 与
@@ -167,15 +169,16 @@ docker compose stop
 | `PORT` | `8080` | HTTP 端口 |
 | `LISTEN_HOST` | 空（所有接口） | 可选的绑定 IP 字面量，例如 `127.0.0.1` |
 | `DB_PATH` | `data/app.db` | SQLite 数据库文件 |
-| `AI_PROVIDER` | `rule-based` | 分析器：`rule-based` 或 `openai` |
-| `EXTRACTOR_PROVIDER` | `disabled` | 知识抽取器：`disabled` 或 `openai` |
-| `SUGGESTION_PROVIDER` | `disabled` | 概念建议：`disabled` 或 `openai` |
+| `AI_PROVIDER` | `rule-based` | 分析器：`rule-based`、`anthropic` 或 `openai`（没有 `disabled`：rule-based 不调用任何服务） |
+| `EXTRACTOR_PROVIDER` | `disabled` | 知识抽取器：`disabled`、`anthropic` 或 `openai` |
+| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | 抽取契约；`knowledge_extraction_v3` 增加 depuis / pendant 规则 |
+| `SUGGESTION_PROVIDER` | `disabled` | 概念建议：`disabled`、`anthropic` 或 `openai` |
 | `EMBEDDING_PROVIDER` | `disabled` | 嵌入服务：`disabled` 或 `http` |
 | `SEMANTIC_SEARCH` | `disabled` | 持久语义索引：`disabled` 或 `qdrant` |
 | `HTTP_ALLOWED_HOSTS` | 仅回环名称 | 额外允许的精确 Host 名称或 IP |
 | `HTTP_TRUSTED_ORIGINS` | 5173 端口的 Vite 开发源 | 允许发送写请求的浏览器源 |
 
-提供方设置（`OPENAI_*`、`EMBEDDING_*`、`QDRANT_*`）与超时见 [`.env.example`](.env.example)，说明见
+提供方设置（`ANTHROPIC_*`、`OPENAI_*`、`EMBEDDING_*`、`QDRANT_*`）与超时见 [`.env.example`](.env.example)，说明见
 [ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration)。无效配置会阻止启动，不会静默回退。
 不要提交凭据。
 

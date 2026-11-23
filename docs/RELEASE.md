@@ -19,7 +19,7 @@ network you do not trust.
 
 | Stage   | Base image (pinned by digest in `Dockerfile`) | Work                                   |
 | ------- | --------------------------------------------- | -------------------------------------- |
-| web     | `node:24.11.1-alpine3.22`                     | `npm ci` from `web/package-lock.json`, `npm run build` |
+| web     | `node:22.23.5-alpine3.23` (same Node as `.nvmrc`) | `npm ci` from `web/package-lock.json`, `npm run build` |
 | server  | `golang:1.26.5-alpine`                        | `go mod download` + `go mod verify`, static `CGO_ENABLED=0` build with `GOTOOLCHAIN=local` and `-mod=readonly` |
 | runtime | `alpine:3.22.2`                               | `/app/server`, `/app/web`, non-root user `1000:1000` |
 
@@ -78,7 +78,8 @@ disabled extraction and `./data/release`.
   `SUGGESTION_PROVIDER` (`disabled`), `LISTENING_PROVIDER` (`disabled`), `READING_PROVIDER` (`disabled`), `WRITING_PROVIDER` (`disabled`), `SPEAKING_PROVIDER` (`disabled`), `SPEAKING_TRANSCRIPTION_PROVIDER` (`disabled`), `EMBEDDING_PROVIDER` (`disabled`), and `SPEAKING_TRANSCRIPTION_MODEL`, `OPENAI_API_KEY`, `OPENAI_MODEL`,
   `OPENAI_BASE_URL`, `OPENAI_TIMEOUT`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`,
   `EMBEDDING_BASE_URL`, `EMBEDDING_TIMEOUT`, `HTTP_READ_TIMEOUT`,
-  `HTTP_WRITE_TIMEOUT`, which default to empty. Empty means unset, so the
+  `HTTP_WRITE_TIMEOUT`, `SPEAKING_TRANSCRIPTION_BASE_URL`,
+  `SPEAKING_TRANSCRIPTION_TIMEOUT` (local transcription, R6-EXT-011), which default to empty. Empty means unset, so the
   server applies its own defaults (see [`.env.example`](../.env.example)).
 - Daily Listening settings are forwarded the same way, all off by default:
   `LISTENING_PLAYLIST_SOURCE` and `LISTENING_AUTO_PREPARE` and
@@ -89,6 +90,10 @@ disabled extraction and `./data/release`.
   The image also contains `/app/listening-pull`, which runs one pull only when
   invoked (`docker compose exec app /app/listening-pull`); see
   [DAILY_USE.md §10](DAILY_USE.md#10-daily-listening-pull-prepare-notify).
+- Sign-in settings (see [Signing in](#signing-in-optional)): `FLH_AUTH_MODE`
+  (`off`), and `FLH_AUTH_PASSWORD_FILE`, `FLH_AUTH_TOKEN_FILE`,
+  `FLH_AUTH_SESSION_TTL`, `FLH_AUTH_COOKIE_SECURE`, `FLH_AUTH_TRUSTED_PROXIES`
+  (empty). `compose.auth.yaml` adds the secrets mount (`FLH_AUTH_SECRETS_DIR`).
 - Release-only settings: `FLH_DATA_DIR` (default `./data/release`),
   `FLH_HOST_PORT` (default `8080`), `FLH_UID`/`FLH_GID` (default `1000`).
 
@@ -183,6 +188,101 @@ supply their own headers or omit browser headers, and anyone with network access
 can still use the CLI/API. An approved hostname and each trusted-origin site
 remain part of the trust boundary. Protect the network and trusted development
 server; these checks do not authorize exposure to an untrusted network.
+
+## Signing in (optional)
+
+Off by default. With `FLH_AUTH_MODE=session` the service asks for one password
+(a single learner, not accounts) before it answers any API request. Turn it on
+when the service can be reached from another machine without the SSH tunnel;
+the loopback-only daily setup does not need it. Adopted as an opt-in mode by
+recommendation (R6-REL-052, decision sheet
+[`R6-AUTH-DECISION.md`](validation/R6-AUTH-DECISION.md) option a); awaiting the
+owner's confirmation.
+
+**Turn it on (daily wrapper).**
+
+1. Make a private directory outside the repository, owned by `FLH_UID`, and
+   write the password into a file in it (one line, at least 12 characters):
+
+   ```sh
+   install -d -m 700 ~/.config/flh/auth
+   install -m 600 /dev/null ~/.config/flh/auth/password
+   "${EDITOR:-vi}" ~/.config/flh/auth/password
+   ```
+
+   Optional, for the command-line tools: a token file in the same directory
+   (`token`, at least 32 characters without spaces, `chmod 600`), for example
+   `head -c 32 /dev/urandom | base64 | tr -d '/+=' > ~/.config/flh/auth/token`.
+2. Add to the settings file (`~/.config/flh/daily.env`):
+
+   ```sh
+   FLH_AUTH_MODE=session
+   FLH_AUTH_SECRETS_DIR=/home/you/.config/flh/auth
+   FLH_AUTH_PASSWORD_FILE=/run/flh-auth/password
+   # FLH_AUTH_TOKEN_FILE=/run/flh-auth/token
+   ```
+
+   The two `*_FILE` values are paths inside the container: `compose.auth.yaml`
+   mounts `FLH_AUTH_SECRETS_DIR` read-only at `/run/flh-auth`. The password is
+   never a variable, flag or log line.
+3. `bash scripts/daily/flh-daily.sh check` refuses a missing, open (not
+   `700`/`600`) or foreign-owned directory or file and prints
+   `sign-in:    session — …` without values; then `flh-daily.sh up`.
+   Without the wrapper: `docker compose -f compose.yaml -f compose.auth.yaml
+   --env-file SETTINGS up -d`.
+4. In the browser open `/api/auth/login`, sign in, and you are sent to the
+   workbench. Sign out with `POST /api/auth/logout`; `GET /api/auth/session`
+   shows how the request is signed in and when the session ends.
+
+To turn it off again, remove `FLH_AUTH_MODE` (or set `off`) and the other
+`FLH_AUTH_*` lines, then `flh-daily.sh up`. `check` refuses `FLH_AUTH_*` values
+left behind while the mode is off; the server refuses them at start too.
+
+| Setting | Meaning |
+| --- | --- |
+| `FLH_AUTH_MODE` | `off` (default) or `session`; anything else refuses startup |
+| `FLH_AUTH_PASSWORD_FILE` | required in session mode: a `0600` regular file with the password (12+ characters) |
+| `FLH_AUTH_TOKEN_FILE` | optional: a `0600` file with a token (32+ characters, no spaces) that command-line clients send as `Authorization: Bearer` |
+| `FLH_AUTH_SESSION_TTL` | absolute session lifetime, `1m`…`720h`, default `12h` |
+| `FLH_AUTH_COOKIE_SECURE` | `auto` (Secure over TLS, or when a trusted proxy says `X-Forwarded-Proto: https`) or `always` |
+| `FLH_AUTH_TRUSTED_PROXIES` | optional: comma-separated addresses or CIDR prefixes of your own reverse proxy (see the limit rules) |
+| `FLH_AUTH_SECRETS_DIR` | wrapper/Compose only: the host directory mounted at `/run/flh-auth` |
+
+**What it protects.** Every API route, at the root and under `/api`, is checked
+before any handler runs. Anonymous: `/healthz`, `/readyz`, `GET`/`POST
+/auth/login`, and the workbench's static files (they hold no learner data).
+Everything else without a valid session cookie or token answers `401
+{"error":"authentication required"}`, the same for a missing, unknown or
+expired cookie. Check it on any instance with
+`python3 -B scripts/release/anonymous_probe.py WORK --auth session --seed daily
+--expect-no-2xx`: on the R6 trees 0 of the 75 private GET routes answered `2xx`
+(48 of 75 do with sign-in off and a day of data). The browser boundary's
+Host/Origin checks still apply to every request. The public demo never enables
+sign-in (its allowlist answers `404` for `/auth/*`).
+
+**Sessions live in memory.** A restart (including `flh-daily.sh up`, `restart`,
+`backup` and `restore`) signs everyone out; there is no table and no migration.
+Session IDs are 32 random bytes, kept only as SHA-256 digests; the cookie
+`flh_session` is `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS.
+
+**Limit on failed sign-ins.** Five wrong passwords from one client within a
+minute make that client wait (`429`, `Retry-After` in seconds) until the oldest
+of them is a minute old; a correct password clears the client's count. Other
+clients are not affected, so somebody guessing cannot lock you out. A client is
+the connection's address (IPv6: its `/64`). Only connections from
+`FLH_AUTH_TRUSTED_PROXIES` may name the client in `X-Forwarded-For` (the
+right-most address that is not itself a trusted proxy is used); from anyone
+else the header is ignored. At most 4096 clients are remembered. This is not
+an account lockout. Behind Docker's port publishing every connection made on
+the NAS itself arrives from the Compose network's gateway, so local clients
+share one count; that is expected for the loopback-only setup. With a reverse
+proxy on the NAS, list only that proxy (or the Compose network's gateway it
+connects through) in `FLH_AUTH_TRUSTED_PROXIES`, and make sure the proxy
+overwrites or appends `X-Forwarded-For`.
+
+**Command-line clients.** `capture` and `history-export` send the token as
+`Authorization: Bearer` once the owner applies the R6-REL-027 client patch
+(`FRENCH_HUB_TOKEN_FILE`); until then they cannot reach a signed-in instance.
 
 ## First start
 
@@ -396,7 +496,20 @@ migration not yet recorded in `schema_migrations`. There are no down
 migrations.
 
 - **Back up before every image upgrade.** A newer image may migrate the
-  database the moment it starts.
+  database the moment it starts. `flh-daily.sh up` now does this itself when it
+  matters (R6-REL-033): if `app.db` exists and its `schema_migrations` lacks a
+  migration this checkout ships, it prints "this version applies N pending
+  migration(s) to …/app.db when it starts: …", takes the normal verified backup
+  (stop, copy, `integrity_check` = `ok`, `SHA256SUMS`) and only then builds and
+  starts. A failed backup ends with "pre-upgrade backup FAILED; nothing was
+  built, started or migrated". Plain `docker compose up` has no such step.
+  A running service is stopped first and stays stopped until the new version
+  starts, so nothing writes between the copy and the upgrade (R6-REL-059). The
+  wrapper then records the backup in `app.db.migrate-backup.json` (`0600`,
+  `flh-migrate-backup-marker/v1`: the backup's name and the SHA-256 of the live
+  `app.db`), which the workbooks lane's server-side migration gate (R6-WB-003,
+  merged separately) requires before it migrates a database that holds learner
+  data; a server without that gate ignores the file.
 - An older image does not refuse a database migrated by a newer one. It skips
   the migrations it knows are recorded and runs against a schema it was not
   built for (for example, migration `007` drops columns). Never run an older
@@ -523,6 +636,39 @@ git log -1 --format='Author: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' origin/main 
 
 The helper scripts' tests: `python3 -B -m unittest discover -s scripts/release -p 'test_*.py'`.
 
+## Platform gates (R6)
+
+- **Toolchains.** `.nvmrc` pins Node (22.23.5); every workflow's
+  `actions/setup-node` reads it with `node-version-file`, and `web/package.json`
+  `engines` admits `>=22.23.0 <23` (Node 22.12.0 fails ten recorder tests). Go
+  comes from `go.mod` (`go-version-file: go.mod`); on a host whose `go` differs,
+  run with `GOTOOLCHAIN=go1.26.5`. The release image builds the web stage with its
+  own pinned Node image (`Dockerfile`); see the R6 owner decisions.
+- **Case-only path collisions.** The `ci` job runs
+  `python3 -B scripts/ci/case_collisions.py --git --allow …` with the two known
+  pairs (`web/src/components/recordstage`, `web/src/prototype/tutorsessions`).
+  A new pair fails; a renamed pair makes its `--allow` stale and also fails, so the
+  allowlist is removed with the rename. Locally (no Git):
+  `python3 -B scripts/ci/case_collisions.py` walks the working tree.
+- **Tracked bytecode.** The `ci` job fails when `git ls-files` lists any `*.pyc`,
+  `*.pyo` or `__pycache__` path.
+- **Cancellation.** A newer push to a pull request cancels that PR's older run.
+  Pushes to `main` and manual runs each get their own concurrency group, so they
+  are never cancelled or replaced while queued.
+- **Test counts are generated.** `docs/validation/R6-PYTHON-SUITES.json` is a
+  committed `python_suites.py --hermetic --json` result; the table in
+  `docs/validation/RELEASE-CHECKS-20261117.md` is rendered from it by
+  `scripts/release/suite_counts.py update` and checked by
+  `scripts/release/test_suite_counts.py` (no hand-written counts outside it).
+  Those two only compare the document with the committed JSON; before a release
+  run `python3 -B scripts/release/suite_counts.py check
+  docs/validation/RELEASE-CHECKS-20261117.md docs/validation/R6-PYTHON-SUITES.json
+  --fresh`, which runs the suites now and fails when the committed JSON is out of
+  date (a skip difference is only a note, since skips depend on the host).
+- Self-tests: `scripts/ci/test_case_collisions.py`,
+  `scripts/ci/test_platform_gates.py` and `scripts/ci/test_speaking_ci.py` (part
+  of the `ci-runner` suite).
+
 ## Python tool suites (CI job `python-tools`)
 
 The CI job and a local run use the same entry point. It runs each
@@ -530,7 +676,7 @@ standard-library suite in its normal working directory:
 
 | Suite | Working directory | Command |
 | --- | --- | --- |
-| `ci-runner` | repository root | `python3 -B -m unittest discover -s scripts/ci -p test_python_suites.py` |
+| `ci-runner` | repository root | `python3 -B -m unittest discover -s scripts/ci -p 'test_*.py'` (the runner and `case_collisions.py`) |
 | `release` | repository root | `python3 -B -m unittest discover -s scripts/release -p 'test_*.py'` |
 | `private-staging` | repository root | `python3 -B -m unittest discover -s deploy/aws/private-staging/staging/tests -p 'test_*.py'` |
 | `extraction` | `tools/extraction` | `python3 -B -m unittest discover -s tests -t tests` |
@@ -569,11 +715,15 @@ python3 -B scripts/ci/python_suites.py --hermetic --json results.json   # what C
   `python-suites`) even when a suite failed. The job still fails.
 
 **Not in this job:** suites that need numpy, PyAV, torch or a model.
-- The Speaking dependency run is the separate workflow `speaking.yml`,
-  proposed by the release lane. It lands after the Speaking Lab commit and
-  runs `scripts/run_tests.py --require-deps` with the hash-locked
-  `requirements-cpu.lock` and the weights-free fixture. Its first step fails,
-  never skips, if the entry is absent.
+- The Speaking NumPy/PyAV run is the separate, path-filtered workflow
+  `.github/workflows/speaking.yml` (R6-REL-015): on Python 3.12 it installs only
+  the hash-pinned `numpy` and `av` wheels (`scripts/ci/speaking-numpy-av.lock`,
+  the same lines as `tools/speaking/requirements-cpu.lock`; a ci-runner test
+  fails on drift), runs `scripts/run_tests.py --json`, and
+  `scripts/ci/speaking_deps_check.py --min-ran 138` fails the job when any
+  NumPy/PyAV test skips or anything other than the six torch/tokenizer tests
+  skips. The training tests (`--require-deps`: torch, transformers and the
+  weights-free fixture) stay with the image run (`tools/speaking/README.md`).
 - The extraction backend tests (`TINY_SFT`).
 - `tools/embedding/e5/tests` and `tools/cloud/aws/tests`.
 

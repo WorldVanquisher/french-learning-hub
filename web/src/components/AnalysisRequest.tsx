@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
+import { providerFailureReason } from "./providerFailure";
 import type { Analysis } from "../types/learning";
 import { msg, useI18n } from "../i18n";
 import {
@@ -86,7 +87,7 @@ export function AnalysisRequest({
         explanation={
           <>
             <p>{t("analysis.explain.store")}</p>
-            <p>{tn("analysis.explain.provider", { setting: <span className="mono">AI_PROVIDER=openai</span> })}</p>
+            <p>{tn("analysis.explain.provider", { setting: <><span className="mono">AI_PROVIDER=anthropic</span> / <span className="mono">openai</span></> })}</p>
           </>
         }
       />
@@ -105,6 +106,9 @@ function describeAnalysisFailure(error: unknown): Outcome {
     return { kind: "uncertain", text: msg("analysis.noResponse") };
   }
   if (error instanceof ApiError) {
+    // R6-EXT-046 failure codes: explained in the UI language when present.
+    const reason = providerFailureReason(error);
+    if (reason) return { kind: "rejected", text: msg("providerFailure.analysis", { status: error.status, message: error.message, reason }) };
     return { kind: "rejected", text: msg("analysis.rejected", { status: error.status, message: error.message }) };
   }
   return { kind: "rejected", text: msg("analysis.failed", { error: String(error) }) };

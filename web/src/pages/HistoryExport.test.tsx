@@ -38,7 +38,7 @@ const checked: HistoryImportPreview = {
   new: 0, same: 1, conflicts: 1, writes: false,
 };
 
-function serve() {
+function serve(check: HistoryImportPreview = checked) {
   const calls: { method: string; url: string; body: string }[] = [];
   globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
@@ -47,7 +47,7 @@ function serve() {
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
     if (url.pathname === "/api/learning-history/export-preview")
       return json(200, preview(url.searchParams.get("transcripts") === "true", url.searchParams.get("notes") === "true"));
-    if (url.pathname === "/api/learning-history/import-preview" && method === "POST") return json(200, checked);
+    if (url.pathname === "/api/learning-history/import-preview" && method === "POST") return json(200, check);
     return json(404, { error: "not found" });
   }) as unknown as typeof fetch;
   return calls;
@@ -103,5 +103,35 @@ describe("Portable learning history", () => {
     expect(result).toHaveTextContent("Nothing was written.");
     const posts = calls.filter((c) => c.method === "POST");
     expect(posts).toEqual([{ method: "POST", url: "/api/learning-history/import-preview", body: text }]);
+  });
+
+  it("says what is and is not exported (R6-WB-039)", () => {
+    serve();
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Export or check your learning history…" }));
+    expect(
+      screen.getByText("Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Not exported: your everyday questions, their analyses, Concepts and saved vocabulary."),
+    ).toBeInTheDocument();
+  });
+
+  it("does not show per-line results as trustworthy when the file failed its integrity check (R6-WB-045)", async () => {
+    serve({
+      ...checked,
+      integrity: "corrupted",
+      problems: ["the records do not match the footer's SHA-256: the file was changed after export"],
+      rows: checked.rows.map((r) => ({ ...r, status: "untrusted", fields: [], resolution: "server text" })),
+      new: 0, same: 0, conflicts: 0, untrusted: 2,
+    });
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Export or check your learning history…" }));
+    fireEvent.change(screen.getByLabelText("Export file"), { target: { files: [new File(["x"], "edited.ndjson")] } });
+    const result = await screen.findByRole("group", { name: "File check" });
+    expect(result).toHaveAttribute("data-integrity", "corrupted");
+    expect(result).toHaveTextContent("Not compared: the file failed its integrity check, so none of its 2 lines can be trusted. Export again from the source.");
+    expect(result).not.toHaveTextContent("already stored");
+    expect(result.querySelector('[data-status="same"]')).toBeNull();
+    expect(result.querySelectorAll('[data-status="untrusted"]')).toHaveLength(2);
+    expect(result.querySelector('[data-status="untrusted"]')).toHaveTextContent("not compared");
+    expect(result).toHaveTextContent("Nothing was written.");
   });
 });

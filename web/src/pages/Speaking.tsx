@@ -103,6 +103,17 @@ const failureKey: Record<"provider_timeout" | "provider_unavailable" | "invalid_
   provider_unavailable: "speaking.failure.provider_unavailable",
   invalid_output: "speaking.failure.invalid_output",
 };
+// A failure of the local transcription service (provenance "local:…") names
+// what to check on that service: whether it runs, its timeout, the audio
+// limits it enforces (R6-EXT-016). The stored failure code is the same.
+const localFailureKey: Record<"provider_timeout" | "provider_unavailable" | "invalid_output", MessageKey> = {
+  provider_timeout: "speaking.failure.local.provider_timeout",
+  provider_unavailable: "speaking.failure.local.provider_unavailable",
+  invalid_output: "speaking.failure.local.invalid_output",
+};
+function transcriptionFailureKey(transcriber: string, code: "provider_timeout" | "provider_unavailable" | "invalid_output" | null): MessageKey {
+  return (transcriber.startsWith("local:") ? localFailureKey : failureKey)[code ?? "provider_unavailable"];
+}
 const originKey: Record<SpeakingTranscript["origin"], MessageKey> = {
   transcription: "speaking.origin.transcription",
   corrected: "speaking.origin.corrected",
@@ -1198,7 +1209,7 @@ function TranscriptionSection({
       {machine && !confirmed ? <p className="hint">{t("speaking.transcribe.have", { transcriber: machine.transcriber })}</p> : null}
       {lastFailed ? (
         <div className="banner error" role="status">
-          {t("speaking.transcribe.lastFailed", { reason: t(failureKey[lastFailed.failure_code ?? "provider_unavailable"]) })}
+          {t("speaking.transcribe.lastFailed", { reason: t(transcriptionFailureKey(lastFailed.transcriber, lastFailed.failure_code)) })}
         </div>
       ) : null}
       {unknown ? (

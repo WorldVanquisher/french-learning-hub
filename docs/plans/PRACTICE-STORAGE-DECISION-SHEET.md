@@ -1,6 +1,6 @@
 # Decision sheet: practice storage (one page, for the owner)
 
-**Status: PROPOSED, revision 2 (2026-11-19).** No migration file exists. Until the owner
+**Status: PROPOSED, revision 3 (2026-11-22, R6-WB-007: number only).** No migration file exists. Until the owner
 decides, every practice action stays in the page and says it disappears on reload. Details and
 evidence: `PRACTICE-STORAGE-DECISION.md`.
 
@@ -24,11 +24,13 @@ evidence: `PRACTICE-STORAGE-DECISION.md`.
 
 ## Numbering
 
-- `migrations/` ends at `021_listening_authored_scripts.sql`. Migrations 018–020 were allocated to
-  the private stack and are in use.
-- No lane's latest seal proposes a 022. The integration rehearsal of 2026-11-19 lists none.
-- **Proposal:** `022_practice_state.sql`. The owner confirms the number at integration time,
-  because another lane may claim 022 first.
+- `migrations/` ends at `022_vocabulary.sql` (saved vocabulary, #175). Revision 2 of this sheet
+  proposed 022; that number is taken and this sheet no longer claims it.
+- The owner reserved **023** for practice storage or `review_defers` in round R6 (R6 plan, file
+  ownership §3). It is a reservation, not an allocation: no `023_*.sql` file exists.
+- **Proposal:** `023_practice_state.sql`. The owner allocates the number in the round plan that
+  implements it (proposal `AGENTS.md.migration-numbers.hunk.patch`, R6-WB-009); a lane never claims
+  one by writing the file first.
 
 ## Forward
 
@@ -64,7 +66,7 @@ the history export made before the upgrade.
 ## Decisions for the owner
 
 1. **Option B** (these tables) or stay page-only.
-2. **The number** (022 proposed).
+2. **The number** (023 reserved by the owner in R6; 022 went to vocabulary).
 3. **Answer text.** Default: never stored; kept only with an explicit per-attempt opt-in
    (`answer_kept = 1`). The alternative is never storing it at all.
 4. **The extraction lane.** Whether its decision and attempt JSONL moves into these tables. That

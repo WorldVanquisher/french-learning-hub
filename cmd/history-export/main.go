@@ -7,7 +7,8 @@
 //	history-export -dir DIR [-name NAME] [-transcripts] [-notes] [-url URL]
 //
 // The server URL resolves as -url, then FRENCH_HUB_URL, then
-// http://localhost:8080.
+// http://localhost:8080. A server with FLH_AUTH_MODE=session needs
+// FRENCH_HUB_TOKEN_FILE (a path to the token file, never the token itself).
 package main
 
 import (
@@ -17,6 +18,7 @@ import (
 	"os"
 	"time"
 
+	"french-learning-app/internal/clientauth"
 	"french-learning-app/internal/historyexport"
 )
 
@@ -38,7 +40,13 @@ func run(args []string) int {
 	if *base == "" {
 		*base = "http://localhost:8080"
 	}
-	files, err := historyexport.Run(&http.Client{Timeout: 60 * time.Second}, *base, *dir, *name, historyexport.Options{Transcripts: *transcripts, Notes: *notes})
+	token, err := clientauth.TokenFromEnv(os.Getenv)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "history-export:", err)
+		return 2
+	}
+	client := clientauth.Client(&http.Client{Timeout: 60 * time.Second}, token)
+	files, err := historyexport.Run(client, *base, *dir, *name, historyexport.Options{Transcripts: *transcripts, Notes: *notes})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "history-export:", err)
 		return 1

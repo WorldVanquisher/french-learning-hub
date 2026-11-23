@@ -13,7 +13,9 @@ loaded), bound to 127.0.0.1 on a free port.
 
 Stages (each one line in WORK_DIR/summary.txt: STAGE<TAB>PASS|FAIL|NOT RUN<TAB>detail):
 
-  build      go build of the current server (it embeds 001-021).
+  build      go build of the current server (it embeds 001-021 and any later
+             migration, e.g. 022; the rehearsal is 020 -> head and checks
+             that later migrations only add new, empty tables).
   populate   Without --fixture-db: a fresh database written through the real
              HTTP API by the current server: captures, YouTube listening
              lessons with transcripts, exercises prepared through a LOCAL fake
@@ -76,6 +78,7 @@ import argparse
 import hashlib
 import http.server
 import json
+import re
 import os
 import shutil
 import signal
@@ -146,6 +149,20 @@ def ro(path):
 def migration_names(before=None):
     names = sorted(p.name for p in MIGRATIONS.glob("*.sql"))
     return [n for n in names if before is None or n < before]
+
+
+def later_migrations():
+    """Migrations after 021 that the current server also applies (022_vocabulary.sql since #175).
+    The rehearsal is 020 -> head: 021 is the one under test; later ones may only add new tables."""
+    return [n for n in migration_names() if n > UPGRADE]
+
+
+def later_tables():
+    """Tables created by the later migrations (CREATE TABLE in their SQL)."""
+    names = set()
+    for n in later_migrations():
+        names |= set(re.findall(r'(?im)^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)', (MIGRATIONS / n).read_text()))
+    return names
 
 
 def old_server_problem(path):
@@ -280,8 +297,14 @@ def state(path):
 
 def compare_upgrade(pre, post):
     problems = []
-    if pre["ledger"] + [UPGRADE] != post["ledger"]:
+    if pre["ledger"] + [UPGRADE] + later_migrations() != post["ledger"]:
         problems.append(f"ledger {pre['ledger'][-1:]} -> {post['ledger'][-2:]}")
+    added = set(post["tables"]) - set(pre["tables"])
+    if added - later_tables():
+        problems.append(f"tables added that no later migration creates: {sorted(added - later_tables())}")
+    for t in sorted(added & later_tables()):
+        if post["tables"][t]["rows"]:
+            problems.append(f"{t} (from a later migration) is not empty after the upgrade")
     for label, s in (("pre", pre), ("post", post)):
         if s["integrity"] != ["ok"]:
             problems.append(f"{label} integrity {s['integrity'][:3]}")
@@ -289,8 +312,8 @@ def compare_upgrade(pre, post):
             problems.append(f"{label} foreign_key_check {s['foreign_key_check'][:3]}")
     if pre["sequence"] != post["sequence"]:
         problems.append(f"sqlite_sequence {pre['sequence']} -> {post['sequence']}")
-    if set(pre["tables"]) != set(post["tables"]):
-        problems.append(f"tables differ: {sorted(set(pre['tables']) ^ set(post['tables']))}")
+    if set(pre["tables"]) - set(post["tables"]):
+        problems.append(f"tables lost: {sorted(set(pre['tables']) - set(post['tables']))}")
     for t in pre["tables"]:
         if t == "listening_materials" or t not in post["tables"]:
             continue
@@ -302,7 +325,7 @@ def compare_upgrade(pre, post):
     if qm["rows"] and qm.get("kinds") != {"youtube:1": qm["rows"]}:
         problems.append(f"listening_materials kinds after 021: {qm.get('kinds')}")
     pre_objs = {(o[0], o[1]): o for o in pre["schema"] if o[2] != "listening_materials"}
-    post_objs = {(o[0], o[1]): o for o in post["schema"] if o[2] != "listening_materials"}
+    post_objs = {(o[0], o[1]): o for o in post["schema"] if o[2] != "listening_materials" and o[2] not in added}
     if pre_objs != post_objs:
         problems.append(f"schema objects outside listening_materials changed: {sorted(set(pre_objs) ^ set(post_objs))[:5]}")
     return problems
@@ -332,9 +355,10 @@ def sha256_file(path):
 
 
 def downgrade_to_020(path, pristine):
-    """Convert a database the current server populated (at 021, YouTube rows
-    only) to the exact 020 shape: the 014 listening_materials table with the
-    same ids and AUTOINCREMENT counter, and no 021 ledger row."""
+    """Convert a database the current server populated (at 021 or later, YouTube
+    rows only) to the exact 020 shape: the 014 listening_materials table with the
+    same ids and AUTOINCREMENT counter, no 021 ledger row, and no table or ledger
+    row of a later migration (those tables must still be empty)."""
     with ro(pristine) as p:
         objects = p.execute("SELECT type, name, sql FROM sqlite_master WHERE tbl_name = 'listening_materials' "
                             "AND sql IS NOT NULL ORDER BY type DESC, name").fetchall()
@@ -346,8 +370,18 @@ def downgrade_to_020(path, pristine):
               "populated database is not at 021")
         check(db.execute("SELECT COUNT(*) FROM listening_materials WHERE source_kind <> 'youtube'").fetchone()[0] == 0,
               "populated database holds authored scripts, which 020 cannot represent")
+        later = sorted(later_tables())
+        present = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        for t in later:
+            if t in present:
+                check(db.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] == 0,
+                      f"populated database holds rows in {t} (a later migration), which 020 cannot represent")
         db.execute("PRAGMA foreign_keys = ON")
-        script = ["BEGIN;", "PRAGMA defer_foreign_keys = ON;",
+        script = ["BEGIN;", "PRAGMA defer_foreign_keys = ON;"]
+        script += [f'DROP TABLE IF EXISTS "{t}";' for t in later]
+        script += [f"DELETE FROM sqlite_sequence WHERE name = '{t}';" for t in later]
+        script += [f"DELETE FROM schema_migrations WHERE name = '{n}';" for n in later_migrations()]
+        script += [
                   "CREATE TEMP TABLE m020 AS SELECT id, video_id, source_url, title, created_at FROM listening_materials;",
                   "CREATE TEMP TABLE s020 AS SELECT seq FROM sqlite_sequence WHERE name = 'listening_materials';",
                   "DROP TABLE listening_materials;",
@@ -403,7 +437,8 @@ class Server:
         self.port = free_port()
         check(not port_open(self.port), f"port {self.port} is already in use")
         env = {"PATH": "/usr/bin:/bin", "HOME": str(self.run_dir), "LISTEN_HOST": "127.0.0.1",
-               "PORT": str(self.port), "DB_PATH": str(self.db_path)}
+               "PORT": str(self.port), "DB_PATH": str(self.db_path),
+               "FLH_MIGRATE": "apply"}  # R6-WB-003: rehearsals upgrade populated databases on purpose
         env.update(self.BASE_ENV)
         env.update(self.extra)
         self.log = open(self.log_path, "ab")
@@ -818,7 +853,10 @@ def main():
             problems = compare_upgrade(ctx["pre"], post)
             check(not problems, "; ".join(problems))
             summary.stage("upgrade", "PASS",
-                          f"021 applied once; {len(post['tables']) - 1} other tables byte-identical; "
+                          f"021 applied once"
+                          + (f" (then {', '.join(later_migrations())}: only new empty tables "
+                             f"{', '.join(sorted(set(post['tables']) - set(ctx['pre']['tables'])))})" if later_migrations() else "")
+                          + f"; {len(ctx['pre']['tables']) - 1} other tables byte-identical; "
                           f"{post['materials']['rows']} materials kept as youtube; sqlite_sequence unchanged; "
                           "integrity ok; foreign_key_check empty")
             try:

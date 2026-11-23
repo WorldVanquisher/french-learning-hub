@@ -47,9 +47,13 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels that PR's older run. Pushes to main and
+# manual runs get a group of their own (the run id), so none of them is ever
+# cancelled or replaced while queued (R6-REL-014: main runs of 44a6dfd, 0e489f7
+# and 92a6a02 were cancelled by the next push under the old ref-wide group).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   packaged-browser:
@@ -67,7 +71,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
 
       - name: Tooling self-tests
         timeout-minutes: 3

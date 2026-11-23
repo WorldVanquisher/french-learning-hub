@@ -5,6 +5,7 @@ import (
 
 	"french-learning-app/internal/config"
 	"french-learning-app/internal/domain"
+	"french-learning-app/internal/llm/anthropic"
 )
 
 // New builds the domain.Extractor selected by configuration, or (nil, nil) when
@@ -21,7 +22,17 @@ func New(cfg config.ExtractorConfig) (domain.Extractor, error) {
 	case config.ExtractorDisabled:
 		return nil, nil
 	case config.ExtractorOpenAI:
-		return NewOpenAI(cfg.OpenAIAPIKey, cfg.OpenAIModel, cfg.OpenAIBaseURL, cfg.OpenAITimeout), nil
+		o, err := NewOpenAI(cfg.OpenAIAPIKey, cfg.OpenAIModel, cfg.OpenAIBaseURL, cfg.OpenAITimeout).WithContract(cfg.Contract)
+		if err != nil {
+			return nil, err
+		}
+		return o, nil
+	case config.ExtractorAnthropic:
+		a, err := NewAnthropic(anthropic.FromConfig(cfg.Anthropic)).WithContract(cfg.Contract)
+		if err != nil {
+			return nil, err
+		}
+		return a, nil
 	default:
 		return nil, fmt.Errorf("unsupported extractor provider %q", string(cfg.Provider))
 	}

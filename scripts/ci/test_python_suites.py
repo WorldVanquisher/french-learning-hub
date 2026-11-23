@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Self-tests for scripts/ci/python_suites.py and the python-tools CI job (standard library only).
 
-  python3 -B -m unittest discover -s scripts/ci -p test_python_suites.py
+  python3 -B -m unittest discover -s scripts/ci -p test_python_suites.py   (the ci-runner suite runs -p 'test_*.py')
 """
 import contextlib
 import importlib.util

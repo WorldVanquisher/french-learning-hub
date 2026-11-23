@@ -32,6 +32,6 @@ backup is lost. Never run an older image on the newer database.
 | Decision | Options |
 |---|---|
 | The parts | minimum only, plus A, plus B, or page-only |
-| The migration number | 022 proposed; no other lane's seal claims it |
+| The migration number | 023 (owner reservation, R6-20261122; 022 went to vocabulary, #175) — revised R6-WB-007 |
 | Answer text | kept only while the learner chooses to keep it (A), or never |
 | The extraction lane's agreement | needed for B, which moves its JSONL authority |

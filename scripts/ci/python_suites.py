@@ -22,8 +22,9 @@ Optional suites run only when their entry file exists, and are reported as
 NOT-PRESENT otherwise: this is never counted as a pass, and `--require LABEL`
 turns it into a failure. `speaking` is the standard-library offline run of
 tools/speaking (scripts/run_tests.py, from the extraction lane): its dependency
-tests skip with their reason here. The strict run with NumPy, PyAV, torch and
-the weights-free fixture is the separate Speaking job. Test-level skips and
+tests skip with their reason here. The NumPy/PyAV tests run in the separate
+.github/workflows/speaking.yml job; the strict run with torch and the
+weights-free fixture is the Speaking image run. Test-level skips and
 expected failures are counted apart from a suite that did not run;
 `--fail-on-skip LABEL` makes any skip in that suite a failure.
 
@@ -50,8 +51,8 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 # label: (working directory, argv after the interpreter, paths that must exist), relative to REPO
 SUITES = {
-    "ci-runner": ("", ["-B", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_python_suites.py"],
-                  ["scripts/ci/test_python_suites.py", ".github/workflows/ci.yml"]),
+    "ci-runner": ("", ["-B", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_*.py"],
+                  ["scripts/ci/test_python_suites.py", "scripts/ci/test_case_collisions.py", ".github/workflows/ci.yml"]),
     "release": ("", ["-B", "-m", "unittest", "discover", "-s", "scripts/release", "-p", "test_*.py"],
                 ["scripts/release/test_release_tools.py"]),
     "private-staging": ("", ["-B", "-m", "unittest", "discover", "-s", "deploy/aws/private-staging/staging/tests",

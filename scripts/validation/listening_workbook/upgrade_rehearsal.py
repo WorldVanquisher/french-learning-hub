@@ -233,7 +233,8 @@ class Server:
         check(not (self.run_dir / ".env").exists(), f"{self.run_dir} holds a .env")
         self.port = free_port()
         env = {"PATH": "/usr/bin:/bin", "HOME": str(self.run_dir), "LISTEN_HOST": "127.0.0.1",
-               "PORT": str(self.port), "DB_PATH": str(self.db_path)}
+               "PORT": str(self.port), "DB_PATH": str(self.db_path),
+               "FLH_MIGRATE": "apply"}  # R6-WB-003: rehearsals upgrade populated databases on purpose
         env.update(self.BASE_ENV)
         env.update(self.extra)
         self.log = open(self.log_path, "ab")

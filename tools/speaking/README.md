@@ -482,14 +482,33 @@ Measured with whisper-base, 2 threads, on a 5 s synthetic tone:
 `scripts/run_tests.py` runs the same discovery as `python3 -B -m unittest
 discover -s tests -t tests`, from any working directory, in two modes.
 
-**Offline (default).** Standard library only, any Python ≥ 3.12, under a second.
-The 28 tests that need NumPy and PyAV (23) or torch and transformers plus the
-tokenizer fixture (5) skip with that reason, and the run exits 0. No test skips
-for a platform reason.
+**Offline (default).** Standard library only, any Python ≥ 3.12, in seconds.
+Tests that need NumPy and PyAV, or torch and transformers plus the tokenizer
+fixture, skip with that reason, and the run exits 0. No test skips for a
+platform reason. The counts are not written here: the run's last line is a JSON
+summary whose `ran`, `skipped` and `skips_by_reason` are the numbers of that
+run (`--json FILE` saves it).
 
 ```sh
 cd tools/speaking && python3 -B scripts/run_tests.py            # or: python3 -B -m unittest discover -s tests -t tests
 ```
+
+**Host venv (NumPy and PyAV, no torch).** Runs the audio, service and
+robustness tests on the host; only the training tests (torch, transformers and
+the tokenizer fixture) still skip. The pins and wheel hashes are in
+`requirements-host.txt` (Linux x86_64, Python 3.12 to 3.14):
+
+```sh
+python3 -m venv ~/.venvs/flh-speaking
+~/.venvs/flh-speaking/bin/python -m pip install --require-hashes --only-binary=:all: -r tools/speaking/requirements-host.txt
+cd tools/speaking && ~/.venvs/flh-speaking/bin/python -B scripts/run_tests.py
+```
+
+The same venv runs `scripts/standin_service.py`: the real HTTP service and
+audio decoding with a stub in place of the model (nothing downloaded), for
+checking a client end to end. The Go test `TestLocalChainAgainstPythonStandIn`
+(`internal/speaking`) uses it when `FLH_SPEAKING_STANDIN_URL` and
+`FLH_SPEAKING_STANDIN_DEPLOYMENT` are set.
 
 **Full (`--require-deps`).** Every test must run.
 - A missing module (`numpy`, `av`, `torch`, `transformers`) fails with exit 2

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
+import { providerFailureReason } from "./providerFailure";
 import type { CurrentExtraction, Extraction } from "../types/learning";
 import type { EffectiveAnnotationItem } from "../types/concept";
 import type { ExtractionFacts } from "./recordStage";
@@ -837,10 +838,13 @@ function describeExtractionFailure(error: unknown): Outcome {
     case 409:
       return { kind: "rejected", text: msg("extraction.conflict", { detail }) };
     case 422:
-      return { kind: "rejected", text: msg("extraction.resultRejected", { detail }) };
     case 502:
-    case 504:
-      return { kind: "rejected", text: msg("extraction.providerFailed", { detail }) };
+    case 504: {
+      // R6-EXT-046 failure codes: explained in the UI language when present.
+      const reason = providerFailureReason(error);
+      if (reason) return { kind: "rejected", text: msg("providerFailure.extraction", { detail, reason }) };
+      return { kind: "rejected", text: msg(error.status === 422 ? "extraction.resultRejected" : "extraction.providerFailed", { detail }) };
+    }
     default:
       return { kind: "rejected", text: msg("extraction.notStored", { detail }) };
   }

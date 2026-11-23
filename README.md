@@ -25,7 +25,7 @@ records. Current state is derived from that history instead of overwriting it.
 ```text
 learner question (typed, or imported from a prepared capture document)
   -> Entry                    the learner's original input and context, never rewritten
-  -> Analysis (versioned)     local rule-based by default, OpenAI optional
+  -> Analysis (versioned)     local rule-based by default, Anthropic or OpenAI optional
   -> Feedback (append-only)   accept / correct / reject; the effective view is derived
   -> Knowledge extraction     explicit, provider-backed; produces immutable units
   -> Concept Review           a human files units under durable Concepts
@@ -48,13 +48,14 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Current capabilities
 
 - Store learning **Entries** and append versioned **Analyses** from a local,
-  deterministic rule-based analyzer (no API key) or an opt-in OpenAI analyzer.
+  deterministic rule-based analyzer (no API key) or an opt-in Anthropic or
+  OpenAI analyzer.
 - Record immutable human **Feedback** and read the derived effective
   interpretation and a cross-entry **learning inventory** with JSONL export.
 - Save a typed learning question in the workbench as an unanalyzed record, or
   import prepared `learning_capture_v1` documents idempotently, through the API,
   the workbench or the `cmd/capture` CLI. Neither calls a model.
-- Run explicit **knowledge extraction** (OpenAI adapter, disabled by default)
+- Run explicit **knowledge extraction** (Anthropic or OpenAI, disabled by default)
   with a fixed admission ruleset and append-only human overrides.
 - Read generated explanations and unit statements in **English and Simplified
   Chinese**, both returned by the same explicit provider request. A separate
@@ -249,7 +250,11 @@ docker compose stop
 Your existing `data/app.db` is not moved automatically. Back up only while the
 service is stopped, restore through a staging directory, and back up before
 every upgrade: migrations are forward-only and an older image must not run on a
-newer database. The exact procedures are in [docs/RELEASE.md](docs/RELEASE.md).
+newer database. A server refuses to migrate a database that holds learner data
+until a verified backup is recorded (`go run ./cmd/flh-migrate mark-backup`, or the
+daily wrapper's own backup) or `FLH_MIGRATE=apply` is set; until then `/readyz`
+answers 503 `migration_backup_required` and nothing is changed. The exact
+procedures are in [docs/RELEASE.md](docs/RELEASE.md).
 
 For private daily use with the real analyzer and extractor, run the same
 service through `scripts/daily/flh-daily.sh` with one private settings file
@@ -268,15 +273,16 @@ credentials:
 | `PORT` | `8080` | HTTP port |
 | `LISTEN_HOST` | empty (all interfaces) | Optional IP literal to bind, e.g. `127.0.0.1` |
 | `DB_PATH` | `data/app.db` | SQLite database file |
-| `AI_PROVIDER` | `rule-based` | Analyzer: `rule-based` or `openai` |
-| `EXTRACTOR_PROVIDER` | `disabled` | Knowledge extractor: `disabled` or `openai` |
-| `SUGGESTION_PROVIDER` | `disabled` | Concept suggestions: `disabled` or `openai` |
+| `AI_PROVIDER` | `rule-based` | Analyzer: `rule-based`, `anthropic` or `openai` (no `disabled`: rule-based calls nothing) |
+| `EXTRACTOR_PROVIDER` | `disabled` | Knowledge extractor: `disabled`, `anthropic` or `openai` |
+| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | Extraction contract; `knowledge_extraction_v3` adds the depuis / pendant rules |
+| `SUGGESTION_PROVIDER` | `disabled` | Concept suggestions: `disabled`, `anthropic` or `openai` |
 | `EMBEDDING_PROVIDER` | `disabled` | Embedding service: `disabled` or `http` |
 | `SEMANTIC_SEARCH` | `disabled` | Persistent semantic index: `disabled` or `qdrant` |
 | `HTTP_ALLOWED_HOSTS` | loopback names only | Extra exact Host names or IPs to accept |
 | `HTTP_TRUSTED_ORIGINS` | Vite dev origins on port 5173 | Browser origins allowed to send mutations |
 
-Provider settings (`OPENAI_*`, `EMBEDDING_*`, `QDRANT_*`) and timeouts are listed in
+Provider settings (`ANTHROPIC_*`, `OPENAI_*`, `EMBEDDING_*`, `QDRANT_*`) and timeouts are listed in
 [`.env.example`](.env.example) and explained in
 [ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration). Invalid
 configuration stops startup; nothing falls back silently. Never commit

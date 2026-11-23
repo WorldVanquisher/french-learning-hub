@@ -152,6 +152,6 @@ func (h *Handler) handleHistoryImportPreview(w http.ResponseWriter, r *http.Requ
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"format": optionalString(p.Format), "integrity": p.Integrity, "problems": p.Problems, "counts": p.Counts, "missing_fields": p.Missing,
-		"included": p.Included, "rows": rows, "new": p.New, "same": p.Same, "conflicts": p.Conflicts, "writes": false,
+		"included": p.Included, "rows": rows, "new": p.New, "same": p.Same, "conflicts": p.Conflicts, "untrusted": p.Untrusted, "writes": false,
 	})
 }

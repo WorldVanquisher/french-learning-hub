@@ -4,6 +4,12 @@
 // what the page does (screenshots and observations) for the before/after.
 import { chromium } from "playwright";
 import fs from "node:fs";
+// The catalog's text, as one file or split by namespace (R6-WB-032): the entry plus every
+// module in /i18n/<locale>/ when that directory exists.
+const catalogText = (locale) =>
+  [`/i18n/${locale}.ts`, ...(fs.existsSync(`/i18n/${locale}`) ? fs.readdirSync(`/i18n/${locale}`).filter((f) => f.endsWith(".ts")).sort().map((f) => `/i18n/${locale}/${f}`) : [])]
+    .map((p) => fs.readFileSync(p, "utf8"))
+    .join("\n");
 
 const OUT = process.env.OUT || "/out";
 const MODE = process.env.MODE || "r4";
@@ -11,10 +17,8 @@ const combos = JSON.parse(process.env.COMBOS);
 const results = [];
 const catalog = (locale) => {
   const cat = {};
-  for (const line of fs.readFileSync(`/i18n/${locale}.ts`, "utf8").split("\n")) {
-    const r = line.match(/^\s*"([^"]+)":\s*("(?:[^"\\]|\\.)*"),?\s*$/);
-    if (r) cat[r[1]] = JSON.parse(r[2]);
-  }
+  // R6-WB-048: a long message is wrapped onto the next line ("key":\n    "text"); match across it.
+  for (const m of catalogText(locale).matchAll(/^\s*"([^"]+)":\s*("(?:[^"\\\n]|\\.)*"),?\s*$/gm)) cat[m[1]] = JSON.parse(m[2]);
   return (key, vars = {}) => {
     if (cat[key] === undefined) throw new Error(`missing ${key}`);
     return cat[key].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));

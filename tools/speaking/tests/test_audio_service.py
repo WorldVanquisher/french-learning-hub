@@ -209,7 +209,8 @@ class Service(unittest.TestCase):
             with urllib.request.urlopen(req, timeout=10) as r:
                 return r.status, json.loads(r.read())
         except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read())
+            with e:  # closes the response it holds (no ResourceWarning)
+                return e.code, json.loads(e.read())
 
     def ok_fields(self, seconds=1.0):
         x = np.concatenate([np.zeros(SR // 2, np.float32), tone(seconds - 0.5)])  # a pause, then signal

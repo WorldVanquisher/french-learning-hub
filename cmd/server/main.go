@@ -56,6 +56,12 @@ func run() error {
 	if *demoAllowMechanical {
 		return errors.New("-public-demo-allow-mechanical requires -public-demo-artifact")
 	}
+	// R6-REL-024: FLH_AUTH_MODE (default off) gates the API of a private
+	// instance reachable from other machines. Read before the database opens.
+	authCfg, err := transporthttp.LoadAuthConfig(os.Getenv)
+	if err != nil {
+		return err
+	}
 
 	// Ensure the database directory exists.
 	if dir := filepath.Dir(cfg.DBPath); dir != "" && dir != "." {
@@ -65,6 +71,10 @@ func run() error {
 	}
 
 	db, err := sqlite.Open(cfg.DBPath)
+	var refused *sqlite.MigrationRefusedError
+	if errors.As(err, &refused) {
+		return serveMigrationBlocked(cfg, refused)
+	}
 	if err != nil {
 		return err
 	}
@@ -201,7 +211,7 @@ func run() error {
 		return err
 	}
 	writingSvc, err := application.NewWritingService(sqlite.NewWritingRepository(db), selectedWriting, writing.ExamplePrompts(),
-		application.WithWritingDeadline(cfg.Writing.OpenAITimeout+30*time.Second))
+		application.WithWritingDeadline(cfg.Writing.ProviderTimeout()+30*time.Second))
 	if err != nil {
 		return err
 	}
@@ -250,6 +260,9 @@ func run() error {
 		log.Printf("semantic search: %s", cfg.Semantic.Mode)
 	}
 
+	options = append(options, transporthttp.WithAuth(authCfg))
+	log.Printf("authentication: %s", authCfg.Mode)
+
 	handler := transporthttp.NewHandler(
 		entrySvc, analysisSvc, feedbackSvc, effectiveSvc, inventorySvc, captureSvc,
 		knowledgeSvc, conceptSvc, effectiveAnnotationSvc, annotationDatasetSvc,
@@ -280,6 +293,20 @@ func onOff(b bool) string {
 		return "daily (at most 1 lesson per day)"
 	}
 	return "disabled"
+}
+
+// serveMigrationBlocked keeps the server up after the migration gate refused
+// the database (R6-WB-003/004): nothing was migrated, /healthz answers 200 and
+// /readyz and every other route 503 migration_backup_required. The refusal,
+// with the commands to run, is logged once.
+func serveMigrationBlocked(cfg config.Config, refused *sqlite.MigrationRefusedError) error {
+	log.Printf("migrations: REFUSED, not ready: %v", refused)
+	routes := transporthttp.LogFailedRequests(transporthttp.NewMigrationBlockedHandler(refused.ReadinessReason()), log.Printf)
+	routes, err := transporthttp.NewBrowserBoundary(routes, cfg.HTTPBoundary)
+	if err != nil {
+		return err
+	}
+	return serve(cfg, routes, "migration gate: not ready, db="+cfg.DBPath)
 }
 
 // serve runs the HTTP server until SIGINT/SIGTERM, then shuts down gracefully.

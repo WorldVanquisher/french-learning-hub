@@ -1,8 +1,8 @@
 // Package suggester holds the FLH-097 Concept membership suggester. It asks the
-// configured OpenAI model, for a small batch of KnowledgeUnits, which of the
+// configured model (OpenAI, or Anthropic since R6-EXT-061), for a small batch of KnowledgeUnits, which of the
 // supplied candidate Concepts each unit may belong to. It is advisory only: it
 // stores nothing, and its output is validated against the exact request before
-// anything else sees it. There is no other implementation and no fallback.
+// anything else sees it. There is no fallback between providers.
 package suggester
 
 import (
@@ -161,10 +161,7 @@ func (o *OpenAI) Suggest(ctx context.Context, req domain.SuggestionRequest) ([]d
 		ctx, cancel = context.WithTimeout(ctx, o.client.Timeout)
 		defer cancel()
 	}
-	userPayload, err := json.Marshal(map[string]any{
-		"task":  "For each unit, choose one of its candidate concepts as the same learning objective, or answer no_suitable_candidate or uncertain.",
-		"units": req.Units,
-	})
+	userPayload, err := userPayload(req)
 	if err != nil {
 		return nil, fmt.Errorf("%w: encode user payload", domain.ErrProviderUnavailable)
 	}
@@ -228,20 +225,7 @@ func (o *OpenAI) Suggest(ctx context.Context, req domain.SuggestionRequest) ([]d
 	if err != nil {
 		return nil, err
 	}
-	var payload suggestionsPayload
-	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return nil, fmt.Errorf("%w: structured output was not valid JSON", domain.ErrValidation)
-	}
-	proposals := make([]domain.SuggestionProposal, 0, len(payload.Suggestions))
-	for _, s := range payload.Suggestions {
-		if s.UnitID == nil || s.Reason == nil {
-			return nil, fmt.Errorf("%w: a suggestion is missing unit_id or reason", domain.ErrValidation)
-		}
-		proposals = append(proposals, domain.SuggestionProposal{
-			UnitID: *s.UnitID, Outcome: domain.SuggestionOutcome(s.Outcome), ConceptID: s.ConceptID, Reason: *s.Reason,
-		})
-	}
-	return domain.ValidateSuggestionProposals(req, proposals)
+	return decodeSuggestions([]byte(text), req)
 }
 
 func outputText(output []outputItem) (string, error) {

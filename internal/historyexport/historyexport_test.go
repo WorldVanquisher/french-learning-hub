@@ -80,3 +80,30 @@ func TestRun_WritesBothFilesIntoTheDirectoryOnly(t *testing.T) {
 		t.Fatalf("escape: %v %v", err, asked)
 	}
 }
+
+// R6-WB-046: when the second file cannot be written (here: a file of that name
+// appears after the up-front check, while the export is being fetched), the
+// first file this run wrote is removed again, so the directory never holds a
+// half export; the file that appeared is left untouched.
+func TestRun_SecondWriteFailsLeavesNoHalfExport(t *testing.T) {
+	dir := t.TempDir()
+	intruder := []byte("written by someone else meanwhile")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("format") == "text" {
+			os.WriteFile(filepath.Join(dir, "day.txt"), intruder, 0o600)
+			w.Write([]byte("readable"))
+			return
+		}
+		w.Write([]byte(`{"kind":"header"}` + "\n"))
+	}))
+	defer srv.Close()
+	if _, err := Run(srv.Client(), srv.URL, dir, "day", Options{}); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("run: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "day.ndjson")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the first file of a failed export was left behind: %v", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "day.txt")); string(got) != string(intruder) {
+		t.Fatal("the other file was changed")
+	}
+}

@@ -2,6 +2,13 @@
 """One offline index over stand-in run evidence (R4-REL-056 to R4-REL-060). Standard library only.
 
   evidence_index.py RUN_DIR [RUN_DIR ...] --out INDEX.md [--approve RUN_ID]
+  evidence_index.py [RUN_DIR ...] --checkpoints HANDOFF_ROOT [--lanes release,extraction,...] --out INDEX.md
+
+--checkpoints (R6-REL-038) also indexes the lanes' SEALED checkpoints under HANDOFF_ROOT/<lane>/checkpoints/
+cp-*/, reading only their manifests: SHA256SUMS (each listed file is re-hashed, never modified), the
+"Totals:" line of CHECKPOINT.md and the number of changed-paths.txt lines. A checkpoint is SEALED when every
+listed file matches, CHANGED when one differs or is missing, and INCOMPLETE without SHA256SUMS. A lane
+without a handoff directory is listed as "no handoff directory" (for example a lane not opened this round).
 
 A run directory holds results.jsonl (one row per gate: item, step, status, expected, actual, run_id,
 source_commit, artifact, artifact_sha256, collected_at) and, when the run finished, summary.json
@@ -103,19 +110,107 @@ def render(runs):
     return redact("\n".join(out) + "\n")
 
 
+LANES = ("release", "extraction", "workbooks", "demo-refresh")
+
+
+def sha256_path(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load_checkpoint(d):
+    cp = {"dir": d, "name": os.path.basename(d.rstrip("/")), "state": "SEALED", "problems": [], "totals": None,
+          "changed_paths": None, "sums_sha256": None, "files": 0}
+    sums = os.path.join(d, "SHA256SUMS")
+    if not os.path.isfile(sums):
+        cp["state"] = "INCOMPLETE"
+        cp["problems"].append("SHA256SUMS missing")
+        return cp
+    cp["sums_sha256"] = sha256_path(sums)
+    with open(sums, encoding="utf-8") as fh:
+        for n, line in enumerate(fh, 1):
+            m = re.match(r"^([0-9a-f]{64})  ?\*?(.+)$", line.rstrip("\n"))
+            if not m:
+                cp["problems"].append(f"SHA256SUMS line {n} unreadable")
+                continue
+            cp["files"] += 1
+            f = os.path.join(d, m.group(2))
+            if not os.path.isfile(f):
+                cp["problems"].append(f"{m.group(2)} missing")
+            elif sha256_path(f) != m.group(1):
+                cp["problems"].append(f"{m.group(2)} changed since the seal")
+    if cp["problems"]:
+        cp["state"] = "CHANGED"
+    chk = os.path.join(d, "CHECKPOINT.md")
+    if os.path.isfile(chk):
+        with open(chk, encoding="utf-8") as fh:
+            tot = [l.strip() for l in fh if l.startswith("Totals:")]
+        cp["totals"] = tot[-1] if tot else None
+    paths = os.path.join(d, "changed-paths.txt")
+    if os.path.isfile(paths):
+        with open(paths, encoding="utf-8") as fh:
+            cp["changed_paths"] = sum(1 for l in fh if l.strip())
+    return cp
+
+
+def load_checkpoints(root, lanes):
+    out = []
+    for lane in lanes:
+        base = os.path.join(root, lane)
+        if not os.path.isdir(base):
+            out.append({"lane": lane, "note": "no handoff directory (lane not opened this round?)", "checkpoints": []})
+            continue
+        cpd = os.path.join(base, "checkpoints")
+        names = sorted(n for n in os.listdir(cpd) if n.startswith("cp-")) if os.path.isdir(cpd) else []
+        out.append({"lane": lane, "note": "" if names else "no sealed checkpoint yet",
+                    "checkpoints": [load_checkpoint(os.path.join(cpd, n)) for n in names]})
+    return out
+
+
+def render_checkpoints(lanes):
+    out = ["## Sealed lane checkpoints (read-only)", "",
+           "Each row re-hashes the files a checkpoint's SHA256SUMS lists; nothing is modified.", "",
+           "| Lane | Checkpoint | State | SHA256SUMS sha256 | Files | Changed paths | Totals |",
+           "| --- | --- | --- | --- | --- | --- | --- |"]
+    for lane in lanes:
+        if not lane["checkpoints"]:
+            out.append(f"| {lane['lane']} | — | {lane['note']} | | | | |")
+        for cp in lane["checkpoints"]:
+            out.append(f"| {lane['lane']} | {cp['name']} | {cp['state']}{': ' + '; '.join(cp['problems']) if cp['problems'] else ''} "
+                       f"| `{(cp['sums_sha256'] or '')[:16]}` | {cp['files']} | {cp['changed_paths'] if cp['changed_paths'] is not None else '?'} "
+                       f"| {(cp['totals'] or '?').replace('Totals: ', '')} |")
+    return redact("\n".join(out) + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("runs", nargs="+")
+    ap.add_argument("runs", nargs="*")
     ap.add_argument("--out", required=True)
     ap.add_argument("--approve")
+    ap.add_argument("--checkpoints", help="handoff root holding <lane>/checkpoints/cp-*/ (R6-REL-038)")
+    ap.add_argument("--lanes", default=",".join(LANES))
     a = ap.parse_args()
+    if not a.runs and not a.checkpoints:
+        ap.error("give RUN_DIR(s), --checkpoints ROOT, or both")
     try:
         runs = [load_run(d) for d in a.runs]
+        lanes = load_checkpoints(a.checkpoints, [x for x in a.lanes.split(",") if x]) if a.checkpoints else []
     except (OSError, ValueError) as e:
         print(f"evidence_index: unreadable: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
     with open(a.out, "w") as fh:
-        fh.write(render(runs))
+        fh.write(render(runs) if runs else redact("# Evidence index (offline)\n\n"))
+        if lanes:
+            fh.write("\n" + render_checkpoints(lanes))
+    for lane in lanes:
+        for cp in lane["checkpoints"]:
+            print(f"{cp['state']:10} {lane['lane']}/{cp['name']}: {cp['files']} file(s)"
+                  + "".join(f"\n           - {redact(p)}" for p in cp["problems"]))
+        if not lane["checkpoints"]:
+            print(f"{'-':10} {lane['lane']}: {lane['note']}")
     for run in runs:
         print(f"{run['state']:8} {run['run_id']}: {len(run['rows'])} row(s)"
               + "".join(f"\n         - {redact(p)}" for p in run["problems"]))

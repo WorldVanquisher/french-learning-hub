@@ -57,9 +57,26 @@ The report names its inputs by SHA-256. For this fixture they are:
 The same files give the same report; `tests/test_evidence_review.py` pins its counts.
 
 ```sh
-python3 -B -m unittest discover -s tests -t tests     # 291 tests; 7 need TINY_SFT and torch (backend, SageMaker-layout dry run);
-                                                      # 1 expected failure records a known evaluate/quality discrepancy
+python3 -B -m unittest discover -s tests -t tests     # the closing line gives the counts of this run
 ```
+
+The counts are not written here: they change whenever a test is added, and a stale number misleads.
+Read them from the run itself (`Ran N tests`, `OK (skipped=…, expected failures=…)`), or from the
+summary table of `python3 -B scripts/ci/python_suites.py --hermetic` (extraction row) at the
+repository root. Two kinds of non-pass are expected:
+- skips that need `TINY_SFT` and torch (backend, SageMaker-layout dry run);
+- one expected failure that records a known evaluate/quality discrepancy (FLH-154 F1).
+
+Contract helpers kept beside the tests:
+- `python3 -I -B scripts/units_go_parity.py --check`: the Go reader of `flh_learning_units_v1`
+  (`internal/learningunits`) judges the same documents as `validate_units`. `--write` refreshes its
+  cases after a units change; `tests/test_units_go_parity.py` fails while they are stale.
+- `python3 -I -B scripts/prototype_fixtures.py check`: the workbench practice prototype's GENERATED
+  modules are intact (every embedded document re-hashed) and equal a fresh build from the sealed
+  handoffs. Where the sealed handoffs are absent (CI, another machine) it prints "rebuild skipped",
+  runs the hash check only and exits 0; on the NAS that holds them, add `--require-rebuild` so a
+  missing handoff fails (exit 3). `build --out NEW_DIR` regenerates them for the Workbooks lane to
+  adopt; it never writes `web/`.
 
 ## Generated data (not committed)
 

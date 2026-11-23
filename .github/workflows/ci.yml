@@ -35,6 +35,24 @@ jobs:
       - name: Check whitespace errors
         run: git diff --check
 
+      # Paths that differ only by letter case (extension removed) break Windows and
+      # macOS checkouts while Linux stays green (R6-REL-011). The two --allow keys are
+      # the known pairs until R6-DEM-001 renames them; a renamed pair makes its --allow
+      # stale, which fails this step, so the allowlist is removed in that change.
+      - name: Check case-only path collisions
+        run: python3 -B scripts/ci/case_collisions.py --git --allow web/src/components/recordstage --allow web/src/prototype/tutorsessions
+
+      # Bytecode was committed twice before .gitignore caught it (#161, #163).
+      # Tracked files only: an ignored local __pycache__ does not fail (R6-REL-019).
+      - name: No tracked Python bytecode
+        run: |
+          found="$(git ls-files -- '*.pyc' '*.pyo' '*__pycache__*')"
+          if [ -n "$found" ]; then
+            echo "::error::Python bytecode is tracked; remove it from the index:"
+            echo "$found"
+            exit 1
+          fi
+
       - name: Test
         run: go test ./...
 
@@ -111,7 +129,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
 

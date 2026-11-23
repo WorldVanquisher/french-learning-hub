@@ -95,12 +95,48 @@ good "$WORK/defaults.env"; sed -i '/^OPENAI_TIMEOUT=/d; /^HTTP_WRITE_TIMEOUT=/d'
 run "the default timeouts (8 s < 10 s) are accepted" 0 "provider 8s < write 10s" "$WORK/defaults.env" check
 good "$WORK/local.env"; sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_/d' "$WORK/local.env"
 run "explicitly local providers are accepted and labelled" 0 "analysis:   rule-based — local" "$WORK/local.env" check
+# R6-EXT: Anthropic for analysis and extraction (uses the same placeholder
+# secret, so the final leak check covers ANTHROPIC_API_KEY too).
+anth() { # anth FILE: both steps on Anthropic, no OpenAI settings at all
+  good "$1"
+  sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=anthropic/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=anthropic/; /^OPENAI_/d' "$1"
+  { echo "ANTHROPIC_MODEL=owner-chosen-model-placeholder"; echo "ANTHROPIC_API_KEY='$SECRET'"; echo "ANTHROPIC_TIMEOUT=60"; } >> "$1"
+}
+anth "$WORK/anth.env"
+run "anthropic for both steps needs no OpenAI key and is labelled as billed" 0 "extraction: anthropic — explicit requests call the provider and may be billed" "$WORK/anth.env" check
+run "anthropic settings are summarised without values" 0 "ANTHROPIC_MODEL: set · ANTHROPIC_API_KEY: set · ANTHROPIC_WORKSPACE_ID: not set · ANTHROPIC_BASE_URL: default \\(public Anthropic API\\) · timeouts: provider 60s < write 75s" "$WORK/anth.env" check
+anth "$WORK/anthws.env"; echo "ANTHROPIC_WORKSPACE_ID=wrkspc_placeholder" >> "$WORK/anthws.env"
+run "a workspace id is reported as set, never shown" 0 "ANTHROPIC_WORKSPACE_ID: set ·" "$WORK/anthws.env" check
+anth "$WORK/anthnokey.env"; sed -i '/^ANTHROPIC_API_KEY=/d' "$WORK/anthnokey.env"
+run "anthropic without a key is refused" 2 "ANTHROPIC_API_KEY must be set" "$WORK/anthnokey.env" check
+anth "$WORK/anthnomodel.env"; sed -i '/^ANTHROPIC_MODEL=/d' "$WORK/anthnomodel.env"
+run "anthropic without a model is refused" 2 "ANTHROPIC_MODEL must be set" "$WORK/anthnomodel.env" check
+anth "$WORK/anthtimeout.env"; sed -i 's/^ANTHROPIC_TIMEOUT=.*/ANTHROPIC_TIMEOUT=80/' "$WORK/anthtimeout.env"
+run "an anthropic timeout not below the write timeout is refused" 2 "ANTHROPIC_TIMEOUT \\(80s\\) must be below HTTP_WRITE_TIMEOUT" "$WORK/anthtimeout.env" check
+good "$WORK/mixed.env"; sed -i 's/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=anthropic/' "$WORK/mixed.env"
+{ echo "ANTHROPIC_MODEL=owner-chosen-model-placeholder"; echo "ANTHROPIC_API_KEY='$SECRET'"; } >> "$WORK/mixed.env"
+run "openai analysis with anthropic extraction is accepted" 0 "analysis:   openai — explicit" "$WORK/mixed.env" check
+anth "$WORK/anthv3.env"; echo "EXTRACTOR_CONTRACT=knowledge_extraction_v3" >> "$WORK/anthv3.env"
+run "the opt-in extraction contract v3 is accepted (R6-EXT-056)" 0 "extraction: anthropic" "$WORK/anthv3.env" check
+anth "$WORK/badcontract.env"; echo "EXTRACTOR_CONTRACT=knowledge_extraction_v9" >> "$WORK/badcontract.env"
+run "an unknown extraction contract is refused (R6-EXT-056)" 2 "EXTRACTOR_CONTRACT must be knowledge_extraction_v2 or knowledge_extraction_v3" "$WORK/badcontract.env" check
+good "$WORK/badai.env"; sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=claude/' "$WORK/badai.env"
+run "an unknown analyzer provider is refused" 2 "AI_PROVIDER must be anthropic, openai or rule-based" "$WORK/badai.env" check
 # FLH-097: SUGGESTION_PROVIDER accepts only disabled or openai, and openai needs
 # the same key and model as the other providers.
-good "$WORK/badsuggest.env"; echo "SUGGESTION_PROVIDER=anthropic" >> "$WORK/badsuggest.env"
-run "an unknown suggestion provider is refused" 2 "SUGGESTION_PROVIDER must be openai or disabled" "$WORK/badsuggest.env" check
-good "$WORK/badsuggest-up.env"; echo "SUGGESTION_PROVIDER=anthropic" >> "$WORK/badsuggest-up.env"
-run "up with an unknown suggestion provider is refused" 2 "SUGGESTION_PROVIDER must be openai or disabled" "$WORK/badsuggest-up.env" up
+good "$WORK/badsuggest.env"; echo "SUGGESTION_PROVIDER=claude" >> "$WORK/badsuggest.env"
+run "an unknown suggestion provider is refused" 2 "SUGGESTION_PROVIDER must be anthropic, openai or disabled" "$WORK/badsuggest.env" check
+good "$WORK/badsuggest-up.env"; echo "SUGGESTION_PROVIDER=claude" >> "$WORK/badsuggest-up.env"
+run "up with an unknown suggestion provider is refused" 2 "SUGGESTION_PROVIDER must be anthropic, openai or disabled" "$WORK/badsuggest-up.env" up
+# R6-EXT-061: anthropic suggestions use ANTHROPIC_* only.
+good "$WORK/suggestanth.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_/d' "$WORK/suggestanth.env"
+{ echo "SUGGESTION_PROVIDER=anthropic"; echo "ANTHROPIC_MODEL=owner-chosen-model-placeholder"; echo "ANTHROPIC_API_KEY='$SECRET'"; } >> "$WORK/suggestanth.env"
+run "anthropic suggestions need no OpenAI key and are labelled as billable (R6-EXT-061)" 0 "suggestions: anthropic — explicit requests call the provider" "$WORK/suggestanth.env" check
+good "$WORK/suggestanthnokey.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/' "$WORK/suggestanthnokey.env"
+echo "SUGGESTION_PROVIDER=anthropic" >> "$WORK/suggestanthnokey.env"
+run "anthropic suggestions without an Anthropic key are refused (R6-EXT-061)" 2 "ANTHROPIC_API_KEY must be set" "$WORK/suggestanthnokey.env" check
 good "$WORK/suggestnokey.env"
 sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_API_KEY=/d' "$WORK/suggestnokey.env"
 echo "SUGGESTION_PROVIDER=openai" >> "$WORK/suggestnokey.env"
@@ -132,8 +168,17 @@ run "reading defaults to disabled when unset" 0 "reading:    disabled — off \\
 good "$WORK/readon.env"; echo "READING_PROVIDER=openai" >> "$WORK/readon.env"
 run "openai reading is accepted and labelled as billable" 0 "reading:    openai — explicit requests call the provider" "$WORK/readon.env" check
 # Writing v1: WRITING_PROVIDER follows the same rules.
-good "$WORK/badwrite.env"; echo "WRITING_PROVIDER=anthropic" >> "$WORK/badwrite.env"
-run "an unknown writing provider is refused" 2 "WRITING_PROVIDER must be openai or disabled" "$WORK/badwrite.env" check
+good "$WORK/badwrite.env"; echo "WRITING_PROVIDER=claude" >> "$WORK/badwrite.env"
+run "an unknown writing provider is refused" 2 "WRITING_PROVIDER must be anthropic, openai or disabled" "$WORK/badwrite.env" check
+# R6-EXT-063: anthropic writing feedback uses ANTHROPIC_* only.
+good "$WORK/writeanth.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_/d' "$WORK/writeanth.env"
+{ echo "WRITING_PROVIDER=anthropic"; echo "ANTHROPIC_MODEL=owner-chosen-model-placeholder"; echo "ANTHROPIC_API_KEY='$SECRET'"; } >> "$WORK/writeanth.env"
+run "anthropic writing needs no OpenAI key and is labelled as billable (R6-EXT-063)" 0 "writing:    anthropic — explicit feedback requests call the provider" "$WORK/writeanth.env" check
+good "$WORK/writeanthnokey.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/' "$WORK/writeanthnokey.env"
+echo "WRITING_PROVIDER=anthropic" >> "$WORK/writeanthnokey.env"
+run "anthropic writing without an Anthropic key is refused (R6-EXT-063)" 2 "ANTHROPIC_API_KEY must be set" "$WORK/writeanthnokey.env" check
 good "$WORK/writenokey.env"
 sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_API_KEY=/d' "$WORK/writenokey.env"
 echo "WRITING_PROVIDER=openai" >> "$WORK/writenokey.env"
@@ -144,8 +189,16 @@ run "openai writing is accepted and labelled as billable" 0 "writing:    openai 
 # Speaking v1: two independent providers; transcription needs its own model.
 good "$WORK/badspeak.env"; echo "SPEAKING_PROVIDER=anthropic" >> "$WORK/badspeak.env"
 run "an unknown speaking feedback provider is refused" 2 "SPEAKING_PROVIDER must be openai or disabled" "$WORK/badspeak.env" check
-good "$WORK/badstt.env"; echo "SPEAKING_TRANSCRIPTION_PROVIDER=local" >> "$WORK/badstt.env"
-run "an unknown transcription provider is refused" 2 "SPEAKING_TRANSCRIPTION_PROVIDER must be openai or disabled" "$WORK/badstt.env" check
+good "$WORK/badstt.env"; echo "SPEAKING_TRANSCRIPTION_PROVIDER=whisper" >> "$WORK/badstt.env"
+run "an unknown transcription provider is refused" 2 "SPEAKING_TRANSCRIPTION_PROVIDER must be openai, local or disabled" "$WORK/badstt.env" check
+good "$WORK/sttlocalnourl.env"; { echo "SPEAKING_TRANSCRIPTION_PROVIDER=local"; echo "SPEAKING_TRANSCRIPTION_MODEL=whisper-base@x/flh_speaking_transcribe_v1/cpu-fp32/0"; } >> "$WORK/sttlocalnourl.env"
+run "local transcription requires the service URL" 2 "SPEAKING_TRANSCRIPTION_BASE_URL must be" "$WORK/sttlocalnourl.env" check
+good "$WORK/sttlocal.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_API_KEY=/d; /^OPENAI_MODEL=/d' "$WORK/sttlocal.env"
+{ echo "SPEAKING_TRANSCRIPTION_PROVIDER=local"; echo "SPEAKING_TRANSCRIPTION_MODEL=whisper-base@x/flh_speaking_transcribe_v1/cpu-fp32/0"; echo "SPEAKING_TRANSCRIPTION_BASE_URL=http://172.17.0.1:8765/v1"; } >> "$WORK/sttlocal.env"
+run "local transcription needs no key and is labelled as not billed" 0 "speaking transcription: local — each explicit click sends the audio of one take to your local service" "$WORK/sttlocal.env" check
+echo "SPEAKING_TRANSCRIPTION_TIMEOUT=90" >> "$WORK/sttlocal.env"
+run "a local transcription timeout not below the write timeout is refused" 2 "SPEAKING_TRANSCRIPTION_TIMEOUT \\(90s\\) must be below HTTP_WRITE_TIMEOUT" "$WORK/sttlocal.env" check
 good "$WORK/sttnomodel.env"; echo "SPEAKING_TRANSCRIPTION_PROVIDER=openai" >> "$WORK/sttnomodel.env"
 run "openai transcription requires its own model" 2 "SPEAKING_TRANSCRIPTION_MODEL must be set" "$WORK/sttnomodel.env" check
 good "$WORK/sttnokey.env"
@@ -328,6 +381,53 @@ run "normal up after isolated runs is unchanged" 0 "ready at" "$WORK/daily.env" 
 grep -q "^docker compose --env-file $WORK/daily.env up -d --build" "$WORK/shim.log" && ! grep -q -- " -p " "$WORK/shim.log" \
   && pass "normal up still runs 'docker compose --env-file <settings> up -d --build'" || fail "normal up changed"
 
+# ---- R6-REL-053: sign-in settings reach the container; the secrets are mounted, never read. ----
+PW_SECRET=placeholder-flh-password-not-real
+SECRETS="$WORK/auth-secrets"
+mkdir -m 700 "$SECRETS"
+printf '%s\n' "$PW_SECRET" > "$SECRETS/password"; chmod 600 "$SECRETS/password"
+printf 'tok_%s\n' "$(printf 'x%.0s' $(seq 40))" > "$SECRETS/token"; chmod 600 "$SECRETS/token"
+authenv() { # authenv FILE: a valid session configuration
+  good "$1"
+  { echo "FLH_AUTH_MODE=session"; echo "FLH_AUTH_SECRETS_DIR=$SECRETS"; echo "FLH_AUTH_PASSWORD_FILE=/run/flh-auth/password"; } >> "$1"
+}
+good "$WORK/authoff.env"
+run "sign-in off is reported" 0 "sign-in:    off — anyone who can reach the port" "$WORK/authoff.env" check
+out=$(FLH_AUTH_MODE=session FLH_DAILY_ENV="$WORK/authoff.env" bash "$W" check 2>&1); echo "$out" >> "$WORK/outputs.log"
+if grep -q "sign-in:    off" <<< "$out" && ! grep -q "compose.auth.yaml" <<< "$(tail -n 4 "$WORK/shim.log")"; then pass "an inherited FLH_AUTH_MODE=session does not switch sign-in on"; else fail "an inherited FLH_AUTH_MODE=session does not switch sign-in on"; fi
+authenv "$WORK/auth.env"
+before=$(wc -l < "$WORK/shim.log")
+run "session sign-in is accepted and summarised without values" 0 "sign-in:    session — password file set · command-line token: not set · trusted proxies: none" "$WORK/auth.env" check
+calls=$(tail -n +"$((before + 1))" "$WORK/shim.log")
+if grep -q -- "-f $REPO/compose.yaml -f $REPO/compose.auth.yaml --env-file" <<< "$calls"; then pass "session layers compose.auth.yaml"; else fail "session layers compose.auth.yaml"; fi
+authenv "$WORK/authtok.env"; { echo "FLH_AUTH_TOKEN_FILE=/run/flh-auth/token"; echo "FLH_AUTH_TRUSTED_PROXIES=172.16.0.0/12"; } >> "$WORK/authtok.env"
+run "a token file and trusted proxies are reported as set" 0 "command-line token: set · trusted proxies: set" "$WORK/authtok.env" check
+cfg=$(cd "$REPO" && env -u FLH_AUTH_MODE docker compose -f compose.yaml -f compose.auth.yaml --env-file "$WORK/authtok.env" config --format json 2> /dev/null)
+if python3 -I -c 'import json,sys; a=json.load(sys.stdin)["services"]["app"]; e=a["environment"]; m=[v for v in a["volumes"] if v["target"]=="/run/flh-auth"]
+sys.exit(0 if e["FLH_AUTH_MODE"]=="session" and e["FLH_AUTH_PASSWORD_FILE"]=="/run/flh-auth/password" and e["FLH_AUTH_TOKEN_FILE"]=="/run/flh-auth/token" and e["FLH_AUTH_TRUSTED_PROXIES"]=="172.16.0.0/12" and m and m[0]["read_only"] and m[0]["source"]==sys.argv[1] else 1)' "$SECRETS" <<< "$cfg"; then
+  pass "the container gets FLH_AUTH_* and a read-only mount of the secrets directory"; else fail "the container gets FLH_AUTH_* and a read-only mount of the secrets directory"; fi
+cfg=$(cd "$REPO" && docker compose -f compose.yaml --env-file "$WORK/authoff.env" config --format json 2> /dev/null)
+if python3 -I -c 'import json,sys; a=json.load(sys.stdin)["services"]["app"]; e=a["environment"]
+sys.exit(0 if e["FLH_AUTH_MODE"]=="off" and not any(v["target"]=="/run/flh-auth" for v in a["volumes"]) and all(not e[k] for k in e if k.startswith("FLH_AUTH_") and k!="FLH_AUTH_MODE") else 1)' <<< "$cfg"; then
+  pass "by default the container gets FLH_AUTH_MODE=off and no secrets mount"; else fail "by default the container gets FLH_AUTH_MODE=off and no secrets mount"; fi
+authenv "$WORK/authnodir.env"; sed -i '/^FLH_AUTH_SECRETS_DIR=/d' "$WORK/authnodir.env"
+run "session without FLH_AUTH_SECRETS_DIR is refused" 2 "could not read the configuration" "$WORK/authnodir.env" check
+mkdir -m 755 "$WORK/open-secrets"; cp -p "$SECRETS/password" "$WORK/open-secrets/password"
+authenv "$WORK/authopendir.env"; sed -i "s|^FLH_AUTH_SECRETS_DIR=.*|FLH_AUTH_SECRETS_DIR=$WORK/open-secrets|" "$WORK/authopendir.env"
+run "a secrets directory readable by others is refused" 2 "FLH_AUTH_SECRETS_DIR must be private" "$WORK/authopendir.env" check
+mkdir -m 700 "$WORK/open-pw"; printf '%s\n' "$PW_SECRET" > "$WORK/open-pw/password"; chmod 644 "$WORK/open-pw/password"
+authenv "$WORK/authopenpw.env"; sed -i "s|^FLH_AUTH_SECRETS_DIR=.*|FLH_AUTH_SECRETS_DIR=$WORK/open-pw|" "$WORK/authopenpw.env"
+run "a password file readable by others is refused" 2 "FLH_AUTH_PASSWORD_FILE: the file must be private" "$WORK/authopenpw.env" check
+authenv "$WORK/authhostpath.env"; sed -i "s|^FLH_AUTH_PASSWORD_FILE=.*|FLH_AUTH_PASSWORD_FILE=$SECRETS/password|" "$WORK/authhostpath.env"
+run "a host path as the password file is refused" 2 "must be /run/flh-auth/<file name>" "$WORK/authhostpath.env" check
+authenv "$WORK/authmissing.env"; sed -i "s|^FLH_AUTH_PASSWORD_FILE=.*|FLH_AUTH_PASSWORD_FILE=/run/flh-auth/nope|" "$WORK/authmissing.env"
+run "a missing password file is refused" 2 "FLH_AUTH_PASSWORD_FILE: no such file" "$WORK/authmissing.env" check
+good "$WORK/authstray.env"; echo "FLH_AUTH_PASSWORD_FILE=/run/flh-auth/password" >> "$WORK/authstray.env"
+run "a sign-in setting while sign-in is off is refused" 2 "FLH_AUTH_PASSWORD_FILE is set but FLH_AUTH_MODE is not session" "$WORK/authstray.env" check
+good "$WORK/authbad.env"; echo "FLH_AUTH_MODE=basic" >> "$WORK/authbad.env"
+run "an unknown sign-in mode is refused" 2 "FLH_AUTH_MODE must be off or session" "$WORK/authbad.env" check
+if grep -rq -e "$PW_SECRET" -e "tok_xxxx" "$WORK/outputs.log" "$WORK/shim.log"; then fail "the password and token never appear in output"; else pass "the password and token never appear in output or in docker command lines"; fi
+
 # ---- Daily Listening pull: only inside the running container, never started here. ----
 rm -f "$WORK/state/running"; : > "$WORK/shim.log"
 run "listening-pull refuses when the service is not running" 2 "the service is not running" "$WORK/dailyon.env" listening-pull
@@ -345,8 +445,45 @@ run "listening-status reads the last pull" 0 "" "$WORK/dailyon.env" listening-st
 grep -q "exec -T app /app/listening-pull status" "$WORK/shim.log" && pass "listening-status runs the read-only status" || fail "listening-status command line"
 grep -qE " (up|start|stop|restart|enable|systemctl)( |$)" "$WORK/shim.log" && fail "listening-pull starts, stops or enables nothing" || pass "listening-pull starts, stops or enables nothing"
 
+# ---- R6-REL-033: up takes a verified backup before it would apply pending migrations. ----
+UP="$WORK/upgrade-data"; mkdir -m 700 "$UP"
+good "$WORK/upgrade.env"; sed -i "s#^FLH_DATA_DIR=.*#FLH_DATA_DIR=$UP#" "$WORK/upgrade.env"
+first=$(cd "$REPO/migrations" && ls -1 -- *.sql | LC_ALL=C sort | head -1)
+sqlite3 "$UP/app.db" "CREATE TABLE schema_migrations (name TEXT PRIMARY KEY); INSERT INTO schema_migrations VALUES ('$first');"
+rm -f "$WORK/state/running"; : > "$WORK/shim.log"
+run "up names the pending migrations and backs up first" 0 "pending migration\(s\) to $UP/app.db when it starts:.*022_vocabulary.sql" "$WORK/upgrade.env" up
+pre=$(ls -d "$UP.backups"/flh-* 2> /dev/null | head -1)
+if [ -n "$pre" ] && (cd "$pre" && sha256sum --quiet -c SHA256SUMS) && grep -n " up -d --build" "$WORK/shim.log" | head -1 | grep -q . \
+  && [ "$(grep -n ' stop' "$WORK/shim.log" | head -1 | cut -d: -f1)" -lt "$(grep -n ' up -d --build' "$WORK/shim.log" | head -1 | cut -d: -f1)" ]; then
+  pass "the pre-upgrade backup is verified and taken before the build and start"
+else fail "pre-upgrade backup order or contents :: $(cat "$WORK/shim.log" | head -c 300)"; fi
+# R6-REL-059 / R6-WB-005: the marker for the server's migration gate names the verified copy.
+if grep -q "recorded backup $(basename "$pre") for the server's migration gate" "$WORK/outputs.log" && [ "$(stat -c %a "$UP/app.db.migrate-backup.json")" = 600 ] \
+  && python3 -I -c 'import json,sys,hashlib; m=json.load(open(sys.argv[1])); d=hashlib.sha256(open(sys.argv[2],"rb").read()).hexdigest()
+sys.exit(0 if m["format"]=="flh-migrate-backup-marker/v1" and m["files"]["app.db"]==d and m["backup"]==sys.argv[3] and m["ledger_count"]==1 else 1)' "$UP/app.db.migrate-backup.json" "$UP/app.db" "$(basename "$pre")"; then
+  pass "the pre-upgrade backup is recorded for the migration gate (0600 marker, hash of the live database)"
+else fail "migration gate marker :: $(cat "$UP/app.db.migrate-backup.json" 2> /dev/null | head -c 300)"; fi
+rm -f "$UP/app.db.migrate-backup.json"; rm -rf "$UP.backups"; touch "$WORK/state/running"; : > "$WORK/shim.log"; sleep 1
+run "an upgrade of a running service stops it and leaves it stopped until the new start" 0 "stopping the running service for the upgrade" "$WORK/upgrade.env" up
+s_stop=$(grep -n ' stop' "$WORK/shim.log" | head -1 | cut -d: -f1); s_up=$(grep -n ' up -d --build' "$WORK/shim.log" | head -1 | cut -d: -f1)
+if [ -n "$s_stop" ] && [ -n "$s_up" ] && [ "$s_stop" -lt "$s_up" ] && ! sed -n "${s_stop},${s_up}p" "$WORK/shim.log" | grep -qE ' (start|restart)( |$)'; then
+  pass "no start of the old service between the backup and the new version"
+else fail "old service restarted before the upgrade :: $(head -c 400 "$WORK/shim.log")"; fi
+sqlite3 "$UP/app.db" "INSERT INTO schema_migrations SELECT value FROM json_each('$(cd "$REPO/migrations" && ls -1 -- *.sql | python3 -c 'import json,sys;print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')') WHERE value <> '$first';"
+n=$(ls -d "$UP.backups"/flh-* | wc -l); sleep 1; : > "$WORK/shim.log"
+run "up with an up-to-date ledger takes no backup" 0 "ready at" "$WORK/upgrade.env" up
+[ "$(ls -d "$UP.backups"/flh-* | wc -l)" = "$n" ] && ! grep -q " stop" "$WORK/shim.log" && pass "no backup and no stop when nothing is pending" || fail "an up-to-date up took a backup"
+sqlite3 "$UP/app.db" "DELETE FROM schema_migrations WHERE name = '022_vocabulary.sql';"
+sleep 1; : > "$WORK/shim.log"
+out=$( (cd "$WORK" && ulimit -c 0 && ulimit -f 4 && FLH_DAILY_ENV="$WORK/upgrade.env" bash "$W" up) 2>&1); rc=$?
+echo "$out" >> "$WORK/outputs.log"
+if [ $rc != 0 ] && grep -q "pre-upgrade backup FAILED; nothing was built, started or migrated" <<< "$out" && ! grep -q " up -d --build" "$WORK/shim.log"; then
+  pass "a failed pre-upgrade backup stops the upgrade before any build or start"
+else fail "failed pre-upgrade backup :: rc=$rc :: $(head -c 300 <<< "$out")"; fi
+rm -rf "$UP.backups"/flh-*.incomplete
+
 # ---- Secrets ----
-if grep -rq -e "$SECRET" -e "$YT_SECRET" -e "$TG_SECRET" "$WORK/outputs.log" "$WORK/shim.log"; then fail "the keys never appear in output"; else pass "the keys and the bot token never appear in output or in docker command lines"; fi
+if grep -rq -e "$SECRET" -e "$YT_SECRET" -e "$TG_SECRET" -e wrkspc_placeholder "$WORK/outputs.log" "$WORK/shim.log"; then fail "the keys never appear in output"; else pass "the keys and the bot token never appear in output or in docker command lines"; fi
 
 echo "{\"failures\": $failures}"
 exit $((failures > 0))

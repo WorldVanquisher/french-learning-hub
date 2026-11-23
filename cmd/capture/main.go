@@ -17,13 +17,16 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"french-learning-app/internal/captureclient"
+	"french-learning-app/internal/clientauth"
 )
 
 const defaultURL = "http://localhost:8080"
@@ -111,7 +114,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return err
 	}
 
-	client, err := captureclient.New(baseURL)
+	client, err := newClient(baseURL)
 	if err != nil {
 		return err
 	}
@@ -240,7 +243,7 @@ func runBatch(baseURL string, preview bool, files []string, stdout, stderr io.Wr
 		return nil
 	}
 
-	client, err := captureclient.New(baseURL)
+	client, err := newClient(baseURL)
 	if err != nil {
 		return &exitError{code: exitUsage, msg: err.Error()}
 	}
@@ -333,4 +336,18 @@ func printBatch(w io.Writer, rep *captureclient.BatchReport, target string) {
 			fmt.Fprintln(w, "next: a conflict left the stored capture unchanged; give new content a new capture_id (GET /captures/{capture_id} shows the stored receipt)")
 		}
 	}
+}
+
+// newClient builds the capture client. With FRENCH_HUB_TOKEN_FILE set (a path,
+// for a server running FLH_AUTH_MODE=session) every request carries
+// `Authorization: Bearer <token>`; without it the client is unchanged.
+func newClient(baseURL string) (*captureclient.Client, error) {
+	token, err := clientauth.TokenFromEnv(os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	if token == "" {
+		return captureclient.New(baseURL)
+	}
+	return captureclient.New(baseURL, captureclient.WithHTTPClient(clientauth.Client(&http.Client{Timeout: 15 * time.Second}, token)))
 }

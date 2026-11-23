@@ -1,6 +1,15 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+
+// R6-WB-015/016: under load (a busy CI runner, a full suite beside other jobs)
+// this file's steps were slower than testing-library's 1 s wait and vitest's
+// 5 s test budget. Every step already waits for a condition (an element, focus,
+// the address); these budgets only bound how long a condition may take to hold.
+// They are not speed claims: a wrong screen still never satisfies its wait.
+configure({ asyncUtilTimeout: 4000 });
+vi.setConfig({ testTimeout: 30_000 });
+
 
 afterEach(() => {
   cleanup();

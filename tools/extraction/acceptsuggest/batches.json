@@ -1,0 +1,166 @@
+{
+ "schema": "flh_suggester_acceptance_v1",
+ "about": "R6-EXT-062: synthetic Concept-suggestion batches for a real SUGGESTION_PROVIDER=anthropic run. expect per unit: 'suggested:<concept_id>' (that candidate is the same objective) or 'not_suggested' (no_suitable_candidate or uncertain: the candidates are only related, broader or narrower).",
+ "batches": [
+  {
+   "id": "b1-same-objective",
+   "units": [
+    {
+     "unit_id": 101,
+     "kind": "grammar",
+     "canonical": "parler + langue sans article",
+     "statement": "After « parler », a language name takes no article: « je parle japonais ».",
+     "example": "Je parle japonais.",
+     "candidates": [
+      {
+       "concept_id": 11,
+       "target": "parler une langue sans article",
+       "pedagogical_intent": "grammar",
+       "scope": "",
+       "identity_features": {},
+       "member_examples": [
+        {
+         "canonical": "parler + langue",
+         "statement": "« parler » is followed by the bare language name."
+        }
+       ]
+      },
+      {
+       "concept_id": 12,
+       "target": "parler couramment",
+       "pedagogical_intent": "usage",
+       "scope": "",
+       "identity_features": {},
+       "member_examples": [
+        {
+         "canonical": "parler couramment",
+         "statement": "« couramment » means fluently."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "101": "suggested:11"
+   }
+  },
+  {
+   "id": "b2-only-related",
+   "units": [
+    {
+     "unit_id": 201,
+     "kind": "grammar",
+     "canonical": "depuis vs pendant",
+     "statement": "« depuis » is for an ongoing duration; « pendant » for a bounded one.",
+     "example": null,
+     "candidates": [
+      {
+       "concept_id": 21,
+       "target": "il y a + passé composé",
+       "pedagogical_intent": "grammar",
+       "scope": "",
+       "identity_features": {},
+       "member_examples": [
+        {
+         "canonical": "il y a (ago)",
+         "statement": "« il y a » + duration places an event in the past."
+        }
+       ]
+      },
+      {
+       "concept_id": 22,
+       "target": "pendant + futur",
+       "pedagogical_intent": "grammar",
+       "scope": "",
+       "identity_features": {},
+       "member_examples": [
+        {
+         "canonical": "pendant + futur",
+         "statement": "« pendant » can describe a planned period."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "201": "not_suggested"
+   }
+  },
+  {
+   "id": "b3-two-units",
+   "units": [
+    {
+     "unit_id": 301,
+     "kind": "grammar",
+     "canonical": "vouloir — présent",
+     "statement": "« vouloir » in the present: je veux, tu veux, il veut, nous voulons, vous voulez, ils veulent.",
+     "example": null,
+     "candidates": [
+      {
+       "concept_id": 31,
+       "target": "vouloir au présent de l'indicatif",
+       "pedagogical_intent": "grammar",
+       "scope": "",
+       "identity_features": {},
+       "member_examples": [
+        {
+         "canonical": "vouloir présent",
+         "statement": "The present-tense forms of « vouloir »."
+        }
+       ]
+      },
+      {
+       "concept_id": 32,
+       "target": "vouloir au conditionnel",
+       "pedagogical_intent": "grammar",
+       "scope": "",
+       "identity_features": {},
+       "member_examples": [
+        {
+         "canonical": "je voudrais",
+         "statement": "« je voudrais » is the polite conditional."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "unit_id": 302,
+     "kind": "vocabulary",
+     "canonical": "flaque",
+     "statement": "« flaque » means a puddle.",
+     "example": null,
+     "candidates": [
+      {
+       "concept_id": 33,
+       "target": "flaque",
+       "pedagogical_intent": "vocabulary",
+       "scope": "",
+       "identity_features": {},
+       "member_examples": [
+        {
+         "canonical": "flaque",
+         "statement": "« une flaque » is a puddle of water."
+        }
+       ]
+      },
+      {
+       "concept_id": 34,
+       "target": "flanquer",
+       "pedagogical_intent": "vocabulary",
+       "scope": "",
+       "identity_features": {},
+       "member_examples": []
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "301": "suggested:31",
+    "302": "suggested:33"
+   }
+  }
+ ]
+}

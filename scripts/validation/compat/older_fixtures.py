@@ -82,7 +82,7 @@ class Server:
     def __init__(self, binary, d, db):
         self.port = free_port()
         self.url = f"http://127.0.0.1:{self.port}"
-        env = {"PATH": "/usr/bin:/bin", "HOME": str(d), "LISTEN_HOST": "127.0.0.1", "PORT": str(self.port), "DB_PATH": str(db),
+        env = {"PATH": "/usr/bin:/bin", "HOME": str(d), "LISTEN_HOST": "127.0.0.1", "PORT": str(self.port), "DB_PATH": str(db), "FLH_MIGRATE": "apply",
                "AI_PROVIDER": "rule-based", "EXTRACTOR_PROVIDER": "disabled", "SPEAKING_PROVIDER": "disabled",
                "SPEAKING_TRANSCRIPTION_PROVIDER": "disabled", "LISTENING_PROVIDER": "disabled", "WRITING_PROVIDER": "disabled",
                "READING_PROVIDER": "disabled"}

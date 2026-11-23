@@ -75,7 +75,7 @@ func TestBilingual_UpgradeKeepsLegacyRowsReadable(t *testing.T) {
 		VALUES (?, 'knowledge_admission_v1', 'active', 'default_active', ?)`, unit, ts)
 	raw.Close()
 
-	db, err := Open(path) // applies 012
+	db, err := openApplying(t, path) // applies 012; an upgrade of a populated database (R6-WB-003)
 	if err != nil {
 		t.Fatalf("open (apply 012): %v", err)
 	}

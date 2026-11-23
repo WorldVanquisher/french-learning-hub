@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Experimental human concept-review / annotation UI for the French learning hub (milestone 10.7). Not the Review Engine.",
+  "engines": {
+    "node": ">=22.23.0 <23"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

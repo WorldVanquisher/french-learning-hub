@@ -14,6 +14,7 @@ import type { SpeakingExerciseView, SpeakingFeedback, SpeakingPractice, Speaking
 import { followThrough, shownAsGrounded } from "./Speaking";
 import { canonicalAudioType, classifyRecordingError } from "./speakingRecorder";
 import { countWords } from "./Writing";
+import { zhCN } from "../i18n/zh-CN";
 
 const TRANSCRIBER = "openai:fake-transcribe:speaking_transcription_v1";
 const GENERATOR = "openai:fake-model:speaking_feedback_v1";
@@ -865,6 +866,45 @@ describe("Speaking: lost answers and retries never stack a second attempt", () =
     expect(within(take).getByLabelText("Choose the same audio file again")).toBeInTheDocument();
     expect(within(take).getByLabelText("Transcript of take 1, version 1")).toBeInTheDocument();
     expect(speakingWrites(server)).toEqual([]);
+  });
+
+  // R6-EXT-016: a failed local transcription says what to check on that service.
+  const LOCAL = "local:whisper-small@d20b5c67adbf/flh_speaking_transcribe_v1/cpu-fp32/0123456789abcdef:speaking_transcription_v1";
+  const localCases: [string, "provider_unavailable" | "provider_timeout" | "invalid_output", RegExp, RegExp][] = [
+    ["service not reachable", "provider_unavailable", /could not be reached or refused the request \(check that it is running at SPEAKING_TRANSCRIPTION_BASE_URL\)/, /本地转写服务连不上或拒绝了请求/],
+    ["timeout", "provider_timeout", /did not answer within SPEAKING_TRANSCRIPTION_TIMEOUT/, /没有在 SPEAKING_TRANSCRIPTION_TIMEOUT 内回答/],
+    ["audio too long", "invalid_output", /could not use this audio \(longer than 120 seconds or 8 MiB/, /超过 120 秒或 8 MiB/],
+  ];
+  for (const [name, code, en, zh] of localCases) {
+    it(`after a reload, a local transcription failure (${name}) names what to check, in both languages`, async () => {
+      installMedia("grant");
+      const v = exerciseView(1);
+      v.takes.push({ id: 11, number: 1, audio_source: "recording", audio_mime: "audio/webm", audio_bytes: WEBM.length, audio_sha256: "a".repeat(64), duration_ms: 1500, created_at: "t", state: "transcription_failed" });
+      v.transcriptions.push({ id: 31, take_id: 11, status: "failed", failure_code: code, transcriber: LOCAL, text: null, created_at: "t" });
+      v.transcription_requests.push({ id: 32, operation_id: "k", take_id: 11, after_unknown: false, started_at: "t", deadline_at: "t", finished_at: "t", state: "failed", result_id: 31 });
+      const server = newServer({ exercises: [v] });
+      serve(server);
+      await openExercise(server);
+      const take = screen.getByRole("region", { name: "Take 1" });
+      expect(within(take).getByText(en)).toBeInTheDocument();
+      expect(within(take).getByLabelText("Transcript of take 1, version 1")).toBeInTheDocument();
+      expect(speakingWrites(server)).toEqual([]);
+      expect(zhCN[`speaking.failure.local.${code}`]).toMatch(zh);
+    });
+  }
+
+  it("an OpenAI transcription failure keeps the provider wording", async () => {
+    installMedia("grant");
+    const v = exerciseView(1);
+    v.takes.push({ id: 11, number: 1, audio_source: "recording", audio_mime: "audio/webm", audio_bytes: WEBM.length, audio_sha256: "a".repeat(64), duration_ms: 1500, created_at: "t", state: "transcription_failed" });
+    v.transcriptions.push({ id: 31, take_id: 11, status: "failed", failure_code: "invalid_output", transcriber: TRANSCRIBER, text: null, created_at: "t" });
+    v.transcription_requests.push({ id: 32, operation_id: "k", take_id: 11, after_unknown: false, started_at: "t", deadline_at: "t", finished_at: "t", state: "failed", result_id: 31 });
+    const server = newServer({ exercises: [v] });
+    serve(server);
+    await openExercise(server);
+    const take = screen.getByRole("region", { name: "Take 1" });
+    expect(within(take).getByText("The last transcription failed: the answer was not usable. Nothing was retried.")).toBeInTheDocument();
+    expect(within(take).queryByText(/local transcription service/)).toBeNull();
   });
 });
 

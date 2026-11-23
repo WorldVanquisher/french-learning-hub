@@ -33,7 +33,8 @@ export interface HistoryImportRow {
   line: number;
   kind: string;
   key: string;
-  status: "new" | "same" | "conflict";
+  // "untrusted" (R6-WB-045): the file failed its integrity check; the line was not compared.
+  status: "new" | "same" | "conflict" | "untrusted";
   fields: string[];
   resolution: string;
 }
@@ -50,5 +51,6 @@ export interface HistoryImportPreview {
   new: number;
   same: number;
   conflicts: number;
+  untrusted?: number; // R6-WB-045; absent from servers before it
   writes: false;
 }
