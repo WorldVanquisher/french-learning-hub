@@ -33,6 +33,14 @@ import (
 //
 // The import preview reads a file and compares it with the stored records.
 // It never writes. There is no import yet.
+//
+// Revision 2 (R6-20261122-w7, WBN-006; OWNER-DECISIONS-v1.2 W4 option A step
+// 1, 按推荐，待 owner 确认) adds two record kinds, each only on request:
+// `entry` (every learning entry; its texts are a further request) and
+// `vocabulary_term` (every saved term with its Concept's identity). The format
+// name is unchanged and the header carries "revision": 2; a header without it
+// is revision 1. A reader that has no rules for a kind still checks the file's
+// integrity over every line and lists that kind's lines without comparing them.
 
 const (
 	HistoryExportFormat        = "learning_history_export_v1"
@@ -41,6 +49,10 @@ const (
 	HistoryPreviewMaxBytes = 8 << 20
 )
 
+// HistoryExportRevision is the revision of learning_history_export_v1 this
+// server writes, and the highest it has comparison rules for every kind of.
+const HistoryExportRevision = 2
+
 // Text states of a record's optional text.
 const (
 	TextIncluded = "included"
@@ -48,10 +60,26 @@ const (
 	TextAbsent   = "absent"  // the record has no such text
 )
 
-// HistoryExportOptions selects the optional texts.
+// HistoryExportOptions selects the optional texts and, since revision 2,
+// the optional sections. EntryTexts has an effect only with Entries.
 type HistoryExportOptions struct {
 	Transcripts bool
 	Notes       bool
+	Entries     bool // `entry` records (learning entries), texts omitted unless EntryTexts
+	EntryTexts  bool // the entries' original input and context
+	Vocabulary  bool // `vocabulary_term` records (saved terms)
+}
+
+// historyEntryLister and historyVocabularyLister are the optional parts of
+// the entry reader that list every entry and every saved term (the SQLite
+// entry repository has them). Without them the section is absent and the
+// header's parts say so.
+type historyEntryLister interface {
+	ListEntrySources(ctx context.Context) ([]domain.HistoryEntrySource, error)
+}
+
+type historyVocabularyLister interface {
+	ListSavedVocabulary(ctx context.Context) ([]domain.HistoryVocabularyTerm, error)
 }
 
 type historyEntryReader interface {
@@ -126,7 +154,15 @@ func textField(rec HistoryRecord, field, text string, include bool) {
 // records reads every record from the stored rows, in a stable order.
 func (s *HistoryExportService) records(ctx context.Context, opts HistoryExportOptions) ([]HistoryRecord, map[string]any, error) {
 	var out []HistoryRecord
-	parts := map[string]any{"speaking": s.speaking != nil, "writing": s.writing != nil, "notebook": s.notebook != nil && s.entries != nil, "listening": s.listening != nil}
+	entryLister, _ := s.entries.(historyEntryLister)
+	vocabularyLister, _ := s.entries.(historyVocabularyLister)
+	parts := map[string]any{"speaking": s.speaking != nil, "writing": s.writing != nil, "notebook": s.notebook != nil && s.entries != nil, "listening": s.listening != nil,
+		"entries": entryLister != nil, "vocabulary": entryLister != nil && vocabularyLister != nil}
+	more, err := s.entryAndVocabularyRecords(ctx, opts, entryLister, vocabularyLister)
+	if err != nil {
+		return nil, nil, err
+	}
+	out = append(out, more...)
 	if s.listening != nil {
 		ms, err := s.listening.ListMaterials(ctx)
 		if err != nil {
@@ -282,6 +318,81 @@ func (s *HistoryExportService) records(ctx context.Context, opts HistoryExportOp
 	return out, parts, nil
 }
 
+// entryKeys gives every entry its portable key: the capture it came from, or
+// its creation time (with "#2", "#3" … on a tie, in ID order). Row IDs are
+// never part of a key.
+func entryKeys(srcs []domain.HistoryEntrySource) map[int64]string {
+	keys := make(map[int64]string, len(srcs))
+	seen := map[string]int{}
+	ordered := append([]domain.HistoryEntrySource(nil), srcs...)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Entry.ID < ordered[j].Entry.ID })
+	for _, src := range ordered {
+		key := "entry:created:" + rfc(src.Entry.CreatedAt)
+		if src.CaptureID != "" {
+			key = "entry:capture:" + src.CaptureID
+		}
+		seen[key]++
+		if n := seen[key]; n > 1 {
+			key = fmt.Sprintf("%s#%d", key, n)
+		}
+		keys[src.Entry.ID] = key
+	}
+	return keys
+}
+
+// vocabularyKey is a saved term's portable key: the SHA-256 of its Concept's
+// identity signature (signatures are the same in every database; IDs are not).
+func vocabularyKey(signature string) string {
+	sum := sha256.Sum256([]byte(signature))
+	return "vocabulary:concept:sha256:" + hex.EncodeToString(sum[:])
+}
+
+// entryAndVocabularyRecords reads the revision-2 sections that were asked for.
+func (s *HistoryExportService) entryAndVocabularyRecords(ctx context.Context, opts HistoryExportOptions, el historyEntryLister, vl historyVocabularyLister) ([]HistoryRecord, error) {
+	if el == nil || (!opts.Entries && !opts.Vocabulary) {
+		return nil, nil
+	}
+	srcs, err := el.ListEntrySources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	keys := entryKeys(srcs)
+	var out []HistoryRecord
+	if opts.Entries {
+		for _, src := range srcs {
+			e := src.Entry
+			rec := HistoryRecord{"kind": "entry", "ref": fmt.Sprintf("entry:%d", e.ID), "key": keys[e.ID], "capture_id": nil, "created_at": rfc(e.CreatedAt)}
+			if src.CaptureID != "" {
+				rec["capture_id"] = src.CaptureID
+			}
+			textField(rec, "original_input", e.OriginalInput, opts.EntryTexts)
+			textField(rec, "original_context", e.OriginalContext, opts.EntryTexts)
+			out = append(out, rec)
+		}
+	}
+	if opts.Vocabulary && vl != nil {
+		terms, err := vl.ListSavedVocabulary(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range terms {
+			examples := make([]map[string]any, 0, len(t.Examples))
+			for _, ex := range t.Examples {
+				key, ok := keys[ex.EntryID]
+				if !ok {
+					key = "entry:unreadable"
+				}
+				examples = append(examples, map[string]any{"entry_key": key, "extraction_version": ex.ExtractionVersion})
+			}
+			out = append(out, HistoryRecord{"kind": "vocabulary_term", "ref": fmt.Sprintf("vocabulary:concept:%d", t.ConceptID), "key": vocabularyKey(t.Signature),
+				"concept":        map[string]any{"target": t.Target, "pedagogical_intent": t.PedagogicalIntent, "scope": t.Scope, "identity_schema_version": t.IdentitySchemaVersion},
+				"concept_state":  string(t.Lifecycle),
+				"first_saved_at": rfc(t.FirstSavedAt), "saved_at": rfc(t.SavedAt), "examples": examples})
+		}
+	}
+	return out, nil
+}
+
 // Export builds the NDJSON export.
 func (s *HistoryExportService) Export(ctx context.Context, opts HistoryExportOptions) (*HistoryExport, error) {
 	recs, parts, err := s.records(ctx, opts)
@@ -292,14 +403,21 @@ func (s *HistoryExportService) Export(ctx context.Context, opts HistoryExportOpt
 	omitted := map[string]int{}
 	for _, r := range recs {
 		counts[r.str("kind")]++
+		// Entry texts are counted apart ("entry_…"), so the notes total the
+		// workbench shows stays the notes' own (revision 1 meaning).
+		prefix := ""
+		if r.str("kind") == "entry" {
+			prefix = "entry_"
+		}
 		for _, f := range []string{"transcripts_state", "text_state", "original_input_state", "original_context_state", "attempt_state"} {
 			if r.str(f) == TextOmitted {
-				omitted[strings.TrimSuffix(f, "_state")]++
+				omitted[prefix+strings.TrimSuffix(f, "_state")]++
 			}
 		}
 	}
-	header := map[string]any{"kind": "header", "format": HistoryExportFormat, "exported_at": exportedAt(s.now()),
-		"included":       map[string]any{"transcripts": opts.Transcripts, "notes": opts.Notes, "audio": false, "credentials": false},
+	header := map[string]any{"kind": "header", "format": HistoryExportFormat, "revision": HistoryExportRevision, "exported_at": exportedAt(s.now()),
+		"included": map[string]any{"transcripts": opts.Transcripts, "notes": opts.Notes, "audio": false, "credentials": false,
+			"entries": opts.Entries, "entry_texts": opts.Entries && opts.EntryTexts, "vocabulary": opts.Vocabulary},
 		"never_exported": []string{"audio bytes (never stored)", "credentials and configuration (never read)"},
 		"parts":          parts, "counts": counts, "omitted_texts": omitted}
 	var body bytes.Buffer
@@ -365,6 +483,20 @@ func HistoryText(x *HistoryExport) string {
 			}
 		case "listening_material":
 			fmt.Fprintf(&b, "Listening · %v · %v transcript version(s)\n", r["title"], r["transcript_versions"])
+		case "entry":
+			fmt.Fprintf(&b, "Question · %s · %v\n", r.str("key"), r["created_at"])
+			if t, ok := r["original_input"].(string); ok {
+				fmt.Fprintf(&b, "  %s\n", t)
+				if c, ok := r["original_context"].(string); ok {
+					fmt.Fprintf(&b, "  context: %s\n", c)
+				}
+			} else {
+				fmt.Fprintf(&b, "  [question %s]\n", r.str("original_input_state"))
+			}
+		case "vocabulary_term":
+			c, _ := r["concept"].(map[string]any)
+			examples, _ := r["examples"].([]map[string]any)
+			fmt.Fprintf(&b, "Vocabulary · %v (%v) · saved %v · %d example(s)\n", c["target"], c["pedagogical_intent"], r["saved_at"], len(examples))
 		}
 	}
 	fmt.Fprintf(&b, "\n%v records; SHA-256 of the record lines %v\n", x.Footer["records"], x.Footer["sha256"])
@@ -406,6 +538,12 @@ type HistoryImportPreview struct {
 	Untrusted   int // lines not compared because the integrity check failed
 	Included    map[string]any
 	WritesNever bool
+	// Revision of a learning_history_export_v1 file (1 when its header has
+	// none); 0 for any other format.
+	Revision int
+	// UncomparedKinds are kinds in the file this reader has no comparison
+	// rules for (a later revision's): their lines are listed, never compared.
+	UncomparedKinds []string
 }
 
 var comparedFields = map[string][]string{
@@ -413,6 +551,10 @@ var comparedFields = map[string][]string{
 	"speaking_take":      {"number", "audio_source", "audio_sha256", "audio_size", "duration_ms", "transcripts"},
 	"writing_draft":      {"version", "word_count", "text"},
 	"notebook_record":    {"capture_id", "source_ref", "original_input", "original_context", "attempt", "retry"},
+	// Revision 2. An entry's created_at is not compared: a captured entry is
+	// created when it is imported, so two databases differ there by design.
+	"entry":           {"capture_id", "original_input", "original_context"},
+	"vocabulary_term": {"concept", "examples"},
 }
 
 func canon(v any) string {
@@ -491,7 +633,7 @@ func stripTexts(a, b any) (any, any) {
 
 // PreviewImport reads an export file and compares it with the stored records.
 func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (*HistoryImportPreview, error) {
-	p := &HistoryImportPreview{Counts: map[string]int{}, Rows: []HistoryPreviewRow{}, Problems: []string{}, Missing: []string{}, WritesNever: true}
+	p := &HistoryImportPreview{Counts: map[string]int{}, Rows: []HistoryPreviewRow{}, Problems: []string{}, Missing: []string{}, UncomparedKinds: []string{}, WritesNever: true}
 	if len(data) > HistoryPreviewMaxBytes {
 		return nil, fmt.Errorf("%w: the file is larger than %d bytes", domain.ErrValidation, HistoryPreviewMaxBytes)
 	}
@@ -528,7 +670,10 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 	var records []line
 	switch {
 	case lines[0].rec.str("kind") == "header" && lines[0].rec.str("format") == HistoryExportFormat:
-		p.Format = HistoryExportFormat
+		p.Format, p.Revision = HistoryExportFormat, 1
+		if r, ok := lines[0].rec["revision"].(float64); ok && r >= 1 && r == float64(int(r)) {
+			p.Revision = int(r)
+		}
 		p.Included, _ = lines[0].rec["included"].(map[string]any)
 		last := lines[len(lines)-1]
 		body := lines[1:]
@@ -572,7 +717,7 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 		p.Problems = append(p.Problems, "the first line is not a learning_history_export_v1 header or a speaking_attempt_export_v1 line")
 		return p, nil
 	}
-	current, _, err := s.records(ctx, HistoryExportOptions{Transcripts: true, Notes: true})
+	current, _, err := s.records(ctx, HistoryExportOptions{Transcripts: true, Notes: true, Entries: true, EntryTexts: true, Vocabulary: true})
 	if err != nil {
 		return nil, err
 	}
@@ -581,6 +726,7 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 		byKey[r.str("key")] = r
 	}
 	missing := map[string]bool{}
+	uncompared := map[string]bool{}
 	for _, l := range records {
 		kind, key := l.rec.str("kind"), l.rec.str("key")
 		if kind == "" || key == "" {
@@ -588,6 +734,9 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 			continue
 		}
 		p.Counts[kind]++
+		if _, known := comparedFields[kind]; !known {
+			uncompared[kind] = true
+		}
 		for _, f := range comparedFields[kind] {
 			if _, ok := l.rec[f]; !ok && !strings.HasSuffix(f, "text") && f != "original_input" && f != "original_context" && f != "attempt" {
 				missing[kind+"."+f] = true
@@ -617,6 +766,10 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 	}
 	sort.Strings(fields)
 	p.Missing = append(p.Missing, fields...)
+	for k := range uncompared {
+		p.UncomparedKinds = append(p.UncomparedKinds, k)
+	}
+	sort.Strings(p.UncomparedKinds)
 	return p, nil
 }
 

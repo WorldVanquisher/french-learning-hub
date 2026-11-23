@@ -4,7 +4,14 @@
 // readable copy). Audio and credentials are never exported; transcripts and
 // notes only with -transcripts / -notes. It never overwrites a file.
 //
-//	history-export -dir DIR [-name NAME] [-transcripts] [-notes] [-url URL]
+// Since revision 2 of the format, two sections are added only on request:
+// -entries (every learning entry, its texts omitted), -entry-texts (the
+// entries' original input and context; implies -entries) and -vocabulary
+// (every saved term with its Concept's identity and the portable keys of its
+// example records).
+//
+//	history-export -dir DIR [-name NAME] [-transcripts] [-notes]
+//	               [-entries] [-entry-texts] [-vocabulary] [-url URL]
 //
 // The server URL resolves as -url, then FRENCH_HUB_URL, then
 // http://localhost:8080. A server with FLH_AUTH_MODE=session needs
@@ -30,6 +37,9 @@ func run(args []string) int {
 	name := fs.String("name", "learning-history-"+time.Now().Format("20060102"), "file name without extension")
 	transcripts := fs.Bool("transcripts", false, "include Speaking transcript texts")
 	notes := fs.Bool("notes", false, "include Mistake Notebook record texts and Writing draft texts")
+	entries := fs.Bool("entries", false, "include every learning entry (texts omitted unless -entry-texts)")
+	entryTexts := fs.Bool("entry-texts", false, "include the entries' original input and context (implies -entries)")
+	vocabulary := fs.Bool("vocabulary", false, "include saved vocabulary terms (Concept identity and example record keys)")
 	base := fs.String("url", "", "server URL (default FRENCH_HUB_URL, then http://localhost:8080)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -46,7 +56,7 @@ func run(args []string) int {
 		return 2
 	}
 	client := clientauth.Client(&http.Client{Timeout: 60 * time.Second}, token)
-	files, err := historyexport.Run(client, *base, *dir, *name, historyexport.Options{Transcripts: *transcripts, Notes: *notes})
+	files, err := historyexport.Run(client, *base, *dir, *name, historyexport.Options{Transcripts: *transcripts, Notes: *notes, Entries: *entries || *entryTexts, EntryTexts: *entryTexts, Vocabulary: *vocabulary})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "history-export:", err)
 		return 1

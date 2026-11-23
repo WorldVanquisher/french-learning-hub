@@ -64,9 +64,9 @@ describe("the workspace navigation groups", () => {
     expect(within(nav).getByRole("group", { name: "Records and knowledge" })).toBeInTheDocument();
     const buttons = within(nav).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(VIEWS.map((v) => en[VIEW_COPY[v].tab]));
-    // The default section (Concept Review) is the pressed one, and its group is the kicker.
-    expect(within(nav).getByRole("button", { name: "Concept Review" })).toHaveAttribute("aria-pressed", "true");
-    expect(document.querySelector(".ws-kicker")?.textContent).toBe("Curation and research");
+    // The default section (Home, R6-WB-017 / WBN-002) is the pressed one, and its group is the kicker.
+    expect(within(nav).getByRole("button", { name: "Home" })).toHaveAttribute("aria-pressed", "true");
+    expect(document.querySelector(".ws-kicker")?.textContent).toBe("Start");
     fireEvent.click(within(nav).getByRole("button", { name: "Knowledge Library" }));
     expect(within(nav).getByRole("button", { name: "Knowledge Library" })).toHaveAttribute("aria-pressed", "true");
     expect(document.querySelector(".ws-kicker")?.textContent).toBe("Records and knowledge");
@@ -192,7 +192,7 @@ describe("the skip control (UI-097)", () => {
     const firstControl = document.querySelector("button, a[href], select, input");
     expect(firstControl).toBe(skip);
     fireEvent.click(skip);
-    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Concept Review" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Learning home" }));
   });
 });
 

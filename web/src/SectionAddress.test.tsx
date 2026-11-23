@@ -59,20 +59,20 @@ describe("workbench section addresses", () => {
     const before = window.history.length;
     render(<App />);
     expect(window.location.hash).toBe("");
-    expect(screen.getByRole("button", { name: "Concept Review" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Home" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Learning Records" }));
     expect(window.location.hash).toBe("#/records");
-    fireEvent.click(screen.getByRole("button", { name: "Home" }));
-    expect(window.location.hash).toBe("#/home");
+    fireEvent.click(screen.getByRole("button", { name: "Concept Review" }));
+    expect(window.location.hash).toBe("#/review");
     expect(window.history.length).toBe(before + 2);
-    expect(document.title).toBe("Home — French Learning Hub");
+    expect(document.title).toBe("Concept Review — French Learning Hub");
   });
 
   it("moves between sections with Back and Forward", async () => {
     mockApi([]);
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Learning Records" }));
-    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(screen.getByRole("button", { name: "Concept Review" }));
     await act(async () => {
       window.history.back();
     });
@@ -83,7 +83,7 @@ describe("workbench section addresses", () => {
     await act(async () => {
       window.history.back();
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Concept Review" })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Home" })).toHaveAttribute("aria-pressed", "true"));
     expect(window.location.hash).toBe("");
     await act(async () => {
       window.history.forward();
@@ -98,9 +98,69 @@ describe("workbench section addresses", () => {
     window.history.replaceState(null, "", "/#/nope");
     const before = window.history.length;
     render(<App />);
+    expect(screen.getByRole("button", { name: "Home" })).toHaveAttribute("aria-pressed", "true");
+    expect(window.location.hash).toBe("#/home");
+    expect(window.history.length).toBe(before);
+  });
+
+  // R6-WB-017 / WBN-002 (OWNER-DECISIONS-v1.2 W2, option A, 按推荐，待 owner 确认):
+  // Home is the default section. The empty address stays empty, Concept Review
+  // keeps its own address, and focus handling around Home is unchanged.
+  it("opens Home for an empty address, without reading the Concept Review queue", async () => {
+    const calls: string[] = [];
+    mockApi(calls);
+    expect(DEFAULT_VIEW).toBe("home");
+    const before = window.history.length;
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Learning home" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Home" })).toHaveAttribute("aria-pressed", "true");
+    expect(document.title).toBe("Home — French Learning Hub");
+    expect(window.location.hash).toBe("");
+    expect(window.history.length).toBe(before);
+    expect(calls.some((c) => c.includes("/api/reviewable-units"))).toBe(false);
+    expect(calls.every((c) => c.startsWith("GET "))).toBe(true);
+  });
+
+  it("still opens Concept Review from its deep link, and Back from Home returns to it with focus on its title", async () => {
+    mockApi([]);
+    window.history.replaceState(null, "", "/#/review");
+    const before = window.history.length;
+    render(<App />);
     expect(screen.getByRole("button", { name: "Concept Review" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { level: 1, name: "Concept Review" })).toBeInTheDocument();
     expect(window.location.hash).toBe("#/review");
     expect(window.history.length).toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    expect(window.location.hash).toBe("#/home");
+    await act(async () => {
+      window.history.back();
+    });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Concept Review" })).toHaveAttribute("aria-pressed", "true"));
+    expect(window.location.hash).toBe("#/review");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Concept Review" }));
+  });
+
+  it("hands focus to the opened section's title when a Home card replaces the default section", async () => {
+    // Listening reads its materials and authored scripts when it opens: empty lists are enough here.
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ materials: [], scripts: [] }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    ) as unknown as typeof fetch;
+    render(<App />);
+    const open = await screen.findByRole("button", { name: "Open Listening" });
+    open.focus();
+    expect(document.activeElement).toBe(open);
+    await act(async () => {
+      fireEvent.click(open);
+    });
+    if (document.activeElement === open) open.blur();
+    expect(window.location.hash).toBe("#/listening");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Listening" })));
+    // Back returns to the default section, whose address is the empty one.
+    await act(async () => {
+      window.history.back();
+    });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Home" })).toHaveAttribute("aria-pressed", "true"));
+    expect(window.location.hash).toBe("");
   });
 
   it("writes nothing to browser storage", async () => {

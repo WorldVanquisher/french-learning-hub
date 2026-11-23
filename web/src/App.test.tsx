@@ -1,5 +1,5 @@
 import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 // R6-WB-015/016: under load (a busy CI runner, a full suite beside other jobs)
@@ -61,7 +61,8 @@ describe("App annotation views", () => {
     }) as unknown as typeof fetch;
 
     render(<App />);
-    expect(screen.getByRole("heading", { name: "Concept Review" })).toBeInTheDocument();
+    // Home is the default section (R6-WB-017 / WBN-002); Concept Review is one switch away.
+    expect(screen.getByRole("heading", { level: 1, name: "Learning home" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Annotation Inspector" }));
 
@@ -161,6 +162,10 @@ describe("App annotation views", () => {
 // FLH-089/FLH-090: the general Concept Review queue resumes where the reviewer
 // left it, through bounded pages and the backend's from_unit_id locator.
 describe("App Concept Review position across views", () => {
+  // These tests start at Concept Review's own address: Home is the default section (R6-WB-017 / WBN-002).
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/#/review");
+  });
   const unit = (id: number) => ({
     unit_id: id, kind: "grammar", canonical: `canonical ${id}`, statement: `statement ${id}`, example: null,
     confidence: 0.9, signature: "{}", entry_id: 1,

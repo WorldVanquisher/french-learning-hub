@@ -140,7 +140,7 @@ describe("Reading (private workbench)", () => {
     fireEvent.click(within(examples).getByRole("button", { name: "Use this example" }));
     await screen.findByRole("region", { name: "Reading exercise" });
     expect(writes(server).map((c) => c.path)).toEqual(["/api/reading/examples/rd-email-chaudiere"]);
-    expect(server.calls.some((c) => c.path.endsWith("/exercises"))).toBe(false);
+    expect(server.calls.some((c) => c.path.startsWith("/api/reading/") && c.path.endsWith("/exercises"))).toBe(false);
 
     // The passage is visible while answering, with paragraph IDs and no highlight.
     for (const s of segments) expect(within(passageRegion()).getByText(s.text)).toBeInTheDocument();

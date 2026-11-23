@@ -30,8 +30,10 @@ func (h *Handler) registerHistoryExportRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /learning-history/import-preview", h.handleHistoryImportPreview)
 }
 
-// historyOptions reads ?transcripts= and ?notes= (true/false). Audio and
-// credentials are never exported, so asking for them is a 400, not a no-op.
+// historyOptions reads ?transcripts=, ?notes= and, since revision 2,
+// ?entries=, ?entry_texts= and ?vocabulary= (true/false). entry_texts needs
+// entries. Audio and credentials are never exported, so asking for them is a
+// 400, not a no-op.
 func historyOptions(w http.ResponseWriter, r *http.Request) (application.HistoryExportOptions, bool) {
 	q := r.URL.Query()
 	var opts application.HistoryExportOptions
@@ -41,7 +43,7 @@ func historyOptions(w http.ResponseWriter, r *http.Request) (application.History
 			return opts, false
 		}
 	}
-	for name, into := range map[string]*bool{"transcripts": &opts.Transcripts, "notes": &opts.Notes} {
+	for name, into := range map[string]*bool{"transcripts": &opts.Transcripts, "notes": &opts.Notes, "entries": &opts.Entries, "entry_texts": &opts.EntryTexts, "vocabulary": &opts.Vocabulary} {
 		switch q.Get(name) {
 		case "", "false":
 		case "true":
@@ -50,6 +52,10 @@ func historyOptions(w http.ResponseWriter, r *http.Request) (application.History
 			writeError(w, http.StatusBadRequest, name+" must be true or false")
 			return opts, false
 		}
+	}
+	if opts.EntryTexts && !opts.Entries {
+		writeError(w, http.StatusBadRequest, "entry_texts needs entries=true: entry texts are exported only with the entries they belong to")
+		return opts, false
 	}
 	return opts, true
 }
@@ -151,7 +157,7 @@ func (h *Handler) handleHistoryImportPreview(w http.ResponseWriter, r *http.Requ
 		rows = append(rows, map[string]any{"line": row.Line, "kind": row.Kind, "key": row.Key, "status": row.Status, "fields": fields, "resolution": row.Resolution})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"format": optionalString(p.Format), "integrity": p.Integrity, "problems": p.Problems, "counts": p.Counts, "missing_fields": p.Missing,
+		"format": optionalString(p.Format), "revision": p.Revision, "uncompared_kinds": p.UncomparedKinds, "integrity": p.Integrity, "problems": p.Problems, "counts": p.Counts, "missing_fields": p.Missing,
 		"included": p.Included, "rows": rows, "new": p.New, "same": p.Same, "conflicts": p.Conflicts, "untrusted": p.Untrusted, "writes": false,
 	})
 }

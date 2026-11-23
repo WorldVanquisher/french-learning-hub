@@ -276,6 +276,7 @@ describe("AI suggestions in the daily journey", () => {
         return { body: run() };
       },
     });
+    window.history.replaceState(null, "", "/#/review"); // Concept Review's address (Home is the default section)
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: "AI suggestions" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Run #5/ }));

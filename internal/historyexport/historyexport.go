@@ -66,8 +66,9 @@ type File struct {
 	AppImport string // "preview only" or "none"
 }
 
-// Options are the export's optional texts.
-type Options struct{ Transcripts, Notes bool }
+// Options are the export's optional texts and sections. EntryTexts is sent
+// only with Entries (the server refuses it alone).
+type Options struct{ Transcripts, Notes, Entries, EntryTexts, Vocabulary bool }
 
 func query(opts Options, format string) string {
 	q := url.Values{}
@@ -76,6 +77,15 @@ func query(opts Options, format string) string {
 	}
 	if opts.Notes {
 		q.Set("notes", "true")
+	}
+	if opts.Entries {
+		q.Set("entries", "true")
+		if opts.EntryTexts {
+			q.Set("entry_texts", "true")
+		}
+	}
+	if opts.Vocabulary {
+		q.Set("vocabulary", "true")
 	}
 	if format != "" {
 		q.Set("format", format)
