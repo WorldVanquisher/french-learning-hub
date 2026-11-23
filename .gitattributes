@@ -1,0 +1,6 @@
+# Line endings (R6-FIN-029; demo-refresh decision 1, 按推荐，待 owner 确认).
+# Text files are stored and checked out with LF on every platform, so a Windows
+# checkout with core.autocrlf=true does not turn them into CRLF (CRLF would break,
+# for example, web/src/demo/CatalogScope.test.ts and the catalog pruning that
+# scans for "\n"). Git still detects binary files itself (text=auto).
+* text=auto eol=lf

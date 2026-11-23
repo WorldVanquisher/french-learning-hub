@@ -45,7 +45,7 @@ fits, read `docs/contracts/README.md`.
 | [`demo-processes.md`](docs/contracts/demo-processes.md) | `LISTEN_HOST`; `scripts/demo/` launchers, `proc_guard.py` |
 | [`public-demo.md`](docs/contracts/public-demo.md) | `internal/publicdemo`, `public_demo*.go`, `web/src/demo/`, `web/src/PublicDemoApp.tsx`, `scripts/demo/flh073/`, `docs/PUBLIC_DEMO.md` |
 | [`aws-demo.md`](docs/contracts/aws-demo.md) | `deploy/aws/`, `docs/AWS_DEMO.md`, `scripts/validation/flh084/` |
-| [`workbench-ui.md`](docs/contracts/workbench-ui.md) | `web/src/i18n/`, any new UI text, `web/src/theme.tsx`, `web/src/theme-endfield.css` |
+| [`workbench-ui.md`](docs/contracts/workbench-ui.md) | `web/src/i18n/`, any new UI text, `web/src/theme.tsx`, `web/src/theme-endfield.css`, `web/src/workspace.*`, `web/src/portal.*` |
 | [`bilingual-explanations.md`](docs/contracts/bilingual-explanations.md) | `explanation_en/_zh`, `statement_en/_zh`, analyzer/extractor prompts and decoders, Explanation-language preference; migration 012 |
 | [`concept-suggestions.md`](docs/contracts/concept-suggestions.md) | `/concept-suggestion-runs*`, `/concept-suggestion-items/{id}/confirm`; `internal/suggester`, `internal/transport/http/concept_suggestion*.go`, `web/src/pages/ConceptSuggestions*`; migration 013 |
 | [`recall-practice.md`](docs/contracts/recall-practice.md) | `web/src/pages/RecallPractice.tsx` |
@@ -59,7 +59,7 @@ fits, read `docs/contracts/README.md`.
 | [`history-export.md`](docs/contracts/history-export.md) | `/learning-history/*`, `cmd/history-export`, `internal/historyexport`, `web/src/pages/HistoryExport*` |
 | [`mistake-notebook.md`](docs/contracts/mistake-notebook.md) | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 |
 | [`mock-exam.md`](docs/contracts/mock-exam.md) | `/exam/*`, `internal/exam`, `internal/transport/http/exam*.go`, `web/src/pages/MockExam*`; migration 020 |
-| [`README.md`](docs/contracts/README.md) (no contract file yet) | `/vocabulary*`, `vocabulary*`, `FLH_MIGRATE`, `cmd/flh-migrate`, `internal/storage/sqlite/migrate_gate.go`, `/knowledge-library/hybrid-search`, `hybrid_search*`, `web/src/workspace.*`, `web/src/portal.*` |
+| [`README.md`](docs/contracts/README.md) (no contract file yet) | `/vocabulary*`, `vocabulary*`, `FLH_MIGRATE`, `cmd/flh-migrate`, `internal/storage/sqlite/migrate_gate.go`, `/knowledge-library/hybrid-search`, `hybrid_search*` |
 
 ## Design Priorities
 
@@ -232,7 +232,7 @@ Moved unchanged from the feature blocks named in each subheading.
   (`web/package.json` `engines` admits only that 22.x line). Record the versions
   used in task evidence; do not run checks on another version and report them.
 - CI fails on paths that differ only by case (`scripts/ci/case_collisions.py`;
-  the allowlist holds the two known pairs until they are renamed) and on any
+  no allowlist since R6-DEM-001 renamed the two known pairs) and on any
   tracked `*.pyc` or `__pycache__` path. Python commands use `-B`.
 
 ### From Review Today

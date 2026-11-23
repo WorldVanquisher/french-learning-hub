@@ -3429,6 +3429,32 @@ leading, a 68-character measure, highlights as a highlighter stroke); cut
 corners are gradient corners, never `clip-path`, so focus rings are never
 clipped; `prefers-reduced-motion: reduce` turns every transition off.
 
+**Workspace shell and entry preview (WS-WORKSPACE-UI, 2026-11-21).**
+- **Shell** (`web/src/workspace.tsx`, `web/src/workspace.css`): at ≥ 1024 px a
+  sticky left rail with grouped sections (`VIEW_GROUPS` in
+  `web/src/workbenchViews.ts`, the unchanged tab order); below it a one-row
+  section strip. Section buttons, `aria-pressed`, `#/<view>` addresses and
+  history are unchanged; a skip control is the first keyboard stop.
+- **Scope:** every workspace rule is scoped to `:root[data-shell="workspace"]`,
+  which only the private `App` sets, and the stylesheet is imported by
+  `workspace.tsx`, so the public demo build contains none of it
+  (`workspace.test.tsx`; the built demo is checked by
+  `web/src/demo/DemoBuild.test.ts`). Colours are tokens, dark by default and
+  light under `prefers-color-scheme: light`; the Endfield theme keeps its own.
+- **Records:** a record's source evidence comes first in reading order and is a
+  sticky column beside the analysis and extraction at ≥ 1180 px.
+- **Focus:** after a cross-view Back, focus returns to the control the link was
+  followed from, else to the section title. A removed or disabled focused
+  control hands focus to its nearest surviving neighbour (`useFocusRescue`);
+  components that place focus themselves opt out with `data-focus-managed`.
+  Escape closes the innermost open disclosure; each kept section keeps its
+  scroll position.
+- **Entry preview** (`web/src/portal.tsx`, `/?portal`, private server only):
+  it states that FLH has no accounts; "Open the private workspace" makes one
+  `GET /api/readyz` and opens `/#/home`, with distinct pending and failure
+  states. It links the public demo only when the build sets
+  `VITE_FLH_PUBLIC_DEMO_URL` to an https URL.
+
 **Addresses, delivery and browser-local state (demo-refresh frontend batch).**
 - **Section addresses:** each workbench section has a fragment address,
   `#/<view>` (`web/src/sectionAddress.ts`). The Knowledge Library's keyword

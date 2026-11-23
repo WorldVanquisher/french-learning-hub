@@ -154,6 +154,11 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Try the opt-in **Endfield preview** theme in the private workbench (Theme →
   Endfield preview). The standard look stays the default; the choice is
   remembered in the browser and never changes the public demo.
+- The private workbench opens with a section rail (a one-row strip on phones),
+  follows the system light/dark preference, and has a local entry preview at
+  `/?portal` that checks the server before opening the workspace. Set
+  `VITE_FLH_PUBLIC_DEMO_URL=https://…` at build time to link the public demo
+  from it.
 - Bookmark or reload a workbench section: each section has its own address
   (`#/home`, `#/library`, `#/speaking`, …; a library search is kept in it as
   `#/library?q=…`), and Back and Forward move between sections. A page left
@@ -179,8 +184,8 @@ See [what is deliberately not built](docs/ARCHITECTURE.md#12-deliberately-not-bu
 
 - Go 1.26.5, as declared by `go.mod`. SQLite is embedded through the pure-Go
   `modernc.org/sqlite` driver, so no SQLite server or CGO toolchain is needed.
-- Node.js and npm for the `web/` workbench. No minimum version is declared; CI
-  uses Node 22.
+- Node.js 22.23.5 (`.nvmrc`; `web/package.json` `engines` admits `>=22.23.0 <23`)
+  and npm for the `web/` workbench. CI reads `.nvmrc`.
 - `curl` for the HTTP examples, and Python 3 for the synthetic demo.
 - Docker with Compose only for the packaged release.
 
@@ -309,6 +314,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/SEMANTIC_SEARCH.md](docs/SEMANTIC_SEARCH.md) | Optional semantic search: setup, index operations, recovery, Go walkthrough |
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker release, backup, restore, upgrades, browser boundary settings |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | Private daily use with real providers: settings file, start/stop, tunnel, what calls a model, the daily journey, backup/restore, upgrade and health checks |
+| [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) | v1.2.0 release notes: maintenance (focus fix, demo packaging check, case-only names, agent contracts) |
 | [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md) | v1.1.0 release notes: exam practice, Anthropic provider, optional sign-in, guarded upgrades |
 | [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md) | v1.0.0 release notes, with [clean install and health check](docs/releases/v1.0.0-install.md) commands |
 | [docs/AWS_DEMO.md](docs/AWS_DEMO.md) | AWS runbook for the read-only public demo: one EC2 instance, private preview over Session Manager; optional public HTTPS entry point prepared, not applied (FLH-088) |

@@ -73,6 +73,7 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 - 工作台和公开演示可以使用**英文**（默认）或**简体中文**，通过语言选择器切换，并记住在浏览器中。只翻译界面文字：
   学习者内容、已存储及 AI 生成的文字、Concept 身份、ID、决定名称以及服务器的原始错误信息都按原样显示。
 - 可以在私有工作台中试用可选的 **Endfield 预览**主题（主题 → Endfield 预览）。默认仍是标准外观；选择会记在浏览器中，且不会改变公开演示。
+- 私有工作台左侧是分组的部分导航（手机上是一行横向条），跟随系统的浅色/深色设置；本地入口预览在 `/?portal`，打开工作区前会先检查服务器。构建时设置 `VITE_FLH_PUBLIC_DEMO_URL=https://…`，入口预览就会链接到公开演示。
 - 工作台的每个部分都有自己的地址（`#/home`、`#/library`、`#/speaking` 等；知识库的搜索也会写入地址，如 `#/library?q=…`），可以收藏或刷新；浏览器的后退和前进会在各部分之间切换。升级时仍开着的页面会提示服务器上已有更新版本，并提供刷新按钮。
 - 可以在学习主页“从上次的地方继续”，它会打开你在每个部分最近开始的一项。知识库会标出匹配的词，并只在此浏览器中记住最近五次搜索。
 
@@ -88,7 +89,7 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 
 - Go 1.26.5（以 `go.mod` 为准）。SQLite 通过纯 Go 驱动 `modernc.org/sqlite` 内嵌，不需要 SQLite 服务器或
   CGO 工具链。
-- `web/` 工作台需要 Node.js 与 npm。项目未声明最低版本；CI 使用 Node 22。
+- `web/` 工作台需要 Node.js 22.23.5（`.nvmrc`；`web/package.json` 的 `engines` 为 `>=22.23.0 <23`）与 npm。CI 读取 `.nvmrc`。
 - HTTP 示例需要 `curl`，合成演示需要 Python 3。
 - 仅在打包发布时需要带 Compose 插件的 Docker。
 
@@ -198,6 +199,7 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/SEMANTIC_SEARCH.md](docs/SEMANTIC_SEARCH.md) | 可选语义检索：配置、索引操作、故障恢复、Go 代码导读 |
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker 发布、备份、恢复、升级、浏览器边界设置 |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | 使用真实提供方的私人日常使用：设置文件、启动/停止、隧道、哪些步骤调用模型、日常流程、备份/恢复、升级与健康检查 |
+| [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) | v1.2.0 发布说明：维护版本（焦点修复、demo 打包检查、大小写文件名、代理契约） |
 | [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md) | v1.1.0 发布说明：备考练习、Anthropic 服务商、可选登录、有保护的升级 |
 | [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md) | v1.0.0 发布说明，以及[全新安装与健康检查](docs/releases/v1.0.0-install.md)命令 |
 | [docs/AWS_DEMO.md](docs/AWS_DEMO.md) | 只读公开演示的 AWS 运维手册：单台 EC2，通过 Session Manager 私下预览；可选的公开 HTTPS 入口已准备、尚未启用（FLH-088） |

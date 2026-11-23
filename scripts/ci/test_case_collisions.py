@@ -17,7 +17,7 @@ spec = importlib.util.spec_from_file_location("case_collisions", os.path.join(HE
 CC = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(CC)
 
-KNOWN = ["web/src/components/recordstage", "web/src/prototype/tutorsessions"]
+KNOWN = []   # R6-DEM-001 renamed recordStage.ts and tutorSessions.ts
 
 
 def run(argv):

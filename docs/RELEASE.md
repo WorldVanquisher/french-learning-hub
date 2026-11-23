@@ -649,10 +649,10 @@ The helper scripts' tests: `python3 -B -m unittest discover -s scripts/release -
   run with `GOTOOLCHAIN=go1.26.5`. The release image builds the web stage with its
   own pinned Node image (`Dockerfile`); see the R6 owner decisions.
 - **Case-only path collisions.** The `ci` job runs
-  `python3 -B scripts/ci/case_collisions.py --git --allow …` with the two known
-  pairs (`web/src/components/recordstage`, `web/src/prototype/tutorsessions`).
-  A new pair fails; a renamed pair makes its `--allow` stale and also fails, so the
-  allowlist is removed with the rename. Locally (no Git):
+  `python3 -B scripts/ci/case_collisions.py --git` with no allowlist: R6-DEM-001
+  renamed the two former pairs' data modules (`recordStageModel.ts`,
+  `tutorSessionData.ts`). Any new pair fails, and the web suite's
+  `web/src/caseCollisions.test.ts` fails on any pair under `web/` too. Locally (no Git):
   `python3 -B scripts/ci/case_collisions.py` walks the working tree.
 - **Tracked bytecode.** The `ci` job fails when `git ls-files` lists any `*.pyc`,
   `*.pyo` or `__pycache__` path.

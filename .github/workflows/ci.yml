@@ -36,11 +36,10 @@ jobs:
         run: git diff --check
 
       # Paths that differ only by letter case (extension removed) break Windows and
-      # macOS checkouts while Linux stays green (R6-REL-011). The two --allow keys are
-      # the known pairs until R6-DEM-001 renames them; a renamed pair makes its --allow
-      # stale, which fails this step, so the allowlist is removed in that change.
+      # macOS checkouts while Linux stays green (R6-REL-011). R6-DEM-001 renamed the
+      # two known pairs, so no group is allowed: any new pair fails this step.
       - name: Check case-only path collisions
-        run: python3 -B scripts/ci/case_collisions.py --git --allow web/src/components/recordstage --allow web/src/prototype/tutorsessions
+        run: python3 -B scripts/ci/case_collisions.py --git
 
       # Bytecode was committed twice before .gitignore caught it (#161, #163).
       # Tracked files only: an ignored local __pycache__ does not fail (R6-REL-019).

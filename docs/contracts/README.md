@@ -20,7 +20,7 @@ changing what. `scripts/ci/agents_split_check.py` proves the move against the pr
 | [`demo-processes.md`](demo-processes.md) — Listener address and demo processes | `LISTEN_HOST` and the FLH-034 demo launcher | `LISTEN_HOST`; `scripts/demo/` launchers, `proc_guard.py` | 438–445 |
 | [`public-demo.md`](public-demo.md) — Read-only public demo | `-public-demo-artifact` mode, its server-side allowlist and artifacts | `internal/publicdemo`, `public_demo*.go`, `web/src/demo/`, `web/src/PublicDemoApp.tsx`, `scripts/demo/flh073/`, `docs/PUBLIC_DEMO.md` | 497–514 |
 | [`aws-demo.md`](aws-demo.md) — AWS demo deployment preparation | `deploy/aws/` Terraform and host release tooling (prepared, not performed) | `deploy/aws/`, `docs/AWS_DEMO.md`, `scripts/validation/flh084/` | 582–592, 597–601 |
-| [`workbench-ui.md`](workbench-ui.md) — Workbench localization and theme | English/简体中文 UI catalogs and the opt-in Endfield theme | `web/src/i18n/`, any new UI text, `web/src/theme.tsx`, `web/src/theme-endfield.css` | 518–531, 535–541 |
+| [`workbench-ui.md`](workbench-ui.md) — Workbench localization and theme | English/简体中文 UI catalogs, the opt-in Endfield theme and the workspace shell | `web/src/i18n/`, any new UI text, `web/src/theme.tsx`, `web/src/theme-endfield.css`, `web/src/workspace.*`, `web/src/portal.*` | 518–531, 535–541 |
 | [`bilingual-explanations.md`](bilingual-explanations.md) — Bilingual explanations | English/Chinese explanation and statement variants and their effective basis | `explanation_en/_zh`, `statement_en/_zh`, analyzer/extractor prompts and decoders, Explanation-language preference; migration 012 | 545–560 |
 | [`concept-suggestions.md`](concept-suggestions.md) — AI-assisted Concept suggestions | bounded suggestion runs and human confirmation | `/concept-suggestion-runs*`, `/concept-suggestion-items/{id}/confirm`; `internal/suggester`, `internal/transport/http/concept_suggestion*.go`, `web/src/pages/ConceptSuggestions*`; migration 013 | 564–578 |
 | [`recall-practice.md`](recall-practice.md) — Recall Practice v1 | session-only recall practice from Concept detail | `web/src/pages/RecallPractice.tsx` | 605–614 |
@@ -44,4 +44,4 @@ These have code but had no block in the pre-split `AGENTS.md`; their current des
 | Saved vocabulary | `/vocabulary*`, `internal/application/vocabulary_service.go`; migration 022 | `docs/plans/VOC-VOCABULARY.md` |
 | Migration gate | `FLH_MIGRATE`, `cmd/flh-migrate`, `internal/storage/sqlite/migrate_gate.go` | `docs/plans/R6-WB-MIGRATION-GATE.md` |
 | Hybrid Concept search | `/knowledge-library/hybrid-search` (outside the public demo) | `docs/plans/FLH-071-hybrid-concept-search.md` |
-| Workspace shell and portal | `web/src/workspace.*`, `web/src/portal.*` | none yet |
+| Workspace shell and portal | `web/src/workspace.*`, `web/src/portal.*` | [`workbench-ui.md`](workbench-ui.md) "Workspace shell" (added after the split, R6-FIN-028) |
