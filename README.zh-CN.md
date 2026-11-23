@@ -80,7 +80,9 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 ## 它不是什么
 
 这是一个单用户的学习数据服务和研究工具，不是聊天机器人、面向消费者的课程、间隔重复调度器或掌握度追踪器，
-也不是自动的机器学习消解器。系统没有身份认证：只在 localhost 或可信网络中运行。知识抽取与语义检索需要你自行
+也不是自动的机器学习消解器。登录默认关闭；打开后（`FLH_AUTH_MODE=session`，见
+[RELEASE.md “Signing in”](docs/RELEASE.md#signing-in-optional)（英文））也只是一位学习者的一个密码，不是账号体系：请在
+localhost 或可信网络中运行。知识抽取与语义检索需要你自行
 配置外部提供方；没有基于规则的抽取器，也不会静默回退。Library 默认使用关键词前缀匹配；可选的语义模式需要嵌入服务和你构建的 Qdrant 索引，
 其相似度分数不是概率，也不是身份判断。
 参见[有意不实现的内容](docs/ARCHITECTURE.md#12-deliberately-not-built)。
@@ -154,7 +156,8 @@ docker compose stop
 现有的 `data/app.db` 不会被自动迁移。只在服务停止时备份，通过暂存目录恢复，并在每次升级前备份：迁移只能向前
 执行，旧镜像不得运行在新版本数据库上。对于已有学习数据的数据库，服务在记录一份校验通过的备份之前（`go run
 ./cmd/flh-migrate mark-backup`，或日常包装脚本自己的备份）或设置 `FLH_MIGRATE=apply` 之前，不会执行迁移；此时
-`/readyz` 返回 503 `migration_backup_required`，数据库不做任何改动。完整流程见 [docs/RELEASE.md](docs/RELEASE.md)（英文）。
+`/readyz` 返回 503 `migration_backup_required`，数据库不做任何改动；此时该怎么做见
+[DAILY_USE §6 Upgrade](docs/DAILY_USE.md#upgrade-nas)（英文）。完整流程见 [docs/RELEASE.md](docs/RELEASE.md)（英文）。
 
 如需在私人日常使用中启用真实的分析器与抽取器，请通过 `scripts/daily/flh-daily.sh` 运行同一服务，并使用仓库之外的
 一个私有设置文件（数据目录、提供方、模型、密钥）。脚本检查设置时不会打印密钥，并提供 `up`、`stop`、`backup` 与
@@ -162,8 +165,9 @@ docker compose stop
 
 ## 配置默认值
 
-服务读取进程环境变量，以及其工作目录中可选的、未纳入版本控制的 `.env` 文件；进程环境变量优先。默认配置不需要
-任何凭据：
+服务读取进程环境变量，以及其工作目录中可选的、未纳入版本控制的 `.env` 文件；进程环境变量优先。登录设置
+（`FLH_AUTH_*`）和 `FLH_MIGRATE` 例外：它们只从进程环境变量读取，写在 `.env` 里不起作用（Compose 与
+`flh-daily.sh` 会把它们作为环境变量传入）。默认配置不需要任何凭据：
 
 | 变量 | 默认值 | 含义 |
 | --- | --- | --- |
@@ -172,16 +176,19 @@ docker compose stop
 | `DB_PATH` | `data/app.db` | SQLite 数据库文件 |
 | `AI_PROVIDER` | `rule-based` | 分析器：`rule-based`、`anthropic` 或 `openai`（没有 `disabled`：rule-based 不调用任何服务） |
 | `EXTRACTOR_PROVIDER` | `disabled` | 知识抽取器：`disabled`、`anthropic` 或 `openai` |
-| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | 抽取契约；`knowledge_extraction_v3` 增加 depuis / pendant 规则 |
+| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | 抽取契约；`knowledge_extraction_v3` 增加 depuis / pendant 规则（日常设置文件中推荐使用，见 [DAILY_USE §1](docs/DAILY_USE.md#1-one-time-setup-nas)） |
 | `SUGGESTION_PROVIDER` | `disabled` | 概念建议：`disabled`、`anthropic` 或 `openai` |
 | `EMBEDDING_PROVIDER` | `disabled` | 嵌入服务：`disabled` 或 `http` |
 | `SEMANTIC_SEARCH` | `disabled` | 持久语义索引：`disabled` 或 `qdrant` |
 | `HTTP_ALLOWED_HOSTS` | 仅回环名称 | 额外允许的精确 Host 名称或 IP |
 | `HTTP_TRUSTED_ORIGINS` | 5173 端口的 Vite 开发源 | 允许发送写请求的浏览器源 |
+| `FLH_AUTH_MODE` | `off` | `session`：任何 API 请求之前先要求输入一个密码（[Signing in](docs/RELEASE.md#signing-in-optional)）；只读进程环境变量 |
+| `FLH_MIGRATE` | 空 | `apply`：在没有备份记录时也迁移含学习数据的数据库；只读进程环境变量，Compose 不转发 |
 
 提供方设置（`ANTHROPIC_*`、`OPENAI_*`、`EMBEDDING_*`、`QDRANT_*`）与超时见 [`.env.example`](.env.example)，说明见
-[ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration)。无效配置会阻止启动，不会静默回退。
-不要提交凭据。
+[ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration)。未绑定到单个 workspace 的 Anthropic 组织
+密钥还需要设置 `ANTHROPIC_WORKSPACE_ID`；否则请求会以 `provider_workspace_required` 失败。无效配置会阻止启动，
+不会静默回退。不要提交凭据。
 
 ## 项目状态
 
@@ -221,6 +228,8 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 cmd/server, cmd/capture    服务端入口；轻量 capture 命令行
 cmd/semantic-index         可选语义索引的运维命令行
 cmd/history-export         把学习记录导出写入你选择的目录
+cmd/flh-migrate            迁移闸门的状态查看（只读）与备份记录
+cmd/listening-pull         执行一次每日听力拉取（镜像中也有）
 internal/                  domain、application、storage/sqlite、transport/http、
                            analyzer、extractor、embedding、config、captureclient
 migrations/                内嵌、只向前的 SQL 迁移
@@ -250,8 +259,12 @@ make fmt            # gofmt -w .
 make build          # bin/server
 make build-capture  # bin/capture
 make build-semantic-index  # bin/semantic-index
+make build-listening-pull  # bin/listening-pull
 make verify         # 不修改文件的发布检查；需要 web/node_modules（npm ci）
 ```
+
+修改某个功能之前，先读 [docs/contracts/](docs/contracts/README.md) 中它的契约（英文）；
+[AGENTS.md](AGENTS.md) 中的表格说明哪个契约管哪些文件。
 
 ## 许可证
 

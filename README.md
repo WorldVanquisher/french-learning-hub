@@ -172,8 +172,10 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 It is a single-user learning-data service and research instrument. It is not a
 chatbot, a consumer course, a spaced-repetition scheduler or mastery tracker, or
-an automatic ML resolver. There is no authentication: run it on localhost or a
-trusted network only. Knowledge extraction and the semantic retriever need an
+an automatic ML resolver. Sign-in is off by default and, when you turn it on
+(`FLH_AUTH_MODE=session`, [RELEASE.md "Signing in"](docs/RELEASE.md#signing-in-optional)),
+it is one password for one learner, not accounts: run it on localhost or a
+trusted network. Knowledge extraction and the semantic retriever need an
 external provider that you configure; there is no rule-based extractor and no
 silent fallback. Library search is keyword prefix matching by default; the
 optional semantic mode needs an embedding service and a Qdrant index you build,
@@ -258,7 +260,8 @@ every upgrade: migrations are forward-only and an older image must not run on a
 newer database. A server refuses to migrate a database that holds learner data
 until a verified backup is recorded (`go run ./cmd/flh-migrate mark-backup`, or the
 daily wrapper's own backup) or `FLH_MIGRATE=apply` is set; until then `/readyz`
-answers 503 `migration_backup_required` and nothing is changed. The exact
+answers 503 `migration_backup_required` and nothing is changed; what to do then
+is in [DAILY_USE §6 Upgrade](docs/DAILY_USE.md#upgrade-nas). The exact
 procedures are in [docs/RELEASE.md](docs/RELEASE.md).
 
 For private daily use with the real analyzer and extractor, run the same
@@ -270,7 +273,10 @@ settings without printing secrets, and provides `up`, `stop`, `backup` and
 ## Configuration defaults
 
 The server reads the process environment and an optional untracked `.env` file
-in its working directory; the process environment wins. The defaults need no
+in its working directory; the process environment wins. The sign-in settings
+(`FLH_AUTH_*`) and `FLH_MIGRATE` are the exception: they are read from the
+process environment only, so a `.env` line for them has no effect (Compose and
+`flh-daily.sh` pass them as environment variables). The defaults need no
 credentials:
 
 | Variable | Default | Meaning |
@@ -280,18 +286,22 @@ credentials:
 | `DB_PATH` | `data/app.db` | SQLite database file |
 | `AI_PROVIDER` | `rule-based` | Analyzer: `rule-based`, `anthropic` or `openai` (no `disabled`: rule-based calls nothing) |
 | `EXTRACTOR_PROVIDER` | `disabled` | Knowledge extractor: `disabled`, `anthropic` or `openai` |
-| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | Extraction contract; `knowledge_extraction_v3` adds the depuis / pendant rules |
+| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | Extraction contract; `knowledge_extraction_v3` adds the depuis / pendant rules (recommended in the daily settings file, [DAILY_USE §1](docs/DAILY_USE.md#1-one-time-setup-nas)) |
 | `SUGGESTION_PROVIDER` | `disabled` | Concept suggestions: `disabled`, `anthropic` or `openai` |
 | `EMBEDDING_PROVIDER` | `disabled` | Embedding service: `disabled` or `http` |
 | `SEMANTIC_SEARCH` | `disabled` | Persistent semantic index: `disabled` or `qdrant` |
 | `HTTP_ALLOWED_HOSTS` | loopback names only | Extra exact Host names or IPs to accept |
 | `HTTP_TRUSTED_ORIGINS` | Vite dev origins on port 5173 | Browser origins allowed to send mutations |
+| `FLH_AUTH_MODE` | `off` | `session` asks for one password before any API request ([Signing in](docs/RELEASE.md#signing-in-optional)); process environment only |
+| `FLH_MIGRATE` | empty | `apply` migrates a database with learner data without a recorded backup; process environment only, not forwarded by Compose |
 
 Provider settings (`ANTHROPIC_*`, `OPENAI_*`, `EMBEDDING_*`, `QDRANT_*`) and timeouts are listed in
 [`.env.example`](.env.example) and explained in
-[ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration). Invalid
-configuration stops startup; nothing falls back silently. Never commit
-credentials.
+[ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration). An Anthropic
+organization key that is not bound to one workspace also needs
+`ANTHROPIC_WORKSPACE_ID`; without it requests fail with
+`provider_workspace_required`. Invalid configuration stops startup; nothing
+falls back silently. Never commit credentials.
 
 ## Project status
 
@@ -334,6 +344,8 @@ The development history, organized by theme and linked to that evidence, is in
 cmd/server, cmd/capture    server entry point; thin capture CLI
 cmd/semantic-index         operator CLI for the optional semantic index
 cmd/history-export         writes a learning history export into a chosen directory
+cmd/flh-migrate            migration-gate status and backup record (read-only status)
+cmd/listening-pull         one Daily Listening pull (also in the image)
 internal/                  domain, application, storage/sqlite, transport/http,
                            analyzer, extractor, embedding, config, captureclient
 migrations/                embedded, forward-only SQL migrations
@@ -363,8 +375,12 @@ make fmt            # gofmt -w .
 make build          # bin/server
 make build-capture  # bin/capture
 make build-semantic-index  # bin/semantic-index
+make build-listening-pull  # bin/listening-pull
 make verify         # non-mutating release check; needs web/node_modules (npm ci)
 ```
+
+Before changing a feature, read its contract in [docs/contracts/](docs/contracts/README.md);
+the table in [AGENTS.md](AGENTS.md) says which contract covers which files.
 
 ## License
 

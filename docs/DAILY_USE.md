@@ -27,7 +27,7 @@ missing.
 | Command | `scripts/daily/flh-daily.sh` | `scripts/validation/flh092/serve.sh` |
 | Database | your persistent `FLH_DATA_DIR/app.db` | a disposable `WORK_DIR/fixture.db` |
 | Data | your real questions | 1,000 synthetic records, seeded |
-| Providers | your settings: `openai` (or explicitly local) | rule-based analyzer, local stub extractor, fake key |
+| Providers | your settings: `anthropic` (recommended) or `openai`, or explicitly local | rule-based analyzer, local stub extractor, fake key |
 | Special input | none | `[fx:N]` markers for the stub |
 | Port | `FLH_HOST_PORT` (default 8080) | 18990 / 18991 |
 
@@ -66,7 +66,8 @@ repository checkout.
    | `ANTHROPIC_API_KEY` | your key, in single quotes |
    | `ANTHROPIC_WORKSPACE_ID` | only if your key is not bound to one workspace (the API otherwise answers 400 "must include the anthropic-workspace-id header") |
    | `ANTHROPIC_TIMEOUT`, `HTTP_WRITE_TIMEOUT` | the template's `60` / `75`; the provider timeout must stay below the write timeout |
-   | `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_TIMEOUT` | only when a provider is `openai` (the backup, and the optional Listening, Reading, Writing, Speaking and suggestion features, which use OpenAI only) |
+   | `EXTRACTOR_CONTRACT` | optional; `knowledge_extraction_v3` is recommended for daily use (it classifies depuis / pendant as grammar and keeps a contrast as one unit; recommended default, pending the owner's confirmation). Unset means `knowledge_extraction_v2`. The contract is part of each new extraction's provenance; earlier extractions keep theirs |
+   | `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_TIMEOUT` | only when a provider is `openai`: the backup, and the optional Listening, Reading and Speaking features, which use OpenAI only. Suggestions (`SUGGESTION_PROVIDER`) and Writing feedback (`WRITING_PROVIDER`) take `anthropic` or `openai` |
    | `FLH_HOST_PORT` | `8080` unless that port is taken |
 
    To use another settings file, set `FLH_DAILY_ENV=/path/to/file` in front of
@@ -84,10 +85,20 @@ repository checkout.
    ```text
    analysis:   anthropic — explicit requests call the provider and may be billed
    extraction: anthropic — explicit requests call the provider and may be billed
+   suggestions: disabled — off
+   listening:  disabled — off
+   reading:    disabled — off (authored examples still work)
+   writing:    disabled — off (drafting and revising still work)
+   speaking transcription: disabled — off (type the transcript)
+   speaking feedback: disabled — off (recording and transcripts still work)
+   daily listening: off
    ANTHROPIC_MODEL: set · ANTHROPIC_API_KEY: set · ANTHROPIC_WORKSPACE_ID: not set · ANTHROPIC_BASE_URL: default (public Anthropic API) · timeouts: provider 60s < write 75s
    database:   /home/<you>/flh-daily-data/app.db
    browser:    http://127.0.0.1:8080/  (loopback only)
+   sign-in:    off — anyone who can reach the port can use the workbench
    ```
+
+   (The template's settings; the lines follow the script's `check` output.)
 
    It refuses, naming the problem, when:
    - the file is missing or readable by others;
@@ -112,7 +123,9 @@ The model is one line in your settings file; nothing in the code picks one.
 | OpenAI (backup) | `OPENAI_MODEL=gpt-5.6-luna` | In the owner's 2026-11-22 run (same questions, fresh databases) it passed 51/51 steps, answered faster than `gpt-4o-mini` and wrote clean vocabulary headwords |
 
 To change models: edit `ANTHROPIC_MODEL` (or `OPENAI_MODEL`), run
-`flh-daily.sh check`, then `flh-daily.sh restart`. New analyses and extractions
+`flh-daily.sh check`, then `flh-daily.sh up`. Use `up`, not `restart`, after
+any change to the settings file: `restart` restarts the existing container,
+which keeps the values it was created with. New analyses and extractions
 record the new model in their provenance (`anthropic:<model>:…`); earlier
 versions keep the model that produced them.
 
@@ -163,7 +176,8 @@ Then open `http://127.0.0.1:8080/`.
 
 **Password (optional).** The tunnel above needs no password: the service is on
 the NAS loopback. If the service is ever reachable from other machines without
-the tunnel, turn on sign-in first (full rules: RELEASE.md "Signing in"):
+the tunnel, turn on sign-in first (full rules:
+[RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)):
 
 1. On the NAS: `install -d -m 700 ~/.config/flh/auth`, then
    `install -m 600 /dev/null ~/.config/flh/auth/password` and write the password
@@ -188,9 +202,9 @@ Without `FLH_AUTH_MODE` nothing changes. `/healthz` and `/readyz` stay open.
 | 1. **Add a learning question** → **Save question** | **No** | A record with your text as typed (outer whitespace trimmed), state `unanalyzed` |
 | 2. **Capture JSON** → **Import capture** | **No** | The record and, if the JSON has one, its analysis as an `unreviewed` candidate (`imported:<source>:…` provenance). Importing never means you accepted it |
 | 3. **Request analysis…** → **Create a new analysis version** | **Yes**, once, `AI_PROVIDER` | A new immutable analysis version, `unreviewed`, provenance `anthropic:<your model>:fr_l2_taxonomy_v1.explanation_en_zh_v1` (or `openai:…`), with English and Chinese explanations from the same call. **Accept**, **Correct** or **Reject** are your separate decisions and call nothing |
-| 4. **Request extraction…** → **Send to the extraction provider** | **Yes**, once, `EXTRACTOR_PROVIDER` | Refused before any call when the record has no analysis or its latest analysis was rejected. Otherwise a new extraction version with **zero or more** units, provenance `anthropic:<your model>:knowledge_extraction_v2` (or `openai:…`), each statement in English and Chinese from the same call |
+| 4. **Request extraction…** → **Send to the extraction provider** | **Yes**, once, `EXTRACTOR_PROVIDER` | Refused before any call when the record has no analysis or its latest analysis was rejected. Otherwise a new extraction version with **zero or more** units, provenance `anthropic:<your model>:knowledge_extraction_v2` (`…_v3` with `EXTRACTOR_CONTRACT=knowledge_extraction_v3`; or `openai:…`), each statement in English and Chinese from the same call |
 | 5. **Concept Review**: SAME, NEW CONCEPT, … | **No** | Only your explicit decision is recorded. Nothing is filed automatically |
-| 6. **Concept Review → AI suggestions** → select at most 10 units → **Generate suggestions** | **Yes**, once per request, `SUGGESTION_PROVIDER` (optional, default `disabled`) | A stored suggestion run, provenance `openai:<your model>:concept_suggestion_v1`: for each unit an existing Concept from at most 5 candidates, *no suitable candidate* or *uncertain*, with a short reason. Nothing is filed. A unit with no candidate is not sent |
+| 6. **Concept Review → AI suggestions** → select at most 10 units → **Generate suggestions** | **Yes**, once per request, `SUGGESTION_PROVIDER` (optional, default `disabled`) | A stored suggestion run, provenance `anthropic:<your model>:concept_suggestion_v1` (or `openai:…`): for each unit an existing Concept from at most 5 candidates, *no suitable candidate* or *uncertain*, with a short reason. Nothing is filed. A unit with no candidate is not sent |
 | 7. **Confirm SAME to Concept #n** on one suggestion | **No** | A human SAME, recorded only if the unit and Concept are still in the state the suggestion saw; otherwise it is refused as stale. **Leave unused** records nothing: the item stays open and it is not DISTINCT or any other label |
 | 8. Any **Open …** / **← Back to …** link between views | **No** | Opens a read-only view; nothing is recorded |
 | 9. **Listening → Prepare exercise** | **Yes**, once, `LISTENING_PROVIDER` (optional, default `disabled`) | One exercise over your own transcript, checked against it before it is stored ([§9](#9-listening-practice-with-your-own-transcript)) |
@@ -205,7 +219,8 @@ Without `FLH_AUTH_MODE` nothing changes. `/healthz` and `/readyz` stay open.
 | 18. **Mistake Notebook**: browse, filter, mark for retry, retry session, Grammar / Vocabulary | **No** | Reads saved records and their stored sources; marking is your explicit choice; retry answers and self-checks are not saved ([§14](#14-mistake-notebook)) |
 
 Suggestion requests use more tokens than one analysis (up to 10 units and 5
-candidates each), so allow `OPENAI_TIMEOUT` headroom as for extraction.
+candidates each), so allow `ANTHROPIC_TIMEOUT` (or `OPENAI_TIMEOUT`) headroom
+as for extraction.
 
 Every request is sent once and never retried automatically. If no response
 arrives, the workbench says the outcome is unknown rather than failed. Use
@@ -363,7 +378,8 @@ Outside the wrapper (`go run ./cmd/server`, a hand-run container): stop the
 server, back up `app.db*` with a `SHA256SUMS` file, then
 `go run ./cmd/flh-migrate mark-backup -db <DB_PATH> -backup <BACKUP_DIR>`;
 `go run ./cmd/flh-migrate status -db <DB_PATH>` says what the server would do
-and never writes. A write after the backup makes the record stale; take a new one.
+and never writes (exit status `0` when the server would start, `1` when it would
+refuse or cannot read the database). A write after the backup makes the record stale; take a new one.
 
 ### Roll back a failed upgrade [NAS]
 
@@ -551,7 +567,7 @@ lesson and in **Last pull** and waits for you:
 
    Exit status: `0` done; `3` a step failed or is unknown (look at the lesson);
    `4` another pull was running, so nothing started; `5` daily listening is not
-   configured; `1` error.
+   configured; `2` wrong arguments; `1` error.
 
 **Optional: a daily timer [NAS].** `scripts/daily/systemd/` has an example
 user service and timer (07:30 Europe/Paris). Nothing installs or enables them.
@@ -625,6 +641,7 @@ and only when `READING_PROVIDER=openai` is in your settings file.
 
 **Starting a task, writing, revising and comparing call no model.** Only
 **Request feedback on version N** calls the provider, and only when
+`WRITING_PROVIDER=anthropic` (it uses your `ANTHROPIC_MODEL`) or
 `WRITING_PROVIDER=openai` is in your settings file.
 
 1. **[Mac]** Open **Writing**. Either:
@@ -799,6 +816,32 @@ stored reference; your record and retry mark are unchanged.
 section yet); questions are multiple choice from the authored pack, so the
 number of different exams is small.
 
+## 16. Export your learning history
+
+**Nothing here calls a model, and nothing is imported.**
+
+1. **[Mac]** Open **Review Today**, then **Export or check your learning
+   history…**. Choose whether to include **Speaking transcripts** and **Notes
+   and drafts** (both off by default), **Preview the export**, then **Download
+   .ndjson** (or **.txt**). Audio and credentials are never exported.
+2. **Check an export file** compares a file you exported earlier with what is
+   stored now. It writes nothing; rows of a file that fails its integrity check
+   are shown as untrusted.
+3. **[NAS]** From the checkout, the same export as files in a directory you
+   choose (the image does not contain this command):
+
+   ```bash
+   install -d -m 700 ~/flh-exports   # the directory must exist
+   go run ./cmd/history-export -url http://127.0.0.1:8080 -dir ~/flh-exports
+   ```
+
+   It writes `learning-history-<date>.ndjson` and `.txt` and never overwrites a
+   file. `-transcripts` and `-notes` add those texts. With sign-in on, set
+   `FRENCH_HUB_TOKEN_FILE` to a file holding the command-line token
+   ([RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)).
+
+The format is `learning_history_export_v1` ([v1.1.0 notes](releases/v1.1.0.md)).
+
 ## Troubleshooting
 
 | Symptom | Cause / action |
@@ -816,4 +859,6 @@ number of different exams is small.
 | `invalid_output` | The model answered outside the contract (wrong or extra fields); nothing was stored. Request again, or try another model |
 | An outcome is "unknown" | No response arrived; often a provider slower than its timeout (`ANTHROPIC_TIMEOUT` / `OPENAI_TIMEOUT`). Use the workbench's check, or raise both timeouts, keeping the provider timeout below the write timeout |
 | `request host is not allowed` (403) | Browse through the tunnel at `127.0.0.1` or `localhost` |
+| `up` says "did not become healthy"; `/readyz` answers 503 `migration_backup_required` | The new version has migrations and no backup was recorded for this database. Nothing was migrated. Run `up` again (it backs up and records the backup first); outside the wrapper use `flh-migrate` ([§6 Upgrade](#upgrade-nas)) |
+| No sign-in page although `FLH_AUTH_MODE=session` | The running container predates the change: run `up`. `check` must print `sign-in:    session — …` |
 | Port in use | Change `FLH_HOST_PORT` in the settings file and the tunnel |
