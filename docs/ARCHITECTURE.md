@@ -3383,7 +3383,8 @@ container release never copies `.env` into the image
 
 The complete HTTP handler validates the request `Host` before serving either the
 workbench or the API, and checks `Origin`/Fetch Metadata plus a JSON content
-type for browser mutations before any application service runs (FLH-019, after
+type for browser mutations (the sign-in page's same-origin form post is the one
+urlencoded exception) before any application service runs (FLH-019, after
 the FLH-013 and FLH-017 findings). It is browser-request protection, **not**
 authentication: anyone with network access can still use the API or CLI. The
 settings `HTTP_ALLOWED_HOSTS` and `HTTP_TRUSTED_ORIGINS`, their exact syntax and

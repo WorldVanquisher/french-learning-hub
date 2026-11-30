@@ -165,7 +165,11 @@ explicit trusted exception. Same-origin comparison includes scheme and port;
 the scheme comes from the direct connection's TLS state. Cross-site/same-site
 Fetch Metadata without a trusted Origin is rejected; same-site alone is not
 same-origin. Browser mutation bodies require `application/json` (parameters
-such as `charset=utf-8` are allowed), otherwise `415`. Bodyless workbench
+such as `charset=utf-8` are allowed), otherwise `415`. The one exception is the
+script-free sign-in page (`FLH_AUTH_MODE=session`): its
+`application/x-www-form-urlencoded` `POST /auth/login` (or `/api/auth/login`)
+is admitted only after the Origin and Fetch Metadata checks above, so the same
+form posted from another site is still `403`. Bodyless workbench
 analysis/extraction POSTs remain supported. Existing CLI requests with neither
 Origin nor Fetch Metadata retain their content-type behavior; the capture CLI
 already sends JSON. Safe methods do not mutate data and need no Origin check.
