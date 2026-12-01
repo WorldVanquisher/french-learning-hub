@@ -3,6 +3,10 @@
 # The demo listens on 127.0.0.1:18970 only; nothing else is exposed.
 limit_req_zone $binary_remote_addr zone=flh_demo:10m rate=10r/s;
 limit_conn_zone $binary_remote_addr zone=flh_demo_conn:10m;
+# The demo page tells visitors what is logged (web/src/demo/Privacy.tsx): keep
+# this format free of the client address, query string (search words), referrer
+# and user agent, and rotate the file with 14 days of history.
+log_format flh_demo '$time_iso8601 $request_method $uri $status $body_bytes_sent $request_time $upstream_response_time';
 
 server {
     listen 443 ssl;
@@ -10,6 +14,11 @@ server {
     server_name demo.example.org;
     ssl_certificate     /etc/ssl/demo.example.org/fullchain.pem;
     ssl_certificate_key /etc/ssl/demo.example.org/privkey.pem;
+
+    access_log /var/log/nginx/flh-public-demo.access.log flh_demo;
+    # nginx error lines (rate limiting included) carry the client address and the
+    # full request line. Enable a real file only while diagnosing a fault.
+    error_log /dev/null crit;
 
     # Read-only: GET/HEAD only, no request bodies, bounded time and size.
     if ($request_method !~ ^(GET|HEAD)$) { return 405; }
@@ -46,5 +55,7 @@ server {
 server {
     listen 80;
     server_name demo.example.org;
+    access_log off;
+    error_log /dev/null crit;
     return 301 https://$host$request_uri;
 }

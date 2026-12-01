@@ -228,7 +228,7 @@ else blocked "systemd-analyze verify" "systemd-analyze not installed"; fi
 if command -v nginx >/dev/null; then
   if command -v openssl >/dev/null; then
     openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=demo.example.org -keyout "$TPL/key.pem" -out "$TPL/cert.pem" >/dev/null 2>&1
-    sed -e "s|/etc/ssl/demo.example.org/fullchain.pem|\"$TPL/cert.pem\"|" -e "s|/etc/ssl/demo.example.org/privkey.pem|\"$TPL/key.pem\"|" -e "s|listen 443 ssl|listen 127.0.0.1:$((PB + 8)) ssl|" -e "s|listen 80;|listen 127.0.0.1:$((PB + 9));|" \
+    sed -e "s|/etc/ssl/demo.example.org/fullchain.pem|\"$TPL/cert.pem\"|" -e "s|/etc/ssl/demo.example.org/privkey.pem|\"$TPL/key.pem\"|" -e "s|listen 443 ssl|listen 127.0.0.1:$((PB + 8)) ssl|" -e "s|listen 80;|listen 127.0.0.1:$((PB + 9));|" -e "s|/var/log/nginx/|$TPL/|" \
       "$PKG/deploy/nginx-flh-public-demo.conf.example" > "$TPL/site.conf"
     printf 'pid "%s/nginx.pid";\nerror_log "%s/error.log";\nevents {}\nhttp {\n  access_log off;\n  include "%s/site.conf";\n}\n' "$TPL" "$TPL" "$TPL" > "$TPL/nginx.conf"
     nginx -t -p "$TPL" -c "$TPL/nginx.conf" > "$TPL/nginx-t.out" 2>&1 && pass "nginx -t (server block in a task-local main config)" || fail "nginx -t" "$(tail -c 400 "$TPL/nginx-t.out" | tr '\n' ' ')"

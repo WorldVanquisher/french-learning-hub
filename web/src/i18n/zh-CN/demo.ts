@@ -15,7 +15,7 @@ export const messages: Record<keyof typeof en, string> = {
   "demo.term.hybrid": "混合",
   "demo.about.concepts": "每个{concept}都是学习者学过的一个知识点，例如一条语法规则。打开一个概念，即可查看归入其下的简短规则（单元），并沿每个单元追溯到它最初来自的问题。",
   "demo.about.modes": "先用您自己的词语试试{keyword}搜索，再针对示例查询比较{semantic}和{hybrid}结果。混合会合并两种排名，并显示每个结果的来源。",
-  "demo.about.synthetic": "这里的所有数据都是合成的：为本演示编写的虚构问题，并非任何人的真实学习记录。演示是只读的——您的任何操作都不会被保存——且不调用任何 AI 服务。自由文本语义搜索已禁用；语义和混合搜索使用预先准备的示例查询。",
+  "demo.about.synthetic": "这里的所有数据都是合成的：为本演示编写的虚构问题，并非任何人的真实学习记录。演示是只读的：您无法新增或修改任何内容，且它不调用任何 AI 服务。自由文本语义搜索已禁用；语义和混合搜索使用预先准备的示例查询。",
   "demo.mechanical": "开发构建：这些向量是机械测试夹具（{generator}），不是真实的语言模型。语义和混合排名只展示排名机制，不代表结果的相关性。",
   "demo.artifact": "工件 {version} · 向量：{source}（{model}，{dimensions} 维）。",
   "demo.loading": "正在加载演示…",
@@ -324,4 +324,12 @@ export const messages: Record<keyof typeof en, string> = {
   "demo.missing.concept": "这个链接指向概念 #{id}，但此演示构建中没有它。链接可能输错了、被截断了，或来自另一个构建。",
   "demo.missing.source": "这个链接指向单元 #{id}，但此演示构建中没有它。链接可能输错了、被截断了，或来自另一个构建。",
   "demo.missing.openExample": "打开示例“{title}”",
+  // Public demo privacy statement (demo go-live): keep in step with the proxy's log configuration.
+  "demo.privacy.short": "本站不记录您的 IP 地址或搜索词。",
+  "demo.privacy.summary": "隐私",
+  "demo.privacy.page": "本页面没有账户、Cookie、统计分析或第三方脚本。练习中的选择只保留在页面内，刷新后即消失。",
+  "demo.privacy.browser": "浏览器只保存一项设置，且仅在您更改时保存：界面语言。",
+  "demo.privacy.address": "搜索词会发送给本站以返回搜索结果；它也会出现在地址栏和浏览器历史记录中，因此复制的链接会包含它。",
+  "demo.privacy.log": "在公开站点上，网页服务器的请求日志记录时间、请求方法、路径、状态、大小和耗时，不记录 IP 地址、搜索词和浏览器信息。日志保存 14 天。",
+  "demo.privacy.network": "为您传送本站的网络服务（例如 CDN 或隧道服务商）会看到您的 IP 地址和您请求的网址，并适用其自身的政策。",
 };

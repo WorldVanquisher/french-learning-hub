@@ -13,7 +13,7 @@ export const messages = {
   "demo.term.hybrid": "hybrid",
   "demo.about.concepts": "Each {concept} is one idea a learner has studied, such as a grammar rule. Open one to see the short rules (units) filed under it and follow each unit back to the original question it came from.",
   "demo.about.modes": "Try a {keyword} search with your own words, then compare {semantic} and {hybrid} results for the example queries. Hybrid merges both rankings and shows where every result came from.",
-  "demo.about.synthetic": "All data here is synthetic: invented questions written for this demo, not anyone's real learning records. The demo is read-only — nothing you do is saved — and it calls no AI service. Free-text semantic search is disabled; semantic and hybrid search use example queries prepared in advance.",
+  "demo.about.synthetic": "All data here is synthetic: invented questions written for this demo, not anyone's real learning records. The demo is read-only: you cannot add or change anything, and it calls no AI service. Free-text semantic search is disabled; semantic and hybrid search use example queries prepared in advance.",
   "demo.mechanical": "Development build: the vectors are mechanical test fixtures ({generator}), not a real language model. Semantic and hybrid rankings show how the ranking works, not how relevant the results are.",
   "demo.artifact": "Artifact {version} · vectors: {source} ({model}, {dimensions} dimensions).",
   "demo.loading": "Loading the demo…",
@@ -322,4 +322,12 @@ export const messages = {
   "demo.missing.concept": "This link names Concept #{id}, which this demo build does not have. The link may be mistyped, cut short or from another build.",
   "demo.missing.source": "This link names unit #{id}, which this demo build does not have. The link may be mistyped, cut short or from another build.",
   "demo.missing.openExample": "Open the example “{title}”",
+  // Public demo privacy statement (demo go-live): keep in step with the proxy's log configuration.
+  "demo.privacy.short": "This site does not log your IP address or the words you search for.",
+  "demo.privacy.summary": "Privacy",
+  "demo.privacy.page": "This page has no accounts, cookies, analytics or third-party scripts. Practice choices stay in the page and are gone after a reload.",
+  "demo.privacy.browser": "Your browser stores one setting, only if you change it: your interface language.",
+  "demo.privacy.address": "Your search words are sent to this site to answer the search. They also appear in the address bar and your browser history, so a copied link includes them.",
+  "demo.privacy.log": "On the public site, the web server's request log records the time, request method, path, status, size and duration, with no IP address, no search words and no browser details. It is kept for 14 days.",
+  "demo.privacy.network": "The network service that delivers the site to you, such as a CDN or tunnel provider, sees your IP address and the addresses you request, under its own policy.",
 } satisfies Record<string, string>;

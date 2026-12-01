@@ -71,7 +71,7 @@ describe("Public demo", () => {
     expect(await screen.findByText(/Development build: the vectors are mechanical test fixtures/)).toHaveTextContent("not how relevant the results are");
     const about = screen.getByRole("region", { name: "About this demo" });
     expect(about).toHaveTextContent("All data here is synthetic");
-    expect(about).toHaveTextContent("read-only — nothing you do is saved");
+    expect(about).toHaveTextContent("read-only: you cannot add or change anything");
     expect(about).toHaveTextContent("Free-text semantic search is disabled");
     expect(await screen.findByText("1 concept.")).toBeInTheDocument();
     for (const name of ["Learning Records", "Concept Review", "Annotation Inspector", "Experiment Dashboard"]) {
