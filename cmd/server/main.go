@@ -309,14 +309,23 @@ func serveMigrationBlocked(cfg config.Config, refused *sqlite.MigrationRefusedEr
 	return serve(cfg, routes, "migration gate: not ready, db="+cfg.DBPath)
 }
 
-// serve runs the HTTP server until SIGINT/SIGTERM, then shuts down gracefully.
-func serve(cfg config.Config, routes http.Handler, label string) error {
-	srv := &http.Server{
+// newHTTPServer is the one place the listener's limits are set.
+func newHTTPServer(cfg config.Config, routes http.Handler) *http.Server {
+	return &http.Server{
 		Addr:         cfg.Addr,
 		Handler:      routes,
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
+		// Set apart from ReadTimeout, which both would otherwise follow when
+		// it is raised for a slow upload.
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
+}
+
+// serve runs the HTTP server until SIGINT/SIGTERM, then shuts down gracefully.
+func serve(cfg config.Config, routes http.Handler, label string) error {
+	srv := newHTTPServer(cfg, routes)
 
 	// Graceful shutdown on SIGINT/SIGTERM.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

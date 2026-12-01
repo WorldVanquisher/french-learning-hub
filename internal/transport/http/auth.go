@@ -286,16 +286,18 @@ func (g *authGate) anonymous(r *http.Request) bool {
 	return false
 }
 
-// withAuth is the single line Routes() returns through. Off: the mux itself.
+// withAuth is the single line Routes() returns through: the request body limits
+// (body_limit.go) around the mux, behind the gate when sign-in is on.
 func (h *Handler) withAuth(mux *http.ServeMux) http.Handler {
 	if h.auth == nil {
-		return mux
+		return limitBodies(mux)
 	}
 	h.registerAuthRoutes(mux)
+	next := limitBodies(mux)
 	g := h.auth
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if g.anonymous(r) || g.authenticated(r) {
-			mux.ServeHTTP(w, r)
+			next.ServeHTTP(w, r)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")

@@ -3467,6 +3467,18 @@ otherwise. It is one learner, not accounts or roles. Setup is in
 [RELEASE.md](RELEASE.md#signing-in-optional); the routes are in
 [Appendix A.22](#a22-sign-in-optional).
 
+**Request body limits** (`internal/transport/http/body_limit.go`) sit behind
+sign-in and in front of every handler. Each write route has a declared limit,
+and a test fails when a new write route has none. A body above the limit answers
+`413 {"error":"request body is too large"}`: unread when it declares its length,
+and after reading at most the limit when it does not (chunked). The limits are
+256 KiB by default, 8 KiB for `POST /auth/login`, 1 MiB for `POST /captures`
+(the capture CLI's file limit), and the route's own limit plus 64 KiB for the
+history import preview (8 MiB file) and speaking transcription (8 MiB audio,
+base64). Handlers with a smaller limit of their own still apply it. The listener
+allows 10 seconds for request headers and keeps an idle connection for 60
+seconds; the read and write timeouts are configurable below.
+
 ### 10.4 Workbench
 
 The workbench (`web/`) is an internal annotation and data-collection UI, not a
@@ -3699,8 +3711,9 @@ Conventions:
   `-web-dir`, also under `/api/` with the prefix stripped.
 - Errors use the shared `{"error":"..."}` shape. Messages never expose SQL,
   internal error chains, API keys, authorization headers or learning content.
-- Common statuses: `400` bad id or JSON, `404` not found, `409` conflict, `422`
-  validation failure, `500` storage failure; provider failures are `502`
+- Common statuses: `400` bad id or JSON, `404` not found, `409` conflict, `413`
+  request body above the route's limit ([§10.3](#103-browser-request-boundary)),
+  `422` validation failure, `500` storage failure; provider failures are `502`
   (unavailable) or `504` (timeout).
 - With `FLH_AUTH_MODE=off` (the default) the service is unauthenticated; with
   `session` every route except `/healthz`, `/readyz` and `/auth/login` needs a
