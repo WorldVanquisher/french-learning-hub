@@ -378,8 +378,8 @@ function PassageBlock({ passage, highlight, children }: { passage: ExamPassage; 
   const { t } = useI18n();
   return (
     <section className="panel exam-block" aria-label={t("exam.passage.region", { title: passage.title })}>
-      <article className="exam-passage reading-passage" lang="fr">
-        <h3>{passage.title}</h3>
+      <article className="exam-passage reading-passage" lang="fr" aria-labelledby={`exam-${passage.id}-title`} tabIndex={0}>
+        <h3 id={`exam-${passage.id}-title`}>{passage.title}</h3>
         {passage.segments.map((s) => (
           <p key={s.id} id={`exam-${passage.id}-${s.id}`}>
             <span className="segment-id" aria-hidden="true">

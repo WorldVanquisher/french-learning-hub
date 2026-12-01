@@ -5,6 +5,8 @@
 // its take at its version; each queue item names the record it is based on;
 // a Speaking step can be hidden for this visit without deleting anything.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
 import type { LearningWeek as Week, ReviewToday as Today } from "../types/reviewToday";
@@ -87,6 +89,27 @@ const renderPage = () => {
 };
 
 describe("This week and a traceable queue", () => {
+  it("FLHX-WEB-004: puts the table in a named, keyboard-reachable scroll region and leaves it a table", async () => {
+    serve(week());
+    renderPage();
+    const table = await screen.findByRole("table", { name: "Actions per day in Europe/Paris" });
+    const region = screen.getByRole("region", { name: "Actions per day in Europe/Paris" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(region).toHaveClass("week-table-scroll");
+    expect(region).toContainElement(table);
+    expect(region.children).toHaveLength(1);
+
+    const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const bodies = (selector: string) =>
+      [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(",").some((s) => s.trim() === selector)).map((m) => m[2]);
+    expect(bodies(".week-table-scroll").join()).toMatch(/overflow-x:\s*auto/);
+    expect(bodies(".week-table").join()).not.toMatch(/overflow|display:\s*block/);
+    expect(bodies(".week-table-scroll:focus-visible").join()).toMatch(/outline:\s*3px solid var\(--text\)/);
+    // The narrow-screen rules still apply to the table.
+    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.week-table \{ display: table; table-layout: fixed; \}/);
+    expect(css).toMatch(/\.week-table th, \.week-table td \{ padding: 4px 3px; white-space: normal;/);
+  });
+
   it("sends one learner zone to both reads and shows each kind of work apart, with counts only for a sparse week", async () => {
     const calls = serve(week());
     const props = renderPage();

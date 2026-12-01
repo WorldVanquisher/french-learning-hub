@@ -246,7 +246,9 @@ export function RecordDetail({
           work on them. In the private workspace (workspace.css) the evidence column
           stays beside the analysis and extraction on a wide screen. */}
       <div className="record-layout">
-        <aside className="record-evidence" aria-label={t("record.evidence")}>
+        {/* The column scrolls on a wide screen and several of its states hold
+            nothing focusable, so it takes focus itself. */}
+        <aside className="record-evidence" aria-label={t("record.evidence")} tabIndex={0}>
           <section className="panel" aria-label={t("record.original")}>
             <h2>{t("record.original")}</h2>
             <p className="hint evidence-meta">{t("record.evidenceMeta", { id: entryId })}</p>

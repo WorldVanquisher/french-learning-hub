@@ -6,6 +6,7 @@ import type {
   RetrievalComparisonReport,
 } from "../types/experiment";
 import { useI18n } from "../i18n";
+import { ScrollRegion } from "../components/ScrollRegion";
 
 // Retriever names are identifiers of backend experiments and are never translated.
 const retrieverLabels: Record<string, string> = {
@@ -71,7 +72,7 @@ function RetrievalComparison({ report }: { report: RetrievalComparisonReport }) 
         <div><dt>{t("experiments.samples")}</dt><dd>{report.evaluation_samples.eligible_samples}</dd></div>
       </dl>
 
-      <div className="comparison-table-scroll">
+      <ScrollRegion className="comparison-table-scroll" label={t("experiments.caption")}>
         <table className="comparison-table">
           <caption>{t("experiments.caption")}</caption>
           <thead>
@@ -102,7 +103,7 @@ function RetrievalComparison({ report }: { report: RetrievalComparisonReport }) 
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
 
       <p className="report-metadata">
         {tn("experiments.comparisonMeta", { report: <code>{report.schema_version}</code> })}

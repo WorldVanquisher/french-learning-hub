@@ -226,6 +226,17 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+/* Scroll areas that are in the tab order show the same ring (FLHX-WEB). */
+.comparison-table-scroll:focus-visible,
+.history-list:focus-visible,
+.week-table-scroll:focus-visible,
+.reading-passage:focus-visible,
+.suggestions .suggest-queue:focus-visible,
+.record-evidence:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
 .hint {
   font-size: 12px;
   color: var(--muted);
@@ -1178,7 +1189,8 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 
 /* This week: a compact table that scrolls inside itself on a narrow screen. */
 .today-week { margin-top: 16px; }
-.week-table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+.week-table-scroll { overflow-x: auto; }
+.week-table { border-collapse: collapse; width: 100%; }
 .week-table th, .week-table td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .week-table th[scope="row"], .week-table thead th:first-child { text-align: left; }
 @media (max-width: 640px) {
