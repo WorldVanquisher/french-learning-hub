@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -59,7 +60,8 @@ func MigratePolicyFromEnv(getenv func(string) string) (MigratePolicy, error) {
 type OpenOptions struct {
 	Migrate MigratePolicy
 	// Logf receives one line when pending migrations are applied to a
-	// database with learner data. Nil discards it.
+	// database with learner data, and one when the ledger records migrations
+	// this program does not ship. Nil discards them.
 	Logf func(format string, args ...any)
 }
 
@@ -194,25 +196,12 @@ func sameFiles(a, b map[string]string) bool {
 // pendingMigrations lists embedded migrations missing from the ledger, in
 // order, without creating the ledger.
 func pendingMigrations(db *sql.DB) (all, pending []string, err error) {
-	entries, err := fs.ReadDir(migrations.Files, ".")
-	if err != nil {
+	if all, err = shippedMigrations(); err != nil {
 		return nil, nil, err
 	}
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") {
-			all = append(all, e.Name())
-		}
-	}
-	sort.Strings(all)
-	var exists int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='schema_migrations'`).Scan(&exists); err != nil {
-		return nil, nil, fmt.Errorf("read schema: %w", err)
-	}
-	applied := map[string]bool{}
-	if exists > 0 {
-		if applied, err = appliedMigrations(db); err != nil {
-			return nil, nil, err
-		}
+	applied, err := readLedger(db)
+	if err != nil {
+		return nil, nil, err
 	}
 	for _, n := range all {
 		if !applied[n] {
@@ -220,6 +209,74 @@ func pendingMigrations(db *sql.DB) (all, pending []string, err error) {
 		}
 	}
 	return all, pending, nil
+}
+
+// shippedMigrations lists the embedded migrations in order.
+func shippedMigrations() ([]string, error) {
+	entries, err := fs.ReadDir(migrations.Files, ".")
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// readLedger is appliedMigrations without creating the ledger: a database
+// that has none yet has an empty one.
+func readLedger(db *sql.DB) (map[string]bool, error) {
+	var exists int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='schema_migrations'`).Scan(&exists); err != nil {
+		return nil, fmt.Errorf("read schema: %w", err)
+	}
+	if exists == 0 {
+		return map[string]bool{}, nil
+	}
+	return appliedMigrations(db)
+}
+
+// unknownMigrations lists, sorted and never nil, the ledger names that are
+// not among shipped: a newer program recorded them.
+func unknownMigrations(shipped []string, ledger map[string]bool) []string {
+	known := make(map[string]bool, len(shipped))
+	for _, n := range shipped {
+		known[n] = true
+	}
+	unknown := []string{}
+	for n := range ledger {
+		if !known[n] {
+			unknown = append(unknown, n)
+		}
+	}
+	sort.Strings(unknown)
+	return unknown
+}
+
+// ledgerSummary is the ledger's row count and its last name.
+func ledgerSummary(ledger map[string]bool) (count int, last string) {
+	for n := range ledger {
+		last = max(last, n)
+	}
+	return len(ledger), last
+}
+
+// PrintableMigrationNames joins ledger names for one line of text. A name is
+// database content, so one with anything but printable non-space characters
+// is quoted: it cannot add a line or pass for several names.
+func PrintableMigrationNames(names []string, sep string) string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = n
+		if n == "" || strings.IndexFunc(n, func(r rune) bool { return r == ' ' || !strconv.IsPrint(r) }) >= 0 {
+			out[i] = strconv.Quote(n)
+		}
+	}
+	return strings.Join(out, sep)
 }
 
 // holdsLearnerData reports whether any table other than the migration ledger
@@ -290,6 +347,8 @@ type GateStatus struct {
 	LedgerCount int      `json:"ledger_count"`
 	LedgerLast  string   `json:"ledger_last"`
 	Pending     []string `json:"pending"`
+	// Unknown names the ledger rows this binary does not ship.
+	Unknown     []string `json:"unknown"`
 	LearnerData bool     `json:"learner_data"`
 	Marker      string   `json:"marker"`
 	Decision    string   `json:"decision"`
@@ -299,7 +358,12 @@ type GateStatus struct {
 // under policy. It reads a scratch copy in scratchDir.
 func InspectGate(dbPath, scratchDir string, policy MigratePolicy) (GateStatus, error) {
 	if _, err := os.Stat(dbPath); errors.Is(err, fs.ErrNotExist) {
-		return GateStatus{Decision: "new database: migrations apply"}, nil
+		// Every shipped migration would apply; the ledger is empty.
+		all, err := shippedMigrations()
+		if err != nil {
+			return GateStatus{}, err
+		}
+		return GateStatus{Pending: all, Unknown: []string{}, Decision: "new database: migrations apply"}, nil
 	}
 	marker := CheckBackupMarker(dbPath)
 	db, err := openScratchCopy(dbPath, scratchDir)
@@ -315,16 +379,14 @@ func InspectGate(dbPath, scratchDir string, policy MigratePolicy) (GateStatus, e
 	if err != nil {
 		return GateStatus{}, err
 	}
-	st := GateStatus{LedgerCount: len(all) - len(pending), Pending: pending, LearnerData: data, Marker: "matches"}
+	ledger, err := readLedger(db)
+	if err != nil {
+		return GateStatus{}, err
+	}
+	st := GateStatus{Pending: pending, Unknown: unknownMigrations(all, ledger), LearnerData: data, Marker: "matches"}
+	st.LedgerCount, st.LedgerLast = ledgerSummary(ledger)
 	if st.Pending == nil {
 		st.Pending = []string{}
-	}
-	if ledger, err := appliedMigrations(db); err == nil {
-		for n := range ledger {
-			if n > st.LedgerLast {
-				st.LedgerLast = n
-			}
-		}
 	}
 	if !marker.Matches {
 		st.Marker = marker.Reason
@@ -430,24 +492,17 @@ func WriteBackupMarker(dbPath, backupDir, scratchDir string, now time.Time) (Bac
 	if integrity != "ok" {
 		return BackupMarker{}, errors.New("backup integrity check failed")
 	}
-	all, pending, err := pendingMigrations(db)
+	// The backup's own ledger, as flh-daily.sh records it: a newer program's
+	// rows count too.
+	ledger, err := readLedger(db)
 	if err != nil {
 		return BackupMarker{}, err
-	}
-	applied := map[string]bool{}
-	for _, n := range pending {
-		applied[n] = false
 	}
 	m := BackupMarker{
 		Format: BackupMarkerFormat, DB: base, Backup: filepath.Base(filepath.Clean(backupDir)),
 		CreatedAt: now.UTC().Format(time.RFC3339), Integrity: "ok", Files: live,
 	}
-	for _, n := range all {
-		if _, isPending := applied[n]; !isPending {
-			m.LedgerCount++
-			m.LedgerLast = n
-		}
-	}
+	m.LedgerCount, m.LedgerLast = ledgerSummary(ledger)
 	raw, err := json.MarshalIndent(m, "", " ")
 	if err != nil {
 		return BackupMarker{}, err

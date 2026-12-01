@@ -5,8 +5,9 @@
 //	flh-migrate mark-backup -db DB_PATH -backup BACKUP_DIR
 //
 // status reads a scratch copy and never writes to the database: ledger,
-// pending migrations, whether the database holds learner data, the backup
-// marker and what the server would do under the current FLH_MIGRATE.
+// pending migrations, ledger names this binary does not ship, whether the
+// database holds learner data, the backup marker and what the server would do
+// under the current FLH_MIGRATE.
 // mark-backup verifies a flh-daily.sh backup (SHA256SUMS, integrity on a
 // scratch copy, byte-equal to the live database: stop the server first) and
 // writes DB_PATH.migrate-backup.json (0600). It prints names and counts only.
@@ -74,8 +75,10 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string, no
 			enc.SetIndent("", " ")
 			enc.Encode(st)
 		} else {
-			fmt.Fprintf(stdout, "ledger: %d applied, last %s\n", st.LedgerCount, orNone(st.LedgerLast))
+			fmt.Fprintf(stdout, "ledger: %d applied, last %s\n", st.LedgerCount, ledgerName(st.LedgerLast))
 			fmt.Fprintf(stdout, "pending: %d %s\n", len(st.Pending), strings.Join(st.Pending, " "))
+			unknown := sqlite.PrintableMigrationNames(st.Unknown, " ")
+			fmt.Fprintf(stdout, "unknown to this binary: %s\n", orNone(unknown))
 			fmt.Fprintf(stdout, "learner data: %t\n", st.LearnerData)
 			fmt.Fprintf(stdout, "backup marker: %s\n", orNone(st.Marker))
 			fmt.Fprintf(stdout, "server would: %s\n", st.Decision)
@@ -94,11 +97,19 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string, no
 			return 1
 		}
 		fmt.Fprintf(stdout, "flh-migrate: verified backup %s (ledger %d, last %s); marker written to %s\n",
-			m.Backup, m.LedgerCount, orNone(m.LedgerLast), sqlite.MarkerPath(*dbPath))
+			m.Backup, m.LedgerCount, ledgerName(m.LedgerLast), sqlite.MarkerPath(*dbPath))
 		return 0
 	default:
 		return usage(stderr)
 	}
+}
+
+// ledgerName is the ledger's last name for a line of text.
+func ledgerName(name string) string {
+	if name == "" {
+		return "none"
+	}
+	return sqlite.PrintableMigrationNames([]string{name}, " ")
 }
 
 func orNone(s string) string {
