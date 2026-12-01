@@ -208,6 +208,7 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/SEMANTIC_SEARCH.md](docs/SEMANTIC_SEARCH.md) | 可选语义检索：配置、索引操作、故障恢复、Go 代码导读 |
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker 发布、备份、恢复、升级、浏览器边界设置 |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | 使用真实提供方的私人日常使用：设置文件、启动/停止、隧道、哪些步骤调用模型、日常流程、备份/恢复、升级与健康检查 |
+| [docs/INVITE.md](docs/INVITE.md) | 邀请制使用：每个受邀人一个独立实例（`scripts/invite/`）；哪些步骤要 root、外部账号或花钱；备份、导出和删除。尚未用真实 Docker 和公网入口跑过 |
 | [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 发布说明：默认打开主页、修复浏览器登录、更严格的历史导出检查、数据库版本较新时告警、滚动区域可用键盘访问 |
 | [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) | v1.2.0 发布说明：维护版本（焦点修复、demo 打包检查、大小写文件名、代理契约） |
 | [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md) | v1.1.0 发布说明：备考练习、Anthropic 服务商、可选登录、有保护的升级 |
