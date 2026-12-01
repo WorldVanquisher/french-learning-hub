@@ -481,6 +481,13 @@ func HistoryText(x *HistoryExport) string {
 			} else {
 				fmt.Fprintf(&b, "  [note %s]\n", r.str("original_input_state"))
 			}
+			for _, f := range []struct{ field, label string }{{"original_context", "context"}, {"attempt", "attempt"}} {
+				if t, ok := r[f.field].(string); ok {
+					fmt.Fprintf(&b, "  %s: %s\n", f.label, t)
+				} else if r.str(f.field+"_state") == TextOmitted {
+					fmt.Fprintf(&b, "  [%s omitted]\n", f.label)
+				}
+			}
 		case "listening_material":
 			fmt.Fprintf(&b, "Listening · %v · %v transcript version(s)\n", r["title"], r["transcript_versions"])
 		case "entry":
@@ -701,6 +708,22 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 		default:
 			p.Integrity = "complete"
 		}
+		// The header is outside the footer's checksum, so what it says about the
+		// records is checked against the records themselves.
+		recs := make([]HistoryRecord, len(body))
+		for i, l := range body {
+			recs[i] = l.rec
+		}
+		if p.Integrity == "complete" {
+			if problems := headerCountProblems(lines[0].rec, recs); len(problems) > 0 {
+				p.Integrity = "corrupted"
+				p.Problems = append(p.Problems, problems...)
+			}
+		}
+		if problems := includedContradictions(p.Included, recs); len(problems) > 0 {
+			p.Integrity = "corrupted"
+			p.Problems = append(p.Problems, problems...)
+		}
 	case lines[0].rec.str("schema_version") == historySpeakingOlderFormat:
 		// An older Speaking export (GET /speaking/export): no header, footer
 		// or checksum, and no notebook, writing or listening records.
@@ -727,6 +750,7 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 	}
 	missing := map[string]bool{}
 	uncompared := map[string]bool{}
+	firstLine := map[string]int{} // the line on which each key first appears
 	for _, l := range records {
 		kind, key := l.rec.str("kind"), l.rec.str("key")
 		if kind == "" || key == "" {
@@ -734,6 +758,13 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 			continue
 		}
 		p.Counts[kind]++
+		// A repeat is reported only: the integrity verdict is already decided and
+		// the line is compared like any other.
+		if m, seen := firstLine[key]; seen {
+			p.Problems = append(p.Problems, fmt.Sprintf("line %d repeats the key of line %d", l.n, m))
+		} else {
+			firstLine[key] = l.n
+		}
 		if _, known := comparedFields[kind]; !known {
 			uncompared[kind] = true
 		}
@@ -771,6 +802,98 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 	}
 	sort.Strings(p.UncomparedKinds)
 	return p, nil
+}
+
+// headerCountProblems compares the header's `counts` object, when it has one,
+// with the record lines: one problem for each kind this reader compares whose
+// count (0 when missing) is not the number of its lines. Other kinds are
+// ignored.
+func headerCountProblems(header HistoryRecord, records []HistoryRecord) []string {
+	counts, ok := header["counts"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	held := map[string]int{}
+	for _, r := range records {
+		held[r.str("kind")]++
+	}
+	kinds := make([]string, 0, len(comparedFields))
+	for k := range comparedFields {
+		kinds = append(kinds, k)
+	}
+	sort.Strings(kinds)
+	var out []string
+	for _, k := range kinds {
+		said, present := counts[k]
+		if !present {
+			said = float64(0)
+		}
+		if n, ok := said.(float64); ok && n == float64(held[k]) {
+			continue
+		}
+		b, _ := json.Marshal(said)
+		out = append(out, fmt.Sprintf("the header counts %s %s record(s); the file holds %d", b, k, held[k]))
+	}
+	return out
+}
+
+// includedCovers says, for each of the header's `included` flags, whether a
+// record line holds something that flag covers.
+var includedCovers = []struct {
+	flag  string
+	holds func(HistoryRecord) bool
+}{
+	{"transcripts", func(r HistoryRecord) bool {
+		versions, _ := r["transcripts"].([]any)
+		for _, v := range versions {
+			if m, ok := v.(map[string]any); ok && hasAny(m, "text") {
+				return true
+			}
+		}
+		return false
+	}},
+	{"notes", func(r HistoryRecord) bool {
+		switch r.str("kind") {
+		case "writing_draft":
+			return hasAny(r, "text")
+		case "notebook_record":
+			return hasAny(r, "original_input", "original_context", "attempt")
+		}
+		return false
+	}},
+	{"entry_texts", func(r HistoryRecord) bool {
+		return r.str("kind") == "entry" && hasAny(r, "original_input", "original_context")
+	}},
+	{"entries", func(r HistoryRecord) bool { return r.str("kind") == "entry" }},
+	{"vocabulary", func(r HistoryRecord) bool { return r.str("kind") == "vocabulary_term" }},
+}
+
+func hasAny(m map[string]any, fields ...string) bool {
+	for _, f := range fields {
+		if _, ok := m[f]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// includedContradictions names each flag the header says is false although the
+// file holds what it covers. A flag that is absent is not checked. A problem
+// names the flag only, never a text.
+func includedContradictions(included map[string]any, records []HistoryRecord) []string {
+	var out []string
+	for _, c := range includedCovers {
+		if included[c.flag] != false {
+			continue
+		}
+		for _, r := range records {
+			if c.holds(r) {
+				out = append(out, fmt.Sprintf("the header says included.%s is false, but the file holds what it covers: the file was changed after export", c.flag))
+				break
+			}
+		}
+	}
+	return out
 }
 
 func toFloat(v any) float64 { f, _ := v.(float64); return f }
