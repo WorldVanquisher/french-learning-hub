@@ -37,7 +37,7 @@ export const messages = {
   "portable.check.region": "File check",
   "portable.integrity.complete": "{name} ({format}) is complete: its footer counts and checksum match.",
   "portable.integrity.truncated": "{name} ({format}) is truncated: it ends early or has an incomplete line.",
-  "portable.integrity.corrupted": "{name} ({format}) was changed after export: its checksum does not match.",
+  "portable.integrity.corrupted": "{name} ({format}) was changed after export: see the problems listed.",
   "portable.integrity.unchecked": "{name} is an older export ({format}) without a checksum: only its lines can be checked.",
   "portable.integrity.unreadable": "{name} is not a learning history export.",
   "portable.check.missing": "Not in this file (an older or partial export): {fields}.",

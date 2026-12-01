@@ -201,3 +201,32 @@ describe("FLHXHist009: kinds the check did not compare", () => {
     expect(result).not.toHaveTextContent("revision");
   });
 });
+
+describe("HIST-D2: the message for a changed file", () => {
+  afterEach(() => window.localStorage.clear());
+  // Here the checksum matches: only the header was changed. The message must be
+  // true for every cause, so it points at the problems listed under it.
+  const problem = "the header says included.entries is false, but the file holds what it covers: the file was changed after export";
+
+  it.each([
+    ["en", "edited.ndjson (learning_history_export_v1) was changed after export: see the problems listed.", "Export again from the source."],
+    ["zh-CN", "edited.ndjson（learning_history_export_v1）在导出后被修改：见下列问题。", "请从来源重新导出。"],
+  ])("says it was changed, lists why and says what to do (%s)", async (locale, message, action) => {
+    window.localStorage.setItem("flh.ui-locale.v1", locale);
+    serve({
+      ...checked,
+      integrity: "corrupted",
+      problems: [problem],
+      rows: checked.rows.map((r) => ({ ...r, status: "untrusted", fields: [], resolution: "server text" })),
+      new: 0, same: 0, conflicts: 0, untrusted: 2,
+    });
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /Export or check your learning history…|导出或检查你的学习记录…/ }));
+    fireEvent.change(screen.getByLabelText(/Export file|导出文件/, { selector: "input" }), { target: { files: [new File(["x"], "edited.ndjson")] } });
+    const result = await screen.findByRole("group", { name: /File check|文件检查/ });
+    expect(within(result).getByRole("status").textContent).toBe(message);
+    expect(within(result).getByText(problem)).toBeInTheDocument();
+    expect(result).toHaveTextContent(action);
+    expect(result).not.toHaveTextContent(/checksum does not match|校验和不一致/);
+  });
+});

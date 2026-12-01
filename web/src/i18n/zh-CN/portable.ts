@@ -39,7 +39,7 @@ export const messages: Record<keyof typeof en, string> = {
   "portable.check.region": "文件检查",
   "portable.integrity.complete": "{name}（{format}）完整：结尾的计数和校验和一致。",
   "portable.integrity.truncated": "{name}（{format}）不完整：文件提前结束或有不完整的行。",
-  "portable.integrity.corrupted": "{name}（{format}）在导出后被修改：校验和不一致。",
+  "portable.integrity.corrupted": "{name}（{format}）在导出后被修改：见下列问题。",
   "portable.integrity.unchecked": "{name} 是没有校验和的旧版导出（{format}）：只能检查各行。",
   "portable.integrity.unreadable": "{name} 不是学习记录导出文件。",
   "portable.check.missing": "此文件中没有（旧版或部分导出）：{fields}。",
