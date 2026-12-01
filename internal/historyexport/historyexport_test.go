@@ -55,7 +55,7 @@ func TestRun_WritesBothFilesIntoTheDirectoryOnly(t *testing.T) {
 			w.Write([]byte("readable"))
 			return
 		}
-		w.Write([]byte(`{"kind":"header"}` + "\n"))
+		w.Write([]byte(flhxExport()))
 	}))
 	defer srv.Close()
 	dir := t.TempDir()
@@ -94,7 +94,7 @@ func TestRun_SecondWriteFailsLeavesNoHalfExport(t *testing.T) {
 			w.Write([]byte("readable"))
 			return
 		}
-		w.Write([]byte(`{"kind":"header"}` + "\n"))
+		w.Write([]byte(flhxExport()))
 	}))
 	defer srv.Close()
 	if _, err := Run(srv.Client(), srv.URL, dir, "day", Options{}); err == nil || !strings.Contains(err.Error(), "already exists") {
