@@ -50,7 +50,9 @@ Run the same important checks used for release verification:
 make verify
 ```
 
-`make verify` checks Go formatting without rewriting files, runs all Go tests
+`make verify` checks Go formatting without rewriting files, checks that the
+documents agree with the code
+(`python3 -B scripts/ci/doc_facts.py check`; it needs Python 3), runs all Go tests
 and `go vet`, builds every command under `cmd/` in a temporary directory, then
 runs frontend typechecking, unit tests, and the production build. It does not
 install dependencies; run `npm ci` first as shown above.

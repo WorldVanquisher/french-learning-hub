@@ -61,6 +61,8 @@ training $1.408/h in us-east-1 (TRAINING_RUNBOOK.md §10).
 | 9 | Current extractor: `extraction-render run` on `comparison-inputs.jsonl` | 472 paid provider requests (owner decision; not priced here) | results file with 472 rows |
 | 10 | Local scoring: `compare`, then `decision-report` | local | see COMPARISON_RUNBOOK.md |
 
+<!-- doc-facts:allow paths "scripts/check_model_assets.py": relative to a tool directory -->
+
 Worst case for steps 5–8: $0.70 + 2 × $1.41 + $4.22 + 2 × $1.41 = **$10.56**
 of compute, plus cents of storage (the earlier single-job plan was $9.15;
 sharding keeps every prediction job inside the reviewed one-hour bound). No step

@@ -6,6 +6,8 @@
 > the screenshots, `packages.sha256`) and its local stand-in tool
 > `tools/staging_local.sh` are kept in that lane's handoff area, not in Git.
 
+<!-- doc-facts:allow paths "tools/staging_local.sh": the document says this tool is kept in another handoff area, not in Git -->
+
 **Final candidate:** `flh-public-demo-fe6-BLOCKED`, tarball SHA-256
 `1c6d798e55f8078daf7ca8927df25b2fdf6c146fd3f694c5f1ef3990a156c8dd`;
 `RELEASE.json` `web`: build_id `flh-public-demo-fe6-BLOCKED`, api_base `/api`,

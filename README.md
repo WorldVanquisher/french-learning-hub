@@ -123,8 +123,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   supporting units. In Vocabulary you can save an approved term with its
   examples, search your saved terms (accents optional), open each example's
   source and review a term with Recall Practice. Removing a term from your
-  list keeps its examples and history. A **Home** tab names the seven learning sections and opens
-  each one.
+  list keeps its examples and history. A **Home** tab names the seven learning
+  sections and the Mock Exam and opens each one.
 - See what to act on in **Review Today**: Speaking steps and the workbook
   mistakes marked for retry, each with its reason and the record it is based
   on. A question saved from several lesson revisions appears once, and each
@@ -188,14 +188,14 @@ See [what is deliberately not built](docs/ARCHITECTURE.md#12-deliberately-not-bu
   `modernc.org/sqlite` driver, so no SQLite server or CGO toolchain is needed.
 - Node.js 22.23.5 (`.nvmrc`; `web/package.json` `engines` admits `>=22.23.0 <23`)
   and npm for the `web/` workbench. CI reads `.nvmrc`.
-- `curl` for the HTTP examples, and Python 3 for the synthetic demo.
+- `curl` for the HTTP examples, and Python 3 for `make verify` and the synthetic demo.
 - Docker with Compose only for the packaged release.
 
 ## Quick start
 
 ```bash
 cd web && npm ci && cd ..   # install locked frontend dependencies once
-make verify                 # formatting, Go tests and vet, builds, frontend checks
+make verify                 # formatting, document facts, Go tests and vet, builds, frontend checks
 make run                    # API on http://localhost:8080, database data/app.db
 ```
 
@@ -237,6 +237,8 @@ sh scripts/demo/flh034/demo.sh setup "$WORK" "$PWD/web/dist"
 # open http://127.0.0.1:18934/ and follow docs/DEMO.md
 sh scripts/demo/flh034/demo.sh cleanup "$WORK"
 ```
+
+<!-- doc-facts:allow defaults "127.0.0.1:18934": the fixed port of the synthetic demo launcher -->
 
 The walkthrough, fixture contents, restart behaviour and supported platforms
 (Linux and macOS) are in [docs/DEMO.md](docs/DEMO.md). Setup is preparation and
@@ -346,8 +348,11 @@ cmd/semantic-index         operator CLI for the optional semantic index
 cmd/history-export         writes a learning history export into a chosen directory
 cmd/flh-migrate            migration-gate status and backup record (read-only status)
 cmd/listening-pull         one Daily Listening pull (also in the image)
-internal/                  domain, application, storage/sqlite, transport/http,
-                           analyzer, extractor, embedding, config, captureclient
+internal/                  domain, application, storage/sqlite, transport/http, config;
+                           providers: analyzer, extractor, suggester, llm,
+                           embedding, vectorindex; practice: listening, reading,
+                           writing, speaking, exam; captureclient, clientauth,
+                           historyexport, learningunits, publicdemo
 migrations/                embedded, forward-only SQL migrations
 tools/extraction/          extraction-model data preparation and evaluation harness
                            (synthetic, unreviewed; no trained model; see its README)

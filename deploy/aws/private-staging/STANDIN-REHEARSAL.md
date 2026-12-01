@@ -32,6 +32,8 @@ and `timings.json`.
 | wrapper checks (no container) | `scripts/validation/flh094/test_wrapper.sh` | 92/92 PASS |
 | offline tools | `staging/tests/test_staging_tools.py` | 30 tests OK |
 
+<!-- doc-facts:allow counts "30 tests": the result of the 20261118 rehearsal named above -->
+
 Two runs failed first, in the rehearsal's own code, not the product. Both
 were kept, renamed, not deleted:
 - **the fixture's self-check:** a wrong table name;

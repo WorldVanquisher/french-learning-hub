@@ -1,0 +1,26 @@
+# Findings in AGENTS.md and docs/contracts/ that wait for an owner decision (decision D1, DOC1-20261130).
+# One JSON object per line. Each proposal patch removes its own lines; `doc_facts.py check` fails on an
+# entry whose finding no longer appears.
+
+# ---- migration-numbers ----
+{"check": "reserved-migration", "file": "docs/contracts/listening-scripts.md", "key": "018-020", "reason": "contract still calls 018-020 reserved", "proposal": "AGENTS-migration-numbers.patch"}
+# ---- end migration-numbers ----
+
+
+
+
+# ---- provider-values ----
+{"check": "provider-values", "file": "docs/contracts/concept-suggestions.md", "key": "SUGGESTION_PROVIDER anthropic", "reason": "contract names openai only", "proposal": "AGENTS-provider-values.patch"}
+{"check": "provider-values", "file": "docs/contracts/reading.md", "key": "READING_PROVIDER anthropic", "reason": "contract names openai only", "proposal": "AGENTS-provider-values.patch"}
+{"check": "provider-values", "file": "docs/contracts/writing.md", "key": "WRITING_PROVIDER anthropic", "reason": "contract names openai only", "proposal": "AGENTS-provider-values.patch"}
+# ---- end provider-values ----
+
+
+
+
+# ---- hybrid-search ----
+{"check": "contracts", "file": "AGENTS.md", "key": "/knowledge-library/hybrid-search", "reason": "route listed with and without a contract file", "proposal": "AGENTS-hybrid-search.patch"}
+{"check": "contracts", "file": "docs/contracts/README.md", "key": "/knowledge-library/hybrid-search", "reason": "route listed with and without a contract file", "proposal": "AGENTS-hybrid-search.patch"}
+{"check": "contracts", "file": "docs/contracts/README.md", "key": "Workspace shell and portal", "reason": "listed as having no contract file but links one", "proposal": "AGENTS-hybrid-search.patch"}
+{"check": "deferred", "file": "docs/contracts/semantic-search.md", "key": "hybrid", "reason": "contract calls hybrid ranking deferred", "proposal": "AGENTS-hybrid-search.patch"}
+# ---- end hybrid-search ----

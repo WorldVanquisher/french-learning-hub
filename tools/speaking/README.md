@@ -554,6 +554,8 @@ The lock's torch and NumPy wheels are built for CPython 3.12. Verified in a bare
 `python:3.12-slim` container standing in for a runner: install 124 s,
 `pip check` clean, 47 tests, 0 skipped. This host itself has only Python 3.14.
 
+<!-- doc-facts:allow counts "47 tests": the result of that one container run, before later tests were added -->
+
 ```sh
 python3.12 -m venv .venv && .venv/bin/pip install --require-hashes --no-deps \
     --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements-cpu.lock

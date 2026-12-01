@@ -1,6 +1,6 @@
-// Package analyzer provides local, non-AI implementations of domain.Analyzer.
-// These let the full analysis workflow run and be tested without calling an
-// external AI provider.
+// Package analyzer provides the local rule-based, OpenAI and Anthropic implementations of domain.Analyzer.
+// The rule-based one is the default and lets the full analysis workflow run and
+// be tested without calling an external AI provider.
 package analyzer
 
 import (

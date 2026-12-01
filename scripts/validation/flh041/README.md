@@ -105,7 +105,7 @@ cache vectors, publish/upsert, resolve Concepts, infer truth from link history,
 filter stale hits, or compute ranking metrics. There is no fake Qdrant or guessed
 application endpoint adapter in Phase A.
 
-Nineteen tests include real fixture HTTP plus in-memory oracle mutation checks.
+The tests include real fixture HTTP plus in-memory oracle mutation checks.
 The synthetic snapshot tests are not database acceptance; fake reproducibility
 across provider instances is not persisted cache reuse; a timed-out fixture client
 is not production context-cancellation evidence. Actual Qdrant and browser tests

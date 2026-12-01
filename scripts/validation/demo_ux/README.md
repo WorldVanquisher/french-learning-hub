@@ -17,7 +17,7 @@ in `S` at the top of the script.
 ## What it checks
 
 **Start screen**
-- Labels, the three examples, and the Development build label in a
+- Labels, the guided examples, and the Development build label in a
   mechanical build only.
 - The first example is whole on the first screen from 390 px up. On a
   320 px phone its title line is.

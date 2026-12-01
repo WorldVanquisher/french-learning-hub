@@ -52,6 +52,12 @@ jobs:
             exit 1
           fi
 
+      # Documents must agree with the code: routes, migrations, provider values,
+      # settings, links, toolchain pins, Make targets and the generated lists
+      # (read-only; `doc_facts.py generate` rewrites the managed blocks).
+      - name: Check documentation facts
+        run: python3 -B scripts/ci/doc_facts.py check
+
       - name: Test
         run: go test ./...
 
@@ -161,6 +167,17 @@ jobs:
         run: |
           python3 --version
           python3 -B scripts/ci/python_suites.py --hermetic --summary "$GITHUB_STEP_SUMMARY" --json "$RUNNER_TEMP/python-suites.json"
+
+      # The committed counts must be this run's: a suite's status, tests run, expected
+      # failures, failures or errors that differ fail the job. A different number of
+      # skips is only a note, because skips depend on the host. To refresh:
+      # python_suites.py --hermetic --json docs/validation/R6-PYTHON-SUITES.json, then
+      # suite_counts.py update (docs/RELEASE.md, "Platform gates").
+      - name: Compare the suite counts with the committed results
+        run: >-
+          python3 -B scripts/release/suite_counts.py check
+          docs/validation/RELEASE-CHECKS-20261117.md docs/validation/R6-PYTHON-SUITES.json
+          --fresh-results "$RUNNER_TEMP/python-suites.json"
 
       # Runs after a failure too; the job keeps the failing status of the step above.
       - name: Upload the suite results

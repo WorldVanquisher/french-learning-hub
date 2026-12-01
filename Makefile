@@ -59,6 +59,7 @@ verify:
 		echo "$$files"; \
 		exit 1; \
 	fi
+	python3 -B scripts/ci/doc_facts.py check
 	go test ./...
 	go vet ./...
 	@set -e; verify_dir="$$(mktemp -d)"; \

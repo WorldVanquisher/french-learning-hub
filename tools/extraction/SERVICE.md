@@ -171,3 +171,5 @@ acceptance").
   `docs/validation/EXTRACTION-3.md`.
 - **Authentication.** There is none: the service is private by network placement, like FLH's
   workbench.
+
+<!-- doc-facts:allow provider-values "EXTRACTOR_PROVIDER=http": names a hypothetical change this tool would need; the sentence says it is not implemented -->

@@ -138,10 +138,10 @@ docker exec flh-speaking python3 -c "import urllib.request;print(urllib.request.
 
 | Setting | Value |
 |---|---|
-| `SPEAKING_TRANSCRIPTION_PROVIDER` | `local`. Forwarded by `compose.yaml`, but **refused by `flh-daily.sh check`** until Release's change set lands (§0.1) |
+| `SPEAKING_TRANSCRIPTION_PROVIDER` | `local`. Forwarded by `compose.yaml` and accepted by `flh-daily.sh check` |
 | `SPEAKING_TRANSCRIPTION_MODEL` | the `deployment_id` from the service's `GET /manifest`; for the pinned base in the final image it is recorded in `docs/validation/EXTRACTION-3.md` |
-| `SPEAKING_TRANSCRIPTION_BASE_URL` | `http://flh-speaking:8765/v1`. **Not forwarded by `compose.yaml` yet** |
-| `SPEAKING_TRANSCRIPTION_TIMEOUT` | `60`. **Not forwarded by `compose.yaml` yet** |
+| `SPEAKING_TRANSCRIPTION_BASE_URL` | `http://flh-speaking:8765/v1`. Forwarded by `compose.yaml` |
+| `SPEAKING_TRANSCRIPTION_TIMEOUT` | `60`. Forwarded by `compose.yaml` |
 | Extraction service | `http://flh-extraction:8090`; the app does not call it until an owner-approved change wires it in (`tools/extraction/SERVICE.md` §7) |
 
 **Proposed `compose.yaml` hunk.** This is the Release lane's file, so this lane has not changed

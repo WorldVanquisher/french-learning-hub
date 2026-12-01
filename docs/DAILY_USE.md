@@ -67,7 +67,7 @@ repository checkout.
    | `ANTHROPIC_WORKSPACE_ID` | only if your key is not bound to one workspace (the API otherwise answers 400 "must include the anthropic-workspace-id header") |
    | `ANTHROPIC_TIMEOUT`, `HTTP_WRITE_TIMEOUT` | the template's `60` / `75`; the provider timeout must stay below the write timeout |
    | `EXTRACTOR_CONTRACT` | optional; `knowledge_extraction_v3` is recommended for daily use (it classifies depuis / pendant as grammar and keeps a contrast as one unit; recommended default, pending the owner's confirmation). Unset means `knowledge_extraction_v2`. The contract is part of each new extraction's provenance; earlier extractions keep theirs |
-   | `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_TIMEOUT` | only when a provider is `openai`: the backup, and the optional Listening, Reading and Speaking features, which use OpenAI only. Suggestions (`SUGGESTION_PROVIDER`) and Writing feedback (`WRITING_PROVIDER`) take `anthropic` or `openai` |
+   | `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_TIMEOUT` | only when a provider is `openai`: the backup, and the optional Listening and Speaking features, which have no Anthropic option. Suggestions (`SUGGESTION_PROVIDER`), Reading (`READING_PROVIDER`) and Writing feedback (`WRITING_PROVIDER`) take `anthropic` or `openai` |
    | `FLH_HOST_PORT` | `8080` unless that port is taken |
 
    To use another settings file, set `FLH_DAILY_ENV=/path/to/file` in front of
@@ -612,7 +612,8 @@ fakes of YouTube, the model and Telegram.
 
 **Using the authored examples, reading, answering and revealing call no
 model.** Only **Prepare exercise** on your own passage calls the provider,
-and only when `READING_PROVIDER=openai` is in your settings file.
+and only when `READING_PROVIDER=anthropic` (it uses your `ANTHROPIC_MODEL`) or
+`READING_PROVIDER=openai` is in your settings file.
 
 1. **[Mac]** Open **Reading**. Either:
    - under **Authored examples**, choose **Use this example**. These are six
@@ -683,9 +684,9 @@ and only when `READING_PROVIDER=openai` is in your settings file.
 
 **Recording, playback, typing and correcting a transcript, and comparing call
 no model.** Only **Send audio for transcription** (with
-`SPEAKING_TRANSCRIPTION_PROVIDER=openai` and `SPEAKING_TRANSCRIPTION_MODEL`)
-and **Request feedback on version N** (with `SPEAKING_PROVIDER=openai`) call the
-provider, each once per click.
+`SPEAKING_TRANSCRIPTION_PROVIDER=openai`, or `local` for your own service, and
+`SPEAKING_TRANSCRIPTION_MODEL`) and **Request feedback on version N** (with
+`SPEAKING_PROVIDER=openai`) call a model, each once per click.
 
 1. **[Mac]** Open **Speaking** and **Start** one of the three practice prompts
    (a voicemail reply to an invitation, a request for information, a change of
@@ -779,8 +780,9 @@ Speaking), each linked to the exact item it came from.
    grammar or all vocabulary. **Unclassified** lists the rest, with the reason.
    A Concept opens in the Knowledge Library, where its source records are
    listed and **Recall practice** starts.
-5. The **Home** tab names all seven sections and opens each one; **Open
-   Grammar** and **Open Vocabulary** go straight to those views.
+5. The **Home** tab names the seven learning sections and the Mock Exam and
+   opens each one; **Open Grammar** and **Open Vocabulary** go straight to those
+   views.
 
 Reading an item: **What I got wrong** is your side (your words or included
 answer, and your record). The reference says who wrote it: an **authored

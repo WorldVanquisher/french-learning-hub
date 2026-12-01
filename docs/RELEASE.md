@@ -2,9 +2,9 @@
 
 One Docker image contains the Go service and the built workbench. Compose runs
 it on one browser origin, `http://127.0.0.1:8080`, with a persistent SQLite
-directory on the host. This is a local, single-user release: there is no
-authentication, so the port is bound to `127.0.0.1` only. Do not publish it to a
-network you do not trust.
+directory on the host. This is a local, single-user release: sign-in is off by
+default ([Signing in](#signing-in-optional)), so the port is bound to
+`127.0.0.1` only. Do not publish it to a network you do not trust.
 
 ## Requirements
 
@@ -96,6 +96,12 @@ disabled extraction and `./data/release`.
   (`off`), and `FLH_AUTH_PASSWORD_FILE`, `FLH_AUTH_TOKEN_FILE`,
   `FLH_AUTH_SESSION_TTL`, `FLH_AUTH_COOKIE_SECURE`, `FLH_AUTH_TRUSTED_PROXIES`
   (empty). `compose.auth.yaml` adds the secrets mount (`FLH_AUTH_SECRETS_DIR`).
+- Semantic search settings (see [the Qdrant
+  profile](#optional-semantic-search-qdrant-profile) and
+  [SEMANTIC_SEARCH.md](SEMANTIC_SEARCH.md)): `SEMANTIC_SEARCH` (`disabled`),
+  `QDRANT_URL` (`http://qdrant:6333`), and `QDRANT_API_KEY`, `QDRANT_TIMEOUT`,
+  `QDRANT_COLLECTION_PREFIX`, `EMBEDDING_MODEL_ID`, `EMBEDDING_DIMENSIONS`,
+  `SEMANTIC_BATCH_SIZE` (empty).
 - Release-only settings: `FLH_DATA_DIR` (default `./data/release`),
   `FLH_HOST_PORT` (default `8080`), `FLH_UID`/`FLH_GID` (default `1000`).
 
@@ -287,8 +293,8 @@ connects through) in `FLH_AUTH_TRUSTED_PROXIES`, and make sure the proxy
 overwrites or appends `X-Forwarded-For`.
 
 **Command-line clients.** `capture` and `history-export` send the token as
-`Authorization: Bearer` once the owner applies the R6-REL-027 client patch
-(`FRENCH_HUB_TOKEN_FILE`); until then they cannot reach a signed-in instance.
+`Authorization: Bearer` when `FRENCH_HUB_TOKEN_FILE` names a file holding it
+(R6-REL-027); without it they cannot reach a signed-in instance.
 
 ## First start
 
@@ -662,6 +668,32 @@ The helper scripts' tests: `python3 -B -m unittest discover -s scripts/release -
   `tutorSessionData.ts`). Any new pair fails, and the web suite's
   `web/src/caseCollisions.test.ts` fails on any pair under `web/` too. Locally (no Git):
   `python3 -B scripts/ci/case_collisions.py` walks the working tree.
+- **Documentation facts.** The `ci` job and `make verify` run
+  `python3 -B scripts/ci/doc_facts.py check` (read-only). It fails when a living
+  document and the code disagree on a fact it can read:
+  - **generated blocks:** the source tree (from package comments), the view
+    list, the migration count and the route count;
+  - **completeness:** the migration table, reserved numbers, Appendix A route
+    coverage, provider values, documented settings, contract tables, the two
+    READMEs' shared facts and the public demo allowlist;
+  - **the reverse direction:** a route, local port or setting a document names
+    that nothing here provides or reads;
+  - **defaults:** table cells, the usual "default" phrasings, `.env.example`,
+    `compose.yaml` and the `Dockerfile` against the Go configuration;
+  - **hand-written numbers** (migrations, routes, views, commands, contracts,
+    suites, tables a migration adds). A test count cannot be computed and is
+    refused unless its paragraph or heading is dated;
+  - **a few status sentences:** a feature with routes called not implemented or
+    deferred, "no authentication" without its condition, the default view;
+  - links and paths, toolchain versions and Make targets.
+
+  `doc_facts.py generate` rewrites only the managed blocks; everything else is
+  edited by hand. A deliberate difference is allowed next to the sentence with
+  `<!-- doc-facts:allow CHECK "KEY": reason -->`; a marker that matches nothing
+  fails. It matches names, values and fixed phrasings: it does not judge whether
+  a description of behaviour is right. Findings in `AGENTS.md` or
+  `docs/contracts/` that await the owner are listed in
+  `scripts/ci/doc_facts_pending.jsonl`; an entry that no longer matches fails.
 - **Tracked bytecode.** The `ci` job fails when `git ls-files` lists any `*.pyc`,
   `*.pyo` or `__pycache__` path.
 - **Cancellation.** A newer push to a pull request cancels that PR's older run.
@@ -672,14 +704,19 @@ The helper scripts' tests: `python3 -B -m unittest discover -s scripts/release -
   `docs/validation/RELEASE-CHECKS-20261117.md` is rendered from it by
   `scripts/release/suite_counts.py update` and checked by
   `scripts/release/test_suite_counts.py` (no hand-written counts outside it).
-  Those two only compare the document with the committed JSON; before a release
-  run `python3 -B scripts/release/suite_counts.py check
+  Those two only compare the document with the committed JSON. The CI
+  `python-tools` job also compares the committed JSON with its own run
+  (`check … --fresh-results`) and fails on a different suite status, tests run,
+  expected failures, failures or errors. Refresh both with
+  `python3 -B scripts/ci/python_suites.py --hermetic --json
+  docs/validation/R6-PYTHON-SUITES.json` and `suite_counts.py update`. Before a
+  release run `python3 -B scripts/release/suite_counts.py check
   docs/validation/RELEASE-CHECKS-20261117.md docs/validation/R6-PYTHON-SUITES.json
   --fresh`, which runs the suites now and fails when the committed JSON is out of
   date (a skip difference is only a note, since skips depend on the host).
-- Self-tests: `scripts/ci/test_case_collisions.py`,
-  `scripts/ci/test_platform_gates.py` and `scripts/ci/test_speaking_ci.py` (part
-  of the `ci-runner` suite).
+- Self-tests: the `scripts/ci/test_*.py` files (the `ci-runner` suite).
+
+<!-- doc-facts:allow toolchain "Node 22.12.0": history of why package.json engines has its lower bound -->
 
 ## Python tool suites (CI job `python-tools`)
 
@@ -688,12 +725,14 @@ standard-library suite in its normal working directory:
 
 | Suite | Working directory | Command |
 | --- | --- | --- |
-| `ci-runner` | repository root | `python3 -B -m unittest discover -s scripts/ci -p 'test_*.py'` (the runner and `case_collisions.py`) |
+| `ci-runner` | repository root | `python3 -B -m unittest discover -s scripts/ci -p 'test_*.py'` (every `scripts/ci/test_*.py`: the runner and the CI checks) |
 | `release` | repository root | `python3 -B -m unittest discover -s scripts/release -p 'test_*.py'` |
 | `private-staging` | repository root | `python3 -B -m unittest discover -s deploy/aws/private-staging/staging/tests -p 'test_*.py'` |
 | `extraction` | `tools/extraction` | `python3 -B -m unittest discover -s tests -t tests` |
 | `workbooks` | `tools/workbooks` | `python3 -B -m unittest discover -s tests` |
 | `speaking` (optional) | `tools/speaking` | `PYTHONPATH=. python3 -B scripts/run_tests.py` (offline; runs only once `scripts/run_tests.py` exists) |
+
+<!-- doc-facts:allow paths "scripts/run_tests.py": relative to tools/speaking, named in the same table row -->
 
 ```bash
 python3 -B scripts/ci/python_suites.py                     # every suite, from any directory
@@ -923,8 +962,8 @@ code is renamed, removed or added without this table.
   `restart: unless-stopped`, rather than a single exit or a stable `unhealthy`
   state. Stop the service, correct the problem, then start it.
   `docker compose logs app` shows configuration errors (for example
-  `EXTRACTOR_PROVIDER=openai requires OPENAI_API_KEY to be set`). They never
-  include key values.
+  `EXTRACTOR_PROVIDER=openai requires OPENAI_API_KEY to be set`, or the same for
+  `anthropic` and `ANTHROPIC_API_KEY`). They never include key values.
 - A running process whose readiness checks fail can become `unhealthy`; the
   restart policy does not restart it merely for failing healthchecks.
 - Port in use: set `FLH_HOST_PORT`; the container port stays `8080`.

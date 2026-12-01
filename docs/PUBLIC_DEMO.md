@@ -443,6 +443,8 @@ Windows, Qdrant, cloud credentials, API key or egress.
 - **rollback:** switch the `current` symlink (outside the release) back and
   restart.
 
+<!-- doc-facts:allow paths "deploy/ctl.sh": a path inside the built demo package -->
+
 **Restart, rollback and recovery, as rehearsed in FLH-078**
 - **Layout:** releases in `releases/<package>/`, made read-only after
   validation; `current` is a symlink beside them; one runtime directory that

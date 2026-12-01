@@ -14,7 +14,7 @@ python3 -m flh_workbooks capture --question u05-r05 --text "the learner's own qu
 python3 -m flh_workbooks studypack --all --out DIR      # every ten-minute listening study pack (below)
 python3 -m flh_workbooks studypack --unit u05 --out DIR # one pack
 python3 -m flh_workbooks audit --out DIR [--doc FILE]  # evidence audit of the 120 listening questions (below)
-python3 -m unittest discover -s tests     # 35 stdlib tests
+python3 -m unittest discover -s tests     # the stdlib test suite
 ```
 
 The Go side is `internal/reading/workbook_adapter_test.go`, which validates the
