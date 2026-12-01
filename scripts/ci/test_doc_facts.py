@@ -474,6 +474,30 @@ class DefaultViewAndDemo(Case):
             "web/src/sectionAddress.ts", 'DEFAULT_VIEW: View = "home"', 'DEFAULT_VIEW: View = "today"'))
         self.assertIn(("docs/DEMO.md", "Home"), new)
 
+    def test_other_wordings_of_a_wrong_default_view_fail(self):
+        # The first two stood in living documents on 2026-11-30 while the check said OK.
+        for doc, text, key in (
+                ("docs/ARCHITECTURE.md", "- An unknown fragment opens Concept Review and is corrected in place.", "Concept Review"),
+                ("docs/LOCAL_LEARNING_WORKFLOW.zh-CN.md", "- 打开工作台时默认显示 **概念审阅**（Concept Review），不是主页。", "概念审阅"),
+                ("docs/DEMO.md", "An empty or unknown address opens the Knowledge Library.", "Knowledge Library"),
+                ("docs/DEMO.md", "An unrecognised hash falls back to `review`.", "review"),
+                ("docs/DEMO.md", "Concept Review is the default view.", "Concept Review"),
+                ("docs/DEMO.md", "The workbench opens on Learning Records by default.", "Learning Records"),
+                ("README.zh-CN.md", "未知的地址会打开概念审阅。", "概念审阅"),
+                ("README.zh-CN.md", "默认视图是 `review`。", "review")):
+            with self.subTest(text=text):
+                before = self.tree.read(doc, raw=True)
+                new = self.added(doc_facts.check_default_view, lambda: self.append(doc, f"\n{text}\n"))
+                self.assertEqual(new, {(doc, key)})
+                self.write(doc, before)
+
+    def test_true_wordings_and_other_defaults_pass(self):
+        text = ("\nAn empty fragment opens Home; an unknown one opens Home and is corrected in place. "
+                "Concept Review is opened from the Curation group. Home is the default view. "
+                "An unknown address opens `home`.\n\n打开工作台时默认显示 **主页**（Home）；概念审阅的地址是 `#/review`。\n\n"
+                "**概念审阅** → **AI 建议**默认显示“此服务器未启用 AI 建议”。\n")
+        self.assertEqual(self.added(doc_facts.check_default_view, lambda: self.append("docs/DEMO.md", text)), set())
+
     def test_the_demo_allowlist_matches_the_inventory_both_ways(self):
         doc = "docs/PUBLIC_DEMO.md"
         new = self.added(doc_facts.check_demo_allowlist,
@@ -482,6 +506,39 @@ class DefaultViewAndDemo(Case):
         new = self.added(doc_facts.check_demo_allowlist,
                          lambda: self.edit(doc, "on `/healthz`, `/readyz`,", "on `/healthz`, `/readyz`, `/entries`,"))
         self.assertIn((doc, "/entries"), new)
+
+
+class HistoryExportAndBrowserBoundary(Case):
+    def test_every_command_flag_is_in_the_daily_guide(self):
+        new = self.added(doc_facts.check_history_export,
+                         lambda: self.edit("docs/DAILY_USE.md", "`-entry-texts`", "that flag", count=9))
+        self.assertEqual(new, {("docs/DAILY_USE.md", "-entry-texts")})
+
+    def test_a_new_flag_or_query_parameter_must_be_documented(self):
+        self.assertEqual(self.added(doc_facts.check_history_export, lambda: (
+            self.edit("cmd/history-export/main.go", 'fs.Bool("notes",', 'fs.Bool("zzz-extra",'),
+            self.edit("internal/transport/http/history_export.go", '"vocabulary": &opts.Vocabulary', '"zzz_param": &opts.Vocabulary'))),
+            {("docs/DAILY_USE.md", "-zzz-extra"), ("docs/ARCHITECTURE.md", "export zzz_param"),
+             ("docs/ARCHITECTURE.md", "export-preview zzz_param")})
+
+    def test_requiring_json_without_naming_the_sign_in_form_fails(self):
+        for doc, text in (("docs/RELEASE.md", "Browser mutation bodies require `application/json`, otherwise `415`."),
+                          ("docs/ARCHITECTURE.md", "It checks a JSON content type for browser mutations."),
+                          ("docs/DEMO.md", "Every browser write must send JSON."),
+                          ("README.zh-CN.md", "浏览器的写请求只接受 JSON。")):
+            with self.subTest(text=text):
+                before = self.tree.read(doc, raw=True)
+                new = self.added(doc_facts.check_browser_json, lambda: self.append(doc, f"\n## Zzz\n\n{text}\n"))
+                self.assertEqual({f for f, _ in new}, {doc})
+                self.write(doc, before)
+
+    def test_naming_the_exception_or_having_none_passes(self):
+        text = "\nBrowser writes need a JSON body, except the sign-in page's form post.\n\n浏览器写请求只接受 JSON（登录页表单除外）。\n"
+        self.assertEqual(self.added(doc_facts.check_browser_json, lambda: self.append("docs/DEMO.md", text)), set())
+        new = self.added(doc_facts.check_browser_json, lambda: (
+            self.edit("internal/transport/http/browser_boundary.go", "func signInForm(", "func removedForm("),
+            self.append("docs/DEMO.md", "\nBrowser writes require JSON.\n")))
+        self.assertEqual(new, set())
 
 
 class Defaults(Case):

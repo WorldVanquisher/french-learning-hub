@@ -187,9 +187,12 @@ the tunnel, turn on sign-in first (full rules:
    `FLH_AUTH_SECRETS_DIR=/home/you/.config/flh/auth`,
    `FLH_AUTH_PASSWORD_FILE=/run/flh-auth/password` (and
    `FLH_AUTH_TOKEN_FILE=/run/flh-auth/token`). Run `flh-daily.sh check`, then `up`.
-3. In the browser open `/api/auth/login` once, sign in, and you land on the
+3. In the browser open `/api/auth/login`, sign in, and you land on the
    workbench. The session lasts 12 hours (`FLH_AUTH_SESSION_TTL`) and ends when
-   the service restarts (`up`, `restart`, `backup`, `restore`). Five wrong
+   the service restarts (`up`, `restart`, `backup`, `restore`). The workbench
+   offers no control for signing in or out and does not take you to that page: after
+   the session ends it shows errors until you open `/api/auth/login` again. A
+   wrong password shows the server's JSON error. Five wrong
    passwords from one machine within a minute make that machine wait a minute;
    other machines are not affected.
 
@@ -840,7 +843,8 @@ number of different exams is small.
    go run ./cmd/history-export -url http://127.0.0.1:8080 -dir ~/flh-exports
    ```
 
-   It writes `learning-history-<date>.ndjson` and `.txt` and never overwrites a
+   It writes `learning-history-<date>.ndjson` and `.txt` (`-name` changes the
+   name before the extension) and never overwrites a
    file. `-transcripts` and `-notes` add those texts. `-entries` adds every
    learning entry without its texts, `-entry-texts` adds their original input
    and context, and `-vocabulary` adds saved terms (the page offers none of
@@ -868,5 +872,5 @@ The format is `learning_history_export_v1` ([v1.1.0 notes](releases/v1.1.0.md)).
 | An outcome is "unknown" | No response arrived; often a provider slower than its timeout (`ANTHROPIC_TIMEOUT` / `OPENAI_TIMEOUT`). Use the workbench's check, or raise both timeouts, keeping the provider timeout below the write timeout |
 | `request host is not allowed` (403) | Browse through the tunnel at `127.0.0.1` or `localhost` |
 | `up` says "did not become healthy"; `/readyz` answers 503 `migration_backup_required` | The new version has migrations and no backup was recorded for this database. Nothing was migrated. Run `up` again (it backs up and records the backup first); outside the wrapper use `flh-migrate` ([§6 Upgrade](#upgrade-nas)) |
-| No sign-in page although `FLH_AUTH_MODE=session` | The running container predates the change: run `up`. `check` must print `sign-in:    session — …` |
+| With `FLH_AUTH_MODE=session` the workbench shows errors (`401`) instead of your data, and no sign-in page appears | Open `/api/auth/login` and sign in: the workbench never opens that page itself, and a session ends after 12 hours by default or at any restart. If that address answers `404`, the running container predates the setting: run `up`; `check` must print `sign-in:    session — …` |
 | Port in use | Change `FLH_HOST_PORT` in the settings file and the tunnel |

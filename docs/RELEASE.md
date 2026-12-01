@@ -244,7 +244,10 @@ owner's confirmation.
    --env-file SETTINGS up -d`.
 4. In the browser open `/api/auth/login`, sign in, and you are sent to the
    workbench. Sign out with `POST /api/auth/logout`; `GET /api/auth/session`
-   shows how the request is signed in and when the session ends.
+   shows how the request is signed in and when the session ends. The workbench
+   offers no control for signing in or out: after a session ends its requests answer
+   `401` until you open `/api/auth/login` again, and a wrong password there
+   shows the JSON error.
 
 To turn it off again, remove `FLH_AUTH_MODE` (or set `off`) and the other
 `FLH_AUTH_*` lines, then `flh-daily.sh up`. `check` refuses `FLH_AUTH_*` values
@@ -707,13 +710,20 @@ The helper scripts' tests: `python3 -B -m unittest discover -s scripts/release -
   Those two only compare the document with the committed JSON. The CI
   `python-tools` job also compares the committed JSON with its own run
   (`check … --fresh-results`) and fails on a different suite status, tests run,
-  expected failures, failures or errors. Refresh both with
+  expected failures, failures, errors or `skipped_other` (below). Refresh both with
   `python3 -B scripts/ci/python_suites.py --hermetic --json
   docs/validation/R6-PYTHON-SUITES.json` and `suite_counts.py update`. Before a
   release run `python3 -B scripts/release/suite_counts.py check
   docs/validation/RELEASE-CHECKS-20261117.md docs/validation/R6-PYTHON-SUITES.json
   --fresh`, which runs the suites now and fails when the committed JSON is out of
-  date (a skip difference is only a note, since skips depend on the host).
+  date.
+- **Two kinds of skip.** A skip for a missing optional dependency, tool or user
+  privilege depends on the host; the exact reasons are listed in
+  `DEPENDENCY_SKIPS` in `scripts/ci/python_suites.py`. Every other skip depends
+  on the tree: it is counted as `skipped_other` and compared exactly (today the
+  catalog-split tests on the already split catalogs). A difference in the total
+  number of skips alone is only a note. A new or reworded skip reason counts as
+  `skipped_other` until it is added to the list on purpose.
 - Self-tests: the `scripts/ci/test_*.py` files (the `ci-runner` suite).
 
 <!-- doc-facts:allow toolchain "Node 22.12.0": history of why package.json engines has its lower bound -->
@@ -725,11 +735,11 @@ standard-library suite in its normal working directory:
 
 | Suite | Working directory | Command |
 | --- | --- | --- |
-| `ci-runner` | repository root | `python3 -B -m unittest discover -s scripts/ci -p 'test_*.py'` (every `scripts/ci/test_*.py`: the runner and the CI checks) |
-| `release` | repository root | `python3 -B -m unittest discover -s scripts/release -p 'test_*.py'` |
-| `private-staging` | repository root | `python3 -B -m unittest discover -s deploy/aws/private-staging/staging/tests -p 'test_*.py'` |
-| `extraction` | `tools/extraction` | `python3 -B -m unittest discover -s tests -t tests` |
-| `workbooks` | `tools/workbooks` | `python3 -B -m unittest discover -s tests` |
+| `ci-runner` | repository root | `python3 -B -m unittest discover -s scripts/ci -p 'test_*.py' -v` (every `scripts/ci/test_*.py`: the runner and the CI checks) |
+| `release` | repository root | `python3 -B -m unittest discover -s scripts/release -p 'test_*.py' -v` |
+| `private-staging` | repository root | `python3 -B -m unittest discover -s deploy/aws/private-staging/staging/tests -p 'test_*.py' -v` |
+| `extraction` | `tools/extraction` | `python3 -B -m unittest discover -s tests -t tests -v` |
+| `workbooks` | `tools/workbooks` | `python3 -B -m unittest discover -s tests -v` |
 | `speaking` (optional) | `tools/speaking` | `PYTHONPATH=. python3 -B scripts/run_tests.py` (offline; runs only once `scripts/run_tests.py` exists) |
 
 <!-- doc-facts:allow paths "scripts/run_tests.py": relative to tools/speaking, named in the same table row -->
@@ -755,6 +765,8 @@ python3 -B scripts/ci/python_suites.py --hermetic --json results.json   # what C
     and HOME is an empty directory;
   - `aws`, `terraform`, `docker` and `session-manager-plugin` are traps, and
     any call fails the run.
+- **Skip reasons** are read from the verbose output (`-v`) into the `--json`
+  file (`skip_reasons`, `skipped_other`).
 - **Kept apart in the table:** test-level skips, expected failures, and an
   optional suite that is `NOT-PRESENT` (its entry file is absent). None of
   them counts as a pass.

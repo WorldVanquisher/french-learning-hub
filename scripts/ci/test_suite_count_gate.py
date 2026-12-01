@@ -54,6 +54,23 @@ class Gate(unittest.TestCase):
         self.assertEqual(status, 0, out)
         self.assertIn("host-dependent", out)
 
+    def test_a_new_skip_that_is_not_a_missing_dependency_fails_the_job(self):
+        # Eight workbooks tests once started skipping because the tree changed; a note let it pass.
+        def change(suites):
+            suites[0]["skipped"] += 8
+            suites[0]["skipped_other"] += 8
+        status, out = self.check(change)
+        self.assertEqual(status, 1, out)
+        self.assertIn("skipped_other", out)
+
+    def test_the_committed_results_classify_every_suite_that_ran(self):
+        with open(RESULTS, encoding="utf-8") as fh:
+            suites = json.load(fh)["suites"]
+        for s in suites:
+            if s["status"] != "NOT-PRESENT":
+                self.assertIn("skipped_other", s, s["label"])
+                self.assertEqual(sum(s["skip_reasons"].values()), s["skipped"], s["label"])
+
     def test_each_compared_count_fails_the_job(self):
         for key in ("ran", "expected_failures", "failures", "errors"):
             with self.subTest(key=key):

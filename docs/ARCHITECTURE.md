@@ -3109,9 +3109,9 @@ Known limitations:
 - Each request scans all Concepts and derives support per Concept; there is no
   index. This is adequate at personal scale, not for a large library.
 - DISTINCT pairs are not listed on the Concept page.
-- The only URL state is the keyword search
-  (`#/library?q=…&state=…`), so a search survives a reload and can be
-  bookmarked; the open Concept does not.
+- Of the library's own state only the keyword search is in the address
+  (`#/library?q=…&state=…`, [§10.4](#104-workbench)), so a search survives a
+  reload and can be bookmarked; the open Concept does not.
 
 ### 9.2 Concept detail and source view
 

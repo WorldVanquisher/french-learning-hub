@@ -13,8 +13,10 @@ copy is docs/validation/R6-PYTHON-SUITES.json. A document holds the generated ta
 or (with --no-handwritten) when a hand-written count such as "(13 tests" appears outside the block.
 `check` alone cannot see that RESULTS.json itself is out of date (R6-REL-056): --fresh runs
 `scripts/ci/python_suites.py --hermetic --json` now and reports every suite whose status, ran,
-expected-failure, failure or error count differs from RESULTS.json (a skip difference is printed as a
-note: skips depend on the host). --fresh-results compares with an existing run instead of starting one.
+skipped_other, expected-failure, failure or error count differs from RESULTS.json. skipped_other counts
+the skips that are not a missing optional dependency; a difference in the total number of skips alone is
+printed as a note, because the rest depend on the host. --fresh-results compares with an existing run
+instead of starting one.
 Exit 0 ok, 1 finding, 2 usage or unreadable input.
 """
 import argparse
@@ -75,7 +77,9 @@ def handwritten(text):
     return [m.group(0) for m in HANDWRITTEN.finditer(outside)]
 
 
-COMPARED = ("status", "ran", "expected_failures", "failures", "errors")
+# skipped_other: skips that are not a missing optional dependency (python_suites.py), so the same
+# tree gives the same number on every host. The total `skipped` stays a note.
+COMPARED = ("status", "ran", "skipped_other", "expected_failures", "failures", "errors")
 
 
 def run_suites():

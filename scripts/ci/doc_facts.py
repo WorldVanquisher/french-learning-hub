@@ -10,7 +10,9 @@ A managed block is the text between `<!-- doc-facts:begin NAME -->` and `<!-- do
 compare hand-written prose with the code, in both directions: what the code has and a document lacks,
 and what a document names (a route, a setting, a default, a count, a "not implemented") that the code
 does not bear out. They match names, values, paths, numbers and a few fixed phrasings, not meaning:
-a sentence that describes behaviour wrongly still passes.
+a sentence that describes behaviour wrongly still passes. The fixed phrasings include which view
+opens by default (also for an empty or unknown address) and "browser writes need JSON" without the
+sign-in form exception.
 
 A deliberate difference is declared in the document itself, next to the sentence:
 
@@ -1319,14 +1321,80 @@ def feature_names(tree):
 DEFAULT_CLAIM = re.compile(r"\bdefault view is\s+(?:still\s+)?`?([A-Z][a-z]+(?: [A-Z][a-z]+)*|[a-z]+)`?")
 
 
+def default_view_claims(tree):
+    """(patterns that name the view that opens by default, the written names of the real default)."""
+    views, _, names, default = workbench(tree)
+    chinese = dict(re.findall(r'"([\w.]+)":\s*"((?:[^"\\]|\\.)*)"', tree.read("web/src/i18n/zh-CN/nav.ts")))
+    keys = dict(re.findall(r'^\s*(\w+):\s*\{[^}]*tab:\s*"([\w.]+)"', tree.read("web/src/workbenchViews.ts"), re.M))
+    zh = {v: chinese[keys[v]] for v in views if keys.get(v) in chinese}
+    written = sorted(set(names.values()) | set(zh.values()), key=len, reverse=True)
+    # A view id counts only in backticks: "review" and "records" are ordinary words.
+    name = (r"(?:the )?(?:\*\*)?(?P<name>`(?:" + "|".join(views) + r")`|(?:"
+            + "|".join(re.escape(n) for n in written) + r")(?![A-Za-z]))")
+    patterns = (
+        rf"\b(?:[Uu]nknown|[Uu]nrecogni[sz]ed|[Ee]mpty|[Ii]nvalid)(?:\s+(?:or|and)\s+(?:unknown|empty|invalid))?"
+        rf"\s+(?:fragment|address|hash|URL|one)\b[^.;。]{{0,40}}?\b(?:opens|shows|goes to|lands on|falls back to)\s+{name}",
+        rf"(?<![A-Za-z]){name}(?:\*\*)?\s+(?:is|remains|stays)\s+(?:still\s+)?the default view\b",
+        rf"\b(?:opens|starts)\s+(?:on\s+|in\s+)?{name}(?:\*\*)?\s+by default\b",
+        rf"默认(?:显示|打开|进入)\s*[:：]?\s*{name}",
+        rf"默认视图(?:仍然|仍)?(?:是|为)\s*{name}",
+        rf"(?:未知|无法识别|空)的?(?:片段|地址)[^。；;]{{0,20}}?(?:打开|进入|回到|显示)\s*{name}",
+    )
+    right = {default, f"`{default}`", names[default], zh.get(default)}
+    return [re.compile(p) for p in patterns], right, names[default], default
+
+
 def check_default_view(tree):
-    _, _, names, default = workbench(tree)
+    patterns, right, label, default = default_view_claims(tree)
     for doc in tree.living_docs():
         for line, text, dated in dated_chunks(tree.read(doc)):
-            for m in DEFAULT_CLAIM.finditer(text):
-                if not dated and m.group(1) not in (default, names[default]):
-                    yield Finding("default-view", doc, line, m.group(1),
-                                  f"says the default view is {m.group(1)}; sectionAddress.ts says {default}")
+            if dated:
+                continue
+            claimed = [m.group(1) for m in DEFAULT_CLAIM.finditer(text) if m.group(1) not in (default, label)]
+            claimed += [m.group("name").strip("`") for p in patterns for m in p.finditer(text) if m.group("name") not in right]
+            for name in dict.fromkeys(claimed):
+                yield Finding("default-view", doc, line, name,
+                              f"says the view that opens by default is {name}; sectionAddress.ts says {default}")
+
+
+def check_history_export(tree):
+    """Every history-export flag is in the daily guide's export section, and every query parameter of the
+    two export routes is in their Appendix A rows."""
+    flags = re.findall(r'fs\.\w+\("([\w-]+)"', tree.read("cmd/history-export/main.go"))
+    params = re.findall(r'"(\w+)":\s*&opts\.\w+', tree.read("internal/transport/http/history_export.go"))
+    if not flags or not params:
+        raise SourceError("history export: no flags or no query parameters found in the code")
+    guide = "docs/DAILY_USE.md"
+    sections = [s for s in re.split(r"^(?=## )", tree.read(guide), flags=re.M) if "./cmd/history-export" in s]
+    for flag in flags:
+        if not any(re.search(rf"(?<![\w-])-{re.escape(flag)}(?![\w-])", s) for s in sections):
+            yield Finding("history-export", guide, 0, f"-{flag}",
+                          f"the export section does not name the history-export flag -{flag}")
+    doc = "docs/ARCHITECTURE.md"
+    appendix = appendix_text(tree.read(doc))
+    for route in ("export-preview", "export"):
+        rows = re.findall(rf"^\|\s*`GET /learning-history/{route}\?([^`]*)`", appendix, re.M)
+        for param in params:
+            if not any(re.search(rf"(?:^|&){param}=", row) for row in rows):
+                yield Finding("history-export", doc, 0, f"{route} {param}",
+                              f"the Appendix A row of GET /learning-history/{route} does not list {param}=")
+
+
+NEEDS_JSON = re.compile(r"browser[^.;。]{0,30}?(?:mutation|write)[^.;。]{0,60}?\bJSON\b|"
+                        r"\bJSON\b[^.;。]{0,40}?browser[^.;。]{0,10}?(?:mutation|write)|浏览器[^。；]{0,12}?写[^。；]{0,30}?JSON", re.I)
+SIGN_IN_FORM = re.compile(r"sign-?in|form-encoded|urlencoded|登录|表单", re.I)
+
+
+def check_browser_json(tree):
+    """While the boundary admits the sign-in page's form, "browser writes need JSON" must say so."""
+    if "func signInForm(" not in tree.read("internal/transport/http/browser_boundary.go"):
+        return
+    for doc in tree.living_docs():
+        for line, text, dated in dated_chunks(tree.read(doc)):
+            m = NEEDS_JSON.search(text)
+            if m and not dated and not SIGN_IN_FORM.search(text):
+                yield Finding("browser-json", doc, line, m.group(0),
+                              "says browser writes need JSON without naming the sign-in page's form, the one exception")
 
 
 def check_status(tree):
@@ -1368,6 +1436,7 @@ def check_status(tree):
 
 CHECKS = (check_blocks, check_counts, check_migration_table, check_reserved_migrations, check_readmes, check_appendix,
           check_providers, check_defaults, check_env, check_env_refs, check_route_refs, check_status, check_default_view,
+          check_history_export, check_browser_json,
           check_compose_documented, check_demo_allowlist, check_links, check_toolchain, check_make, check_contracts)
 
 # Checks a document may suppress for itself, next to the sentence, with a reason. Generated blocks,

@@ -28,6 +28,13 @@ weights-free fixture is the Speaking image run. Test-level skips and
 expected failures are counted apart from a suite that did not run;
 `--fail-on-skip LABEL` makes any skip in that suite a failure.
 
+Skips are of two kinds. A skip whose reason is listed in DEPENDENCY_SKIPS (an
+optional package, tool or user privilege is missing) depends on the host. Every
+other skip depends on the tree and is counted apart as `skipped_other` in the
+JSON, which `scripts/release/suite_counts.py check` compares exactly. The reasons
+come from the verbose output (`skip_reasons`); a skip whose reason cannot be read
+counts as `skipped_other`.
+
 Timings and resources per suite are structured: start time, wall seconds,
 child CPU seconds and peak RSS (from wait4; null, shown as `-`, where the platform has no
 wait4), next to the parsed counts.
@@ -38,6 +45,8 @@ directory, the Hugging Face libraries offline, and `aws`, `terraform`,
 and exit 97: any call fails the run.
 """
 import argparse
+import ast
+import collections
 import datetime
 import json
 import os
@@ -52,21 +61,21 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 # label: (working directory, argv after the interpreter, paths that must exist), relative to REPO
 SUITES = {
-    "ci-runner": ("", ["-B", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_*.py"],
+    "ci-runner": ("", ["-B", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_*.py", "-v"],
                   ["scripts/ci/test_python_suites.py", "scripts/ci/test_case_collisions.py", ".github/workflows/ci.yml"]),
-    "release": ("", ["-B", "-m", "unittest", "discover", "-s", "scripts/release", "-p", "test_*.py"],
+    "release": ("", ["-B", "-m", "unittest", "discover", "-s", "scripts/release", "-p", "test_*.py", "-v"],
                 ["scripts/release/test_release_tools.py"]),
     "private-staging": ("", ["-B", "-m", "unittest", "discover", "-s", "deploy/aws/private-staging/staging/tests",
-                             "-p", "test_*.py"],
+                             "-p", "test_*.py", "-v"],
                         ["deploy/aws/private-staging/staging/tests/test_staging_tools.py",
                          "deploy/aws/private-staging/staging/tests/fixtures/plan-create-safe.json",
                          "deploy/aws/private-staging/staging/expected_resources.json",
                          "deploy/aws/private-staging/staging/iam/out/flh-stg-deploy-ec2-policy.json",
                          "deploy/aws/iam/flh-experiment-demo-deploy-ec2-policy.json",
                          "deploy/aws/terraform/.terraform.lock.hcl"]),
-    "extraction": ("tools/extraction", ["-B", "-m", "unittest", "discover", "-s", "tests", "-t", "tests"],
+    "extraction": ("tools/extraction", ["-B", "-m", "unittest", "discover", "-s", "tests", "-t", "tests", "-v"],
                    ["tools/extraction/tests", "tools/extraction/fixtures"]),
-    "workbooks": ("tools/workbooks", ["-B", "-m", "unittest", "discover", "-s", "tests"],
+    "workbooks": ("tools/workbooks", ["-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
                   ["tools/workbooks/tests/test_workbooks.py", "tools/workbooks/tests/fixtures",
                    "internal/listening/pack/listening_scripts_v1.json"]),
 }
@@ -78,6 +87,22 @@ SUITES["speaking"] = ("tools/speaking", ["-B", "scripts/run_tests.py"],
 SUITE_ENV = {"speaking": {"PYTHONPATH": "."}}          # relative values resolve against the suite's directory
 TRAPPED = ("aws", "terraform", "docker", "session-manager-plugin")
 
+# The only skip reasons that depend on the host: each names an optional package,
+# tool or privilege the test needs. Exact strings; a new or reworded reason counts
+# as skipped_other until it is listed here on purpose.
+DEPENDENCY_SKIPS = frozenset({
+    "docker compose not available (the check renders config only)",
+    "needs numpy and av",
+    "needs numpy and av (run in the image)",
+    "needs torch, transformers and FLH_SPEAKING_TOKENIZER_DIR",
+    "needs torch, transformers and TINY_SFT",
+    "node is not on PATH",
+    "peft not installed",
+    "permission checks need a non-root user",
+    "rehearsal tools missing",
+})
+# A verbose unittest result line; a docstring or other output may put "skipped" on its own line.
+SKIP_LINE = re.compile(r"""(?:\.\.\. |^)skipped ('.*'|".*")$""", re.M)
 RAN = re.compile(r"^Ran (\d+) tests? in [0-9.]+s$", re.M)
 RESULT = re.compile(r"^(OK|FAILED)(?: \((.*)\))?$", re.M)
 
@@ -95,6 +120,21 @@ def counts(output):
             k, v = part.strip().split("=", 1)
             c[k.strip().replace(" ", "_")] = int(v)
     return c
+
+
+def skips(output, skipped):
+    """The skip reasons read from verbose output, and how many of the `skipped` tests were
+    not skipped for a missing optional dependency."""
+    reasons = collections.Counter()
+    for quoted in SKIP_LINE.findall(output):
+        try:
+            reasons[ast.literal_eval(quoted)] += 1
+        except (SyntaxError, ValueError):
+            pass
+    host = sum(n for r, n in reasons.items() if r in DEPENDENCY_SKIPS)
+    if sum(reasons.values()) > skipped:  # other output imitates a skip line: attribute nothing
+        reasons, host = collections.Counter(), 0
+    return {"skip_reasons": dict(sorted(reasons.items())), "skipped_other": skipped - host}
 
 
 def in_ci():
@@ -137,6 +177,8 @@ def run_suite(label, python, hermetic=None, fail_on_skip=False):
     secs = time.time() - t0
     sys.stdout.write(output)
     c = counts(output)
+    if c:
+        c.update(skips(output, c["skipped"]))
     status = "PASS" if p.returncode == 0 and c and c["unittest"] == "OK" else "FAIL"
     detail = "" if c else "no unittest summary in the output"
     if status == "PASS" and fail_on_skip and c.get("skipped"):
@@ -180,6 +222,10 @@ def table(results):
     absent = [r for r in results if r["status"] == "NOT-PRESENT"]
     if skipped:
         notes.append("Skipped tests (ran, counted apart): " + ", ".join(f"{r['label']} {r['skipped']}" for r in skipped))
+    other = [r for r in results if r.get("skipped_other")]
+    if other:
+        notes.append("Of those, not a missing optional dependency (compared exactly): "
+                     + ", ".join(f"{r['label']} {r['skipped_other']}" for r in other))
     if xfail:
         notes.append("Expected failures (known, not passes): " + ", ".join(f"{r['label']} {r['expected_failures']}" for r in xfail))
     if absent:
