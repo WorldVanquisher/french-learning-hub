@@ -1,4 +1,4 @@
-import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -263,10 +263,8 @@ describe("App Concept Review position across views", () => {
     await leaveAndReturn();
     expect(await screen.findByText("canonical 14")).toBeInTheDocument();
     // Search text typed for unit 13 never leaks into unit 14, which gets its own seed.
-    // R6-DEM-006: the seed is set by the unit's load effect, which runs after the
-    // render that first shows unit 14; under load the check could land between the
-    // two, so wait for the seed (a wrong value still never satisfies it).
-    await waitFor(() => expect(screen.getByRole("searchbox")).toHaveValue("target 14"));
+    // FLHX-WEB-006: the render that first shows unit 14 already shows its seed.
+    expect(screen.getByRole("searchbox")).toHaveValue("target 14");
     expect(
       screen.getByText("Unit #13, where you left the queue, is no longer awaiting review; continuing with the next unit in queue order."),
     ).toBeInTheDocument();

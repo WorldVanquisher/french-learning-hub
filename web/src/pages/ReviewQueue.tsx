@@ -204,7 +204,12 @@ export function ReviewQueue({
   const [loadedUnitContextId, setLoadedUnitContextId] = useState<number | null>(null);
   const [membership, setMembership] = useState<CurrentMembership | null>(null);
   const [candidates, setCandidates] = useState<Concept[]>([]);
-  const [searchQuery, setSearchQuery] = useState(focus ? "" : resume?.searchQuery ?? "");
+  // The search text carries the unit it belongs to, so a render for another unit
+  // can never show it (an effect would correct it only after that render).
+  const [search, setSearch] = useState<{ unitId: number | null; query: string }>({
+    unitId: null,
+    query: focus ? "" : resume?.searchQuery ?? "",
+  });
   // The reviewer's own search text for the restored unit. It replaces the seeded
   // candidate target only for that unit, and is dropped once another unit loads.
   const restoredSearch = useRef<{ unitId: number; query: string } | null>(
@@ -216,6 +221,11 @@ export function ReviewQueue({
   const [historyLoading, setHistoryLoading] = useState(false);
 
   const current: ReviewableUnit | undefined = queue[index];
+  // Until the text is stored under the shown unit, that unit's seed is shown.
+  const searchQuery =
+    current === undefined || search.unitId === current.unit_id
+      ? search.query
+      : seedSearch(current, restoredSearch.current);
   // Report the general queue's position (unit, index, search text) to App.
   const currentId = current?.unit_id ?? null;
   useEffect(() => {
@@ -401,7 +411,7 @@ export function ReviewQueue({
     setCandidates([]);
     const restored = restoredSearch.current;
     if (restored && restored.unitId !== unit.unit_id) restoredSearch.current = null;
-    setSearchQuery(restored?.unitId === unit.unit_id ? restored.query : unit.candidate_identity.target);
+    setSearch({ unitId: unit.unit_id, query: seedSearch(unit, restored) });
     setSelectedConceptId(null);
     setHistory([]);
     setIdentityDraft({
@@ -900,7 +910,7 @@ export function ReviewQueue({
                 aria-label={t("review.search.title")}
                 value={searchQuery}
                 onChange={(event) => {
-                  setSearchQuery(event.target.value);
+                  setSearch({ unitId: current.unit_id, query: event.target.value });
                   setDiscoveryShown({ key: "", shown: DISCOVERY_PAGE_SIZE });
                 }}
               />
@@ -908,7 +918,7 @@ export function ReviewQueue({
                 type="button"
                 className="ghost"
                 onClick={() => {
-                  setSearchQuery("");
+                  setSearch({ unitId: current.unit_id, query: "" });
                   setDiscoveryShown({ key: "", shown: DISCOVERY_PAGE_SIZE });
                 }}
               >
@@ -1026,6 +1036,12 @@ export function ReviewQueue({
       ) : null}
     </div>
   );
+}
+
+// seedSearch is the search text a unit starts with: the reviewer's own text for
+// the restored unit, else the unit's candidate target.
+function seedSearch(unit: ReviewableUnit, restored: { unitId: number; query: string } | null): string {
+  return restored?.unitId === unit.unit_id ? restored.query : unit.candidate_identity.target;
 }
 
 // describe extracts a human-readable message from an error, preferring the backend's

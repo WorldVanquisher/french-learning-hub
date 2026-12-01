@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Profiler, type ComponentProps } from "react";
 import { ReviewQueue } from "./ReviewQueue";
 
 afterEach(cleanup);
@@ -761,5 +762,147 @@ describe("ReviewQueue paged loading after a decision", () => {
     expect(posts(calls).map((c) => c.url)).toEqual(["/api/knowledge-units/50/invalid"]);
     expect(pageReads(calls)).toHaveLength(3);
     expect(screen.queryByText(/Could not load the next units/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ReviewQueue search text on a unit change (FLHX-WEB-006)", () => {
+  const unit = (id: number) => ({
+    ...reviewableUnitFixture(id),
+    canonical: `canonical ${id}`,
+    candidate_identity: { target: `target ${id}`, pedagogical_intent: "grammar", scope: "", identity_features: {} },
+  });
+
+  // Renders the queue and records what every commit put on screen: the unit card
+  // beside the search box. Profiler's callback runs inside the commit, after the
+  // DOM changes and before any passive effect, so a state that only lasts one
+  // frame is seen too.
+  function renderObserved(ids: number[], props: ComponentProps<typeof ReviewQueue> = {}) {
+    const handlers: Record<string, unknown> = {
+      "GET /api/reviewable-units": { reviewable_units: ids.map(unit) },
+      "GET /api/concepts": { concepts: [] },
+    };
+    for (const id of ids) {
+      handlers[`GET /api/knowledge-units/${id}/concept-membership`] = { unit_id: id, current_membership: null };
+      handlers[`GET /api/knowledge-units/${id}/concept-resolution`] = {
+        unit_id: id,
+        candidate_identity: unit(id).candidate_identity,
+        signature: "{...}",
+        decision: "no_match",
+        matches: [],
+      };
+    }
+    globalThis.fetch = methodRouteFetch(handlers).impl;
+    const commits: string[] = [];
+    const record = () => {
+      const card = document.querySelector(".concept-target.french");
+      const box = document.querySelector<HTMLInputElement>("#concept-discovery-search");
+      if (card && box) commits.push(`${card.textContent} | ${box.value}`);
+    };
+    render(
+      <Profiler id="queue" onRender={record}>
+        <ReviewQueue {...props} />
+      </Profiler>,
+    );
+    const distinct = () => commits.filter((c, i) => c !== commits[i - 1]);
+    return { commits, distinct };
+  }
+  const box = () => screen.getByRole("searchbox");
+  const type = (value: string) => fireEvent.change(box(), { target: { value } });
+  const press = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    });
+  };
+  const settled = () => screen.findByText("No current SAME membership", { exact: false });
+
+  it("FLHX-WEB-006: no committed render shows a unit with another unit's search text, forwards or back", async () => {
+    const onResumeChange = vi.fn();
+    const seen = renderObserved([13, 14], { onResumeChange });
+    await settled();
+    type("typed for 13");
+    expect(box()).toHaveValue("typed for 13");
+    seen.commits.length = 0;
+    await press("skip →");
+    expect(seen.distinct()).toEqual(["canonical 14 | target 14"]);
+    type("typed for 14");
+    seen.commits.length = 0;
+    await press("← previous");
+    // A unit visited again starts from its own candidate target, as before.
+    expect(seen.distinct()).toEqual(["canonical 13 | target 13"]);
+    // The position reported to the app never pairs a unit with another's text.
+    for (const [report] of onResumeChange.mock.calls) {
+      if (report.searchQuery.includes("13")) expect(report.unitId).toBe(13);
+      if (report.searchQuery.includes("14")) expect(report.unitId).toBe(14);
+    }
+  });
+
+  it("FLHX-WEB-006: a restored search wins for the restored unit, and typing over it is kept", async () => {
+    const seen = renderObserved([13, 14], { resume: { unitId: 13, index: 0, searchQuery: "restored text" } });
+    await settled();
+    expect(seen.distinct()).toEqual(["canonical 13 | restored text"]);
+    seen.commits.length = 0;
+    type("typed after restore");
+    await act(async () => {});
+    type("");
+    await act(async () => {});
+    expect(seen.distinct()).toEqual(["canonical 13 | typed after restore", "canonical 13 | "]);
+    seen.commits.length = 0;
+    await press("skip →");
+    await press("← previous");
+    // Once another unit has loaded, the restored text is gone.
+    expect(seen.distinct()).toEqual(["canonical 14 | target 14", "canonical 13 | target 13"]);
+  });
+
+  it("FLHX-WEB-006: when the restored unit left the queue, the next unit never shows its text", async () => {
+    const seen = renderObserved([14, 15], { resume: { unitId: 13, index: 0, searchQuery: "typed for 13" } });
+    await settled();
+    expect(seen.distinct()).toEqual(["canonical 14 | target 14"]);
+  });
+});
+
+// The discovery results scroll (max-height in styles.css). Every card carries its
+// own buttons, which no state disables, so the list needs no tab stop of its own.
+describe("ReviewQueue discovery results keyboard access (FLHX-WEB-007)", () => {
+  it("FLHX-WEB-007: every state of the results with content holds a focusable element", async () => {
+    const unit = reviewableUnitFixture(5);
+    const concepts = Array.from({ length: 60 }, (_, i) => conceptFixture(i + 1, `concept ${i + 1}`));
+    const { impl } = methodRouteFetch({
+      "GET /api/reviewable-units": { reviewable_units: [unit] },
+      "GET /api/concepts": { concepts },
+      "GET /api/knowledge-units/5/concept-membership": { unit_id: 5, current_membership: null },
+      "GET /api/knowledge-units/5/concept-resolution": {
+        unit_id: 5, candidate_identity: unit.candidate_identity, signature: unit.signature, decision: "no_match", matches: [],
+      },
+      // The decision never answers: the write stays pending.
+    });
+    globalThis.fetch = vi.fn((url: string | URL | Request, init?: RequestInit) =>
+      init?.method === "POST" ? new Promise<Response>(() => undefined) : impl(url, init),
+    ) as unknown as typeof fetch;
+    render(<ReviewQueue />);
+    const search = await screen.findByRole("searchbox");
+    const check = () => {
+      const results = document.querySelector(".candidate-list.discovery-results")!;
+      expect(results.children.length).toBeGreaterThan(0);
+      expect(results.querySelectorAll("button:not(:disabled), summary").length).toBeGreaterThan(0);
+      // Each card, so any scroll position has a focus target.
+      for (const card of results.children) expect(card.querySelector("button:not(:disabled)")).not.toBeNull();
+    };
+    fireEvent.change(search, { target: { value: "concept" } });
+    await screen.findByText(/Showing 50 of 60/);
+    check();
+    const results = () => within(document.querySelector<HTMLElement>(".candidate-list.discovery-results")!);
+    fireEvent.click(results().getAllByRole("button", { name: "select this concept" })[0]);
+    check();
+    fireEvent.click(results().getAllByRole("button", { name: /Show what concept/ })[0]);
+    check();
+    fireEvent.click(screen.getByRole("button", { name: "Show 10 more" }));
+    check();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^SAME/ }));
+    });
+    check();
+    // Without matches there is no results list to scroll.
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(document.querySelector(".candidate-list.discovery-results")).toBeNull();
   });
 });
