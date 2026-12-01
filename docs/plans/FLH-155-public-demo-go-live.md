@@ -1,4 +1,4 @@
-# FLH-155: public demo go-live at flh.vanquisher.world (v130-rc1)
+# FLH-155: public demo go-live at flh.vanquisher.world (v130-rc2)
 
 Status: **PROPOSAL, nothing installed, published or changed in DNS.** The
 owner runs every step. It replaces the package, rollback and proxy-logging
@@ -12,14 +12,21 @@ demo** first; multi-user work is separate.
 
 | Role | Package | Tarball SHA-256 | Artifact |
 | --- | --- | --- | --- |
-| Release | `flh-public-demo-v130-rc1` | `f6955402ecbe5d9964ca3b3f62dfd0f4b1f219009139ad612010335f1e8c5eca` | `ac6232c06e99e7d8`, manifest `55277e4f0b0fb2fb449ccf2d089b6b03fbbfbd7160661ef0d30e6eeaf2e4c7d0` |
+| Release | `flh-public-demo-v130-rc2` | `d88bf76ace015976cf925154c7d0b27444ed1c3377b3a4258fff1a180bee2e65` | `ac6232c06e99e7d8`, manifest `9af891c36a45b73c8aa88196f12ec44299be550c4feef70dbeacab9d557b0611` |
 | Rollback (named by the owner) | `flh-public-demo-flh081-rc1` | `536966c46cc3ed70d201fbd2439cd0e1eb3c047151af86de011d8580bb3981df` | `d025f217f4d76396`, manifest `dfe6e94de6664c18be2ae65a27ad9b6c107e7ceefb56a1627fe3f54d4788bcab` |
-| Fallback (page only) | `flh-public-demo-v130-base` | `145e5653eec7590365a29a208ca94d1166ad5ea8f0318f5af17d1f748535d569` | same artifact and binaries as v130-rc1 |
+| Fallback (page only) | `flh-public-demo-v130-base` | `145e5653eec7590365a29a208ca94d1166ad5ea8f0318f5af17d1f748535d569` | `ac6232c06e99e7d8`, manifest `55277e4f0b0fb2fb449ccf2d089b6b03fbbfbd7160661ef0d30e6eeaf2e4c7d0`; same binaries and vectors as v130-rc2 |
 
-- **v130-rc1** is built from `98c089a` plus the go-live change (privacy text on
-  the page, proxy log settings in the template). Its source label is
-  `98c089a+demo-golive`.
-- **v130-base** is `98c089a` without that change.
+- **v130-rc2** is built from the committed tree
+  `09e991b8cb5077058950af6a896b2a09a0c62d7b` (its source label), which holds
+  the go-live change (privacy text on the page, proxy log settings in the
+  template).
+- It replaces `v130-rc1`, which was built from an uncommitted tree on `98c089a`.
+  The two packages hold identical server binaries, vectors, fixtures,
+  provenance, stylesheet and Chinese catalog chunk. They differ in the build
+  identifier (so the entry script, its name and `index.html`), the database's
+  timestamps (so `manifest.json`) and `RELEASE.json`. Do not deploy rc1: the
+  outside acceptance script now expects rc2.
+- **v130-base** is `98c089a` without the go-live change.
 - **flh081-rc1** predates the public-field rule: `public_provenance.py check`
   refuses it because its `RELEASE.json` and `artifact/provenance.json` hold the
   private encoder address. Neither file is served (404, checked on loopback),
@@ -93,11 +100,14 @@ acceptance script fails on a changed page or a cookie.
 
 Done on loopback on 2026-12-01, as an unprivileged user, without systemd:
 
-- `check_package.sh` (browser skipped) passed for v130-rc1 and v130-base:
-  identity, boundary, live, writes, examples, stop;
-- the outside script in loopback mode: 52 checks passed for v130-rc1 and
-  v130-base; it also passed for flh081-rc1 with `--expect rollback`;
-- `check_served.py`: 7 of 7 for v130-rc1.
+- `check_package.sh` (browser skipped) passed for v130-rc2: identity,
+  boundary, live, writes, examples, stop (it passed for v130-base in the
+  earlier run that built it);
+- the outside script in loopback mode: 52 checks passed for v130-rc2 with the
+  write probes; the read-only run passed for v130-base (36 checks) and for
+  flh081-rc1 with `--expect rollback` (33 checks);
+- `check_served.py`: 7 of 7 for v130-rc2;
+- the v130-rc2 server log held only startup and shutdown lines.
 
 **Not run:** a real browser; `nginx -t`, rate limiting, TLS, headers, redirect,
 systemd sandboxing, log rotation, the tunnel and DNS. The owner manual covers

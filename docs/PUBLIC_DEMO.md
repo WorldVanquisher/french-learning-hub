@@ -33,7 +33,7 @@ admission authority. Artifacts built before FLH-075 must be rebuilt
   ([below](#release-package-and-deployment-handoff-flh-076));
 - fingerprint v3.
 
-> **Newest candidate (2026-12-01): `flh-public-demo-v130-rc1`, not deployed.**
+> **Newest candidate (2026-12-01): `flh-public-demo-v130-rc2`, not deployed.**
 > Real-model vectors reused from the 2026-11-12 run; accepted on loopback, not in
 > a browser. Go-live proposal: [FLH-155](plans/FLH-155-public-demo-go-live.md).
 >
