@@ -6,8 +6,10 @@
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -184,6 +186,42 @@ class RunnerEvidence(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("trapped calls: 1 (aws)", out)
         self.assertIn("FAILED: hermetic (1 trapped call(s))", out)
+
+
+class WithoutWait4(unittest.TestCase):
+    """FLHX-OPS-007: os.wait4 does not exist everywhere (Windows)."""
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.td)
+        for name, body in (("good", "pass"), ("bad", "self.fail('boom')")):
+            write(os.path.join(self.td, name, "tests", f"test_{name}.py"),
+                  f"import unittest\nclass T(unittest.TestCase):\n    def test_a(self): {body}\n")
+        write(os.path.join(self.td, "crash", "tests", "test_crash.py"), "import sys\nsys.exit(3)\n")
+        discover = ["-B", "-m", "unittest", "discover", "-s", "tests"]
+        self.suites = {"good-suite": ("good", discover, []), "bad-suite": ("bad", discover, []),
+                       "crash-suite": ("crash", ["-B", "tests/test_crash.py"], [])}
+        if hasattr(os, "wait4"):
+            self.addCleanup(setattr, os, "wait4", os.wait4)
+            del os.wait4
+
+    def test_FLHXOps007_suites_pass_and_fail_by_the_same_rule_without_wait4(self):
+        self.assertFalse(hasattr(PS.os, "wait4"))
+        js = os.path.join(self.td, "r.json")
+        rc, out = run_main(["--suite", "good-suite", "--json", js], self.suites, self.td)
+        self.assertEqual(rc, 0, out)
+        self.assertRegex(out, r"\| good-suite \| PASS \| 0 \| 1 \| 0 \| 0 \| 0 \| 0 \| [0-9.]+ \| - \| - \|")
+        with open(js) as fh:
+            result = json.load(fh)["suites"][0]
+        self.assertIsNone(result["cpu_seconds"])
+        self.assertIsNone(result["max_rss_mb"])
+        self.assertGreater(result["seconds"], 0)
+        rc, out = run_main([], self.suites, self.td)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAILED: bad-suite, crash-suite", out)
+        self.assertRegex(out, r"\| good-suite \| PASS \| 0 \|")
+        self.assertRegex(out, r"\| bad-suite \| FAIL \| 1 \| 1 \| 0 \| 0 \| 1 \|")
+        self.assertRegex(out, r"\| crash-suite \| FAIL \| 3 \|")
 
 
 class RealSuites(unittest.TestCase):

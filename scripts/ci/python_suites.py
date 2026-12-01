@@ -29,7 +29,8 @@ expected failures are counted apart from a suite that did not run;
 `--fail-on-skip LABEL` makes any skip in that suite a failure.
 
 Timings and resources per suite are structured: start time, wall seconds,
-child CPU seconds and peak RSS (from wait4), next to the parsed counts.
+child CPU seconds and peak RSS (from wait4; null, shown as `-`, where the platform has no
+wait4), next to the parsed counts.
 `--hermetic` runs every suite with AWS_* removed, AWS config and credentials
 files pointed at nothing, IMDS disabled, HOME set to an empty temporary
 directory, the Hugging Face libraries offline, and `aws`, `terraform`,
@@ -127,8 +128,12 @@ def run_suite(label, python, hermetic=None, fail_on_skip=False):
     p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     output = p.stdout.read()
     p.stdout.close()
-    _, status_word, ru = os.wait4(p.pid, 0)
-    p.returncode = os.waitstatus_to_exitcode(status_word)
+    ru = None
+    if hasattr(os, "wait4"):
+        _, status_word, ru = os.wait4(p.pid, 0)
+        p.returncode = os.waitstatus_to_exitcode(status_word)
+    else:  # Windows: no per-child resource usage
+        p.wait()
     secs = time.time() - t0
     sys.stdout.write(output)
     c = counts(output)
@@ -140,9 +145,11 @@ def run_suite(label, python, hermetic=None, fail_on_skip=False):
         print("::endgroup::", flush=True)
         if status == "FAIL":
             print(f"::error::{label} failed (exit {p.returncode}){': ' + detail if detail else ''}", flush=True)
-    rss_kb = ru.ru_maxrss if sys.platform != "darwin" else ru.ru_maxrss // 1024
-    return dict(base, status=status, exit=p.returncode, seconds=secs, detail=detail,
-                cpu_seconds=round(ru.ru_utime + ru.ru_stime, 2), max_rss_mb=round(rss_kb / 1024, 1), **(c or {}))
+    usage = {}  # stays null (base) when it cannot be measured
+    if ru is not None:
+        rss_kb = ru.ru_maxrss if sys.platform != "darwin" else ru.ru_maxrss // 1024
+        usage = {"cpu_seconds": round(ru.ru_utime + ru.ru_stime, 2), "max_rss_mb": round(rss_kb / 1024, 1)}
+    return dict(base, status=status, exit=p.returncode, seconds=secs, detail=detail, **usage, **(c or {}))
 
 
 def hermetic_env(trap_dir, home):
