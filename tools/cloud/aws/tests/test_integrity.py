@@ -111,7 +111,10 @@ class ReceiptIntegrityTests(Case):
         good = self.res()
         c = good["stack"]["deletion_confirmation"]
         self.assertEqual((c["stack_id"], c["stack_status"]), (good["stack"]["id"], "DELETE_COMPLETE"))
-        for field, value in (("stack_id", good["stack"]["id"][:-1] + "0"), ("bucket_probe_utc", "2020-01-01T00:00:00Z"),
+        # The StackId ends in a random uuid, so pick a last digit that is sure to differ from the recorded one.
+        sid = good["stack"]["id"]
+        other_id = sid[:-1] + ("1" if sid[-1] != "1" else "2")
+        for field, value in (("stack_id", other_id), ("bucket_probe_utc", "2020-01-01T00:00:00Z"),
                              ("stack_status", "DELETE_FAILED")):
             with self.subTest(field):
                 r = json.loads(json.dumps(good))
