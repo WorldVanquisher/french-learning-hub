@@ -93,6 +93,10 @@ export default defineConfig(({ mode }) => ({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    // A test that normally takes about a second can take several on a busy
+    // machine, past vitest's 5 s default; the limit only has to catch a hang.
+    // Lookups have their own limit (asyncUtilTimeout in src/test/setup.ts).
+    testTimeout: 15_000,
     // Test-only. Node 26 enables an experimental built-in localStorage that,
     // without --localstorage-file, is undefined and hides jsdom's, so every test
     // touching storage fails. The test workers turn it off; Node versions without
