@@ -495,6 +495,41 @@ if [ $rc != 0 ] && grep -q "pre-upgrade backup FAILED; nothing was built, starte
 else fail "failed pre-upgrade backup :: rc=$rc :: $(head -c 300 <<< "$out")"; fi
 rm -rf "$UP.backups"/flh-*.incomplete
 
+# ---- FLHX-OPS-005: up says when the database is newer than the checkout. ----
+NEW="$WORK/newer-data"; mkdir -m 700 "$NEW"
+good "$WORK/newer.env"; sed -i "s#^FLH_DATA_DIR=.*#FLH_DATA_DIR=$NEW#" "$WORK/newer.env"
+sqlite3 "$NEW/app.db" "CREATE TABLE schema_migrations (name TEXT PRIMARY KEY);"
+(cd "$REPO/migrations" && ls -1 -- *.sql) | while read -r m; do sqlite3 "$NEW/app.db" "INSERT INTO schema_migrations VALUES ('$m');"; done
+newer_up() { # newer_up: runs up on NEW; sets rc, keeps stdout and stderr apart
+  sleep 1; touch "$WORK/state/running"; : > "$WORK/shim.log"
+  FLH_DAILY_ENV="$WORK/newer.env" bash "$W" up > "$WORK/newer.out" 2> "$WORK/newer.err"; rc=$?
+  cat "$WORK/newer.out" "$WORK/newer.err" >> "$WORK/outputs.log"
+}
+untouched() { # no backup, no stop, and the usual build and start
+  [ ! -e "$NEW.backups" ] && ! grep -q " stop" "$WORK/shim.log" && grep -q " up -d --build" "$WORK/shim.log"
+}
+newer_up
+if [ $rc = 0 ] && grep -q "ready at" "$WORK/newer.out" && ! grep -q "does not ship" "$WORK/newer.out" "$WORK/newer.err" && untouched; then
+  pass "FLHX-OPS-005: a ledger this checkout ships gets no newer-database note"
+else fail "FLHX-OPS-005: known ledger :: rc=$rc :: $(cat "$WORK/newer.err")"; fi
+sqlite3 "$NEW/app.db" "INSERT INTO schema_migrations VALUES ('999_flhx_future.sql'), ('998_flhx_future.sql');"
+newer_up
+note=$(grep "does not ship" "$WORK/newer.err")
+if [ "$(grep -c "does not ship" "$WORK/newer.err")" = 1 ] && ! grep -q "does not ship" "$WORK/newer.out" \
+  && grep -q "2 migration(s) this checkout does not ship (998_flhx_future.sql 999_flhx_future.sql)" <<< "$note" \
+  && grep -q "docs/RELEASE.md.*rollback" <<< "$note"; then
+  pass "FLHX-OPS-005: up notes once on stderr the unknown migrations and the rollback section"
+else fail "FLHX-OPS-005: newer-database note :: $(cat "$WORK/newer.err")"; fi
+if [ $rc = 0 ] && grep -q "ready at" "$WORK/newer.out" && untouched; then
+  pass "FLHX-OPS-005: the note changes no exit status, backup or start"
+else fail "FLHX-OPS-005: newer database behaviour :: rc=$rc :: $(head -c 400 "$WORK/shim.log")"; fi
+sqlite3 "$NEW/app.db" "DELETE FROM schema_migrations WHERE name = '022_vocabulary.sql';"
+newer_up
+if [ $rc = 0 ] && [ "$(grep -c "does not ship" "$WORK/newer.err")" = 1 ] && grep -q "pending migration(s) to $NEW/app.db when it starts: 022_vocabulary.sql" "$WORK/newer.out" \
+  && [ "$(ls -d "$NEW.backups"/flh-*Z | wc -l)" = 1 ] && grep -q " stop" "$WORK/shim.log" && grep -q " up -d --build" "$WORK/shim.log"; then
+  pass "FLHX-OPS-005: a newer database with a pending migration gets one note and the same backup"
+else fail "FLHX-OPS-005: newer and pending :: rc=$rc :: $(cat "$WORK/newer.err")"; fi
+
 # ---- Secrets ----
 if grep -rq -e "$SECRET" -e "$YT_SECRET" -e "$TG_SECRET" -e wrkspc_placeholder "$WORK/outputs.log" "$WORK/shim.log"; then fail "the keys never appear in output"; else pass "the keys and the bot token never appear in output or in docker command lines"; fi
 

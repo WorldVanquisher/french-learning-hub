@@ -330,6 +330,21 @@ pending_migrations() { # pending_migrations ACTIVE_DIR: names this checkout ship
   applied=$(sqlite3 -readonly "$1/app.db" "SELECT name FROM schema_migrations ORDER BY name;" 2> /dev/null) || return 1
   comm -23 <(cd "$REPO/migrations" && ls -1 -- *.sql | LC_ALL=C sort) <(printf '%s\n' "$applied" | sed '/^$/d' | LC_ALL=C sort)
 }
+# FLHX-OPS-005: a ledger name this checkout does not ship means a newer version
+# migrated the database (a rollback onto newer data). Say so once; nothing else
+# changes, and a failure here never stops `up`. Names are database content, so
+# only printable ASCII is shown.
+unknown_migrations() { # unknown_migrations ACTIVE_DIR: names the ledger holds that this checkout does not ship
+  local applied
+  applied=$(sqlite3 -readonly "$1/app.db" "SELECT name FROM schema_migrations;" 2> /dev/null) || return 1
+  LC_ALL=C comm -13 <(cd "$REPO/migrations" && ls -1 -- *.sql | LC_ALL=C sort) <(printf '%s\n' "$applied" | sed '/^$/d' | LC_ALL=C sort)
+}
+note_newer_database() { # note_newer_database ACTIVE_DIR
+  local unknown
+  unknown=$(unknown_migrations "$1" | LC_ALL=C tr -cd '[:print:]\n') || return 0
+  [ -n "$unknown" ] || return 0
+  echo "flh-daily: note: $1/app.db records $(wc -l <<< "$unknown") migration(s) this checkout does not ship ($(paste -s -d ' ' <<< "$unknown")): a newer version migrated it; do not run an older version on it (see docs/RELEASE.md, rollback: \"Upgrades and migration rollback limits\")" >&2
+}
 # R6-WB-005: record the verified pre-upgrade backup for the server's migration
 # gate (R6-WB-003, docs/plans/R6-WB-MIGRATION-GATE.md). The server migrates a
 # database with learner data only when DATA/app.db.migrate-backup.json
@@ -367,6 +382,7 @@ preupgrade_backup() {
     echo "flh-daily: note: $active/app.db has no readable migration ledger; no pre-upgrade backup was taken" >&2
     return 0
   fi
+  note_newer_database "$active"
   [ -n "$pending" ] || return 0
   echo "flh-daily: this version applies $(wc -l <<< "$pending") pending migration(s) to $active/app.db when it starts: $(tr '\n' ' ' <<< "$pending")"
   echo "flh-daily: taking a verified backup before the upgrade (DAILY_USE.md section 6)"

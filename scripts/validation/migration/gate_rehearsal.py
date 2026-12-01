@@ -18,7 +18,10 @@ rehearse  the full operator path with the gate (R6-WB-003): (1) start without a 
           mark-backup → marker; (4) start → 022 applied, entries kept; (5) verify the upgraded
           database (integrity, ledger, rows); (6) restore the backup into place (021 again) →
           the marker no longer matches → refused again; (7) FLH_MIGRATE=apply → upgraded.
-          Every step prints PASS/FAIL; exit 0 only when all pass.
+          Then (8, FLHX-OPS-006) a second synthetic database, current but with one ledger name
+          this checkout does not ship (a newer version's): BIN-migrate status names it and
+          counts every ledger row, the server becomes ready, and its log holds the warning
+          once. Every step prints PASS/FAIL; exit 0 only when all pass.
 
 Prints counts and migration names only, never a row value. Synthetic data only.
 """
@@ -38,6 +41,8 @@ import urllib.request
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 MIGRATIONS = os.path.join(REPO, "migrations")
 DB_FILES = ("app.db", "app.db-wal", "app.db-shm")
+FUTURE = "999_flhx_future.sql"  # a ledger row only; no such file exists under migrations/
+NEWER_WARNING = "unknown to this program"
 ENV_KEEP = ("PATH", "HOME", "TMPDIR", "LANG")
 
 
@@ -279,6 +284,41 @@ def cmd_rehearse(a):
     ready, other, log = start("7-apply", {"FLH_MIGRATE": "apply"})
     check("7 FLH_MIGRATE=apply upgrades", ready and ready[0] == 200 and all(n in ledger(db) for n in pending))
     check("7 entries kept", count_entries(db) == 4)
+
+    # 8. a newer database (FLHX-OPS-006): reported by status and once in the server log, never refused
+    newer = fresh_dir(a.work, "newer-data")
+    db = os.path.join(newer, "app.db")
+    build_db(db, last=head[-1])
+    con = sqlite3.connect(db)
+    con.execute("INSERT INTO schema_migrations (name) VALUES (?)", (FUTURE,))
+    con.commit()
+    con.close()
+    newer_ledger = ledger(db)
+    check("8 newer fixture", newer_ledger == head + [FUTURE] and count_entries(db) == 3,
+          f"ledger {len(newer_ledger)} ending {newer_ledger[-1]}, entries 3")
+    env = {k: os.environ[k] for k in ENV_KEEP if k in os.environ}
+
+    def status(*flags):
+        return subprocess.run([a.migrate, "status", "-db", db, *flags], capture_output=True, text=True, env=env)
+
+    r = status("-json")
+    try:
+        st = json.loads(r.stdout)
+    except ValueError:
+        st = {}
+    check("8 status names the unknown migration", r.returncode == 0 and st.get("unknown") == [FUTURE],
+          f"exit {r.returncode} unknown {st.get('unknown')}")
+    check("8 status counts every ledger row",
+          st.get("ledger_count") == len(newer_ledger) and st.get("ledger_last") == FUTURE and st.get("pending") == [],
+          f"ledger_count {st.get('ledger_count')} of {len(newer_ledger)}")
+    r = status()
+    check("8 text status names it", r.returncode == 0 and f"unknown to this binary: {FUTURE}\n" in r.stdout)
+    ready, other, log = start("8-newer")
+    check("8 server ready on the newer database", ready and ready[0] == 200 and other and other[0] == 200,
+          f"readyz {ready[0] if ready else None} GET /entries {other[0] if other else None}")
+    warnings = [line for line in log.splitlines() if NEWER_WARNING in line]
+    check("8 log holds the warning once", len(warnings) == 1 and FUTURE in warnings[0], f"{len(warnings)} line(s)")
+    check("8 ledger and entries unchanged", ledger(db) == newer_ledger and count_entries(db) == 3)
 
     passed = sum(results)
     print(f"Totals: {passed} PASS, {len(results) - passed} FAIL")
