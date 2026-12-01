@@ -26,6 +26,8 @@ export interface HistoryExportPreview {
   };
   footer: { records: number; sha256: string };
   bytes: number;
+  // The largest file the import preview reads; absent from older servers.
+  check_max_bytes?: number;
   files: HistoryExportFile[];
 }
 
@@ -42,6 +44,10 @@ export interface HistoryImportRow {
 // POST /learning-history/import-preview: a report only, nothing written.
 export interface HistoryImportPreview {
   format: string | null;
+  // The file's revision and the kinds in it the server has no comparison rules
+  // for; absent from older servers.
+  revision?: number;
+  uncompared_kinds?: string[];
   integrity: "complete" | "truncated" | "corrupted" | "unchecked" | "unreadable";
   problems: string[];
   counts: Record<string, number>;

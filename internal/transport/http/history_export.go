@@ -93,7 +93,9 @@ func (h *Handler) handleHistoryExportPreview(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusInternalServerError, "could not build the export")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"header": x.Header, "footer": x.Footer, "bytes": len(x.Body), "files": historyFiles()})
+	// check_max_bytes is the largest file the import preview reads; a larger
+	// export is still downloadable, and the page says it cannot be checked.
+	writeJSON(w, http.StatusOK, map[string]any{"header": x.Header, "footer": x.Footer, "bytes": len(x.Body), "check_max_bytes": application.HistoryPreviewMaxBytes, "files": historyFiles()})
 }
 
 // handleHistoryExport downloads the export: NDJSON (default) or a readable

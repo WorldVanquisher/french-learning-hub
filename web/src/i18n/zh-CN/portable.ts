@@ -57,4 +57,8 @@ export const messages: Record<keyof typeof en, string> = {
   "portable.check.untrusted": "未比较：文件没有通过完整性检查，其中 {count} 行都不可信。请从来源重新导出。",
   "portable.status.untrusted": "未比较",
   "portable.resolution.untrusted": "文件没有通过完整性检查；这一行没有比较。",
+  // FLH history lane: the export preview against the check's size limit (FLHX-HIST-008).
+  "portable.check.tooLarge": "此导出有 {size} 字节，而下方的应用检查最多读取 {max} 字节，因此无法检查这个文件。仍然可以下载。",
+  // FLH history lane: kinds the file check had no rules for (FLHX-HIST-009).
+  "portable.check.uncompared": "以下类型没有与已存储的内容比较（无论其各行显示什么状态）：{kinds}（文件修订版 {revision}）。",
 };

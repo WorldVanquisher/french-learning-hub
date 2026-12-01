@@ -55,4 +55,8 @@ export const messages = {
   "portable.check.untrusted": "Not compared: the file failed its integrity check, so none of its {count} lines can be trusted. Export again from the source.",
   "portable.status.untrusted": "not compared",
   "portable.resolution.untrusted": "the file failed its integrity check; this line was not compared.",
+  // FLH history lane: the export preview against the check's size limit (FLHX-HIST-008).
+  "portable.check.tooLarge": "This export is {size} bytes, but the app's check below reads at most {max} bytes, so it cannot check this file. You can still download it.",
+  // FLH history lane: kinds the file check had no rules for (FLHX-HIST-009).
+  "portable.check.uncompared": "Not compared with what is stored, whatever status their lines show: {kinds} (file revision {revision}).",
 } satisfies Record<string, string>;

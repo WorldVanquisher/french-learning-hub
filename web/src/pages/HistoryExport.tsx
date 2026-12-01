@@ -139,6 +139,11 @@ export function HistoryExport() {
             <dt>{t("portable.audio")}</dt>
             <dd>{t("portable.audioNever")}</dd>
           </dl>
+          {p.check_max_bytes !== undefined && p.bytes > p.check_max_bytes ? (
+            <div className="banner info" role="note">
+              {t("portable.check.tooLarge", { size: p.bytes, max: p.check_max_bytes })}
+            </div>
+          ) : null}
           <h4>{t("portable.files")}</h4>
           <ul className="listening-steps" aria-label={t("portable.files")}>
             {p.files.map((f) => (
@@ -175,6 +180,11 @@ export function HistoryExport() {
             </ul>
           ) : null}
           {check.data.missing_fields.length > 0 ? <p className="hint">{t("portable.check.missing", { fields: check.data.missing_fields.join(", ") })}</p> : null}
+          {check.data.uncompared_kinds?.length ? (
+            <div className="banner info" role="note">
+              {t("portable.check.uncompared", { kinds: check.data.uncompared_kinds.join(", "), revision: check.data.revision ?? "?" })}
+            </div>
+          ) : null}
           {check.data.untrusted ? (
             <p>{t("portable.check.untrusted", { count: check.data.untrusted })}</p>
           ) : (
