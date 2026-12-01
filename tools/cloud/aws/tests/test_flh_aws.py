@@ -51,8 +51,12 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(m["snapshot"]["method"], "sqlite3_online_backup_api")
             self.assertFalse((t / "pkg" / (SNAPSHOT_NAME + "-wal")).exists())
             self.assertNotIn(str(t), json.dumps(m))  # no absolute paths in the manifest
-            self.assertEqual(m["schema_info"]["migrations_applied"][-1], "011_semantic_index_runs.sql")
-            self.assertIn("migrations/010_semantic_index.sql", m["application"]["files_sha256"])
+            # Read from the checkout, so a new migration needs no edit here.
+            shipped = sorted(f.name for f in (REPO / "migrations").glob("*.sql"))
+            self.assertTrue(shipped)
+            self.assertEqual(m["schema_info"]["migrations_applied"], shipped)
+            self.assertEqual(sorted(k for k in m["application"]["files_sha256"] if k.startswith("migrations/")),
+                             [f"migrations/{name}" for name in shipped])
             verify_package(t / "pkg", out["manifest_sha256"])
 
     def test_flh060_layout_is_accepted(self):
