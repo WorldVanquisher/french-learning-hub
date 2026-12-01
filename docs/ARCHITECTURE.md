@@ -1718,9 +1718,12 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 **Portable learning history** (`learning_history_export_v1`, workbench and `cmd/history-export`):
 - The export is NDJSON: a header, records with a portable `key`, and a footer with a count and
   SHA-256.
-- Scope: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records only.
-  Everyday questions, analyses, Concepts and saved vocabulary are **not** exported (the page says
-  so; extending it is an owner decision, `docs/plans/R6-WB-HISTORY-EXPORT-SCOPE.md`).
+- Scope: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. The
+  server and `cmd/history-export` add two sections only on request (header `revision` 2,
+  `docs/plans/R6-WB-HISTORY-EXPORT-SCOPE.md`): learning entries (`entries=true`, their original
+  input and context only with `entry_texts=true`) and saved vocabulary (`vocabulary=true`). The
+  page does not offer them. Analyses and Concepts are **not** exported; extending the scope is an
+  owner decision.
 - Texts (transcripts; notes and drafts) are included only on request. Each is `included`,
   `omitted` or `absent`. Audio and credentials are never exported.
 - Each Speaking transcript version carries `transcriber` (the provenance of the machine
@@ -3563,7 +3566,8 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   `#/<view>` (`web/src/sectionAddress.ts`). The Knowledge Library's keyword
   search adds `?q=…&state=…`.
   - Choosing a section adds a history entry; a new search replaces it.
-  - An unknown fragment opens Concept Review and is corrected in place.
+  - An empty fragment opens Home; an unknown one opens Home and is corrected
+    in place (R6-WB-017).
   - The address names the section and the search only: drafts, recorded audio
     and open items stay in memory.
 - **Continue where you left off:** the learning home reads the existing
@@ -4697,9 +4701,9 @@ Review Today (§4.8.1):
 |---|---|
 | `GET /review-today?zone=Z` | `review_today_v1`: `zone`, `today` (local day in Z; UTC when no zone; `400` unknown zone), `items` (`key`, `source` `speaking`/`notebook`, `reason` [a `speaking_practice_v1` reason or `retry_marked`], `priority`, `since`, `since_day`, `speaking` [a practice queue item] or `notebook` [a Mistake Notebook item], optional `also_entry_ids` [other marked records of the same workbook question], `schedule` [`class`, `due_day`, `rule`, `if_completed`/`if_missed`: `day`, `interval_days`, `rule`]), `history` (`notebook_items`, `speaking_exercises`, `speaking_takes`), `sources`. `503` when neither Speaking nor the notebook is configured. Read-only, no provider call |
 | `GET /learning-week?zone=Z` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `400` unknown zone; `503` not wired. Read-only, private |
-| `GET /learning-history/export-preview?transcripts=&notes=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials` or a non-boolean. Read-only |
-| `GET /learning-history/export?transcripts=&notes=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
-| `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |
+| `GET /learning-history/export-preview?transcripts=&notes=&entries=&entry_texts=&vocabulary=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials`, a non-boolean, or `entry_texts` without `entries`. Read-only |
+| `GET /learning-history/export?transcripts=&notes=&entries=&entry_texts=&vocabulary=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
+| `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `revision`, `uncompared_kinds`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |
 
 ### A.21 Mock Exam (Mock Exam v1)
 

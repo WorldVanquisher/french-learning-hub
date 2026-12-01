@@ -841,7 +841,10 @@ number of different exams is small.
    ```
 
    It writes `learning-history-<date>.ndjson` and `.txt` and never overwrites a
-   file. `-transcripts` and `-notes` add those texts. With sign-in on, set
+   file. `-transcripts` and `-notes` add those texts. `-entries` adds every
+   learning entry without its texts, `-entry-texts` adds their original input
+   and context, and `-vocabulary` adds saved terms (the page offers none of
+   these three). With sign-in on, set
    `FRENCH_HUB_TOKEN_FILE` to a file holding the command-line token
    ([RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)).
 
