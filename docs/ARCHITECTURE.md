@@ -104,6 +104,7 @@ internal/speaking                     the Speaking v1 providers
 internal/speaking/speakingfake        a local stand-in for the OpenAI transcription endpoint
 internal/storage/sqlite               a SQLite-backed implementation of the domain repository, plus helpers to open the database and …
 internal/suggester                    the FLH-097 Concept membership suggester
+internal/tenancy                      the NIGHT-20261201 accounts spike: one SQLite database per account, served by one process
 internal/transport/http               adapts HTTP requests to the application use cases
 internal/vectorindex                  the disposable vector-store adapter used by the semantic index
 internal/writing                      the Exam Writing v1 feedback generator

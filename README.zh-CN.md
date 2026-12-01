@@ -238,7 +238,8 @@ internal/                  domain、application、storage/sqlite、transport/htt
                            提供方：analyzer、extractor、suggester、llm、
                            embedding、vectorindex；练习：listening、reading、
                            writing、speaking、exam；captureclient、clientauth、
-                           historyexport、learningunits、publicdemo
+                           historyexport、learningunits、publicdemo；internal/tenancy
+                           是未接入的「每账户一个数据库」试验
 migrations/                内嵌、只向前的 SQL 迁移
 tools/extraction/          知识点提取模型的数据准备与评测工具
                            （合成、未审核；没有训练好的模型；见其 README）

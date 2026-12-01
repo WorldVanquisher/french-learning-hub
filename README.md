@@ -354,7 +354,8 @@ internal/                  domain, application, storage/sqlite, transport/http, 
                            providers: analyzer, extractor, suggester, llm,
                            embedding, vectorindex; practice: listening, reading,
                            writing, speaking, exam; captureclient, clientauth,
-                           historyexport, learningunits, publicdemo
+                           historyexport, learningunits, publicdemo; internal/tenancy
+                           is an unwired per-account database experiment
 migrations/                embedded, forward-only SQL migrations
 tools/extraction/          extraction-model data preparation and evaluation harness
                            (synthetic, unreviewed; no trained model; see its README)
