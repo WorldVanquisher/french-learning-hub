@@ -40,7 +40,7 @@ and the SHA-256 of the record lines.
 |---|---|
 | `complete` | footer count and SHA-256 match |
 | `truncated` | no footer, the count differs, or an incomplete line (named by number) |
-| `corrupted` | valid lines that do not match the checksum (edited after export) |
+| `corrupted` | edited after export: valid lines that do not match the checksum, or a header whose `counts` or `false` `included` flags contradict the records |
 | `unchecked` | an older `speaking_attempt_export_v1` file (`GET /speaking/export`): no header or checksum; its missing parts are listed |
 | `unreadable` | not an export |
 

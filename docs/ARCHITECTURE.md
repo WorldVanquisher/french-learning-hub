@@ -1701,6 +1701,14 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
   that fails its integrity check (`truncated`, `corrupted`) gets no per-line comparison: every
   line is `untrusted` and counted in `untrusted` (R6-WB-045). `transcriber` is compared only when
   both sides carry it. It never writes; there is no import.
+- The header is outside the footer's checksum, so the check compares it with the records: a
+  `counts` entry of a compared kind that disagrees (in a file otherwise `complete`), or a text or
+  section that a `false` `included` flag covers, makes the file `corrupted`. A repeated key is
+  listed in `problems` without changing integrity or rows (FLHX-HIST-002…004). The page names
+  `uncompared_kinds`, and says when an export is larger than `check_max_bytes` (FLHX-HIST-008, 009).
+- `cmd/history-export` writes nothing unless the NDJSON has its header, footer, record count and
+  SHA-256 right and both answers are within 64 MiB; a failed write removes its partial file
+  (FLHX-HIST-005…007).
 - Details: `docs/validation/PORTABLE-HISTORY.md`.
 
 **Make practice from notes** (Mistake Notebook mode, `practice_draft_v1`, workbench only):
@@ -3533,7 +3541,10 @@ Consequences that operators must respect, documented with exact procedures in
   or with `FLH_MIGRATE=apply`. Otherwise it migrates nothing and stays up with
   `/readyz` 503 `migration_backup_required` (R6-WB-003,
   `docs/plans/R6-WB-MIGRATION-GATE.md`).
-- An older binary does not refuse a newer database; never run one on it.
+- An older binary does not refuse a newer database; never run one on it. It
+  logs one warning on open naming the ledger migrations it does not ship,
+  `flh-migrate status` lists them (`unknown`), and `flh-daily.sh up` prints a
+  note on stderr (FLHX-OPS). Binaries built before this change stay silent.
 - Back up only while the service is stopped, copying the database and its
   WAL/SHM sidecars; restore into a staging directory and swap it in at the same
   configured path.
@@ -4575,7 +4586,7 @@ Review Today (§4.8.1):
 |---|---|
 | `GET /review-today?zone=Z` | `review_today_v1`: `zone`, `today` (local day in Z; UTC when no zone; `400` unknown zone), `items` (`key`, `source` `speaking`/`notebook`, `reason` [a `speaking_practice_v1` reason or `retry_marked`], `priority`, `since`, `since_day`, `speaking` [a practice queue item] or `notebook` [a Mistake Notebook item], optional `also_entry_ids` [other marked records of the same workbook question], `schedule` [`class`, `due_day`, `rule`, `if_completed`/`if_missed`: `day`, `interval_days`, `rule`]), `history` (`notebook_items`, `speaking_exercises`, `speaking_takes`), `sources`. `503` when neither Speaking nor the notebook is configured. Read-only, no provider call |
 | `GET /learning-week?zone=Z` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `400` unknown zone; `503` not wired. Read-only, private |
-| `GET /learning-history/export-preview?transcripts=&notes=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials` or a non-boolean. Read-only |
+| `GET /learning-history/export-preview?transcripts=&notes=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials` or a non-boolean. Read-only |
 | `GET /learning-history/export?transcripts=&notes=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
 | `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |
 

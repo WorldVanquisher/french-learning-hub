@@ -519,7 +519,11 @@ migrations.
 - An older image does not refuse a database migrated by a newer one. It skips
   the migrations it knows are recorded and runs against a schema it was not
   built for (for example, migration `007` drops columns). Never run an older
-  image on a newer database.
+  image on a newer database. An image or checkout that includes the FLHX-OPS
+  reporting says so but does not stop: the server logs one "migrations:
+  warning" line naming the migrations it does not ship, `flh-migrate status`
+  lists them under "unknown to this binary", and `flh-daily.sh up` prints a
+  note on stderr. An older image without it says nothing.
 - To roll back, stop the service, restore the backup taken before the upgrade
   at the configured path using Restore above, and start the older image there.
   Data written after that backup is not carried back.

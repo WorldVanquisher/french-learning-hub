@@ -379,7 +379,10 @@ server, back up `app.db*` with a `SHA256SUMS` file, then
 `go run ./cmd/flh-migrate mark-backup -db <DB_PATH> -backup <BACKUP_DIR>`;
 `go run ./cmd/flh-migrate status -db <DB_PATH>` says what the server would do
 and never writes (exit status `0` when the server would start, `1` when it would
-refuse or cannot read the database). A write after the backup makes the record stale; take a new one.
+refuse or cannot read the database). "unknown to this binary" lists ledger
+migrations this checkout does not ship: a newer version migrated the database,
+so do not run this one on it (roll back as below). `up` and the server's log
+say the same without stopping. A write after the backup makes the record stale; take a new one.
 
 ### Roll back a failed upgrade [NAS]
 
