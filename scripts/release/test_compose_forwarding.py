@@ -20,15 +20,9 @@ FIXED = {"PORT", "DB_PATH"}
 # name -> why the packaged release does not forward it
 EXCLUDED = {
     "LISTEN_HOST": "the container listens on every interface inside its network; compose publishes 127.0.0.1 only",
-    # FLH_AUTH_* are forwarded since R6-REL-053 (sign-in adopted as an opt-in mode, R6-REL-052).
-}
-
-# Settings another lane's pending change adds, which compose must NOT forward either. They may be
-# absent from this tree (the other lane is not merged yet); once read, they count as excluded.
-EXCLUDED_WHEN_PRESENT = {
-    # R6-WB-003 migration gate (workbooks lane): the daily path is the backup marker written by
-    # flh-daily.sh up; FLH_MIGRATE=apply stays an explicit, manual escape hatch (workbooks NOTES, R6-REL-059).
+    # R6-WB-003 migration gate: the daily path is the backup marker written by flh-daily.sh up (R6-REL-059).
     "FLH_MIGRATE": "manual escape hatch for the migration gate; the daily wrapper writes the backup marker instead",
+    # FLH_AUTH_* are forwarded since R6-REL-053 (sign-in adopted as an opt-in mode, R6-REL-052).
 }
 
 
@@ -60,11 +54,11 @@ class ComposeForwarding(unittest.TestCase):
     def test_every_server_setting_is_forwarded_or_excluded_on_purpose(self):
         read, fwd = server_settings(), set(forwarded())
         self.assertGreater(len(read), 30, "the settings scan found too few names; the reader pattern changed")
-        self.assertEqual(sorted(read - fwd - set(EXCLUDED_WHEN_PRESENT)), sorted(EXCLUDED), "server settings compose does not forward")
+        self.assertEqual(sorted(read - fwd), sorted(EXCLUDED), "server settings compose does not forward")
 
     def test_excluded_names_are_not_forwarded_and_fixed_ones_are_literal(self):
         env = forwarded()
-        self.assertEqual(sorted((set(EXCLUDED) | set(EXCLUDED_WHEN_PRESENT)) & set(env)), [])
+        self.assertEqual(sorted(set(EXCLUDED) & set(env)), [])
         for name in FIXED:
             with self.subTest(name=name):
                 self.assertIn(name, env)
