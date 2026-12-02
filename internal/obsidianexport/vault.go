@@ -227,6 +227,7 @@ func (v *vault) caseClash(seen listings, file string) (string, bool, error) {
 // original texts, as far as its frontmatter still says so: a note kept because it
 // was edited, or lost its marker (CRLF line ends), still holds them.
 func holdsOriginals(content string) bool {
+	content = strings.TrimPrefix(content, "\ufeff") // some Windows editors add it
 	rest, ok := strings.CutPrefix(strings.ReplaceAll(content, "\r\n", "\n"), "---\n")
 	if !ok {
 		return false
@@ -365,6 +366,8 @@ func (v *vault) write(file, old, content string, existed bool) error {
 	}
 	if existed {
 		err = replace(d, base, content, old, func() error { return nil })
+	} else if now, readErr := d.ReadFile(base); readErr != nil || string(now) != content {
+		err = errors.New("the file under that name is no longer the one this run created")
 	} else {
 		err = d.Remove(base) // created by this call
 	}
@@ -478,8 +481,11 @@ func (v *vault) stale(notes map[string]string) ([]Stale, []string, error) {
 		if err != nil {
 			return err
 		}
-		if who, front := inspect(string(content)); who != foreign {
-			out = append(out, Stale{p, strings.Contains(front, "\nincludes_original: true\n")})
+		// A note that lost its marker's place (CRLF line ends) is still listed
+		// when it says it holds original texts.
+		who, _ := inspect(string(content))
+		if originals := holdsOriginals(string(content)); who != foreign || originals {
+			out = append(out, Stale{p, originals})
 		}
 		return nil
 	})

@@ -87,6 +87,7 @@ func run(args []string, out, errOut io.Writer) int {
 	})
 	report(out, res)
 	if err != nil {
+		fmt.Fprintln(out, "the run stopped early: stale and leftover files were not looked for, whatever the counts above say")
 		return fail(1, err)
 	}
 	if *include {
