@@ -119,7 +119,7 @@ The model is one line in your settings file; nothing in the code picks one.
 
 | Provider | Recommended (2026-11-22) | Why |
 |---|---|---|
-| Anthropic (daily) | `ANTHROPIC_MODEL=claude-opus-5-5` | Anthropic's current default model. Measured 2026-11-22: about $0.03 per question (one analysis plus one extraction); the 472-request extraction baseline extrapolates to about $4.9. For lower cost, `claude-sonnet-5-5` or `claude-haiku-5-5` use the same settings; the choice is yours (recommended default, pending the owner's confirmation) |
+| Anthropic (daily) | `ANTHROPIC_MODEL=claude-opus-5-5` | Anthropic's current default model. Measured 2026-11-22: about $0.03 per question (one analysis plus one extraction); the 472-request extraction baseline extrapolates to about $4.9. For lower cost, `claude-sonnet-5-5` or `claude-haiku-5-5` use the same settings; the choice is yours (recommended default, confirmed by the owner) |
 | OpenAI (backup) | `OPENAI_MODEL=gpt-5.6-luna` | In the owner's 2026-11-22 run (same questions, fresh databases) it passed 51/51 steps, answered faster than `gpt-4o-mini` and wrote clean vocabulary headwords |
 
 To change models: edit `ANTHROPIC_MODEL` (or `OPENAI_MODEL`), run
