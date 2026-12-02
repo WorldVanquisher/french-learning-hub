@@ -1,10 +1,12 @@
 package http_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -400,6 +402,25 @@ func TestPriorQuestionsLongestQueryFitsAProxyRequestLine(t *testing.T) {
 	f := setupPriorQuestions(t)
 	if got := f.find(t, q); len(got.Results) != 0 {
 		t.Fatalf("records %v", got.ids())
+	}
+}
+
+func TestPriorQuestionsIsNotCachedAndTheQueryIsNotLogged(t *testing.T) {
+	f := setupPriorQuestions(t)
+	var logged bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&logged)
+	defer log.SetOutput(previous)
+	resp, err := http.Get(f.url + "/api/prior-questions?q=motsecret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("Cache-Control %q", got)
+	}
+	if strings.Contains(logged.String(), "motsecret") {
+		t.Fatalf("the query was logged: %s", logged.String())
 	}
 }
 
