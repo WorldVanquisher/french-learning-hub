@@ -28,4 +28,3 @@ The rules in `AGENTS.md` apply as well.
   single-learner behaviour, must take the account only from the session, and must leave every
   paid provider off unless a per-account limit allows it. `internal/tenancy` is an unwired
   experiment, not that mode.
-
