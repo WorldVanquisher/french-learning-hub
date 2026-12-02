@@ -955,6 +955,14 @@ replaced while the command runs, it stops there and takes back the note it was
 writing; notes written earlier stay. For the instant between its checks such a
 note does exist in the moved folder, where a synchronization tool could see it.
 
+A note never appears half written: it goes to a temporary file
+`.flh-export-<16 hex digits>.tmp` beside it and takes its name in one step. A run
+that is killed can leave that file. The next run that finishes lists it as
+`leftover`; it may hold part of a note, original texts included, and its name
+starts with a dot, so look for it outside Obsidian and delete it by hand. New
+notes need a file system with hard links (exFAT has none): without them the run
+stops at the first new note.
+
 The server is read with several requests, not as one snapshot: avoid editing in
 the workbench during an export. A failed read writes nothing; if writing itself
 fails, notes already written stay and the next run completes them.

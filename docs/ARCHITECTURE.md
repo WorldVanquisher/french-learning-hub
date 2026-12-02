@@ -1889,7 +1889,9 @@ only through its CURRENT supporting units.
   [DAILY_USE.md §17](DAILY_USE.md#17-export-notes-into-an-obsidian-vault).
 - **Files:** written through an `os.Root` on the vault. Each folder is opened one level at a time
   (no symbolic link), the note is written through that handle, and the path is checked to still lead
-  there before and after the note appears; otherwise the write is taken back. A file is replaced
+  there before and after the note appears; otherwise the write is taken back. Content goes to a
+  synced temporary file first, which is hard-linked (new note) or renamed (replacement) into place;
+  temporary files of killed runs are reported, not deleted. A file is replaced
   only while it matches the checksum in its own marker line; no earlier file is deleted.
 - **Determinism:** fixed order and no generation time. The reads are separate requests, not one
   snapshot.

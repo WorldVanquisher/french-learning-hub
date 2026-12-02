@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -224,7 +225,7 @@ func (v *vault) plan(names []string) (*plan, error) {
 }
 
 // apply writes the planned notes and reports older notes this export no longer
-// produces. It deletes nothing but its own temporary files.
+// produces. It deletes nothing but what the same run created.
 func (v *vault) apply(p *plan, notes map[string]string) (Result, error) {
 	res := Result{Skipped: p.skipped}
 	for _, name := range slices.Sorted(maps.Keys(p.writable)) {
@@ -240,7 +241,7 @@ func (v *vault) apply(p *plan, notes map[string]string) (Result, error) {
 		res.Written = append(res.Written, file)
 	}
 	var err error
-	res.Stale, err = v.stale(notes)
+	res.Stale, res.Leftover, err = v.stale(notes)
 	return res, err
 }
 
@@ -268,8 +269,8 @@ func (v *vault) write(file, old, content string, existed bool) error {
 	}
 	if existed {
 		err = replace(d, base, old, content, check)
-	} else if err = check(); err == nil {
-		err = create(d, base, content)
+	} else {
+		err = create(d, base, content, check)
 	}
 	if err != nil {
 		return err
@@ -289,38 +290,68 @@ func (v *vault) write(file, old, content string, existed bool) error {
 	return moved
 }
 
-// create writes a new file and refuses to touch anything already there.
-func create(d *os.Root, name, content string) error {
+// No note is ever written under its own name: its content goes to a temporary
+// file in the same folder, is flushed to disk, and then appears under the name in
+// one step. A run that is killed leaves at most that temporary file.
+const tempPrefix, tempSuffix = ".flh-export-", ".tmp"
+
+var tempName = regexp.MustCompile(`^` + regexp.QuoteMeta(tempPrefix) + `[0-9a-f]{16}` + regexp.QuoteMeta(tempSuffix) + `$`)
+
+// writeTemp writes content to a new temporary file in d and returns its name.
+func writeTemp(d *os.Root, content string) (string, error) {
+	var random [8]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return "", err
+	}
+	name := tempPrefix + hex.EncodeToString(random[:]) + tempSuffix
 	f, err := d.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
-		return err
+		return "", err
 	}
-	_, err = f.WriteString(content)
+	_, err = f.WriteString(content[:len(content)/2])
+	if err == nil {
+		testHook("half", name)
+		_, err = f.WriteString(content[len(content)/2:])
+	}
+	if err == nil {
+		err = f.Sync()
+	}
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
 		_ = d.Remove(name) // created by this call
-	}
-	return err
-}
-
-func temporaryName() (string, error) {
-	var suffix [8]byte
-	if _, err := rand.Read(suffix[:]); err != nil {
 		return "", err
 	}
-	return ".flh-export-" + hex.EncodeToString(suffix[:]) + ".tmp", nil
+	return name, nil
 }
 
-// replace swaps in new content through a temporary file, if the note still is
-// what was read before. check runs last before the swap.
-func replace(d *os.Root, name, old, content string, check func() error) error {
-	tmp, err := temporaryName()
+// create adds a new note and refuses to touch anything already there: the
+// temporary file is linked to the name, which fails if the name is taken (a
+// rename would overwrite). check runs last before that.
+func create(d *os.Root, name, content string, check func() error) error {
+	tmp, err := writeTemp(d, content)
 	if err != nil {
 		return err
 	}
-	if err := create(d, tmp, content); err != nil {
+	defer func() { _ = d.Remove(tmp) }()
+	if err := check(); err != nil {
+		return err
+	}
+	if err := d.Link(tmp, name); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("a file appeared there during the export: %w", err)
+		}
+		return fmt.Errorf("cannot link the new note into place (the vault's file system must support hard links): %w", err)
+	}
+	return nil
+}
+
+// replace swaps in new content through a temporary file, if the note still is
+// what was read before. check runs last before that comparison.
+func replace(d *os.Root, name, old, content string, check func() error) error {
+	tmp, err := writeTemp(d, content)
+	if err != nil {
 		return err
 	}
 	defer func() { _ = d.Remove(tmp) }() // gone already after a rename
@@ -336,15 +367,21 @@ func replace(d *os.Root, name, old, content string, check func() error) error {
 	return d.Rename(tmp, name)
 }
 
-// stale lists marked notes under the managed folder that are not part of notes.
-func (v *vault) stale(notes map[string]string) ([]Stale, error) {
+// stale lists marked notes under the managed folder that are not part of notes,
+// and the temporary files interrupted exports left there.
+func (v *vault) stale(notes map[string]string) ([]Stale, []string, error) {
 	var out []Stale
+	var leftover []string
 	err := fs.WalkDir(v.root.FS(), ManagedDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if p == ManagedDir && errors.Is(err, fs.ErrNotExist) {
 				return nil
 			}
 			return err
+		}
+		if d.Type().IsRegular() && tempName.MatchString(d.Name()) {
+			leftover = append(leftover, p)
+			return nil
 		}
 		name, isNote := strings.CutSuffix(p, ".md")
 		if !isNote || !d.Type().IsRegular() {
@@ -363,7 +400,7 @@ func (v *vault) stale(notes map[string]string) ([]Stale, error) {
 		return nil
 	})
 	if err != nil {
-		return out, fmt.Errorf("listing %s: %w", ManagedDir, err)
+		return out, leftover, fmt.Errorf("listing %s: %w", ManagedDir, err)
 	}
-	return out, nil
+	return out, leftover, nil
 }

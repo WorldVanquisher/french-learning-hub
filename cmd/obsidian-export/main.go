@@ -109,5 +109,8 @@ func report(out io.Writer, res obsidianexport.Result) {
 		}
 		fmt.Fprintf(out, "stale\t%s\t%s\n", s.Path, note)
 	}
-	fmt.Fprintf(out, "%d written, %d unchanged, %d kept, %d stale\n", len(res.Written), len(res.Unchanged), len(res.Skipped), len(res.Stale))
+	for _, p := range res.Leftover {
+		fmt.Fprintf(out, "leftover\t%s\ta partial file of an interrupted export; it may hold original texts; not deleted, delete it by hand\n", p)
+	}
+	fmt.Fprintf(out, "%d written, %d unchanged, %d kept, %d stale, %d leftover\n", len(res.Written), len(res.Unchanged), len(res.Skipped), len(res.Stale), len(res.Leftover))
 }

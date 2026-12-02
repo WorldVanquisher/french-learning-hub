@@ -143,3 +143,24 @@ func TestObsidianExport_UsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// A partial file left by a killed run is named in the output and kept.
+func TestObsidianExport_ReportsLeftoverPartialFiles(t *testing.T) {
+	isolate(t)
+	srv := emptyServer(t, nil)
+	vault := t.TempDir()
+	partial := filepath.Join(vault, "FLH", ".flh-export-0123456789abcdef.tmp")
+	if err := os.MkdirAll(filepath.Dir(partial), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(partial, []byte("---\nhalf"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := invoke("-vault", vault, "-url", srv.URL)
+	if code != 0 || !strings.Contains(out, "leftover\tFLH/.flh-export-0123456789abcdef.tmp\t") || !strings.Contains(out, "1 leftover") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+	if _, err := os.Stat(partial); err != nil {
+		t.Fatal("the partial file was deleted")
+	}
+}

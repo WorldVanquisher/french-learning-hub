@@ -55,6 +55,9 @@ type Result struct {
 	Written, Unchanged []string
 	Skipped            []Skipped
 	Stale              []Stale
+	// Leftover are temporary files an interrupted export left behind. They may
+	// hold part of a note, original texts included. They are not deleted.
+	Leftover []string
 }
 
 // Run exports from the server at base into opts.Vault. token is the

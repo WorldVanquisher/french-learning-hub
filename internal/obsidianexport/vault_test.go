@@ -6,6 +6,7 @@ package obsidianexport
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -132,6 +133,94 @@ func TestVault_FolderSwappedDuringAWriteLeavesNothingBehind(t *testing.T) {
 					t.Errorf("%s: temporary file left: %s", name, f)
 				}
 			}
+		}
+	}
+}
+
+// A process killed in the middle of writing a note must not leave half a note
+// under the note's name. What it does leave is reported by the next run.
+func TestVault_KilledMidWriteLeavesNoHalfNote(t *testing.T) {
+	if base := os.Getenv("FLH_TEST_KILL_URL"); base != "" { // the child process
+		testHook = func(stage, name string) {
+			if stage == "half" {
+				self, err := os.FindProcess(os.Getpid())
+				if err == nil {
+					_ = self.Kill()
+				}
+				select {}
+			}
+		}
+		_, err := export(t, base, os.Getenv("FLH_TEST_KILL_VAULT"), original)
+		t.Fatalf("the child survived: %v", err)
+	}
+	_, srv := newFake(t)
+	whole := t.TempDir()
+	mustExport(t, srv.URL, whole, original)
+	want := tree(t, whole)
+	for _, existing := range []bool{false, true} {
+		dir := t.TempDir()
+		if existing { // an earlier default export, which the killed run replaces
+			mustExport(t, srv.URL, dir)
+		}
+		before := tree(t, dir)
+		child := exec.Command(os.Args[0], "-test.run=^TestVault_KilledMidWriteLeavesNoHalfNote$")
+		child.Env = append(os.Environ(), "FLH_TEST_KILL_URL="+srv.URL, "FLH_TEST_KILL_VAULT="+dir)
+		if out, err := child.CombinedOutput(); err == nil || strings.Contains(string(out), "survived") {
+			t.Fatalf("the child was not killed: %v\n%s", err, out)
+		}
+		var partial []string
+		for name, body := range tree(t, dir) {
+			switch {
+			case !strings.HasSuffix(name, ".md"):
+				partial = append(partial, name)
+			case body != before[name] && body != want[name]:
+				t.Errorf("existing %t: %s holds half a note (%d of %d bytes)", existing, name, len(body), len(want[name]))
+			}
+		}
+		if len(partial) != 1 {
+			t.Errorf("existing %t: partial files %v, want the one temporary file", existing, partial)
+		}
+		res := mustExport(t, srv.URL, dir, original)
+		if len(res.Skipped) != 0 {
+			t.Errorf("existing %t: the next run kept %+v", existing, res.Skipped)
+		}
+		if strings.Join(res.Leftover, ",") != strings.Join(partial, ",") {
+			t.Errorf("existing %t: leftover %v, want %v", existing, res.Leftover, partial)
+		}
+		after := tree(t, dir)
+		for name, body := range want {
+			if after[name] != body {
+				t.Errorf("existing %t: %s is not complete after the next run", existing, name)
+			}
+		}
+		for _, name := range partial {
+			if _, ok := after[name]; !ok {
+				t.Errorf("existing %t: %s was deleted", existing, name)
+			}
+		}
+	}
+}
+
+// A file that appears under a new note's name just before the note is published
+// is not overwritten.
+func TestVault_FileAppearingBeforePublishIsKept(t *testing.T) {
+	dir := t.TempDir()
+	v, p, notes := prepare(t, dir)
+	mine := filepath.Join(dir, "FLH", "flh-week.md")
+	hook(t, func(stage, file string) {
+		if stage == "publish" && file == "FLH/flh-week.md" {
+			write(t, mine, "mine\n")
+		}
+	})
+	if _, err := v.apply(p, notes); err == nil {
+		t.Error("no error")
+	}
+	if read(t, mine) != "mine\n" {
+		t.Error("a file that appeared during the run was overwritten")
+	}
+	for name := range tree(t, dir) {
+		if strings.HasSuffix(name, ".tmp") {
+			t.Errorf("temporary file left: %s", name)
 		}
 	}
 }
