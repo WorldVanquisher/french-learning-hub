@@ -8,7 +8,7 @@
 #   flh-public-https enable HOST [--staging] [--email ADDRESS]
 #   flh-public-https status
 #   flh-public-https disable                             back to the private SSM-only host
-#   flh-public-https render DIR HOST CERT_NAME           write the nginx files to DIR (tests)
+#   flh-public-https render DIR HOST CERT_NAME           write the nginx and logrotate files to DIR (tests)
 #
 # enable installs nginx and certbot from the Amazon Linux repositories (no
 # third-party repository, no pip), obtains a Let's Encrypt certificate with the
@@ -19,6 +19,12 @@
 # itself, the release layout and flh-release are untouched. --staging uses the
 # Let's Encrypt staging service (an untrusted certificate) for a first dry run
 # that does not consume production rate limits.
+#
+# Logs: the public page tells visitors that the request log holds time, method,
+# path, status, size and duration, with no IP address, no search words and no
+# browser details, kept for 14 days. nginx therefore writes the flh_demo format
+# to LOG_DIR (rotated by its own logrotate file, not journald, which keeps 30
+# days) and writes no request-level error log.
 #
 # Public URL: https://HOST/ on the standard port 443 (port 80 only answers
 # ACME and redirects). preflight stops and names the holder if 80 or 443 is
@@ -44,7 +50,8 @@
 #
 # disable restores the original nginx.conf, stops nginx and the renewal timer,
 # removes the drop-in and restarts the demo with loopback hosts only.
-# Certificates stay in /etc/letsencrypt; packages stay installed.
+# Certificates stay in /etc/letsencrypt; packages stay installed; the request
+# log and its logrotate file stay, so old entries keep expiring.
 #
 # Configuration: /etc/flh-demo/deploy.env (PORT). Test overrides: FLH_CONFIG,
 # FLH_ALLOW_NONROOT, FLH_SYSROOT (prefix for host paths), FLH_RELEASE,
@@ -65,6 +72,8 @@ GROUP=${FLH_INSTALL_GROUP:-root}
 SITE_INCLUDE=/etc/nginx/flh-demo
 WEBROOT=/var/lib/flh-acme
 LE_DIR=/etc/letsencrypt
+LOG_DIR=/var/log/flh-public-demo
+HSTS_MAX_AGE=86400
 # ... and as this tool reads and writes them.
 NGINX_DIR=$SYSROOT/etc/nginx
 SITE_DIR=$SYSROOT$SITE_INCLUDE
@@ -72,6 +81,7 @@ ORIGINAL=$NGINX_DIR/nginx.conf.flh-original
 DROPIN_DIR=$SYSROOT/etc/systemd/system/$SERVICE.d
 DROPIN=$DROPIN_DIR/50-public-host.conf
 STATE=$SYSROOT/etc/flh-demo/public-https.env
+LOGROTATE_CONF=$SYSROOT/etc/logrotate.d/flh-public-demo
 MARKER="# FLH-088: nginx for the FLH read-only public demo only (flh-public-https)."
 
 die() { echo "flh-public-https: $*" >&2; exit "${2:-1}"; }
@@ -99,8 +109,13 @@ events {
 
 http {
     server_tokens off;
-    # Through journald, which is size- and age-capped on this host.
-    access_log syslog:server=unix:/dev/log,tag=nginx_access combined;
+    # The demo page states what is logged: no client address, no query string
+    # (search words), no referrer or user agent; 14 days (logrotate).
+    log_format flh_demo '\$time_iso8601 \$request_method \$uri \$status \$body_bytes_sent \$request_time \$upstream_response_time';
+    access_log $LOG_DIR/access.log flh_demo;
+    # nginx request errors (rate limiting included) carry the client address and
+    # the whole request line. Point this at a file only while diagnosing.
+    error_log /dev/null crit;
     include $SITE_INCLUDE/*.conf;
 }
 EOF
@@ -170,6 +185,8 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
     add_header X-Frame-Options DENY always;
+    # Short on purpose: going back to private access leaves a one-day browser pin.
+    add_header Strict-Transport-Security "max-age=$HSTS_MAX_AGE" always;
 
     location / {
         proxy_pass http://127.0.0.1:$PORT;
@@ -192,6 +209,25 @@ server {
 EOF
 }
 
+write_logrotate_conf() { # path
+  cat > "$1" <<EOF
+# FLH-088: at most 14 days of the demo request log (flh-public-https).
+$LOG_DIR/*.log {
+    daily
+    rotate 13
+    maxage 14
+    missingok
+    ifempty
+    compress
+    create 0640 nginx root
+    sharedscripts
+    postrotate
+        [ -s /run/nginx.pid ] && kill -USR1 "\$(cat /run/nginx.pid)" || true
+    endscript
+}
+EOF
+}
+
 cmd_render() { # DIR HOST CERT_NAME
   [ $# = 3 ] || die "usage: flh-public-https render DIR HOST CERT_NAME" 2
   valid_host "$2" || die "HOST must be a lowercase DNS name (not an IP address): $2" 2
@@ -200,6 +236,7 @@ cmd_render() { # DIR HOST CERT_NAME
   write_main_conf "$1/nginx.conf"
   write_http_conf "$1/10-http.conf" "$2"
   write_https_conf "$1/20-https.conf" "$2" "$3"
+  write_logrotate_conf "$1/flh-public-demo.logrotate"
 }
 
 # --- host operations (root) --------------------------------------------------
@@ -398,6 +435,7 @@ preflight() { # HOST
   "$RELEASE_TOOL" status > /dev/null || die "flh-release status reports no identity match"
   dnf -q info nginx > /dev/null 2>&1 || die "package nginx is not available from the configured repositories"
   dnf -q info certbot > /dev/null 2>&1 || die "package certbot is not available from the configured repositories; stop here (no pip or third-party repository is used)"
+  dnf -q info logrotate > /dev/null 2>&1 || die "package logrotate is not available from the configured repositories; the 14-day request log cannot be kept"
   ip=$(public_ipv4)
   [ -n "$ip" ] || die "no public IPv4 on this instance (is the Elastic IP associated?)"
   check_dns "$host" "$ip"
@@ -487,7 +525,7 @@ cmd_enable() {
   preflight "$host"
   [ "$staging" = 1 ] && cert=flh-demo-staging || cert=flh-demo
 
-  dnf -y -q install nginx certbot
+  dnf -y -q install nginx certbot logrotate
   inspect_nginx
   renewal=$(renewal_mechanism)
   [ -n "$renewal" ] || die "the installed certbot package ships no renewal timer or cron file; refusing before issuing a certificate (no other renewal source is added)"
@@ -498,6 +536,11 @@ cmd_enable() {
   trap 'rm -rf "${RENDER_TMP:-}"' EXIT
   local tmp=$RENDER_TMP
   cmd_render "$tmp" "$host" "$cert"
+
+  # The request log and its 14-day rotation exist before nginx serves anything.
+  install -d -m 0755 -o "$OWNER" -g "$GROUP" "$SYSROOT$LOG_DIR" "$(dirname "$LOGROTATE_CONF")"
+  install_conf "$tmp/flh-public-demo.logrotate" "$LOGROTATE_CONF"
+  systemctl enable --now logrotate.timer > /dev/null 2>&1 || die "could not enable logrotate.timer; the 14-day request log cannot be kept"
 
   # Stage 1: port 80 only, so the ACME challenge can be answered.
   rm -f "$SITE_DIR/20-https.conf"
