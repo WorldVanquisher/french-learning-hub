@@ -891,6 +891,10 @@ service running:
 go run ./cmd/obsidian-export -url http://127.0.0.1:8080 -vault /path/to/your/vault
 ```
 
+`-vault` is a directory on the machine that runs the command: for a vault that is
+synchronized to other computers, that machine's copy. The letter-case check below
+sees only what that copy holds. The command is not tested on Windows.
+
 The vault directory must exist. Only its `FLH/` folder is written:
 
 | Note | Holds |
@@ -921,10 +925,12 @@ Options:
   features) are exported. A corrected sentence may differ from yours by a few
   characters, and any of these can paraphrase what you wrote, quote part of it,
   quote it with a word changed, or repeat something shorter than 12 characters.
-  The check also errs the other way: when a whole question, or one line of it,
-  is only a phrase of 12 characters or more (`après il faut que`), every Concept
-  field, explanation or other generated text containing that phrase is replaced
-  by the notice too. `-include-original` exports them.
+  The check also errs the other way: when a whole text of yours, or one line of
+  it (a question or its context, quoted words, a recorded answer, an exercise or
+  task title or prompt), is only a phrase of 12 characters or more
+  (`après il faut que`), every Concept field, explanation or other generated text
+  containing that phrase is replaced by the notice too. `-include-original`
+  exports them.
 - `-zone Europe/Paris` sets the time zone of the week (default `UTC`).
 - `-url` (else `FRENCH_HUB_URL`, else `http://localhost:8080`). With sign-in on,
   set `FRENCH_HUB_TOKEN_FILE` to a file holding the command-line token
@@ -966,15 +972,18 @@ listed as `stale`, with a remark when it was exported with original texts. A
 symbolic link at the vault itself, `FLH/`, a subfolder or a note, or a `..` in
 the vault path, stops the run before anything is written (links in the
 directories above the vault are followed). If `FLH/` or a subfolder is moved or
-replaced while the command runs, it stops there and takes back the note it was
-writing; notes written earlier stay. For the instant between its checks such a
-note does exist in the moved folder, where a synchronization tool could see it.
+replaced while a note is being written, the run stops there and takes back that
+note; notes written earlier stay. For the instant between its checks such a note
+does exist in the moved folder, where a synchronization tool could see it. A
+folder moved away between two notes is not noticed as such: it is made again and
+new notes go into it (a note that was to be replaced there stops the run).
 
 A note never appears half written: it goes to a temporary file
 `.flh-export-<16 hex digits>.tmp` beside it and takes its name in one step. A run
 that is killed can leave that file. The next run that finishes lists it as
 `leftover`; it may hold part of a note, original texts included, and its name
-starts with a dot, so look for it outside Obsidian and delete it by hand. New
+starts with a dot, so look for it outside Obsidian and delete it by hand (a
+synchronization tool may have copied it to your other devices). New
 notes need a file system with hard links (exFAT has none): without them the run
 stops at the first new note.
 

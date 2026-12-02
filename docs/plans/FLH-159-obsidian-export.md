@@ -32,10 +32,12 @@ Sign-in reuses `internal/clientauth` (`FRENCH_HUB_TOKEN_FILE`).
 
 ## Privacy defaults
 
-1. No learner original text unless `-include-original`: no question input or
+1. Learner-authored fields only with `-include-original`: no question input or
    context, no quoted words, recorded answer or record text, and no exercise or task title or
    prompt (the learner may have typed them). A generated or corrected text that
-   repeats one of those learner texts verbatim is withheld too.
+   repeats a whole such text or line of 12 characters or more is withheld too.
+   This is not anonymization: corrected sentences and explanations can quote the
+   learner.
 2. No audio and no credential, ever. Nothing from the connection (URL, token) is
    written into a note.
 3. No invited instance. Refused, with no flag to override: a server whose port
