@@ -61,7 +61,8 @@ BLOCK = 16  # a /28
 NAME = re.compile(r"[a-z](?:[a-z0-9]|-(?=[a-z0-9])){1,23}")
 RESERVED = {"all", "daily", "demo", "app", "removed", "flh", "www", DAILY_PROJECT}
 HOST = re.compile(r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]")
-SETTING = re.compile(r"([A-Z][A-Z0-9_]*)=([^'\"]*|'[^']*')")
+# No backslash before the closing quote: Compose may read \\' as a quote inside the value and go on to later lines.
+SETTING = re.compile(r"([A-Z][A-Z0-9_]*)=([^'\"]*|'(?:[^']*[^'\\])?')")
 PROVIDERS_OFF = ("EXTRACTOR_PROVIDER", "SUGGESTION_PROVIDER", "LISTENING_PROVIDER", "READING_PROVIDER",
                  "WRITING_PROVIDER", "SPEAKING_PROVIDER", "SPEAKING_TRANSCRIPTION_PROVIDER", "EMBEDDING_PROVIDER",
                  "SEMANTIC_SEARCH", "LISTENING_PLAYLIST_SOURCE", "LISTENING_AUTO_PREPARE", "LISTENING_NOTIFY")

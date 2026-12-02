@@ -155,6 +155,11 @@ class Addresses(Urls):
                 self.assert_refused("OPENAI_BASE_URL", p)
                 self.assertIn(reason, p.stderr)
                 self.assertEqual(self.calls(), [])
+        # an escaped closing quote would let Compose read a setting this tool does not see
+        self.write("X='a\\'", "Y='OPENAI_BASE_URL=https://127.0.0.1 #'")
+        p = self.run_tool("up", "alice", "--allow-ai")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertEqual(self.calls(), [])
 
     def test_public_https_addresses_and_unset_values_start(self):
         for value in ALLOWED:
