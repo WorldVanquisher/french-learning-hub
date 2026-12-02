@@ -352,7 +352,7 @@ GPU 服务）时，`up`、`upgrade`、`restore` 一律拒绝，`--allow-ai` 也�
 
 | 写法 | 结果 |
 |---|---|
-| 没有这一行，或值为空 | 放行。有默认值的用默认地址（官方 API；`QDRANT_URL` 是实例自己 Compose 网络里的 `qdrant`）；`EMBEDDING_BASE_URL`、`SPEAKING_TRANSCRIPTION_BASE_URL` 没有默认值 |
+| 没有这一行，或值为空 | 放行。有默认值的用默认地址（官方 API；`QDRANT_URL` 默认是 `http://qdrant:6333`，但实例脚本不启动 `qdrant` 服务，受邀实例里这个默认地址用不了）；`EMBEDDING_BASE_URL`、`SPEAKING_TRANSCRIPTION_BASE_URL` 没有默认值 |
 | 公网主机名或公网 IP 的 `https://` 地址（可带端口和路径） | 放行 |
 | `http://` 或没写协议；带用户名、`?`、`#`、`\`、`$`、空格或非 ASCII 字符 | 拒绝 |
 | 回环、私网、链路本地、CGNAT 和 Tailscale（100.64/10、fc00::/7）、未指定、组播和保留地址；IPv4 映射、NAT64、6to4 的 IPv6 写法 | 拒绝 |
@@ -370,8 +370,8 @@ GPU 服务）时，`up`、`upgrade`、`restore` 一律拒绝，`--allow-ai` 也�
   DNS 也可以改指内网。
 - 你自己的公网 IP，或指向它、再转发回家里机器的公网域名。
 - 公网服务返回跳转把请求引到别处：只有 YouTube 和 Telegram 客户端不跟随跳转。
-- 只在 `up`、`upgrade`、`restore` 时查。改了 `settings.env` 而没有重建容器时，已有容器仍用旧值；这个检查
-  上线之前建的容器，要到下一次 `up` 或 `upgrade` 才会被查到（`backup` 停了再启动的是原来的容器，推断）。
+- 只在 `up`、`upgrade`、`restore` 时查，拒绝时也不会停掉正在跑的容器；怀疑它在用不合格的地址，先 `inv stop <名字>`。改了 `settings.env` 而没有重建容器时，已有容器仍用旧值；这个检查
+  上线之前建的容器，要到下一次 `up`、`upgrade` 或 `restore` 才会被查到（`backup` 停了再启动的是原来的容器，推断）。
 - 手工运行 `flh-daily.sh` 或 docker 命令不经过这个检查；写在 `settings.env` 之外的代理配置（例如 Docker
   客户端的代理设置）也不在检查范围内（推断，未实测真实 docker）。
 
