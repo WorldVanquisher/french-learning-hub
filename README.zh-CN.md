@@ -213,7 +213,7 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/SEMANTIC_SEARCH.md](docs/SEMANTIC_SEARCH.md) | 可选语义检索：配置、索引操作、故障恢复、Go 代码导读 |
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker 发布、备份、恢复、升级、浏览器边界设置 |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | 使用真实提供方的私人日常使用：设置文件、启动/停止、隧道、哪些步骤调用模型、日常流程、备份/恢复、升级与健康检查 |
-| [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`：把部分记录写成 `<vault>/FLH/` 下的 Markdown 笔记；默认不含你的原文 |
+| [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`：把部分记录写成 `<vault>/FLH/` 下的 Markdown 笔记；默认不单独导出你的原文，但改正句和解释可能引用它（不是匿名化） |
 | [docs/INVITE.md](docs/INVITE.md) | 邀请制使用：每个受邀人一个独立实例（`scripts/invite/`）；哪些步骤要 root、外部账号或花钱；每实例固定网络、定时备份和清理、恢复、导出和删除。尚未用真实 Docker 和公网入口跑过 |
 | [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 发布说明（草稿，未发布）：口语转写支持 CUDA GPU、邀请制实例脚本、请求体上限、本机朗读和听写、未接线的账户试验 |
 | [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 发布说明：默认打开主页、修复浏览器登录、更严格的历史导出检查、数据库版本较新时告警、滚动区域可用键盘访问 |

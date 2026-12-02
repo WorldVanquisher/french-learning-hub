@@ -1882,11 +1882,14 @@ into `<vault>/FLH/`. It adds no route, table or setting, and it sends only `GET`
 `/learning-week`, `/concepts` and `/knowledge-library/concepts/{id}`. A Concept belongs to a record
 only through its CURRENT supporting units.
 
-- **Privacy:** learner texts only with `-include-original`; never audio or credentials. A server that
-  matches the invite tool's default ports or an instance under a local invite root is refused before
-  any request, and a non-loopback server needs `-allow-remote-server` (and `https` if a token is
-  sent). Bare addresses in note text are broken so that they do not become links. No redirect or proxy is
-  followed. The limits of this recognition are in
+- **Privacy:** learner-authored fields only with `-include-original`; never audio or credentials.
+  Generated or corrected text is exported, and withheld only when it repeats a whole learner text or
+  line of 12 characters or more (or an example sentence was cut from one), so this is not
+  anonymization.
+- **Refusals:** a server that matches the invite tool's default ports or an instance under a local
+  invite root is refused before any request; a non-loopback server needs `-allow-remote-server`, and
+  `https` if a token is sent. No redirect or proxy is followed, and bare addresses in note text are
+  broken so that they do not become links. The limits of this recognition are in
   [DAILY_USE.md §17](DAILY_USE.md#17-export-notes-into-an-obsidian-vault).
 - **Files:** written through an `os.Root` on the vault. Each folder is opened one level at a time
   (no symbolic link), the note is written through that handle, and the path is checked to still lead

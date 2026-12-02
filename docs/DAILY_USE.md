@@ -916,9 +916,11 @@ Options:
   recorded answers, Mistake Notebook record texts, and exercise or task titles and prompts. Without
   it they are left out, and a generated or corrected text that repeats one of
   them word for word (12 characters or more) is replaced by a notice. **This is
-  not anonymization:** explanations, corrected sentences, reference answers and
-  Concept names are exported, and they can paraphrase or quote parts of what you
-  wrote.
+  not anonymization:** explanations, corrections you typed yourself, corrected
+  sentences, reference answers and Concept fields (target, scope, intent,
+  features) are exported. A corrected sentence may differ from yours by a few
+  characters, and any of these can paraphrase what you wrote, quote part of it,
+  quote it with a word changed, or repeat something shorter than 12 characters.
   The check also errs the other way: when a whole question, or one line of it,
   is only a phrase of 12 characters or more (`après il faut que`), every Concept
   field, explanation or other generated text containing that phrase is replaced

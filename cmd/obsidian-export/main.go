@@ -6,8 +6,10 @@
 //	obsidian-export -vault DIR [-url URL] [-include-original] [-zone NAME]
 //	                [-allow-remote-server] [-invite-root DIR]
 //
-// The learner's original text is left out unless -include-original; audio and
-// credentials are never written. An invited instance is refused. A file that
+// The fields holding the learner's original text are left out unless
+// -include-original; corrected sentences and explanations are exported and can
+// quote it, so this is not anonymization. Audio and credentials are never
+// written. An invited instance is refused. A file that
 // the command did not write, or that was edited since, is kept and reported;
 // nothing is deleted.
 //
@@ -43,7 +45,7 @@ func run(args []string, out, errOut io.Writer) int {
 	fs.SetOutput(errOut)
 	vault := fs.String("vault", "", "root directory of the Obsidian vault (required); only its FLH/ folder is written")
 	base := fs.String("url", "", "server URL (default FRENCH_HUB_URL, then http://localhost:8080)")
-	include := fs.Bool("include-original", false, "include the learner's own texts (questions, contexts, quoted words, titles, prompts)")
+	include := fs.Bool("include-original", false, "include the learner's own texts (questions, contexts, quoted words, titles, prompts); without it, corrected sentences and explanations can still quote them")
 	zone := fs.String("zone", "UTC", "IANA time zone of the learning week, such as Europe/Paris")
 	remote := fs.Bool("allow-remote-server", false, "permit a server that is not on a loopback address (your own instance only; with a token it must be https)")
 	inviteRoot := fs.String("invite-root", "", "another directory of invited instances to refuse (besides FLH_INVITE_ROOT and ~/flh-invite)")
@@ -90,7 +92,7 @@ func run(args []string, out, errOut io.Writer) int {
 	if *include {
 		fmt.Fprintln(out, "the learner's original texts were included")
 	} else {
-		fmt.Fprintln(out, "the learner's original texts were left out (-include-original adds them)")
+		fmt.Fprintln(out, "the fields with the learner's original texts were left out (-include-original adds them); corrected sentences and explanations can still quote them")
 	}
 	return 0
 }

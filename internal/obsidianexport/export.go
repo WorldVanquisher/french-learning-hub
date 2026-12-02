@@ -1,8 +1,8 @@
 // Package obsidianexport writes learning records as Markdown notes into an
 // Obsidian vault's FLH/ folder (FLH-159).
 //
-// It only sends GET requests, refuses invited instances, leaves the learner's
-// original text out unless asked, writes the same bytes for the same data, and
+// It only sends GET requests, refuses invited instances, leaves the fields with
+// the learner's original text out unless asked (this is not anonymization), writes the same bytes for the same data, and
 // never replaces a file it did not write or that was changed since.
 package obsidianexport
 
