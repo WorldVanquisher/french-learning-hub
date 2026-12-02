@@ -13,7 +13,7 @@
   train      --config FILE --data DIR --base DIR --out DIR   fine-tune (resumable)
   probes     --model DIR --out FILE                          short, silent, noisy, invalid, non-French audio
   robustness --set short|language|noise --model DIR --data DIR --out FILE   model outputs for policy analysis (v2)
-  serve      --model DIR [--host 127.0.0.1 --port 8765 --inference-timeout S]   local transcription service
+  serve      --model DIR [--host 127.0.0.1 --port 8765 --inference-timeout S] [--device cuda --dtype float16]   local transcription service
   lab demo [--check] | lab compare CASE [--audio F] [--json OUT] [--text OUT]   Speaking Lab (standard library only)
   lab candidate-review --baseline EVAL --candidate EVAL [--thresholds F]   offline candidate review (never promotes)
   lab candidate-review-walkthrough --review REVIEW.json [--data-manifest M]  why the support is or is not enough
@@ -63,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--batch", type=int, default=8)
     e.add_argument("--threads", type=int, default=4)
     e.add_argument("--label", default="")
+    e.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="cuda: GPU (part of the deployment identity)")
+    e.add_argument("--dtype", choices=("float32", "float16"), default="float32", help="float16 only with --device cuda")
     rs = sub.add_parser("rescore")
     rs.add_argument("--eval", required=True)
     rs.add_argument("--data", required=True)
@@ -87,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--data", help="prepared dataset (for noisy/short variants of real speech)")
     pr.add_argument("--out", required=True)
     pr.add_argument("--threads", type=int, default=4)
+    pr.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="cuda: GPU (part of the deployment identity)")
+    pr.add_argument("--dtype", choices=("float32", "float16"), default="float32", help="float16 only with --device cuda")
     rb = sub.add_parser("robustness", help="short/language/noise sets: model outputs for later policy analysis")
     rb.add_argument("--set", required=True, choices=("short", "language", "noise"))
     rb.add_argument("--model", required=True)
@@ -172,8 +176,12 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--max-waiting", type=int, default=2)
     s.add_argument("--inference-timeout", type=float, default=None,
                    help="seconds from a request's arrival (queue wait included) before 504; default 50; keep it below FLH's SPEAKING_TRANSCRIPTION_TIMEOUT")
+    s.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="cuda: GPU (part of the deployment identity)")
+    s.add_argument("--dtype", choices=("float32", "float16"), default="float32", help="float16 only with --device cuda")
     m = sub.add_parser("manifest")
     m.add_argument("--model", required=True)
+    m.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="cuda: GPU (part of the deployment identity)")
+    m.add_argument("--dtype", choices=("float32", "float16"), default="float32", help="float16 only with --device cuda")
     a = ap.parse_args(argv)
 
     if a.cmd in ("fetch", "check"):
@@ -200,7 +208,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "evaluate":
         from . import evaluate
         ids = json.loads(open(a.ids).read()) if a.ids else None
-        res = evaluate.evaluate(a.model, a.data, a.split, a.out, ids=ids, batch=a.batch, threads=a.threads, label=a.label)
+        res = evaluate.evaluate(a.model, a.data, a.split, a.out, ids=ids, batch=a.batch, threads=a.threads, label=a.label,
+                                device=a.device, dtype=a.dtype)
         print(json.dumps(res["summary"], indent=1))
         return 0
     if a.cmd == "rescore":
@@ -238,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "probes":
         from . import probes
-        res = probes.run(a.model, a.out, data=a.data, threads=a.threads)
+        res = probes.run(a.model, a.out, data=a.data, threads=a.threads, device=a.device, dtype=a.dtype)
         print(json.dumps(res["summary"], indent=1))
         return 0
     if a.cmd == "prepare-punctuated":
@@ -449,10 +458,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if res["status"] == lab.STATUS_OK else 3
     if a.cmd == "serve":
         from . import service
-        return service.serve(a.model, a.host, a.port, threads=a.threads, max_waiting=a.max_waiting, inference_timeout=a.inference_timeout)
+        return service.serve(a.model, a.host, a.port, threads=a.threads, max_waiting=a.max_waiting, inference_timeout=a.inference_timeout,
+                             device=a.device, dtype=a.dtype)
     if a.cmd == "manifest":
         from . import deployment
-        print(json.dumps(deployment.manifest(a.model), indent=1, sort_keys=True))
+        print(json.dumps(deployment.manifest(a.model, device=a.device, dtype=a.dtype), indent=1, sort_keys=True))
         return 0
     return 2
 

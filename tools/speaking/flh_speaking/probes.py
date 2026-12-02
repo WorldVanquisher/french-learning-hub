@@ -63,9 +63,9 @@ def encode(samples: np.ndarray, fmt: str, codec: str, rate: int = SR, layout: st
     return buf.getvalue()
 
 
-def run(model_dir: str, out: str, *, data: str | None = None, threads: int = 4) -> dict:
+def run(model_dir: str, out: str, *, data: str | None = None, threads: int = 4, device: str = "cpu", dtype: str = "float32") -> dict:
     rng = np.random.default_rng(SEED)
-    tr = model.Transcriber(model_dir, threads=threads)
+    tr = model.Transcriber(model_dir, threads=threads, device=device, dtype=dtype)
     probes = []
 
     def served(name, samples, expect, ref=None, note=""):

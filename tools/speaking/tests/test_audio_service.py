@@ -348,5 +348,46 @@ class Service(unittest.TestCase):
         service.check_host("192.168.1.10")
 
 
+@unittest.skipUnless(HAVE, "needs numpy and av")
+class Runtime(unittest.TestCase):
+    """Device and precision (GPU service): explicit, part of the identity, no fallback."""
+
+    def test_runtime_tags(self):
+        self.assertEqual(model.runtime_tag("cpu", "float32"), "cpu-fp32")
+        self.assertEqual(model.runtime_tag("cuda", "float32"), "cuda-fp32")
+        self.assertEqual(model.runtime_tag("cuda", "float16"), "cuda-fp16")
+        for device, dtype in (("cpu", "float16"), ("cuda", "int8"), ("mps", "float32"), ("", "")):
+            with self.assertRaises(ValueError):
+                model.runtime_tag(device, dtype)
+
+    def test_transcriber_refuses_an_unsupported_runtime_before_loading(self):
+        with self.assertRaises(ValueError):
+            model.Transcriber("/nonexistent", device="cpu", dtype="float16")
+
+    def test_make_server_refuses_an_unsupported_runtime_before_binding(self):
+        with self.assertRaises(ValueError):
+            service.make_server("unused", "127.0.0.1", 0, device="cpu", dtype="float16")
+
+    def test_default_loader_and_manifest_receive_the_runtime(self):
+        seen = {}
+        real_t, real_m = service.model.Transcriber, service.deployment.manifest
+
+        def fake_t(d, threads, device, dtype):
+            seen["loader"] = (d, threads, device, dtype)
+            return FakeTranscriber()
+
+        def fake_m(d, device, dtype):
+            seen["manifest"] = (d, device, dtype)
+            return dict(MANIFEST)
+        service.model.Transcriber, service.deployment.manifest = fake_t, fake_m
+        self.addCleanup(setattr, service.model, "Transcriber", real_t)
+        self.addCleanup(setattr, service.deployment, "manifest", real_m)
+        st = service.State("dir", 3, 1, dict(service.deployment.LIMITS), device="cuda", dtype="float16")
+        st.load()
+        self.assertEqual(st.status, "ready")
+        self.assertEqual(seen["loader"], ("dir", 3, "cuda", "float16"))
+        self.assertEqual(seen["manifest"], ("dir", "cuda", "float16"))
+
+
 if __name__ == "__main__":
     unittest.main()
