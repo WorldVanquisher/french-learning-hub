@@ -151,10 +151,11 @@ class Prune(Case):
 
     def test_daily_directories_are_refused(self):
         daily = os.path.join(self.home, "flh-daily-data")
-        os.makedirs(os.path.join(daily, "x.backups", f"flh-{stamp(30)}"))
+        backup = os.path.join(daily, "x.backups", f"flh-{stamp(30)}")  # once: stamp() reads the clock
+        os.makedirs(backup)
         p = self.run_tool("prune", "--apply", root=daily)
         self.assertEqual(p.returncode, 2)
-        self.assertTrue(os.path.isdir(os.path.join(daily, "x.backups", f"flh-{stamp(30)}")))
+        self.assertTrue(os.path.isdir(backup))
 
     def test_an_unknown_root_is_refused(self):
         self.refused("prune", contains="no instance")
