@@ -74,6 +74,8 @@ type Call = { method: string; path: string; body: string };
 type Server = {
   calls: Call[];
   loseNextCapture?: boolean;
+  // The next capture is answered with this error status; nothing is stored.
+  refuseNextCapture?: number;
   captures: Map<string, string>;
   // The first lesson as another kind: a video lesson whose preparation is still
   // running (it offers "Check again"), or a script with a correction waiting.
@@ -169,6 +171,11 @@ function serve(options: Partial<Server> = {}): Server {
         last_run: null,
       });
     if (method === "POST" && p === "/api/captures") {
+      const refused = server.refuseNextCapture;
+      if (refused !== undefined) {
+        server.refuseNextCapture = undefined;
+        return json(refused, { error: "refused by the test server" });
+      }
       const doc = JSON.parse(body) as { capture_id: string };
       const known = server.captures.get(doc.capture_id);
       if (known !== undefined && known !== body) return json(409, { error: "capture_id already exists with different content" });
@@ -227,11 +234,38 @@ describe("local read-aloud", () => {
   it("queues every sentence once, in order, with the local voice, and shows none of the text (A1, A2, A3)", async () => {
     const { synth } = await openWith([remote, english, amelie]);
     fireEvent.click(within(reading()).getByRole("button", { name: "Read the whole text aloud" }));
-    expect(synth.speakCalls).toBe(sentences.length); // StrictMode queues nothing twice
+    expect(synth.speakCalls).toBe(sentences.length);
     expect(synth.spoken.map((u) => u.text)).toEqual(sentences);
     expect(new Set(synth.spoken.map((u) => u.voice))).toEqual(new Set([amelie]));
     expect(synth.spoken.every((u) => u.rate === 1)).toBe(true);
     expectNoScriptText();
+  });
+
+  // The app is rendered in StrictMode, which runs state updaters twice and
+  // mounts every effect twice. Neither may reach the speech queue: not on the
+  // click, and not when the read-aloud panel is mounted again mid-reading.
+  it("queues each sentence once under StrictMode, also when the panel mounts again (A2)", async () => {
+    const { synth, server } = await openWith([thomas], { variant: "preparing" });
+    fireEvent.click(within(reading()).getByRole("button", { name: "Read the whole text aloud" }));
+    const cancelled = synth.cancelCalls;
+    const queued = () => ({ calls: synth.speakCalls, cancelled: synth.cancelCalls - cancelled, live: synth.spoken.map((u) => u.text) });
+    const once = { calls: sentences.length, cancelled: 0, live: sentences };
+    expect(queued()).toEqual(once);
+
+    act(() => synth.deliver([thomas, amelie])); // the voice list arrives again
+    expect(queued()).toEqual(once);
+
+    server.holdReads = true;
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByText("Loading the lesson…")).toBeInTheDocument();
+    await release(server);
+    await screen.findByRole("region", { name: "Read aloud with a local voice" });
+    expect(queued()).toEqual(once);
+
+    openDictation();
+    fireEvent.click(within(dictation()).getByRole("button", { name: "Play sentence" }));
+    expect(synth.speakCalls).toBe(sentences.length + 1);
+    expect(synth.spoken.map((u) => u.text)).toEqual([sentences[0]]);
   });
 
   it("reads slowly on request and alternates two local voices by speaker", async () => {
@@ -276,11 +310,40 @@ describe("local read-aloud", () => {
     expect(within(reading()).getByRole("alert")).toHaveTextContent("synthesis-failed");
   });
 
-  it("is unavailable with only remote French voices, and never calls speak (A1)", async () => {
+  const speechButtons = () => [reading(), dictation()].flatMap((region) => within(region).queryAllByRole("button"));
+
+  it("is unavailable with only remote French voices: nothing pressed there speaks (A1)", async () => {
     const { synth } = await openWith([remote, english]);
     expect(reading()).toHaveTextContent("No local French voice");
-    expect(within(reading()).queryByRole("button", { name: "Read the whole text aloud" })).toBeNull();
-    expect(within(dictation()).queryByRole("button", { name: "Open dictation" })).toBeNull();
+    // Press whatever the two panels offer before counting, so a button that
+    // should not be there is caught by what it says, not only by being there.
+    const offered = speechButtons();
+    offered.forEach((button) => fireEvent.click(button));
+    expect(synth.speakCalls).toBe(0);
+    expect(offered).toEqual([]);
+  });
+
+  const PLAYERS = ["Read the whole text aloud", "Read it slowly", "Play sentence", "Play slowly"];
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("gives nothing to a voice that stopped being local, though the buttons are still there (A1)", async () => {
+    const turning = voice("Thomas", "fr-FR", true);
+    const { synth } = await openWith([turning]);
+    openDictation();
+    PLAYERS.forEach(press);
+    const spoken = synth.speakCalls;
+    expect(spoken).toBeGreaterThan(0); // these buttons do speak
+    turning.localService = false; // no voiceschanged: the page has not heard yet
+    PLAYERS.forEach(press);
+    expect(synth.speakCalls).toBe(spoken);
+  });
+
+  it("takes every play button away when the browser's list loses its local voice (A1)", async () => {
+    const { synth } = await openWith([thomas]);
+    openDictation();
+    act(() => synth.deliver([remote, english]));
+    for (const name of PLAYERS) expect(screen.queryByRole("button", { name })).toBeNull();
+    speechButtons().forEach((button) => fireEvent.click(button));
     expect(synth.speakCalls).toBe(0);
   });
 
@@ -414,6 +477,33 @@ describe("saving a dictation as a learning record (A6)", () => {
       ].join("\n"),
     );
     expect(doc.original_context).not.toContain("derniere");
+  });
+
+  // An answer with an error status is an answer: unlike a lost response, the
+  // form stays editable and may be dropped.
+  it.each([400, 409, 500, 503])("shows a refused save (HTTP %i), keeps the form editable and sends again only on a click", async (status) => {
+    const { server } = await openWith([thomas]);
+    server.refuseNextCapture = status;
+    const form = start();
+    const note = within(form).getByLabelText("What did you miss, or what do you want to ask?");
+    fireEvent.change(note, { target: { value: "accent" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save learning record" }));
+    const alert = await within(form).findByRole("alert");
+    expect(alert).toHaveTextContent(`(${status}) refused by the test server`);
+    expect(alert).not.toHaveTextContent("may or may not be saved");
+    expect(captures(server)).toHaveLength(1);
+    expect(note).toHaveValue("accent");
+    expect(note).toBeEnabled();
+    expect(within(form).getByRole("checkbox", { name: /Include what I typed/ })).toBeEnabled();
+    expect(within(form).getByRole("button", { name: "Cancel" })).toBeEnabled();
+    expect(within(dictation()).getByRole("button", { name: "Try this sentence again" })).toBeEnabled();
+    expect(within(form).queryByRole("button", { name: "Send the same record again" })).toBeNull();
+    fireEvent.change(note, { target: { value: "accent grave" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save learning record" }));
+    expect(await within(dictation()).findByText("Saved as learning record #41.")).toBeInTheDocument();
+    const sent = captures(server).map((c) => JSON.parse(c.body) as Record<string, string>);
+    expect(sent.map((d) => d.original_input)).toEqual(["accent", "accent grave"]);
+    expect(sent[1].capture_id).toBe(sent[0].capture_id);
   });
 
   it("includes the typed text when ticked, and a resend after a lost response reuses the capture_id", async () => {
