@@ -6,7 +6,7 @@ The rules in `AGENTS.md` apply as well.
 
 ## Authored listening scripts (workbook)
 
-- Migration 021 (018–020 are reserved for the private stack) rebuilds
+- Migration 021 (018–020 are Speaking, Mistake Notebook and Mock Exam) rebuilds
   `listening_materials` with `source_kind` (`youtube`/`authored_script`) and a
   unique `pack_script_id`. A CHECK requires a link on YouTube rows and forbids
   one on scripts. The rebuild keeps IDs and the AUTOINCREMENT counter; its

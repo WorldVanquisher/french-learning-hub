@@ -18,8 +18,9 @@ The rules in `AGENTS.md` apply as well.
   context cancellation, no network call inside a SQLite transaction, `complete`
   only after re-validation by the owning run. No cross-store atomicity is claimed.
 - Fake-vector tests prove mechanics, not semantic quality. Further retrieval
-  experiments, hybrid ranking, RAG, training and automatic SAME remain deferred.
-  Contract: `docs/ARCHITECTURE.md` §9.3 and `docs/SEMANTIC_SEARCH.md`.
+  experiments, RAG, training and automatic SAME remain deferred. The explicit
+  hybrid search (FLH-071, GET `/knowledge-library/hybrid-search`) is implemented.
+  Contract: `docs/ARCHITECTURE.md` §9.3, §9.4 and `docs/SEMANTIC_SEARCH.md`.
 
 ## FLH-042 semantic index run consistency
 

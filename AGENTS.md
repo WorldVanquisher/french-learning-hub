@@ -39,7 +39,7 @@ fits, read `docs/contracts/README.md`.
 | [`annotation-dataset.md`](docs/contracts/annotation-dataset.md) | `/effective-annotations`, `/annotation-dataset/v1*`; `internal/transport/http/annotation_dataset*.go`, `effective_annotation*`, `web/src/pages/AnnotationInspector*` |
 | [`retrieval-evaluation.md`](docs/contracts/retrieval-evaluation.md) | `/retrieval-evaluation/v1`, `/retrieval-comparison/v1`; `concept_*retriev*`, `ConceptRetrieverRegistry`; `internal/transport/http/retrieval_*.go`, `web/src/pages/ExperimentDashboard*` |
 | [`knowledge-library.md`](docs/contracts/knowledge-library.md) | `/knowledge-library/concepts*`, `/knowledge-library/units/{id}/source`; `internal/transport/http/knowledge_library*.go`, `web/src/pages/KnowledgeLibrary*`; `scripts/demo/flh034/` |
-| [`semantic-search.md`](docs/contracts/semantic-search.md) | `/knowledge-library/semantic-search`, `/knowledge-library/hybrid-search`; `cmd/semantic-index`, `internal/vectorindex`, `internal/embedding`, `tools/embedding/`; migrations 010–011 |
+| [`semantic-search.md`](docs/contracts/semantic-search.md) | `/knowledge-library/semantic-search`, `/knowledge-library/hybrid-search`; `cmd/semantic-index`, `internal/vectorindex`, `internal/embedding`, `hybrid_search*`, `tools/embedding/`; migrations 010–011 |
 | [`release.md`](docs/contracts/release.md) | `Dockerfile`, `compose*.yaml`, `.dockerignore`, `cmd/server` serving flags, `/healthz`, `/readyz`, `scripts/release/`, `scripts/daily/`, `docs/RELEASE.md`, `docs/QUICKSTART.md` |
 | [`sign-in.md`](docs/contracts/sign-in.md) | `/auth/*`, `FLH_AUTH_*`, `internal/clientauth`, `compose.auth.yaml`, the auth gate |
 | [`demo-processes.md`](docs/contracts/demo-processes.md) | `LISTEN_HOST`; `scripts/demo/` launchers, `proc_guard.py` |
@@ -59,7 +59,7 @@ fits, read `docs/contracts/README.md`.
 | [`history-export.md`](docs/contracts/history-export.md) | `/learning-history/*`, `cmd/history-export`, `internal/historyexport`, `web/src/pages/HistoryExport*` |
 | [`mistake-notebook.md`](docs/contracts/mistake-notebook.md) | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 |
 | [`mock-exam.md`](docs/contracts/mock-exam.md) | `/exam/*`, `internal/exam`, `internal/transport/http/exam*.go`, `web/src/pages/MockExam*`; migration 020 |
-| [`README.md`](docs/contracts/README.md) (no contract file yet) | `/vocabulary*`, `vocabulary*`, `FLH_MIGRATE`, `cmd/flh-migrate`, `internal/storage/sqlite/migrate_gate.go`, `/knowledge-library/hybrid-search`, `hybrid_search*` |
+| [`README.md`](docs/contracts/README.md) (no contract file yet) | `/vocabulary*`, `vocabulary*`, `FLH_MIGRATE`, `cmd/flh-migrate`, `internal/storage/sqlite/migrate_gate.go` |
 
 ## Design Priorities
 

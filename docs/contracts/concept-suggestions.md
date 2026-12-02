@@ -6,7 +6,8 @@ The rules in `AGENTS.md` apply as well.
 
 ## FLH-097 AI-assisted Concept suggestions
 
-- Optional `SUGGESTION_PROVIDER=openai` (default `disabled`, reuses `OPENAI_*`)
+- Optional `SUGGESTION_PROVIDER=openai` (reuses `OPENAI_*`) or
+  `SUGGESTION_PROVIDER=anthropic` (reuses `ANTHROPIC_*`; default `disabled`)
   enables explicit, bounded generation (`POST /concept-suggestion-runs`, UUID
   `Idempotency-Key` required): at most 10 reviewable units, at most 5 candidates
   each (exact signature, then BM25 over the non-retired catalog minus DISTINCT
