@@ -49,3 +49,25 @@ The rules in `AGENTS.md` apply as well.
   the work from client cancellation. Contract: `docs/ARCHITECTURE.md` §4.4, A.16.
 - Never in the public demo: demo startup refuses any part enabled, routes are
   not allowlisted, the four tables must be empty.
+
+## Local read-aloud and dictation (FLH-157)
+
+Added after the split.
+
+- Browser speech output only. Only a voice whose `lang` is French and whose
+  `localService` is `true` is given text, and every utterance names it; with no
+  such voice `speak` is never called. Never use a networked or paid synthesis,
+  produce or store an audio file, record, or recognise speech here.
+- Playback starts only on a click and is cancelled on Stop, leaving the lesson,
+  a failed re-read or another transcript, a hidden section and `pagehide`;
+  closing dictation or picking another sentence stops that sentence. Reading a
+  transcript shows none of its text; dictation shows a sentence only after Check.
+- Dictation text and an unsaved record (with its capture ID) survive a re-read
+  of the lesson; a script update or restore preview warns before they go.
+- What the learner types stays in component state: no request, no browser
+  storage, no score or percentage; difference categories are worded as hints.
+  The only write is an explicit `POST /captures` (`source: manual`, no
+  `source_ref`; typed text only when ticked; one capture ID per form).
+- No route, migration or setting. Workbench only: never in the public demo
+  build. Contract: `docs/ARCHITECTURE.md` §4.3.
+
