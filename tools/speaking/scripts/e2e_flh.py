@@ -3,6 +3,14 @@
   python3 -I tools/speaking/scripts/e2e_flh.py --repo . --work DIR --sources DIR --data DIR \
       --model-subdir openai/whisper-base/<rev> [--server-bin BIN] [--provider openai|local] [--image flh-speaking:cpu-dev]
 
+  # a service that runs elsewhere (another host, reached through a tunnel); no Docker:
+  python3 -I tools/speaking/scripts/e2e_flh.py --repo . --work DIR --sources - --data - --model-subdir - \
+      --server-bin BIN --provider local --service-url http://127.0.0.1:18766 --audio-dir AUDIO \
+      --transcription-timeout 60 --http-write-timeout 75
+  (AUDIO holds take.webm, silence.webm and take.json, made by the same prep code
+  with the image's libraries; the service is reached through a loopback relay
+  that the script closes for the service-down step.)
+
 1. starts the transcription service container (published on 127.0.0.1 only) and
    records /readyz until it turns ready (loading vs usable inference);
 2. starts FLH's server with a scrubbed environment (no inherited keys), a fresh
@@ -27,8 +35,10 @@ import json
 import os
 import socket
 import subprocess
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -40,6 +50,87 @@ def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+class Forwarder:
+    """Loopback TCP relay to a transcription service that runs elsewhere
+    (``--service-url``, for example the GPU service reached through a tunnel).
+    FLH is pointed at 127.0.0.1:<port>; ``stop()`` closes the listener and every
+    open connection, which is what FLH sees when the link or the service goes
+    away, and ``start()`` reopens the same port. The script never starts, stops
+    or reconfigures the remote service itself."""
+
+    def __init__(self, target_url: str, port: int | None = None):
+        u = urllib.parse.urlsplit(target_url)
+        self.target = (u.hostname, u.port or 80)
+        self.port = port or free_port()
+        self.url = f"http://127.0.0.1:{self.port}"
+        self.lsock = None
+        self.conns: set = set()
+        self.lock = threading.Lock()
+
+    def start(self):
+        s = socket.socket()
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", self.port))
+        s.listen(16)
+        self.lsock = s
+        threading.Thread(target=self._accept, args=(s,), daemon=True).start()
+
+    def _accept(self, s):
+        while True:
+            try:
+                c, _ = s.accept()
+            except OSError:
+                return
+            try:
+                u = socket.create_connection(self.target, timeout=10)
+                u.settimeout(None)
+            except OSError:
+                c.close()
+                continue
+            with self.lock:
+                self.conns |= {c, u}
+            left = [2]
+            for a, b in ((c, u), (u, c)):
+                threading.Thread(target=self._pipe, args=(a, b, left, (c, u)), daemon=True).start()
+
+    def _pipe(self, a, b, left, pair):
+        try:
+            while True:
+                d = a.recv(65536)
+                if not d:
+                    break
+                b.sendall(d)
+        except OSError:
+            pass
+        try:
+            b.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+        with self.lock:
+            left[0] -= 1
+            if left[0] == 0:
+                for x in pair:
+                    x.close()
+                    self.conns.discard(x)
+
+    def stop(self):
+        if self.lsock:
+            try:
+                self.lsock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            self.lsock.close()
+            self.lsock = None
+        with self.lock:
+            for x in list(self.conns):
+                try:
+                    x.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                x.close()
+            self.conns.clear()
 
 
 def call(url, method="GET", body=None, headers=None, timeout=180):
@@ -87,6 +178,10 @@ def main() -> int:
     ap.add_argument("--server-bin")
     ap.add_argument("--provider", choices=("openai", "local"), default="openai")
     ap.add_argument("--image", default="flh-speaking:cpu-dev")
+    ap.add_argument("--service-url", help="use this running service (no container); reached through a loopback relay")
+    ap.add_argument("--audio-dir", help="take.webm, silence.webm and take.json already made (no container)")
+    ap.add_argument("--transcription-timeout", default="120", help="SPEAKING_TRANSCRIPTION_TIMEOUT for FLH (seconds)")
+    ap.add_argument("--http-write-timeout", help="HTTP_WRITE_TIMEOUT for FLH (seconds)")
     a = ap.parse_args()
     work = os.path.abspath(a.work)
     os.makedirs(os.path.join(work, "fixtures"), exist_ok=True)
@@ -99,9 +194,14 @@ def main() -> int:
             "open('/out/take.webm','wb').write(probes.encode(x, 'webm', 'libopus', rate=48000))\n"
             "open('/out/silence.webm','wb').write(probes.encode(np.zeros(3*16000, np.float32), 'webm', 'libopus', rate=48000))\n"
             "json.dump({'id': r['id'], 'ref': r['text'], 'seconds': r['seconds']}, open('/out/take.json','w'), ensure_ascii=False)\n")
-    subprocess.run(["docker", "run", "--rm", "--oom-score-adj", "1000", "--network", "none", "--memory", "1g", "--user", f"{uid}:{os.getgid()}", "-e", "HOME=/tmp",
-                    "-v", f"{PKG}/flh_speaking:/opt/program/flh_speaking:ro", "-v", f"{os.path.abspath(a.data)}:/data:ro", "-v", f"{work}:/out",
-                    "--entrypoint", "python3", a.image, "-B", "-c", prep], check=True)
+    if a.audio_dir:
+        for f in ("take.webm", "silence.webm", "take.json"):
+            with open(os.path.join(a.audio_dir, f), "rb") as src, open(os.path.join(work, f), "wb") as dst:
+                dst.write(src.read())
+    else:
+        subprocess.run(["docker", "run", "--rm", "--oom-score-adj", "1000", "--network", "none", "--memory", "1g", "--user", f"{uid}:{os.getgid()}", "-e", "HOME=/tmp",
+                        "-v", f"{PKG}/flh_speaking:/opt/program/flh_speaking:ro", "-v", f"{os.path.abspath(a.data)}:/data:ro", "-v", f"{work}:/out",
+                        "--entrypoint", "python3", a.image, "-B", "-c", prep], check=True)
     take = json.load(open(os.path.join(work, "take.json"), encoding="utf-8"))
     audio_bytes = open(os.path.join(work, "take.webm"), "rb").read()
     silence = open(os.path.join(work, "silence.webm"), "rb").read()
@@ -110,10 +210,16 @@ def main() -> int:
     sport = free_port()
     name = f"flh-speaking-e2e-{uuid.uuid4().hex[:8]}"
     model_dir = f"/sources/{a.model_subdir}"
-    subprocess.run(["docker", "run", "-d", "--oom-score-adj", "1000", "--name", name, "-p", f"127.0.0.1:{sport}:8765", "--memory", "2g", "--memory-swap", "2g", "--cpus", "4",
-                    "--user", f"{uid}:{os.getgid()}", "-e", "HOME=/tmp", "-v", f"{PKG}/flh_speaking:/opt/program/flh_speaking:ro",
-                    "-v", f"{os.path.abspath(a.sources)}:/sources:ro", a.image, "serve", "--model", model_dir, "--host", "0.0.0.0", "--port", "8765"],
-                   check=True, stdout=subprocess.DEVNULL)
+    fwd = None
+    if a.service_url:
+        fwd = Forwarder(a.service_url, sport)
+        fwd.start()
+        report["service"] = {"mode": "remote", "relay": fwd.url}
+    else:
+        subprocess.run(["docker", "run", "-d", "--oom-score-adj", "1000", "--name", name, "-p", f"127.0.0.1:{sport}:8765", "--memory", "2g", "--memory-swap", "2g", "--cpus", "4",
+                        "--user", f"{uid}:{os.getgid()}", "-e", "HOME=/tmp", "-v", f"{PKG}/flh_speaking:/opt/program/flh_speaking:ro",
+                        "-v", f"{os.path.abspath(a.sources)}:/sources:ro", a.image, "serve", "--model", model_dir, "--host", "0.0.0.0", "--port", "8765"],
+                       check=True, stdout=subprocess.DEVNULL)
     server = None
     try:
         surl = f"http://127.0.0.1:{sport}"
@@ -133,7 +239,10 @@ def main() -> int:
                         "OPENAI_API_KEY": "local-not-a-secret", "OPENAI_TIMEOUT": "120"})
         else:
             env.update({"SPEAKING_TRANSCRIPTION_PROVIDER": "local", "SPEAKING_TRANSCRIPTION_MODEL": dep,
-                        "SPEAKING_TRANSCRIPTION_BASE_URL": surl + "/v1", "SPEAKING_TRANSCRIPTION_TIMEOUT": "120"})
+                        "SPEAKING_TRANSCRIPTION_BASE_URL": surl + "/v1", "SPEAKING_TRANSCRIPTION_TIMEOUT": a.transcription_timeout})
+        if a.http_write_timeout:
+            env["HTTP_WRITE_TIMEOUT"] = a.http_write_timeout
+        report["flh_env"] = {k: v for k, v in env.items() if k.startswith(("SPEAKING_", "HTTP_"))}
         log = open(os.path.join(work, "flh-server.log"), "w")
         server = subprocess.Popen([a.server_bin], env=env, stdout=log, stderr=subprocess.STDOUT, cwd=work)
         furl = f"http://127.0.0.1:{fport}"
@@ -150,8 +259,10 @@ def main() -> int:
             code, v, _, _ = call(furl + f"/speaking/exercises/{exid}/takes", "POST", {
                 "audio_source": "recording", "audio_mime": "audio/webm", "audio_bytes": len(blob),
                 "audio_sha256": hashlib.sha256(blob).hexdigest(), "duration_ms": ms})
-            assert code == 201, (code, v)
-            return v["takes"][-1]["id"] if "takes" in v else v["exercise"]["takes"][-1]["id"]
+            # FLH answers a take with an already known digest as a replay (200, that take)
+            assert code in (200, 201), (code, v)
+            takes = v["takes"] if "takes" in v else v["exercise"]["takes"]
+            return next(t["id"] for t in takes if t["audio_sha256"] == hashlib.sha256(blob).hexdigest())
 
         tid = add_take(audio_bytes, int(take["seconds"] * 1000))
         key = str(uuid.uuid4())
@@ -184,11 +295,15 @@ def main() -> int:
         st["silent_take"] = {"http": code, "status": (res3.get("transcription") or {}).get("status"),
                              "failure_code": (res3.get("transcription") or {}).get("failure_code"), "seconds": round(secs3, 3)}
         json.dump(res3, open(os.path.join(work, "fixtures", "transcription-no-speech.json"), "w"), ensure_ascii=False, indent=1)
-        report["service_tmp_after"] = subprocess.run(["docker", "exec", name, "sh", "-c", "ls -A /tmp | wc -l"], capture_output=True, text=True).stdout.strip()
-        report["service_log_lines"] = subprocess.run(["docker", "logs", name], capture_output=True, text=True).stderr.splitlines()[-8:]
-        report["service_log_mentions_transcript"] = any(w in "\n".join(subprocess.run(["docker", "logs", name], capture_output=True, text=True).stderr.splitlines())
-                                                        for w in text.split()[:3] if len(w) > 4)
-        subprocess.run(["docker", "stop", "-t", "5", name], check=True, stdout=subprocess.DEVNULL)
+        if fwd:
+            report["service_tmp_after"] = report["service_log_lines"] = report["service_log_mentions_transcript"] = "not_checked: remote service (check its host)"
+            fwd.stop()  # the link goes away: what FLH sees when the service host or tunnel is down
+        else:
+            report["service_tmp_after"] = subprocess.run(["docker", "exec", name, "sh", "-c", "ls -A /tmp | wc -l"], capture_output=True, text=True).stdout.strip()
+            report["service_log_lines"] = subprocess.run(["docker", "logs", name], capture_output=True, text=True).stderr.splitlines()[-8:]
+            report["service_log_mentions_transcript"] = any(w in "\n".join(subprocess.run(["docker", "logs", name], capture_output=True, text=True).stderr.splitlines())
+                                                            for w in text.split()[:3] if len(w) > 4)
+            subprocess.run(["docker", "stop", "-t", "5", name], check=True, stdout=subprocess.DEVNULL)
         uid2 = add_take(audio_bytes, int(take["seconds"] * 1000))
         code, res4, _, secs4 = call(furl + f"/speaking/takes/{uid2}/transcriptions", "POST", body, {"Idempotency-Key": str(uuid.uuid4())})
         st["service_down"] = {"http": code, "status": (res4.get("transcription") or {}).get("status"),
@@ -200,7 +315,10 @@ def main() -> int:
         if server:
             server.terminate()
             server.wait(10)
-        subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if fwd:
+            fwd.stop()
+        else:
+            subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     json.dump(report, open(os.path.join(work, "e2e.json"), "w"), ensure_ascii=False, indent=1, sort_keys=True)
     print(json.dumps(report, ensure_ascii=False, indent=1, sort_keys=True))
     return 0
