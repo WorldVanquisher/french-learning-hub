@@ -14,6 +14,14 @@ The rules in `AGENTS.md` apply as well.
   off, a changed public host and, without `--allow-ai`, any provider or key. They refuse any
   `SPEAKING_TRANSCRIPTION_PROVIDER` other than `disabled` or `openai` with or without the flag: a local
   transcription service is the operator's own and takes no invited person's recording.
+- `up`, `upgrade` and `restore` also refuse, with or without `--allow-ai` and whether or not the provider
+  that uses it is on, a non-empty service address (`SERVICE_URLS`: `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`,
+  `EMBEDDING_BASE_URL`, `SPEAKING_TRANSCRIPTION_BASE_URL`, `YOUTUBE_API_BASE_URL`, `TELEGRAM_API_BASE_URL`,
+  `QDRANT_URL`) that is not `https` on a public address. A host name is resolved on the host and refused when
+  it does not resolve or any answer is not public. No flag or variable allows a refused value, and the message
+  never quotes it. A new address setting in `compose.yaml` goes into that list. Tests replace the resolver and
+  never query DNS. `stop`, `logs`, `backup` and `remove` do not check, so a refused instance can still be
+  stopped and backed up.
 - `remove` keeps data and backups; only `purge` deletes, after two typed confirmations. `restore` takes
   only the instance's own backups.
 - Every instance's Compose network is pinned to one /28 derived from its instance number (pool
