@@ -42,7 +42,7 @@ No e-mail address, phone number, real name, birth date, payment data or location
 - Local storage: interface language, theme, explanation language, recent knowledge-library searches, identifiers of actions whose outcome is not yet confirmed. Signing out does **not** clear these; on a shared computer, clear this site's data when you finish.
 
 ## 8. Backups
-The operator backs up the database (the service stops for a few seconds meanwhile). Plan: every [number] days, kept for [14] days, copies at [place]. There is no guarantee that a backup exists or can be restored; export your own copy regularly.
+The operator backs up the database (the service stops for a few seconds meanwhile). Plan: an automatic backup every [7] days; backups on the server are kept for [14] days and then deleted automatically (the newest one is always kept); copies at [place]. There is no guarantee that a backup exists or can be restored; export your own copy regularly.
 
 ## 9. Exporting your data
 - In the pages (history export on "Review Today") you can export speaking, writing, listening materials and mistake records. **It is not everything** (for example not the original text of your questions, reading, mock exams or the knowledge library).
@@ -50,7 +50,7 @@ The operator backs up the database (the service stops for a few seconds meanwhil
 
 ## 10. Deletion
 - **Single records cannot be deleted** at present; deletion means deleting your whole instance.
-- After you ask: within [3] days the operator stops your instance and deletes its database, password file and the backups on the server; backup copies elsewhere are deleted within [30] days. You are told when it is done.
+- After you ask: within [3] days the operator stops your instance and deletes its database, password file and the backups on the server (the instance is stopped and moved away first, and an automatic job deletes it [2] days later, so it is done within [3] days); backup copies elsewhere are deleted within [30] days. You are told when it is done.
 - This is ordinary file deletion, not a secure wipe of the disk. What has already passed through third parties (such as Cloudflare's logs) follows their policy; the operator cannot delete it.
 
 ## 11. Security and incidents
