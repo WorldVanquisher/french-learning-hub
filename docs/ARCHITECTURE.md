@@ -104,7 +104,7 @@ internal/speaking                     the Speaking v1 providers
 internal/speaking/speakingfake        a local stand-in for the OpenAI transcription endpoint
 internal/storage/sqlite               a SQLite-backed implementation of the domain repository, plus helpers to open the database and …
 internal/suggester                    the FLH-097 Concept membership suggester
-internal/tenancy                      the NIGHT-20261201 accounts spike: one SQLite database per account, served by one process
+internal/tenancy                      an unwired accounts experiment: one SQLite database per account, served by one process
 internal/transport/http               adapts HTTP requests to the application use cases
 internal/vectorindex                  the disposable vector-store adapter used by the semantic index
 internal/writing                      the Exam Writing v1 feedback generator
@@ -3467,6 +3467,15 @@ the command-line bearer token from `FLH_AUTH_TOKEN_FILE`, and gets `401`
 otherwise. It is one learner, not accounts or roles. Setup is in
 [RELEASE.md](RELEASE.md#signing-in-optional); the routes are in
 [Appendix A.22](#a22-sign-in-optional).
+
+**Invite-only instances** (`scripts/invite/`, [INVITE.md](INVITE.md)) use this
+gate unchanged: each invited person gets a separate instance (its own data
+directory, settings file, password and Compose project) behind a proxy the
+operator sets up. The application gets no account from it, and `internal/tenancy`
+is a separate experiment that no command imports. A new instance has every
+provider off; the instance script refuses the `local` transcription provider, so
+an invited person's recording is not configured to reach the operator's own
+speech service. Real Docker, nginx and a tunnel have not been run.
 
 **Request body limits** (`internal/transport/http/body_limit.go`) sit behind
 sign-in and in front of every handler. Each write route has a declared limit,

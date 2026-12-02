@@ -66,7 +66,7 @@ inv list
 `~/flh-invite/alice/data`。**任何一项指向日常实例就停下。**
 
 脚本在 `up`、`upgrade`、`restore` 前拒绝：登录被关、域名被改、配置了 AI 或外部服务（除非
-`--allow-ai`）。每个调用 docker 的命令前拒绝：软链接、数据目录或端口被改、override 被改。
+`--allow-ai`）、语音转写指向本机服务（一律，见第 11 节）。每个调用 docker 的命令前拒绝：软链接、数据目录或端口被改、override 被改。
 
 ## 4. 本机检查、网络和代理地址
 
@@ -173,7 +173,10 @@ python3 -B scripts/invite/probe.py https://flh-alice.vanquisher.world
 要 `probe: OK`（需要把仓库里的 `scripts/invite/probe.py` 和 `docs/validation/R6-ROUTES.json` 按原相对
 位置拷到外网那台电脑上）。公网上它不检查“错误 Host”。然后手工：
 
-- [ ] 浏览器能用 alice 的密码登录，记一条问题，刷新后还在。
+- [ ] 浏览器打开 `https://flh-alice.vanquisher.world/api/auth/login`（页面里不提供入口按钮，要直接打开这个地址），用 alice 的
+      密码登录，跳回首页后记一条问题，刷新后还在。提交表单后出现 “cross-origin browser request is not
+      allowed” 时，检查 nginx 的 `Referrer-Policy` 是否仍是 `same-origin`（`no-referrer` 会让浏览器把
+      Origin 发成 `null`）。
 - [ ] alice 的密码登录不进另一个实例。
 - [ ] **来源地址链路**：用手机热点连输 5 次错误密码，第 6 次提示过多；**换另一个网络**用正确密码
       仍能登录。换网络也被限制，说明第 4 步的代理地址或 realip 没配对。
@@ -334,6 +337,11 @@ provider 控制台设月度花费上限（**先核对控制台支持**），告�
 然后手工编辑他的 `settings.env`（键名见 `scripts/daily/daily.env.example`，超时要求同
 [DAILY_USE.md](DAILY_USE.md)），`inv check alice`、`inv up alice --allow-ai`。不要把你自己日常用的
 key 抄进去，也不要两个实例共用一个 key。
+
+**语音转写不能指向你自己的本机服务。** 新实例的 `SPEAKING_TRANSCRIPTION_PROVIDER` 是 `disabled`，
+受邀实例只接受 `disabled` 或 `openai`；写成 `local`（`tools/speaking` 的 Whisper，例如你笔记本上的
+GPU 服务）时，`up`、`upgrade`、`restore` 一律拒绝，`--allow-ai` 也不放行。从自己的 `daily.env`
+抄设置时不要带上那几行。脚本只看这一项：不要用 `OPENAI_BASE_URL` 把受邀人的录音绕到你自己的机器上。
 
 ## 12. 这一阶段不提供
 

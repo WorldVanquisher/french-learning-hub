@@ -175,7 +175,9 @@ chatbot, a consumer course, a spaced-repetition scheduler or mastery tracker, or
 an automatic ML resolver. Sign-in is off by default and, when you turn it on
 (`FLH_AUTH_MODE=session`, [RELEASE.md "Signing in"](docs/RELEASE.md#signing-in-optional)),
 it is one password for one learner, not accounts: run it on localhost or a
-trusted network. Knowledge extraction and the semantic retriever need an
+trusted network. Inviting other people means a separate instance for each
+([docs/INVITE.md](docs/INVITE.md), behind a proxy you set up); that path has not
+been run with real Docker or a public entry. Knowledge extraction and the semantic retriever need an
 external provider that you configure; there is no rule-based extractor and no
 silent fallback. Library search is keyword prefix matching by default; the
 optional semantic mode needs an embedding service and a Qdrant index you build,

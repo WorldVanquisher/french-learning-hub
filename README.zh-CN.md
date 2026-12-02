@@ -82,7 +82,8 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 这是一个单用户的学习数据服务和研究工具，不是聊天机器人、面向消费者的课程、间隔重复调度器或掌握度追踪器，
 也不是自动的机器学习消解器。登录默认关闭；打开后（`FLH_AUTH_MODE=session`，见
 [RELEASE.md “Signing in”](docs/RELEASE.md#signing-in-optional)（英文））也只是一位学习者的一个密码，不是账号体系：请在
-localhost 或可信网络中运行。知识抽取与语义检索需要你自行
+localhost 或可信网络中运行。邀请别人使用时，每人一个独立实例（[docs/INVITE.md](docs/INVITE.md)，放在你自己配置的代理后面）；
+这条路径还没有用真实 Docker 和公网入口跑过。知识抽取与语义检索需要你自行
 配置外部提供方；没有基于规则的抽取器，也不会静默回退。Library 默认使用关键词前缀匹配；可选的语义模式需要嵌入服务和你构建的 Qdrant 索引，
 其相似度分数不是概率，也不是身份判断。
 参见[有意不实现的内容](docs/ARCHITECTURE.md#12-deliberately-not-built)。

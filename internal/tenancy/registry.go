@@ -1,6 +1,6 @@
-// Package tenancy is the NIGHT-20261201 accounts spike: one SQLite database
-// per account, served by one process. It is not wired into any command, so the
-// single-user server behaves exactly as before.
+// Package tenancy is an unwired accounts experiment (NIGHT-20261201): one
+// SQLite database per account, served by one process. No command imports it, so
+// the single-user server behaves exactly as before.
 //
 // The idea under test: the existing application is built once per account over
 // that account's own database, so no repository, query or migration learns
