@@ -70,4 +70,3 @@ Added after the split.
   `source_ref`; typed text only when ticked; one capture ID per form).
 - No route, migration or setting. Workbench only: never in the public demo
   build. Contract: `docs/ARCHITECTURE.md` §4.3.
-
