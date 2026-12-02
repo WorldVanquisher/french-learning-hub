@@ -1,4 +1,4 @@
-"""Whisper transcription with explicit abstention (``flh_speaking_transcribe_v1``).
+"""Whisper transcription with explicit abstention (``flh_speaking_transcribe_v2``).
 
 Decoding policy (part of the deployment identity):
 * French is forced (``<|fr|><|transcribe|><|notimestamps|>``), greedy, no
@@ -9,7 +9,8 @@ Decoding policy (part of the deployment identity):
   - ``no_speech``: under ``MIN_SOUND_SECONDS`` of sound above -70 dBFS (the
     model is not run), or every window judged silent by Whisper's own rule
     (P(no-speech) > 0.6 and mean log-probability < -1.0), or only known
-    phantom phrases (subtitle credits and similar) remain;
+    phantom phrases (subtitle credits and similar) or windows without a single
+    word (punctuation only, such as "...") remain;
   - ``not_french``: language identification puts French under 0.2 while
     another language is above 0.6 (forced French would otherwise translate).
 * Loop cut-off: when the last n tokens (1 <= n <= 10) have just occurred four
@@ -18,7 +19,11 @@ Decoding policy (part of the deployment identity):
 * Warnings (the transcript is still returned for the learner to check):
   ``low_confidence`` (mean log-probability < -1.0 in a kept window),
   ``repetitive_output`` (gzip compression ratio > 2.4), ``possibly_not_french``
-  (P(French) < 0.5), ``phantom_phrase_removed``.
+  (P(French) < 0.5), ``phantom_phrase_removed``, ``no_words_removed``.
+
+v2 (NIGHT-20261201) adds the no-word rule to v1: whisper-large-v3-turbo
+answers hum, hiss, clicks and noise with "..." and a no-speech probability of
+0.0, so Whisper's own silence rule never fires for it.
 """
 
 from __future__ import annotations
@@ -33,7 +38,7 @@ import numpy as np
 
 from . import audio, textnorm
 
-DECODING = "flh_speaking_transcribe_v1"
+DECODING = "flh_speaking_transcribe_v2"
 WINDOW_SECONDS = 30.0
 SEARCH_SECONDS = 5.0
 MIN_SOUND_SECONDS = 0.3
@@ -84,6 +89,11 @@ class Result:
     language: dict = field(default_factory=dict)
     quality: dict = field(default_factory=dict)
     seconds_model: float = 0.0
+
+
+def no_words(text: str) -> bool:
+    """True when the normalized text (flh_fr_asr_norm_v1) has no letter or digit."""
+    return not re.search(r"\w", textnorm.normalize_fr(text))
 
 
 def phantom(text: str) -> bool:
@@ -282,6 +292,9 @@ def decide(outs: list[dict], q: dict, secs: float = 0.0) -> Result:
             continue
         if phantom(o["text"]):
             warnings.append("phantom_phrase_removed")
+            continue
+        if no_words(o["text"]):
+            warnings.append("no_words_removed")
             continue
         if o["avg_logprob"] < LOGPROB_THRESHOLD:
             warnings.append("low_confidence")

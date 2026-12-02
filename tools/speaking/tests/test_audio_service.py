@@ -123,6 +123,19 @@ class Rules(unittest.TestCase):
         self.assertEqual((r.status, r.text), ("transcribed", "Merci."))
         self.assertIn("phantom_phrase_removed", r.warnings)
 
+    def test_a_window_without_words_is_not_a_transcript(self):
+        self.assertEqual(model.DECODING, "flh_speaking_transcribe_v2")
+        for text in ("...", " … ", "?!", "- -", "«»"):
+            self.assertTrue(model.no_words(text), text)
+        for text in ("à", "Oui.", "5", "l'eau", "Ah..."):
+            self.assertFalse(model.no_words(text), text)
+        # the turbo case: confident, "English", no-speech probability 0.0
+        r = model.decide([win("...", nsp=0.0, lp=-0.3, pfr=0.05, top="en", ptop=0.4)], self.Q)
+        self.assertEqual((r.status, r.text), ("no_speech", ""))
+        self.assertEqual(r.warnings, ["no_words_removed", "possibly_not_french"])
+        r = model.decide([win("Bonjour."), win("...", nsp=0.0, lp=-0.3)], self.Q)
+        self.assertEqual((r.status, r.text, r.warnings), ("transcribed", "Bonjour.", ["no_words_removed"]))
+
     def test_loop_cut(self):
         self.assertEqual(model.loop_cut([1, 2, 3, 5, 5, 5]), 0)
         self.assertEqual(model.loop_cut([1, 5, 5, 5, 5]), 3)  # "très très très très" -> one kept
