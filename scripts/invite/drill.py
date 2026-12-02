@@ -37,6 +37,9 @@ import sys
 import time
 import urllib.parse
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import flh_invite as invite  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "..", ".."))
 PORTS = "18341-18399"
@@ -551,6 +554,11 @@ def main(argv=None):
     work = os.path.realpath(a.work)
     if not os.path.isabs(a.work) or work == REPO or work.startswith(REPO + os.sep) or (os.path.exists(work) and os.listdir(work)):
         print("refused: WORK_DIR must be absolute, outside the repository and new or empty", file=sys.stderr)
+        return 2
+    try:
+        invite.check_not_daily(a.work)
+    except invite.Refused as e:
+        print(f"refused: {e}", file=sys.stderr)
         return 2
     os.makedirs(work, exist_ok=True)
     d = Drill(work, a.server and os.path.realpath(a.server))
