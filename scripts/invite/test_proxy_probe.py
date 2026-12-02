@@ -83,6 +83,19 @@ class Render(base.Case):
         largest = ((8 << shift) // 3 + 1) * 4 + 4096 + 65536  # speakingAudioBodyLimit
         self.assertGreaterEqual(12 << 20, largest)
 
+    def test_referrer_policy_leaves_the_sign_in_form_its_origin(self):
+        # Under `no-referrer` a browser sends `Origin: null` with a form POST, which FLH refuses
+        # (internal/transport/http/auth_boundary_test.go "null origin"), so nobody could sign in.
+        nginx, _ = self.rendered()
+        policies = [d for d in directives(nginx) if d.startswith("add_header Referrer-Policy ")]
+        self.assertEqual(policies, ["add_header Referrer-Policy same-origin always;"] * 2)  # one per instance
+
+    def test_the_invitation_gives_the_sign_in_address(self):
+        # The workbench has no sign-in control (docs/RELEASE.md "Signing in").
+        for name in ("invitation.zh-CN.md", "invitation.en.md"):
+            with open(os.path.join(REPO, "docs", "invite", name)) as fh:
+                self.assertIn("/api/auth/login", fh.read(), name)
+
     def test_refusals(self):
         self.render("--out", os.path.join(self.tmp, "o"), want=2)  # no instance
         self.ok("new", "alice")

@@ -27,7 +27,9 @@ server {
     error_log /dev/null crit;
 
     add_header X-Content-Type-Options nosniff always;
-    add_header Referrer-Policy no-referrer always;
+    # Nothing is sent to other sites. Not `no-referrer`: under it a browser posts the sign-in form
+    # with `Origin: null`, which FLH refuses.
+    add_header Referrer-Policy same-origin always;
     add_header X-Frame-Options DENY always;
     add_header Strict-Transport-Security "max-age=86400" always;
 

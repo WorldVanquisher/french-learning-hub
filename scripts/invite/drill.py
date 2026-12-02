@@ -35,6 +35,7 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "..", ".."))
@@ -228,6 +229,28 @@ class Drill:
         self.tool("check", "all")
         self.tool("up", "all")
 
+    def form_sign_in(self, name, origin):
+        """The sign-in page's own form, as a browser posts it."""
+        meta = self.meta(name)
+        conn = http.client.HTTPConnection("127.0.0.1", meta["port"], timeout=15)
+        try:
+            conn.request("POST", "/auth/login", urllib.parse.urlencode({"password": self.password(name)}).encode(),
+                         {"Host": meta["host"], "Origin": origin, "Sec-Fetch-Site": "same-origin",
+                          "Content-Type": "application/x-www-form-urlencoded"})
+            r = conn.getresponse()
+            r.read()
+            return r.status, r.getheader("Location", ""), r.getheader("Set-Cookie", "")
+        finally:
+            conn.close()
+
+    def browser_sign_in(self, name):
+        status, location, cookie = self.form_sign_in(name, "https://" + self.meta(name)["host"])
+        self.check("the sign-in form works with the instance's settings", status == 303 and location == "/", f"status {status}")
+        status = self.call(name, "GET", "/entries", cookie=cookie.split(";")[0])[0]
+        self.check("the form's session cookie opens the instance", status == 200, f"status {status}")
+        status = self.form_sign_in(name, "null")[0]
+        self.check("a form with Origin null is refused (why the proxy must not send no-referrer)", status == 403, f"status {status}")
+
     def entry(self):
         print("\n== entry: probe and isolation")
         for name in ("alice", "bruno"):
@@ -251,6 +274,7 @@ class Drill:
         self.check("signed-in write with another instance's Origin is refused", status == 403, f"status {status}")
         status = self.call("alice", "GET", "/entries", cookie=a_cookie, headers={"Host": self.meta("bruno")["host"]})[0]
         self.check("alice refuses bruno's Host", status == 403, f"status {status}")
+        self.browser_sign_in("alice")
         self.networks()
         self.trusted_proxies()
 

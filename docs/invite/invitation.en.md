@@ -11,6 +11,7 @@ Please know first:
 - The privacy notice and terms of use are attached; please read them. **Reply "I agree" and I will send the password.**
 
 Address: https://[flh-name.domain]/
+Sign in at: https://[flh-name.domain]/api/auth/login (the pages have no sign-in button; after signing in you land on the address above. When the pages start showing errors, after 12 hours or a service restart, open the sign-in address again.)
 Password: sent separately after you agree. Keep it in a password manager and do not pass it on.
 
 For problems or to have your data deleted, contact me: [contact]. I very much want to hear what is awkward or missing.
