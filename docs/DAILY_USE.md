@@ -919,6 +919,10 @@ Options:
   not anonymization:** explanations, corrected sentences, reference answers and
   Concept names are exported, and they can paraphrase or quote parts of what you
   wrote.
+  The check also errs the other way: when a whole question, or one line of it,
+  is only a phrase of 12 characters or more (`après il faut que`), every Concept
+  field, explanation or other generated text containing that phrase is replaced
+  by the notice too. `-include-original` exports them.
 - `-zone Europe/Paris` sets the time zone of the week (default `UTC`).
 - `-url` (else `FRENCH_HUB_URL`, else `http://localhost:8080`). With sign-in on,
   set `FRENCH_HUB_TOKEN_FILE` to a file holding the command-line token

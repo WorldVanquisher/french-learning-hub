@@ -735,3 +735,19 @@ func TestSendsTokenInClear(t *testing.T) {
 		}
 	}
 }
+
+// A known cost of the repeat check, stated in DAILY_USE.md §17: a question that
+// is nothing but a phrase of 12 characters or more also withholds the Concept
+// fields that contain the phrase. A shorter phrase withholds nothing.
+func TestExport_AQuestionThatIsOnlyAPhraseAlsoWithholdsTextContainingIt(t *testing.T) {
+	for question, withheldTarget := range map[string]bool{"après il faut que": true, "Après il faut que ?": true, "il faut que": false} {
+		f, srv := newFake(t)
+		f.responses["/learning-records?limit=200"] = strings.Replace(f.responses["/learning-records?limit=200"], strconv.Quote(vocabInput), strconv.Quote(question), 1)
+		vault := t.TempDir()
+		mustExport(t, srv.URL, vault)
+		note := tree(t, vault)["FLH/concepts/flh-concept-5.md"]
+		if got := !strings.Contains(note, "subjonctif après il faut que"); got != withheldTarget {
+			t.Errorf("%q: target withheld %t, want %t", question, got, withheldTarget)
+		}
+	}
+}
