@@ -17,6 +17,8 @@ Instances live under --root (or $FLH_INVITE_ROOT, default ~/flh-invite). Every D
 through scripts/daily/flh-daily.sh in its isolated mode, with this instance's own settings file, Compose
 project (flh-invite-NAME) and image (flh-invite-NAME:local). This tool never runs docker itself, never
 reads the owner's daily settings or data, and refuses any root that is, contains or sits inside them.
+up, upgrade and restore refuse a service address (*_BASE_URL, QDRANT_URL) in the instance's settings that
+is not https on a public address; host names are resolved on this host (FLH-160).
 
 new, list, recover, purge and prune call nothing. The password of a new instance is written only to
 ROOT/NAME/auth/password (0600) and never printed. See docs/INVITE.md.
@@ -63,6 +65,24 @@ SETTING = re.compile(r"([A-Z][A-Z0-9_]*)=([^'\"]*|'[^']*')")
 PROVIDERS_OFF = ("EXTRACTOR_PROVIDER", "SUGGESTION_PROVIDER", "LISTENING_PROVIDER", "READING_PROVIDER",
                  "WRITING_PROVIDER", "SPEAKING_PROVIDER", "SPEAKING_TRANSCRIPTION_PROVIDER", "EMBEDDING_PROVIDER",
                  "SEMANTIC_SEARCH", "LISTENING_PLAYLIST_SOURCE", "LISTENING_AUTO_PREPARE", "LISTENING_NOTIFY")
+# FLH-160: every setting compose.yaml passes on as an address the service sends requests to (a test
+# compares this list with compose.yaml). An invited instance may only name public https addresses.
+SERVICE_URLS = ("OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "EMBEDDING_BASE_URL", "SPEAKING_TRANSCRIPTION_BASE_URL",
+                "YOUTUBE_API_BASE_URL", "TELEGRAM_API_BASE_URL", "QDRANT_URL")
+# ASCII only and no user name, query, fragment, backslash, space or `$`: what is checked here has to be
+# what Compose passes on and what the service's URL reader dials.
+SERVICE_URL = re.compile(r"https://(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::([0-9]{1,5}))?(?:/[a-z0-9._~%/:@+,;=-]*)?",
+                         re.IGNORECASE | re.ASCII)
+LOCAL_SUFFIXES = ("localhost", "local", "internal", "ts.net")
+# Spelled out rather than taken from ipaddress.is_global, whose answers differ between Python versions.
+NOT_PUBLIC_V4 = tuple(ipaddress.ip_network(n) for n in (
+    "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24",
+    "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24",
+    "224.0.0.0/4", "240.0.0.0/4"))
+# For IPv6 only global unicast can be public, which leaves out ::, ::1, fc00::/7 (Tailscale's
+# fd7a:115c:a1e0::/48 included), fe80::/10, multicast and the IPv4-mapped and NAT64 forms.
+GLOBAL_V6 = ipaddress.ip_network("2000::/3")
+NOT_PUBLIC_V6 = tuple(ipaddress.ip_network(n) for n in ("2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20"))
 
 
 class Refused(Exception):
@@ -452,6 +472,72 @@ def load_instance(root, name):
     return inst, meta, settings
 
 
+def is_public(address):
+    if address.version == 4:
+        return not any(address in n for n in NOT_PUBLIC_V4)
+    return address in GLOBAL_V6 and not any(address in n for n in NOT_PUBLIC_V6)
+
+
+def service_url_problem(value):
+    """Why an invited instance must not send requests to this address, or None. Never quotes the value.
+    A host name is resolved here, on the host; every answer has to be public."""
+    if not value.lower().startswith("https://"):
+        return "it must start with https:// (the request carries a key or the person's own text)"
+    plain = "it must be a plain https:// URL: ASCII host, optional port and path, nothing else"
+    m = SERVICE_URL.fullmatch(value)
+    if not m or (m[2] and not 1 <= int(m[2]) <= 65535):
+        return plain
+    host, port = m[1].lower(), int(m[2] or 443)
+    if host.startswith("["):
+        try:
+            address = ipaddress.IPv6Address(host[1:-1])
+        except ValueError:
+            return plain
+        return None if is_public(address) else "it is not a public address"
+    host = host[:-1] if host.endswith(".") else host
+    labels = host.split(".")
+    if not all(labels):
+        return plain
+    if re.fullmatch(r"[0-9]+|0x[0-9a-f]*", labels[-1]):
+        try:
+            address = ipaddress.IPv4Address(host)
+        except ValueError:
+            return "it is an IP address in a numeric form other than four plain decimal numbers"
+        return None if is_public(address) else "it is not a public address"
+    if len(labels) == 1 or any(host == s or host.endswith("." + s) for s in LOCAL_SUFFIXES):
+        return "it is a local or private host name"
+    try:
+        answers = [a[4][0] for a in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)]
+    except (OSError, UnicodeError):
+        answers = []
+    if not answers:
+        return "its host name cannot be resolved here, so where it leads cannot be checked"
+    for answer in answers:
+        try:
+            public = is_public(ipaddress.ip_address(answer.split("%")[0]))
+        except ValueError:
+            public = False
+        if not public:
+            return "its host name resolves to an address that is not public"
+    return None
+
+
+def check_service_urls(name, settings):
+    """FLH-160: refused whether or not the provider that would use the address is on; no flag allows it."""
+    problems = []
+    for key in SERVICE_URLS:
+        value = settings.get(key, "")
+        if value.startswith("'"):
+            value = value[1:-1]
+        reason = service_url_problem(value) if value else None
+        if reason:
+            problems.append(f"{key} is refused: {reason}; delete the {key} line from settings.env (the built-in "
+                            "default then applies, where there is one) or write a public https:// address")
+    if problems:
+        raise Refused(f"instance {name}: an invited instance sends requests only to public https addresses, "
+                      "with or without --allow-ai\n  " + "\n  ".join(problems))
+
+
 def check_exposure(name, meta, settings, allow_ai):
     """Checks made before a command that starts or recreates the service."""
     for key, want in (("FLH_AUTH_MODE", "session"), ("FLH_AUTH_COOKIE_SECURE", "always"),
@@ -473,6 +559,7 @@ def check_exposure(name, meta, settings, allow_ai):
     if on and not allow_ai:
         raise Refused(f"instance {name}: AI or an outside service is configured ({', '.join(on)}); "
                       "pass --allow-ai only if you decided this person gets it with their own key and spending limit")
+    check_service_urls(name, settings)  # last: the only check that asks the resolver
 
 
 def daily(inst, *args):
