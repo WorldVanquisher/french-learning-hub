@@ -51,3 +51,9 @@ The rules in `AGENTS.md` apply as well.
 - `flh-daily.sh up` stops the service and takes a verified backup before an image would apply pending
   migrations, then records it in `app.db.migrate-backup.json` for the migration gate; keep that path
   when changing `up`.
+
+## Request limits
+
+- Every write route has a line in `bodyLimits` (`internal/transport/http/body_limit.go`); a test fails
+  without one. A larger body answers 413. A route's own smaller limit stays. The listener bounds request
+  headers to 10 s and idle connections to 60 s, independently of the configurable read timeout.

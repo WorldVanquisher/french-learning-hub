@@ -58,6 +58,7 @@ fits, read `docs/contracts/README.md`.
 | [`practice-prototype.md`](docs/contracts/practice-prototype.md) | `web/src/prototype/`, `scripts/validation/practice_feed/`, `scripts/validation/extraction_practice/` |
 | [`history-export.md`](docs/contracts/history-export.md) | `/learning-history/*`, `cmd/history-export`, `internal/historyexport`, `web/src/pages/HistoryExport*` |
 | [`mistake-notebook.md`](docs/contracts/mistake-notebook.md) | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 |
+| [`invite.md`](docs/contracts/invite.md) | `scripts/invite/`, `docs/INVITE.md`, `docs/invite/` |
 | [`mock-exam.md`](docs/contracts/mock-exam.md) | `/exam/*`, `internal/exam`, `internal/transport/http/exam*.go`, `web/src/pages/MockExam*`; migration 020 |
 | [`README.md`](docs/contracts/README.md) (no contract file yet) | `/vocabulary*`, `vocabulary*`, `FLH_MIGRATE`, `cmd/flh-migrate`, `internal/storage/sqlite/migrate_gate.go` |
 

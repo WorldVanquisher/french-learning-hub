@@ -33,6 +33,7 @@ changing what. `scripts/ci/agents_split_check.py` proves the move against the pr
 | [`practice-prototype.md`](practice-prototype.md) — Practice prototype | the generated practice prototype and its parity checks | `web/src/prototype/`, `scripts/validation/practice_feed/`, `scripts/validation/extraction_practice/` | 735–747 |
 | [`history-export.md`](history-export.md) — Learning history export | `learning_history_export_v1` and `cmd/history-export` | `/learning-history/*`, `cmd/history-export`, `internal/historyexport`, `web/src/pages/HistoryExport*` | 750–753 |
 | [`mistake-notebook.md`](mistake-notebook.md) — Mistake Notebook v1 and sections | capture `source_ref`, retry marks, Grammar/Vocabulary views, Home sections | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 | 757–778 |
+| [`invite.md`](invite.md) — Invite-only instances | one private instance per invited person, proxy templates, privacy drafts | `scripts/invite/`, `docs/INVITE.md`, `docs/invite/` | added after the split |
 | [`mock-exam.md`](mock-exam.md) — Mock Exam v1 | timed mock exam sessions over authored reading questions | `/exam/*`, `internal/exam`, `internal/transport/http/exam*.go`, `web/src/pages/MockExam*`; migration 020 | 782–794 |
 
 ## Features without a contract file yet
