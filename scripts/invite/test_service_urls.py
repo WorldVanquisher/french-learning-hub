@@ -40,6 +40,8 @@ table = json.loads(os.environ["FAKE_DNS"])
 def getaddrinfo(host, port, *args, **kwargs):
     with open(os.environ["FAKE_DNS_LOG"], "a") as fh:
         fh.write(host + "\n")
+    if any(len(label) > 63 for label in host.split(".")):
+        raise UnicodeError("label too long")
     if host not in table:
         raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
     return [(socket.AF_INET6 if ":" in a else socket.AF_INET, socket.SOCK_STREAM, 6, "", (a, port))
@@ -77,6 +79,12 @@ REFUSED = [
     ("https://[::ffff:127.0.0.1]/v1", NOT_PUBLIC), ("https://[::ffff:10.0.0.1]", NOT_PUBLIC),
     ("https://[::ffff:8.8.8.8]", NOT_PUBLIC), ("https://[::127.0.0.1]", NOT_PUBLIC),
     ("https://[64:ff9b::a00:1]", NOT_PUBLIC), ("https://[2002:a00:1::1]", NOT_PUBLIC), ("https://[2001:db8::1]", NOT_PUBLIC),
+    # the other special-purpose blocks, one case each
+    ("https://192.0.0.8", NOT_PUBLIC), ("https://192.0.2.1", NOT_PUBLIC), ("https://192.88.99.1", NOT_PUBLIC),
+    ("https://198.51.100.1", NOT_PUBLIC), ("https://203.0.113.1", NOT_PUBLIC), ("https://[2001:1::1]", NOT_PUBLIC),
+    ("https://[3fff::1]", NOT_PUBLIC),
+    # the real resolver raises UnicodeError, not OSError, for a label over 63 characters
+    ("https://" + "a" * 64 + ".example.com/v1", "cannot be resolved"),
     # IP addresses written another way
     ("https://2130706433/v1", NUMERIC), ("https://0x7f000001/v1", NUMERIC), ("https://0x7f.0.0.1", NUMERIC),
     ("https://127.1/v1", NUMERIC), ("https://0177.0.0.1", NUMERIC), ("https://010.0.0.1", NUMERIC),
