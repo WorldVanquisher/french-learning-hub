@@ -1,4 +1,4 @@
-# FLH-155: public demo go-live at flh.vanquisher.world (v130-rc2)
+# FLH-155: public demo go-live at flh.vanquisher.world (v130-rc3)
 
 Status: **PROPOSAL, nothing installed, published or changed in DNS.** The
 owner runs every step. It replaces the package, rollback and proxy-logging
@@ -12,20 +12,28 @@ demo** first; multi-user work is separate.
 
 | Role | Package | Tarball SHA-256 | Artifact |
 | --- | --- | --- | --- |
-| Release | `flh-public-demo-v130-rc2` | `d88bf76ace015976cf925154c7d0b27444ed1c3377b3a4258fff1a180bee2e65` | `ac6232c06e99e7d8`, manifest `9af891c36a45b73c8aa88196f12ec44299be550c4feef70dbeacab9d557b0611` |
+| Release | `flh-public-demo-v130-rc3` | `5143e20b90cd6ece7fc59383b9ec815298c620c7ed3f78f6d52bb3e0905865c4` | `ac6232c06e99e7d8`, manifest `c076f01822f9e5a3d0383f9014955158eac021b98804edf64b2652f1ae094d2c` |
 | Rollback (named by the owner) | `flh-public-demo-flh081-rc1` | `536966c46cc3ed70d201fbd2439cd0e1eb3c047151af86de011d8580bb3981df` | `d025f217f4d76396`, manifest `dfe6e94de6664c18be2ae65a27ad9b6c107e7ceefb56a1627fe3f54d4788bcab` |
-| Fallback (page only) | `flh-public-demo-v130-base` | `145e5653eec7590365a29a208ca94d1166ad5ea8f0318f5af17d1f748535d569` | `ac6232c06e99e7d8`, manifest `55277e4f0b0fb2fb449ccf2d089b6b03fbbfbd7160661ef0d30e6eeaf2e4c7d0`; same binaries and vectors as v130-rc2 |
+| Fallback (page only) | `flh-public-demo-v130-base` | `145e5653eec7590365a29a208ca94d1166ad5ea8f0318f5af17d1f748535d569` | `ac6232c06e99e7d8`, manifest `55277e4f0b0fb2fb449ccf2d089b6b03fbbfbd7160661ef0d30e6eeaf2e4c7d0`; same binaries and vectors as v130-rc3 |
 
-- **v130-rc2** is built from the committed tree
-  `09e991b8cb5077058950af6a896b2a09a0c62d7b` (its source label), which holds
+- **v130-rc3** is built from the committed tree
+  `3b3fd27a88c0a907cbb1b8f3ba568435ee0bb1f4` (its source label), which holds
   the go-live change (privacy text on the page, proxy log settings in the
-  template).
+  template). Merge the release branch keeping that commit (no squash), or the
+  package's revision no longer resolves on the main line.
+- It replaces `v130-rc2` (source label `09e991b`, the same tree before the
+  history was rewritten to drop a commit-message trailer; that commit is no
+  longer on the pushed branch). rc2 and rc3 hold the same server binaries,
+  vectors, fixtures, provenance, stylesheet and Chinese catalog chunk and the
+  same page text; they differ in the build identifier (so the entry script, its
+  name and `index.html`), the database's timestamps (so `manifest.json`) and
+  `RELEASE.json`. Do not deploy rc2.
 - It replaces `v130-rc1`, which was built from an uncommitted tree on `98c089a`.
-  The two packages hold identical server binaries, vectors, fixtures,
+  rc1 and rc3 hold identical server binaries, vectors, fixtures,
   provenance, stylesheet and Chinese catalog chunk. They differ in the build
   identifier (so the entry script, its name and `index.html`), the database's
   timestamps (so `manifest.json`) and `RELEASE.json`. Do not deploy rc1: the
-  outside acceptance script now expects rc2.
+  outside acceptance script now expects rc3.
 - **v130-base** is `98c089a` without the go-live change.
 - **flh081-rc1** predates the public-field rule: `public_provenance.py check`
   refuses it because its `RELEASE.json` and `artifact/provenance.json` hold the
@@ -98,16 +106,19 @@ acceptance script fails on a changed page or a cookie.
 
 ## Acceptance
 
-Done on loopback on 2026-12-01, as an unprivileged user, without systemd:
+Done on loopback on 2026-12-02, as an unprivileged user, without systemd:
 
-- `check_package.sh` (browser skipped) passed for v130-rc2: identity,
+- `check_package.sh` (browser skipped) passed for v130-rc3: identity,
   boundary, live, writes, examples, stop (it passed for v130-base in the
   earlier run that built it);
-- the outside script in loopback mode: 52 checks passed for v130-rc2 with the
-  write probes; the read-only run passed for v130-base (36 checks) and for
-  flh081-rc1 with `--expect rollback` (33 checks);
-- `check_served.py`: 7 of 7 for v130-rc2;
-- the v130-rc2 server log held only startup and shutdown lines.
+- the outside script in loopback mode: 52 checks passed for v130-rc3 with the
+  write probes; the read-only run passed for v130-base (36 checks; rerun on
+  2026-12-02) and for flh081-rc1 with `--expect rollback` (33 checks; the
+  2026-12-01 run, not repeated);
+- `check_served.py`: 7 of 7 for v130-rc3;
+- the v130-rc3 server log held only startup and shutdown lines, also after a
+  request carrying marker strings in the query, headers, path and body (the
+  server logs no request lines; the nginx log was not exercised).
 
 **Not run:** a real browser; `nginx -t`, rate limiting, TLS, headers, redirect,
 systemd sandboxing, log rotation, the tunnel and DNS. The owner manual covers
