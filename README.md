@@ -55,6 +55,11 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Save a typed learning question in the workbench as an unanalyzed record, or
   import prepared `learning_capture_v1` documents idempotently, through the API,
   the workbench or the `cmd/capture` CLI. Neither calls a model.
+- While writing a question, ask **Have I asked this before?**: a keyword lookup
+  on your own server over your earlier questions, showing your original words,
+  the explanation in force (and whether you corrected it) and the Concepts they
+  are filed under. It calls no model and stores nothing; it matches words, not
+  meaning, and is not part of the public demo.
 - Run explicit **knowledge extraction** (Anthropic or OpenAI, disabled by default)
   with a fixed admission ruleset and append-only human overrides.
 - Read generated explanations and unit statements in **English and Simplified

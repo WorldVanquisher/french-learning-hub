@@ -411,6 +411,16 @@ interpretation or eligibility.
     jump would not list it. A failed list refresh is shown separately and does
     not undo or hide the confirmed save.
   - **Browser storage:** none of the learner's text is written there.
+- **Have I asked this before?** (FLH-158) sits under the Question form. Only a
+  click looks anything up: one `GET /prior-questions` with the question text
+  (not the context; the first 500 characters of a longer one, and the page says
+  so). It lists the earlier records with your words unchanged, the record ID and
+  time, the shared words, the explanation in force with what a person did with
+  it (corrected, accepted, rejected so not shown, not reviewed) and the Concepts
+  they are filed under, or says that none was found. Editing the question marks
+  the shown results as belonging to the earlier text; saving the question clears
+  them. Nothing is stored, in the browser or on the server. The public demo does
+  not include it.
 - **Import a capture** (`POST /captures`) sends one pasted or loaded
   `learning_capture_v1` JSON document unchanged, like the capture CLI. The browser
   checks only JSON syntax (invalid JSON is never sent); the server validates

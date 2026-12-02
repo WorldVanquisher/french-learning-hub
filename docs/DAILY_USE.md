@@ -203,6 +203,7 @@ Without `FLH_AUTH_MODE` nothing changes. `/healthz` and `/readyz` stay open.
 | Step in the workbench | Model call? | Result |
 |---|---|---|
 | 1. **Add a learning question** → **Save question** | **No** | A record with your text as typed (outer whitespace trimmed), state `unanalyzed` |
+| 1a. **Add a learning question** → **Have I asked this before?** | **No** | Nothing is stored. Lists up to 10 of your earlier records that share words with the question, with your original words, the record, the explanation in force (and whether you corrected it) and the Concepts |
 | 2. **Capture JSON** → **Import capture** | **No** | The record and, if the JSON has one, its analysis as an `unreviewed` candidate (`imported:<source>:…` provenance). Importing never means you accepted it |
 | 3. **Request analysis…** → **Create a new analysis version** | **Yes**, once, `AI_PROVIDER` | A new immutable analysis version, `unreviewed`, provenance `anthropic:<your model>:fr_l2_taxonomy_v1.explanation_en_zh_v1` (or `openai:…`), with English and Chinese explanations from the same call. **Accept**, **Correct** or **Reject** are your separate decisions and call nothing |
 | 4. **Request extraction…** → **Send to the extraction provider** | **Yes**, once, `EXTRACTOR_PROVIDER` | Refused before any call when the record has no analysis or its latest analysis was rejected. Otherwise a new extraction version with **zero or more** units, provenance `anthropic:<your model>:knowledge_extraction_v2` (`…_v3` with `EXTRACTOR_CONTRACT=knowledge_extraction_v3`; or `openai:…`), each statement in English and Chinese from the same call |
@@ -220,6 +221,15 @@ Without `FLH_AUTH_MODE` nothing changes. `/healthz` and `/readyz` stay open.
 | 16. **Speaking → Send audio for transcription** | **Yes**, once, `SPEAKING_TRANSCRIPTION_PROVIDER` (optional, default `disabled`) | That take's audio is sent once and not stored; you check and confirm the transcript ([§13](#13-speaking-practice)) |
 | 17. **Speaking → Request feedback on version N** | **Yes**, once, `SPEAKING_PROVIDER` (optional, default `disabled`) | One report about that confirmed transcript only; nothing about pronunciation ([§13](#13-speaking-practice)) |
 | 18. **Mistake Notebook**: browse, filter, mark for retry, retry session, Grammar / Vocabulary | **No** | Reads saved records and their stored sources; marking is your explicit choice; retry answers and self-checks are not saved ([§14](#14-mistake-notebook)) |
+
+**Have I asked this before?** (在中文界面是 **这个我问过吗**) is keyword matching
+on this server only. It reads the question and context you wrote in earlier
+records, not explanations or Concept names, ignores case and accents, and
+matches the start of a word. Common words such as « pourquoi » or « the » never
+list a record by themselves. Chinese is matched as an unbroken phrase, so look
+up a French word or a short Chinese term. It does not understand meaning:
+synonyms, other conjugated forms that do not share the beginning, and typos are
+missed.
 
 Suggestion requests use more tokens than one analysis (up to 10 units and 5
 candidates each), so allow `ANTHROPIC_TIMEOUT` (or `OPENAI_TIMEOUT`) headroom

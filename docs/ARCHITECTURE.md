@@ -633,6 +633,38 @@ French examples, learner text, Concept identity and signatures are unchanged.
   the UI language and is read-only. A missing variant is stated, never filled
   with the other language; text without a recorded language is labelled so.
 
+### 3.10 Earlier-question lookup (FLH-158)
+
+`GET /prior-questions?q=` answers "have I asked this before?" from the question
+form. `application.PriorQuestionService` has read-only dependencies and stores
+nothing, the query included; it calls no provider.
+
+- **Searched:** `original_input` and `original_context` of every entry, never
+  analyses, units or Concept names. This is separate from the inventory's
+  substring filter ([§3.7](#37-learning-inventory)) and from the Knowledge
+  Library ([§9.1](#91-search-contract-and-limitations)).
+- **Terms:** the library tokenizer (accents and case ignored, one-character
+  tokens dropped), after splitting Chinese text from adjacent Latin text; at
+  most 32 distinct terms of a query of at most 500 characters.
+- **Matching:** a term matches the start of a word; a two-character term must
+  equal one; a Chinese term matches inside a run of Chinese text. A fixed list
+  of French and English function and question words never lists a record by
+  itself, and matches whole words only, unless the query has no other term.
+- **Order:** more distinct other terms; more of them in the question itself; more
+  of them as whole words; rarer terms (sum of 1 / records holding each); more of
+  the listed common words; newer record. At most 10 results, with the total.
+- **Each result** carries the stored words, the latest analysis resolved with its
+  latest feedback by `domain.ResolveEffective` (as the inventory does), and the
+  Concepts in which units of the entry's CURRENT extraction hold CURRENT SAME
+  membership.
+- **Cost:** there is no index; each request reads and tokenizes every entry,
+  which is intended for a personal store.
+
+Limitations: no stemming, synonyms, typo tolerance, Chinese word segmentation or
+semantic matching; « œ » is not matched by "oe". An explanation corrected on an
+older analysis version is not shown once a newer version exists, as everywhere
+else.
+
 ## 4. Capture import and the capture CLI
 
 ### 4.1 `learning_capture_v1` import
@@ -3151,7 +3183,8 @@ Known limitations:
   retrieval in keyword mode. The optional semantic and hybrid modes are
   separate endpoints ([§9.3](#93-optional-semantic-search-flh-040),
   [§9.4](#94-explicit-hybrid-search-flh-071)). One-character words such as « à » or « y » cannot be searched.
-- Entry text and analyses are not searched.
+- Entry text and analyses are not searched here; the question form has its own
+  lookup over entry text ([§3.10](#310-earlier-question-lookup-flh-158)).
 - Each request scans all Concepts and derives support per Concept; there is no
   index. This is adequate at personal scale, not for a large library.
 - DISTINCT pairs are not listed on the Concept page.
@@ -3764,7 +3797,7 @@ are not implemented.
 ## Appendix A: HTTP API reference
 
 <!-- doc-facts:begin route-count -->
-The server registers 132 routes: 50 that write and 82 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
+The server registers 133 routes: 50 that write and 83 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
 <!-- doc-facts:end route-count -->
 
 Conventions:
@@ -4821,3 +4854,24 @@ These routes exist only when the server runs as the public demo
 | `GET /knowledge-library/demo/semantic-search?preset=&state=&limit=` | The semantic search response for a preset's exact text. `400` missing `preset`, any other or repeated parameter; `404` unknown preset |
 | `GET /knowledge-library/demo/hybrid-search?preset=&state=&limit=&depth=` | The same for hybrid search |
 
+### A.24 Earlier-question lookup (FLH-158)
+
+Rules are in [§3.10](#310-earlier-question-lookup-flh-158). Private workbench
+only; it is not on the public demo allowlist.
+
+```bash
+curl 'localhost:8080/prior-questions?q=pourquoi+depuis'
+# 200 -> {"schema_version":"prior_questions_v1","query":"pourquoi depuis",
+#         "terms":["pourquoi","depuis"],"terms_truncated":false,"limit":10,
+#         "total_matches":1,"truncated":false,"results":[{"entry_id":1,
+#         "created_at":"...","original_input":"...","original_context":"",
+#         "matched_terms":["depuis"],
+#         "interpretation":{"analysis":{...},"effective":{...}},
+#         "concepts":[{"concept_id":3,"target":"...","pedagogical_intent":"grammar",
+#         "scope":"","state":"active","unit_id":9,"unit_canonical":"..."}]}]}
+```
+
+`interpretation` is `null` for an unanalyzed record, and its `effective.effective`
+is `null` when the analysis was rejected. A text with no searchable term answers
+`200` with empty `terms` and `results`. A blank, over-long or non-UTF-8 `q` is
+`400`; an unwired server answers `503`. The response is `Cache-Control: no-store`.
