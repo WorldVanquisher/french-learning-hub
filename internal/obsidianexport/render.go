@@ -3,6 +3,7 @@ package obsidianexport
 import (
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -49,27 +50,57 @@ func fold(s string) string {
 	return strings.Join(strings.Fields(strings.ToLower(strings.ReplaceAll(s, "’", "'"))), " ")
 }
 
+// typed finds the learner's own words inside a record line the workbench
+// builds: a dictation attempt, or the rewording of a Writing or Speaking miss.
+var typed = regexp.MustCompile(`(?:^Typed:|→) « (.+) »$`)
+
+// edges are the marks a quotation of a sentence commonly drops or adds.
+const edges = " .,;:!?…«»“”\""
+
+func key(s string) string { return strings.Trim(fold(s), edges) }
+
 func (d *dataset) learnerTexts() []string {
+	// The workbench builds a notebook record's text partly from the item's
+	// generated explanation and hint, one per line. Those lines are not the
+	// learner's.
+	generated := map[int64]map[string]bool{}
+	for _, m := range d.mistakes {
+		own := map[string]bool{}
+		for _, t := range []string{m.ExplanationEN, m.ExplanationZH, deref(m.HintEN), deref(m.HintZH), m.Reference} {
+			for _, part := range strings.Split(t, "\n") {
+				own[key(part)] = true
+			}
+		}
+		generated[m.EntryID] = own
+	}
 	set := map[string]bool{}
-	add := func(texts ...string) {
+	addFrom := func(entry int64, texts ...string) {
 		for _, t := range texts {
-			for _, part := range append(strings.Split(t, "\n"), t) {
-				if f := fold(part); utf8.RuneCountInString(f) >= minRepeat {
+			parts := append(strings.Split(t, "\n"), t)
+			for _, line := range strings.Split(t, "\n") {
+				if m := typed.FindStringSubmatch(line); m != nil {
+					parts = append(parts, m[1])
+				}
+			}
+			for _, part := range parts {
+				if f := key(part); utf8.RuneCountInString(f) >= minRepeat && !generated[entry][f] {
 					set[f] = true
 				}
 			}
 		}
 	}
+	add := func(texts ...string) { addFrom(0, texts...) }
 	for _, r := range d.records {
-		add(r.OriginalInput, r.OriginalContext)
+		addFrom(r.EntryID, r.OriginalInput, r.OriginalContext)
 	}
 	for _, m := range d.mistakes {
-		add(m.Title, m.Prompt, deref(m.Quote), m.Source.Attempt, m.Record.OriginalInput, m.Record.OriginalContext)
+		add(m.Title, m.Prompt, deref(m.Quote), m.Source.Attempt)
+		addFrom(m.EntryID, m.Record.OriginalInput, m.Record.OriginalContext)
 	}
 	for _, w := range d.words {
 		for _, e := range w.Examples {
 			if e.Source != nil {
-				add(e.Source.OriginalInput, e.Source.OriginalContext)
+				addFrom(e.EntryID, e.Source.OriginalInput, e.Source.OriginalContext)
 			}
 		}
 	}
@@ -126,7 +157,7 @@ func (r *renderer) plain(text string) string {
 // cutFrom withholds, in addition, a text that is itself a part of one of the
 // learner's texts, as an extraction's example sentence often is.
 func (r *renderer) cutFrom(text string, own *ownText) string {
-	if f := fold(strings.TrimRight(text, ".!?… ")); !r.include && own != nil && utf8.RuneCountInString(f) >= minRepeat &&
+	if f := key(text); !r.include && own != nil && utf8.RuneCountInString(f) >= minRepeat &&
 		(strings.Contains(fold(own.OriginalInput), f) || strings.Contains(fold(own.OriginalContext), f)) {
 		return withheld
 	}

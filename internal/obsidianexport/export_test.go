@@ -593,3 +593,79 @@ func TestExport_ExampleSentenceCutFromTheQuestionIsLeftOut(t *testing.T) {
 	mustExport(t, srv.URL, vault, original)
 	contains(t, "vocabulary", tree(t, vault)["FLH/flh-vocabulary.md"], "VOCAB-SOURCE que veut dire")
 }
+
+// A quotation that drops the final mark, or an example wrapped in guillemets,
+// is still the learner's sentence.
+func TestExport_LearnerSentenceWithOtherEdgeMarksIsLeftOut(t *testing.T) {
+	f, srv := newFake(t)
+	f.responses["/analyses/14/effective"] = `{"analysis_id":14,"effective":{"category":"grammar","explanation":"You asked: « Comment employer le mot dont ici » Use dont."},"resolution":"unreviewed","effective_explanations":null}`
+	f.responses["/vocabulary"] = strings.Replace(f.responses["/vocabulary"], "Nous flânons sur les quais.", "« VOCAB-SOURCE que veut dire »", 1)
+	vault := t.TempDir()
+	mustExport(t, srv.URL, vault)
+	all := joined(tree(t, vault))
+	for _, s := range []string{"Comment employer le mot dont ici", "VOCAB-SOURCE que veut dire"} {
+		if strings.Contains(all, s) {
+			t.Errorf("default export contains %q", s)
+		}
+	}
+}
+
+// The record text the workbench saves for a Writing or Speaking mistake holds
+// the explanation on its own lines; that must not withhold the explanation.
+func TestExport_ExplanationRepeatedInTheNotebookRecordIsKept(t *testing.T) {
+	f, srv := newFake(t)
+	f.responses["/mistake-notebook/items"] = strings.Replace(f.responses["/mistake-notebook/items"],
+		`"record":{"original_input":`+strconv.Quote(learnerQuote),
+		`"record":{"original_input":`+strconv.Quote("« "+learnerQuote+" » → « ma version »\nElide the article before a vowel.\n元音前要省音。"), 1)
+	vault := t.TempDir()
+	mustExport(t, srv.URL, vault)
+	note := tree(t, vault)["FLH/flh-mistakes.md"]
+	contains(t, "mistakes", note, "Elide the article before a vowel.", "元音前要省音。")
+	if strings.Contains(note, learnerQuote) {
+		t.Error("the quoted words were exported")
+	}
+}
+
+// A link that stays inside the vault would still write outside FLH/.
+func TestExport_RefusesLinksThatStayInsideTheVault(t *testing.T) {
+	_, srv := newFake(t)
+	for _, rel := range []string{"FLH", "FLH/questions"} {
+		vault := t.TempDir()
+		for _, dir := range []string{"Notes", filepath.Dir(filepath.FromSlash(rel))} {
+			if err := os.MkdirAll(filepath.Join(vault, dir), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		target := "Notes"
+		if rel != "FLH" {
+			target = "../Notes"
+		}
+		if err := os.Symlink(target, filepath.Join(vault, filepath.FromSlash(rel))); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := export(t, srv.URL, vault); !errors.Is(err, ErrUnsafePath) {
+			t.Errorf("%s: error %v, want ErrUnsafePath", rel, err)
+		}
+		if got := tree(t, vault); len(got) != 0 {
+			t.Errorf("%s: files were written: %v", rel, got)
+		}
+	}
+}
+
+// The workbench wraps what the learner typed in a line of its own making; the
+// typed words alone are learner text too.
+func TestExport_TypedWordsInsideAWorkbenchLineAreLeftOut(t *testing.T) {
+	for name, record := range map[string]string{
+		"dictation": "Sentence: « Nous allons au marché. »\nTyped: « nou alon o marché »",
+		"rewrite":   "« je suis aller » → « nou alon o marché »",
+	} {
+		f, srv := newFake(t)
+		f.responses["/learning-records?limit=200"] = strings.Replace(f.responses["/learning-records?limit=200"], strconv.Quote(echoInput), strconv.Quote(record), 1)
+		f.responses["/analyses/14/effective"] = `{"analysis_id":14,"effective":{"category":"grammar","explanation":"In nou alon o marché the verb is wrong."},"resolution":"unreviewed","effective_explanations":null}`
+		vault := t.TempDir()
+		mustExport(t, srv.URL, vault)
+		if strings.Contains(joined(tree(t, vault)), "nou alon o marché") {
+			t.Errorf("%s: default export contains the typed words", name)
+		}
+	}
+}
