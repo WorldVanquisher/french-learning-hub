@@ -225,9 +225,11 @@ Without `FLH_AUTH_MODE` nothing changes. `/healthz` and `/readyz` stay open.
 **Have I asked this before?** (在中文界面是 **这个我问过吗**) is keyword matching
 on this server only. It reads the question and context you wrote in earlier
 records, not explanations or Concept names, ignores case and accents, and
-matches the start of a word. Common words such as « pourquoi » or « the » never
-list a record by themselves. Chinese is matched as an unbroken phrase, so look
-up a French word or a short Chinese term. It does not understand meaning:
+matches the start of a word. Common French and English words such as
+« pourquoi » or « the » do not list a record by themselves unless the text has no
+other word. Chinese is matched as an unbroken phrase and has no such list, so
+« 为什么 » followed by a French word also lists every record containing 为什么;
+look up a French word or a short Chinese term. It does not understand meaning:
 synonyms, other conjugated forms that do not share the beginning, and typos are
 missed.
 
