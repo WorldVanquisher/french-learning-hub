@@ -155,6 +155,17 @@ describe("the public demo build's output", () => {
     expect([...new Set(wsClasses)].filter((c) => css.includes(`.${c}`))).toEqual([]);
   });
 
+  it("contains none of the workbench's local read-aloud or dictation (FLH-157)", () => {
+    // The check can see the code where it is (the source files).
+    const source = ["src/speech/frenchVoice.ts", "src/pages/Dictation.tsx", "src/pages/dictation/diagnose.ts"]
+      .map((f) => readFileSync(resolve(web, f), "utf8"))
+      .join("\n");
+    expect(source).toMatch(/speechSynthesis/);
+    expect(source).toMatch(/compareDictation/);
+    expect(js).not.toMatch(/speechSynthesis|SpeechSynthesisUtterance|localService|dictation/i);
+    expect(css).not.toMatch(/dictation/);
+  });
+
   it("carries no rule of the workbench's Endfield theme (RST-003)", () => {
     // Minified CSS may drop the quotes: [data-theme=endfield].
     const endfield = /\[data-theme=(["']?)endfield\1\]/;

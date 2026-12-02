@@ -56,6 +56,7 @@ import { messages as ns_stage } from "./zh-CN/stage";
 import { messages as ns_practice } from "./zh-CN/practice";
 import { messages as ns_trail } from "./zh-CN/trail";
 import { messages as ns_listening } from "./zh-CN/listening";
+import { messages as ns_dictation } from "./zh-CN/dictation";
 import { messages as ns_reading } from "./zh-CN/reading";
 import { messages as ns_writing } from "./zh-CN/writing";
 import { messages as ns_today } from "./zh-CN/today";
@@ -123,6 +124,7 @@ export const zhCN: Record<MessageKey, string> = {
   ...ns_practice,
   ...ns_trail,
   ...ns_listening,
+  ...ns_dictation,
   ...ns_reading,
   ...ns_writing,
   ...ns_today,

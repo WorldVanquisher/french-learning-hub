@@ -433,7 +433,7 @@ function Workbench() {
           />
         </Kept>
         <Kept view="listening" shown={view} mounted={mounted}>
-          <Listening onOpenRecord={(entryId) => openRecord(entryId, { kind: "listening" })} openRequest={listeningOpen} />
+          <Listening shown={view === "listening"} onOpenRecord={(entryId) => openRecord(entryId, { kind: "listening" })} openRequest={listeningOpen} />
         </Kept>
         <Kept view="reading" shown={view} mounted={mounted}>
           <Reading onOpenRecord={(entryId) => openRecord(entryId, { kind: "reading" })} openRequest={readingOpen} />

@@ -4,6 +4,7 @@ import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { useI18n, type MessageKey } from "../i18n";
+import { SectionShownContext } from "../speech/frenchVoice";
 import type {
   ListeningDaily,
   ListeningExercise,
@@ -23,6 +24,7 @@ import type {
   TranscriptSegment,
 } from "../types/listening";
 import { randomOperationId } from "./annotationOperation";
+import { LocalPractice } from "./Dictation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 import { DailyPanel, NotificationsSection } from "./ListeningDaily";
 import { NextScript, ScriptsPanel } from "./ListeningScripts";
@@ -57,6 +59,9 @@ import { RevisionStudio } from "./RevisionStudio";
 //   only its confirm button writes, appending the next revision (resending the
 //   same confirmation never adds a second one). Nothing updates on load. A
 //   Mistake Notebook item saved from an earlier revision opens that revision.
+// - A lesson with a transcript offers the browser's local French voice and
+//   sentence dictation (Dictation.tsx); playback stops when the section is
+//   hidden (`shown`).
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
 
@@ -113,6 +118,13 @@ const videoAt = (m: ListeningMaterial, seconds: number | null) =>
 
 const isScript = (m: ListeningMaterial) => m.source_kind === "authored_script";
 
+// The source line of a saved record: the video link, at the cited time when the
+// source supplied one; or the authored script, which has no link, video or time.
+function sourceLine(material: ListeningMaterial, at: number | null): string {
+  const video = videoAt(material, at);
+  return video === null ? `Source: authored script, no audio or video (${material.pack_script_id ?? "no pack id"})` : `Video: ${video}`;
+}
+
 function VideoLink({ material, seconds = null, label }: { material: ListeningMaterial; seconds?: number | null; label: string }) {
   const href = videoAt(material, seconds);
   if (href === null) return null;
@@ -126,7 +138,8 @@ function VideoLink({ material, seconds = null, label }: { material: ListeningMat
 export function Listening({
   onOpenRecord,
   openRequest,
-}: { onOpenRecord?: (entryId: number) => void; openRequest?: { materialId: number; nonce: number; target?: NotebookTarget } | null } = {}) {
+  shown = true,
+}: { onOpenRecord?: (entryId: number) => void; openRequest?: { materialId: number; nonce: number; target?: NotebookTarget } | null; shown?: boolean } = {}) {
   const [screen, setScreen] = useState<{ kind: "list" } | { kind: "lesson"; id: number }>({ kind: "list" });
   // A Mistake Notebook link opens the lesson its item came from.
   useEffect(() => {
@@ -134,27 +147,29 @@ export function Listening({
   }, [openRequest]);
   const [epoch, setEpoch] = useState(0);
   return (
-    <main className="listening">
-      {screen.kind === "list" ? (
-        <MaterialList
-          epoch={epoch}
-          onOpen={(id) => setScreen({ kind: "lesson", id })}
-          onSaved={(id) => setScreen({ kind: "lesson", id })}
-        />
-      ) : (
-        <LessonScreen
-          key={screen.id}
-          id={screen.id}
-          onBack={() => {
-            setEpoch((n) => n + 1);
-            setScreen({ kind: "list" });
-          }}
-          onOpenRecord={onOpenRecord}
-          onOpenLesson={(next) => setScreen({ kind: "lesson", id: next })}
-          target={openRequest && openRequest.materialId === screen.id ? openRequest.target ?? null : null}
-        />
-      )}
-    </main>
+    <SectionShownContext.Provider value={shown}>
+      <main className="listening">
+        {screen.kind === "list" ? (
+          <MaterialList
+            epoch={epoch}
+            onOpen={(id) => setScreen({ kind: "lesson", id })}
+            onSaved={(id) => setScreen({ kind: "lesson", id })}
+          />
+        ) : (
+          <LessonScreen
+            key={screen.id}
+            id={screen.id}
+            onBack={() => {
+              setEpoch((n) => n + 1);
+              setScreen({ kind: "list" });
+            }}
+            onOpenRecord={onOpenRecord}
+            onOpenLesson={(next) => setScreen({ kind: "lesson", id: next })}
+            target={openRequest && openRequest.materialId === screen.id ? openRequest.target ?? null : null}
+          />
+        )}
+      </main>
+    </SectionShownContext.Provider>
   );
 }
 
@@ -429,6 +444,13 @@ function LessonScreen({
         <AddTranscriptForm id={id} onSaved={() => setEpoch((n) => n + 1)} />
       ) : (
         <>
+          <LocalPractice
+            key={transcript.id}
+            material={material}
+            transcript={transcript}
+            sourceLine={(s) => sourceLine(material, s.start_seconds)}
+            onOpenRecord={onOpenRecord}
+          />
           {lastFailed && !current ? (
             <div className="banner error" role="status">
               {t("listening.prepare.lastFailed", { reason: t(failureKey[lastFailed.failure_code ?? "provider_unavailable"]) })}
@@ -1501,8 +1523,7 @@ function Revealed({
 // question and the cited French excerpts, exactly as stored.
 export function missedPointContext(material: ListeningMaterial, item: ListeningItem, segments: TranscriptSegment[]): string {
   const at = segments.find((s) => s.start_seconds !== null)?.start_seconds ?? null;
-  const video = videoAt(material, at);
-  const source = video === null ? `Source: authored script, no audio or video (${material.pack_script_id ?? "no pack id"})` : `Video: ${video}`;
+  const source = sourceLine(material, at);
   const question = item.id ? `Question ${item.id} (${item.kind}): ${item.question}` : `Question (${item.kind}): ${item.question}`;
   const lines = [`Listening exercise: ${material.title}`, source, question];
   for (const s of segments) {
