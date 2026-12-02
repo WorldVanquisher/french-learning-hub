@@ -685,3 +685,53 @@ func TestExport_RefusesOtherSpellingsOfThisMachine(t *testing.T) {
 		t.Fatalf("error %v, requests %v", err, f.requests)
 	}
 }
+
+// Obsidian turns a bare address into a link on its own, so none is left whole,
+// in server text or in the learner's.
+func TestExport_BareAddressesAreNotLeftLinkable(t *testing.T) {
+	const addresses = "see http://example.org/a HTTPS://example.org obsidian://open?vault=x file:///etc/hosts _www.example.org WWW.example.org mailto:a@example.org xmpp:a@example.org"
+	for _, mod := range []func(*Options){func(*Options) {}, original} {
+		f, srv := newFake(t)
+		f.responses["/analyses/11/effective"] = strings.Replace(f.responses["/analyses/11/effective"], "il faut que 后面用虚拟式。", addresses, 1)
+		f.responses["/learning-records?before_entry_id=3&limit=200"] = strings.Replace(f.responses["/learning-records?before_entry_id=3&limit=200"], learnerContext, "lis http://contexte.example.org/b", 1)
+		vault := t.TempDir()
+		mustExport(t, srv.URL, vault, mod)
+		all := strings.ToLower(joined(tree(t, vault)))
+		for _, bad := range []string{"://", "www.", "mailto:", "xmpp:"} {
+			if strings.Contains(all, bad) {
+				t.Errorf("export contains a linkable %q", bad)
+			}
+		}
+		contains(t, "question 1", tree(t, vault)["FLH/questions/flh-question-1.md"], `http\[:\]//example.org/a`, `www\[.\]example.org`)
+	}
+}
+
+// The command-line token is not sent over plain http to another machine. The
+// address used here stays on this machine even without the refusal.
+func TestExport_RefusesToSendTheTokenOverRemoteHTTP(t *testing.T) {
+	f, srv := newFake(t)
+	port := srv.URL[strings.LastIndex(srv.URL, ":")+1:]
+	vault := t.TempDir()
+	_, err := export(t, "http://0.0.0.0:"+port, vault, func(o *Options) { o.AllowRemote = true })
+	if !errors.Is(err, ErrRefusedServer) || !strings.Contains(err.Error(), "unencrypted") {
+		t.Errorf("error %v, want a refusal to send the token unencrypted", err)
+	}
+	if entries, _ := os.ReadDir(vault); len(entries) != 0 || len(f.requests) != 0 {
+		t.Errorf("requests %v, %d vault entries", f.requests, len(entries))
+	}
+}
+
+func TestSendsTokenInClear(t *testing.T) {
+	for base, want := range map[string]bool{
+		"http://flh.example.org": true, "HTTP://flh.example.org:8080": true, "https://flh.example.org": false,
+		"http://127.0.0.1:8080": false, "http://localhost:8080": false, "http://[::1]:8080": false,
+	} {
+		server, err := checkServer(base, true, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", base, err)
+		}
+		if got := server.sendsInClear(); got != want {
+			t.Errorf("%s: in clear %t, want %t", base, got, want)
+		}
+	}
+}

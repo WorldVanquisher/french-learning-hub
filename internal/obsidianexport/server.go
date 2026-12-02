@@ -43,6 +43,9 @@ func isLoopbackHost(host string) bool {
 
 func normalHost(h string) string { return strings.TrimSuffix(strings.ToLower(h), ".") }
 
+// sendsInClear reports whether requests leave this machine unencrypted.
+func (t target) sendsInClear() bool { return !t.loopback && strings.HasPrefix(t.base, "http://") }
+
 // checkServer decides from the address and the invite roots of this machine
 // whether base may be exported from. It sends nothing.
 func checkServer(base string, allowRemote bool, inviteRoots []string) (target, error) {

@@ -925,10 +925,17 @@ Options:
   ([RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)). The token is never
   written or printed.
 - `-allow-remote-server` permits a server that is not on a loopback address.
-  Use it only for your own instance.
+  Use it only for your own instance. With a token such a server must be `https`:
+  over `http` the command refuses, since the token would cross the network
+  unencrypted. Without a token `http` is accepted, and the records cross the
+  network unencrypted.
 - `-invite-root DIR` names another directory of invited instances to refuse.
 
 Audio and credentials are never exported.
+
+Addresses in the exported text are broken on purpose so that Markdown does not
+turn them into links: `://` is shown as `[:]//`, `www.` as `www[.]`, `mailto:`
+and `xmpp:` as `mailto[:]` and `xmpp[:]`. A bare e-mail address is left as it is.
 
 **Invited instances are never exported.** The command refuses, before sending
 anything, a server on a port of the invite tool's default range (18201–18299),

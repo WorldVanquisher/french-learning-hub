@@ -76,6 +76,9 @@ func Run(base, token string, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if token != "" && server.sendsInClear() {
+		return Result{}, refused("the command-line token would cross the network unencrypted over http; use https, or a tunnel that ends at 127.0.0.1")
+	}
 	vault, err := openVault(opts.Vault)
 	if err != nil {
 		return Result{}, err

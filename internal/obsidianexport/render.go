@@ -122,6 +122,20 @@ func deref(s *string) string {
 var escapes = strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`, "<", "&lt;", ">", "&gt;", "#", `\#`,
 	"`", "\\`", "~", `\~`, "%", `\%`, "|", `\|`, "$", `\$`)
 
+// autolink finds the starts of the addresses Markdown turns into links with no
+// link syntax at all; bracketing their punctuation (shown as http[:]//) stops
+// that. A bare e-mail address is left as it is.
+var autolink = regexp.MustCompile(`(?i)(://)|(www)\.|(mailto|xmpp):`)
+
+func defang(s string) string {
+	return autolink.ReplaceAllStringFunc(s, func(m string) string {
+		if m == "://" {
+			return "[:]//"
+		}
+		return m[:len(m)-1] + "[" + m[len(m)-1:] + "]"
+	})
+}
+
 // escape makes server text one line that creates no link, embed, tag, comment,
 // HTML or code block.
 func escape(s string) string {
@@ -131,7 +145,7 @@ func escape(s string) string {
 		}
 		return r
 	}, s)
-	return escapes.Replace(strings.Join(strings.Fields(s), " "))
+	return escapes.Replace(defang(strings.Join(strings.Fields(s), " ")))
 }
 
 type renderer struct {

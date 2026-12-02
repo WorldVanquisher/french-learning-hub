@@ -1884,7 +1884,8 @@ only through its CURRENT supporting units.
 
 - **Privacy:** learner texts only with `-include-original`; never audio or credentials. A server that
   matches the invite tool's default ports or an instance under a local invite root is refused before
-  any request, and a non-loopback server needs `-allow-remote-server`. No redirect or proxy is
+  any request, and a non-loopback server needs `-allow-remote-server` (and `https` if a token is
+  sent). Bare addresses in note text are broken so that they do not become links. No redirect or proxy is
   followed. The limits of this recognition are in
   [DAILY_USE.md §17](DAILY_USE.md#17-export-notes-into-an-obsidian-vault).
 - **Files:** written through an `os.Root` on the vault. Each folder is opened one level at a time

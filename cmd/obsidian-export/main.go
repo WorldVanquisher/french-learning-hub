@@ -45,7 +45,7 @@ func run(args []string, out, errOut io.Writer) int {
 	base := fs.String("url", "", "server URL (default FRENCH_HUB_URL, then http://localhost:8080)")
 	include := fs.Bool("include-original", false, "include the learner's own texts (questions, contexts, quoted words, titles, prompts)")
 	zone := fs.String("zone", "UTC", "IANA time zone of the learning week, such as Europe/Paris")
-	remote := fs.Bool("allow-remote-server", false, "permit a server that is not on a loopback address (your own instance only)")
+	remote := fs.Bool("allow-remote-server", false, "permit a server that is not on a loopback address (your own instance only; with a token it must be https)")
 	inviteRoot := fs.String("invite-root", "", "another directory of invited instances to refuse (besides FLH_INVITE_ROOT and ~/flh-invite)")
 	if err := fs.Parse(args); err != nil {
 		return 2
