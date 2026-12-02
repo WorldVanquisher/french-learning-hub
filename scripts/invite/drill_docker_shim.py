@@ -4,8 +4,10 @@
 drill.py puts it first on PATH, so that the real flh_invite.py and flh-daily.sh run unchanged while
 "containers" are the locally built server as ordinary processes on loopback. It answers only the calls
 flh-daily.sh makes. `compose config` is an emulation built from the settings file and compose.yaml's
-variable names; it proves nothing about real Compose. Needs SHIM_SERVER (binary) and SHIM_STATE (dir).
+variable names; it proves nothing about real Compose. It records every call in SHIM_STATE/calls.jsonl and
+refuses an `up` whose pinned network overlaps another project's, as Docker does. Needs SHIM_SERVER (binary) and SHIM_STATE (dir).
 """
+import ipaddress
 import json
 import os
 import re
@@ -17,6 +19,9 @@ import urllib.request
 
 argv = sys.argv[1:]
 state = os.environ["SHIM_STATE"]
+# INV2-004: every call is recorded, so drill.py can assert what was passed to "docker".
+with open(os.path.join(state, "calls.jsonl"), "a") as _fh:
+    _fh.write(json.dumps(argv) + "\n")
 
 
 def opt(name):
@@ -69,6 +74,37 @@ def stop(project):
     os.kill(rec["pid"], signal.SIGKILL)
 
 
+def override_network():
+    """subnet and gateway the generated override pins (a text match, not a YAML parser)."""
+    with open(opt("-f")[1]) as fh:
+        text = fh.read()
+    subnet, gateway = re.search(r"subnet: *(\S+)", text), re.search(r"gateway: *(\S+)", text)
+    return (subnet and subnet.group(1)), (gateway and gateway.group(1))
+
+
+def claim_network(project):
+    """Docker refuses a second network whose pool overlaps one it already has; emulate that on `up`."""
+    subnet, _ = override_network()
+    if not subnet:
+        return True
+    path = os.path.join(state, "networks.json")
+    try:
+        with open(path) as fh:
+            nets = json.load(fh)
+    except OSError:
+        nets = {}
+    mine = ipaddress.ip_network(subnet)
+    for other, theirs in nets.items():
+        if other != project and ipaddress.ip_network(theirs).overlaps(mine):
+            print(f"Error response from daemon: Pool overlaps with other one on this address space ({project} vs {other})",
+                  file=sys.stderr)
+            return False
+    nets[project] = subnet
+    with open(path, "w") as fh:
+        json.dump(nets, fh)
+    return True
+
+
 def start(project, env):
     repo = os.path.dirname(os.path.abspath(opt("-f")[0]))
     with open(os.path.join(repo, "compose.yaml")) as fh:
@@ -112,13 +148,17 @@ def main():
             image = re.search(r"image: *(\S+)", fh.read()).group(1)
         volumes = [{"target": "/data", "source": env["FLH_DATA_DIR"]},
                    {"target": "/run/flh-auth", "source": env.get("FLH_AUTH_SECRETS_DIR", "")}]
+        subnet, gateway = override_network()
         print(json.dumps({"name": project, "services": {"app": {
             "image": image, "environment": env, "volumes": volumes, "user": env["FLH_UID"] + ":" + env["FLH_GID"],
-            "ports": [{"published": env["FLH_HOST_PORT"]}]}}}))
+            "ports": [{"published": env["FLH_HOST_PORT"]}]}},
+            "networks": {"default": {"ipam": {"config": [{"subnet": subnet, "gateway": gateway}]}}}}))
     elif verb == "ps":
         if alive(record(project)) or ("--status" not in rest and record(project)):
             print(project)
     elif verb in ("up", "start", "restart"):
+        if verb == "up" and not claim_network(project):
+            return 1
         stop(project)
         start(project, env)
     elif verb == "stop":

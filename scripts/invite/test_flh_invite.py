@@ -409,9 +409,9 @@ class Operate(Case):
     def test_backup_one_and_all_continues_past_a_failure(self):
         for n in ("alice", "bruno", "chloe"):
             self.ok("new", n)
-        self.fake_database("alice")
-        self.fake_database("chloe")
-        p = self.run_tool("backup", "all")
+        for n in ("alice", "bruno", "chloe"):
+            self.fake_database(n)
+        p = self.run_tool("backup", "all", env={"FAKE_DOCKER_FAIL": "flh-invite-bruno"})
         self.assertEqual(p.returncode, 1, p.stderr)
         self.assertIn("bruno", p.stderr)
         for n in ("alice", "chloe"):
