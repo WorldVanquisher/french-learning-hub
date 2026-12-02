@@ -66,7 +66,8 @@ inv list
 `~/flh-invite/alice/data`。**任何一项指向日常实例就停下。**
 
 脚本在 `up`、`upgrade`、`restore` 前拒绝：登录被关、域名被改、配置了 AI 或外部服务（除非
-`--allow-ai`）、语音转写指向本机服务（一律，见第 11 节）。每个调用 docker 的命令前拒绝：软链接、数据目录或端口被改、override 被改。
+`--allow-ai`）、语音转写指向本机服务、服务地址不是公网 `https://`（后两条一律拒绝，见第 11 节）。
+每个调用 docker 的命令前拒绝：软链接、数据目录或端口被改、override 被改。
 
 ## 4. 本机检查、网络和代理地址
 
@@ -341,7 +342,38 @@ key 抄进去，也不要两个实例共用一个 key。
 **语音转写不能指向你自己的本机服务。** 新实例的 `SPEAKING_TRANSCRIPTION_PROVIDER` 是 `disabled`，
 受邀实例只接受 `disabled` 或 `openai`；写成 `local`（`tools/speaking` 的 Whisper，例如你笔记本上的
 GPU 服务）时，`up`、`upgrade`、`restore` 一律拒绝，`--allow-ai` 也不放行。从自己的 `daily.env`
-抄设置时不要带上那几行。脚本只看这一项：不要用 `OPENAI_BASE_URL` 把受邀人的录音绕到你自己的机器上。
+抄设置时不要带上那几行。
+
+**服务地址只能是公网 `https://`。** `up`、`upgrade`、`restore` 检查下面这些行，只要有值就查（对应的功能没开
+也查），不合格就拒绝，`--allow-ai` 也不放行，没有别的绕过参数：
+
+`OPENAI_BASE_URL`、`ANTHROPIC_BASE_URL`、`EMBEDDING_BASE_URL`、`SPEAKING_TRANSCRIPTION_BASE_URL`、
+`YOUTUBE_API_BASE_URL`、`TELEGRAM_API_BASE_URL`、`QDRANT_URL`
+
+| 写法 | 结果 |
+|---|---|
+| 没有这一行，或值为空 | 放行。有默认值的用默认地址（官方 API；`QDRANT_URL` 是实例自己 Compose 网络里的 `qdrant`）；`EMBEDDING_BASE_URL`、`SPEAKING_TRANSCRIPTION_BASE_URL` 没有默认值 |
+| 公网主机名或公网 IP 的 `https://` 地址（可带端口和路径） | 放行 |
+| `http://` 或没写协议；带用户名、`?`、`#`、`\`、`$`、空格或非 ASCII 字符 | 拒绝 |
+| 回环、私网、链路本地、CGNAT 和 Tailscale（100.64/10、fc00::/7）、未指定、组播和保留地址；IPv4 映射、NAT64、6to4 的 IPv6 写法 | 拒绝 |
+| 十进制、十六进制、八进制或缩写的 IP（如 `2130706433`、`127.1`） | 拒绝 |
+| `localhost`、`*.localhost`、`*.local`、`*.internal`、`*.ts.net`、不带点的主机名 | 拒绝 |
+| 其他主机名：在本机解析，任何一个结果不是公网地址 | 拒绝 |
+| 主机名解析失败或没有结果 | 拒绝（查不出指向哪里就不启动；断网时恢复带自定义地址的实例也会被拒绝） |
+
+拒绝时会说出是哪一行和原因（不打印值）。改法：删掉那一行（`OPENAI_BASE_URL` 删掉就用官方地址），或换成公网
+`https://` 地址。
+
+**这个检查挡不住的**（仍要靠你自己）：
+
+- 解析是在宿主机上做的，容器里的解析结果可能不同（`/etc/hosts`、分流 DNS、容器的 DNS 设置）；检查之后
+  DNS 也可以改指内网。
+- 你自己的公网 IP，或指向它、再转发回家里机器的公网域名。
+- 公网服务返回跳转把请求引到别处：只有 YouTube 和 Telegram 客户端不跟随跳转。
+- 只在 `up`、`upgrade`、`restore` 时查。改了 `settings.env` 而没有重建容器时，已有容器仍用旧值；这个检查
+  上线之前建的容器，要到下一次 `up` 或 `upgrade` 才会被查到（`backup` 停了再启动的是原来的容器，推断）。
+- 手工运行 `flh-daily.sh` 或 docker 命令不经过这个检查；写在 `settings.env` 之外的代理配置（例如 Docker
+  客户端的代理设置）也不在检查范围内（推断，未实测真实 docker）。
 
 ## 12. 这一阶段不提供
 

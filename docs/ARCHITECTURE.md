@@ -3517,10 +3517,17 @@ gate unchanged: each invited person gets a separate instance (its own data
 directory, settings file, password and Compose project) behind a proxy the
 operator sets up. The application gets no account from it, and `internal/tenancy`
 is a separate experiment that no command imports. A new instance has every
-provider off, and the instance script refuses the `local` transcription provider.
-It does not check `OPENAI_BASE_URL`: with `--allow-ai` and the `openai` provider,
-keeping that away from the operator's own speech service is up to the operator.
-Real Docker, nginx and a tunnel have not been run.
+provider off. Before `up`, `upgrade` and `restore` the instance script refuses the
+`local` transcription provider and every service address in the instance's
+settings (`OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`, `EMBEDDING_BASE_URL`,
+`SPEAKING_TRANSCRIPTION_BASE_URL`, `YOUTUBE_API_BASE_URL`,
+`TELEGRAM_API_BASE_URL`, `QDRANT_URL`) that is not `https` on a public address;
+a host name is resolved on the host and refused when it does not resolve or any
+answer is not public. No flag allows a refused value. The server itself checks
+none of this, and the check does not cover what the container resolves later,
+redirects, or a public address that forwards back to the operator's machines
+([INVITE.md](INVITE.md) section 11). Real Docker, nginx and a tunnel have not
+been run.
 
 **Request body limits** (`internal/transport/http/body_limit.go`) sit behind
 sign-in and in front of every handler. Each write route has a declared limit,
