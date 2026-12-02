@@ -98,7 +98,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   your device (the browser's own speech synthesis; machine-synthesised, not a
   recording; a voice the browser reports as online is never used), and offers
   sentence-by-sentence dictation with hints about what differs (accents,
-  sound-alike words, silent endings…). Nothing you type is sent or scored.
+  sound-alike words, silent endings…). Nothing you type is scored, and it is
+  sent only if you tick it into a learning record you save.
 - Practise exam-style **Reading** with authored example passages or your own
   French article: the passage stays visible, answers and highlighted evidence
   appear only when you reveal them, one opt-in request (`READING_PROVIDER`)

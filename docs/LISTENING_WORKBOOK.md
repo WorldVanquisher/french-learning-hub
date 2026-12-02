@@ -7,8 +7,8 @@ Contract: [ARCHITECTURE.md §4.3](ARCHITECTURE.md#43-listening-lessons-exam-list
 
 The 12 workbook "listening" lessons are **written scripts**: dialogues with
 speakers and line numbers (`s1`, `s2`…), written for someone to read aloud.
-There is **no recording, no video and no timestamp**, and nothing in the app
-records sound. "Line 8" means the eighth line of the script, never a time.
+There is **no recording, no video and no timestamp**, and nothing in
+Listening records sound. "Line 8" means the eighth line of the script, never a time.
 The scripts and their questions are **synthetic and unreviewed** (no teacher or
 native speaker has checked them), and the levels are targets, not certified
 CEFR levels. A YouTube lesson (Listening → **Add a video**) is different: you

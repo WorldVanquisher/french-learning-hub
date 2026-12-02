@@ -17,7 +17,7 @@ export const messages = {
   "dictation.needsVoice": "听写需要本机法语语音（见上方）。",
   "dictation.open": "打开听写",
   "dictation.close": "收起听写",
-  "dictation.hint": "用机器合成的本机语音播放一句，打出你听到的内容，然后核对。你输入的内容只留在本页面：不发送、不保存、不打分。",
+  "dictation.hint": "用机器合成的本机语音播放一句，打出你听到的内容，然后核对。你输入的内容只留在本页面，不打分；只有当你勾选把它附入并保存学习记录时才会发送。",
   "dictation.sentence": "句子",
   "dictation.sentenceOption": "第 {n} 句，共 {total} 句（第 {line} 行）",
   "dictation.play": "播放本句",

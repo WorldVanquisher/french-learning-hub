@@ -17,7 +17,7 @@ export const messages = {
   "dictation.needsVoice": "Dictation needs a local French voice (see above).",
   "dictation.open": "Open dictation",
   "dictation.close": "Close dictation",
-  "dictation.hint": "Play a sentence with the machine-synthesised local voice, type what you hear, then check. What you type stays on this page: nothing is sent, stored or scored.",
+  "dictation.hint": "Play a sentence with the machine-synthesised local voice, type what you hear, then check. What you type stays on this page, unscored; it is sent only if you tick it into a learning record you save.",
   "dictation.sentence": "Sentence",
   "dictation.sentenceOption": "Sentence {n} of {total} (line {line})",
   "dictation.play": "Play sentence",
