@@ -14,7 +14,17 @@ The rules in `AGENTS.md` apply as well.
   off, a changed public host and, without `--allow-ai`, any provider or key.
 - `remove` keeps data and backups; only `purge` deletes, after two typed confirmations. `restore` takes
   only the instance's own backups.
+- Every instance's Compose network is pinned to one /28 derived from its instance number (pool
+  `10.250.0.0/16`, numbers never reused) by the generated `override.yaml`; `FLH_AUTH_TRUSTED_PROXIES` is
+  that network's gateway /32 and `up`, `upgrade` and `restore` refuse any other value unless it was chosen
+  at `new`. An instance without a subnet is refused, not migrated.
+- `prune` lists by default and deletes only with `--apply`: backups and restore leftovers older than the
+  retention (never the newest backup) and removed instances older than the grace days. It never follows a
+  symbolic link, calls no Docker command and exits 1 when an instance's newest backup is too old. The
+  systemd units are generated, never installed, and are user units. The retention and grace days are the
+  privacy drafts' promises; change them together.
 - The proxy templates listen on loopback, overwrite `X-Forwarded-For`, log no address or query string and
   keep nginx's error log off. The privacy drafts in `docs/invite/` state these; change them together.
-- Agents never run these scripts against real Docker; tests and `drill.py` use a stand-in `docker`.
+- Agents never run these scripts against real Docker; tests and `drill.py` use a stand-in `docker`, and
+  `drill.py` asserts every call the stand-in recorded has the isolated form.
 - This is not accounts: do not add accounts or invitation codes to the application on its basis.
