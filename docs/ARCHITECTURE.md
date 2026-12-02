@@ -80,6 +80,7 @@ cmd/extraction-render                 an offline tool for the knowledge-extracti
 cmd/flh-migrate                       inspects the migration gate of a database and records a verified backup for it
 cmd/history-export                    writes a portable learning history export from a running server into a directory you choose
 cmd/listening-pull                    runs the Daily Listening pull
+cmd/obsidian-export                   writes learning records as Markdown notes into an Obsidian vault
 cmd/semantic-index                    runs the explicit, operator-initiated semantic index operations
 cmd/server                            runs the French-learning HTTP API
 internal/analyzer                     the local rule-based, OpenAI and Anthropic implementations of domain.Analyzer
@@ -98,6 +99,7 @@ internal/listening/listeningfake      local stand-ins for the three outside serv
 internal/llm                          what the model-backed providers share
 internal/llm/anthropic                a minimal Anthropic Messages API client for structured output through one strict tool
 internal/llm/anthropic/anthropicfake  a local stand-in for the Anthropic Messages API, for tests only
+internal/obsidianexport               writes learning records as Markdown notes into an Obsidian vault's FLH/ folder
 internal/publicdemo                   implements the FLH-073 read-only public demo
 internal/reading                      the Exam Reading v1 exercise generator
 internal/speaking                     the Speaking v1 providers
@@ -1871,6 +1873,24 @@ approved vocabulary term, find it again, review it and remove it.
 - **Never in the public demo:** the routes are not on its allowlist, and the tables are empty in
   demo artifacts.
 - Design, decisions and the persistence gate: `docs/plans/VOC-VOCABULARY.md`.
+
+### 4.8.3 Obsidian export (FLH-159)
+
+`cmd/obsidian-export` (`internal/obsidianexport`) writes part of the learning record as Markdown notes
+into `<vault>/FLH/`. It adds no route, table or setting, and it sends only `GET` requests:
+`/learning-records`, `/analyses/{id}/effective`, `/mistake-notebook/items`, `/vocabulary`,
+`/learning-week`, `/concepts` and `/knowledge-library/concepts/{id}`. A Concept belongs to a record
+only through its CURRENT supporting units.
+
+- **Privacy:** learner texts only with `-include-original`; never audio or credentials. A server that
+  matches the invite tool's default ports or an instance under a local invite root is refused before
+  any request, and a non-loopback server needs `-allow-remote-server`. No redirect or proxy is
+  followed. The limits of this recognition are in
+  [DAILY_USE.md §17](DAILY_USE.md#17-export-notes-into-an-obsidian-vault).
+- **Files:** written through an `os.Root` on the vault; symbolic links refused; a file is replaced
+  only while it matches the checksum in its own marker line; nothing is deleted.
+- **Determinism:** fixed order and no generation time. The reads are separate requests, not one
+  snapshot.
 
 ### 4.9 Mock Exam v1
 

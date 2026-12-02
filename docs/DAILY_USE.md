@@ -875,6 +875,85 @@ number of different exams is small.
 
 The format is `learning_history_export_v1` ([v1.1.0 notes](releases/v1.1.0.md)).
 
+## 17. Export notes into an Obsidian vault
+
+**Nothing here calls a model, and the command only reads the server.**
+
+> The exported notes are ordinary files in your vault. If the vault is
+> synchronized (Syncthing to a NAS, for example), what you export leaves this
+> machine with it, and copies or old versions may stay there after you delete a
+> note here. The command says this on every run.
+
+**[NAS]** From the checkout (the image does not contain this command), with the
+service running:
+
+```bash
+go run ./cmd/obsidian-export -url http://127.0.0.1:8080 -vault /path/to/your/vault
+```
+
+The vault directory must exist. Only its `FLH/` folder is written:
+
+| Note | Holds |
+| --- | --- |
+| `FLH/flh-index.md` | links to every other note of the export |
+| `FLH/flh-mistakes.md` | Mistake Notebook records: source ids, retry mark, reference answer, explanation, hint |
+| `FLH/flh-vocabulary.md` | saved vocabulary: Concept, example unit, meaning, example sentence |
+| `FLH/flh-week.md` | the last seven days' practice counts and your own corrections, by id |
+| `FLH/questions/flh-question-N.md` | one record: its effective explanation (a human correction is marked; a rejected one is not shown) and its Concepts |
+| `FLH/concepts/flh-concept-N.md` | a Concept that a record or a saved word belongs to, with the records |
+
+Note text is in Chinese; the French content and the explanations are as stored.
+Every note starts with frontmatter (`type`, `source: FLH`, `flh_ids`,
+`export_version: flh_obsidian_v1`, `includes_original`). `flh_ids` are record
+ids on question and mistake notes, Concept ids on vocabulary and Concept notes,
+and empty on the index and the week, which name ids in their rows. `[[...]]` links
+point only at notes of the same export. The same data gives the same bytes: no
+export time is written. The week is the one the server computes today.
+
+Options:
+
+- `-include-original` adds your own texts: questions and contexts, quoted words,
+  recorded answers, Mistake Notebook record texts, and exercise or task titles and prompts. Without
+  it they are left out, and a generated or corrected text that repeats one of
+  them word for word (12 characters or more) is replaced by a notice. **This is
+  not anonymization:** explanations, corrected sentences, reference answers and
+  Concept names are exported, and they can paraphrase or quote parts of what you
+  wrote.
+- `-zone Europe/Paris` sets the time zone of the week (default `UTC`).
+- `-url` (else `FRENCH_HUB_URL`, else `http://localhost:8080`). With sign-in on,
+  set `FRENCH_HUB_TOKEN_FILE` to a file holding the command-line token
+  ([RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)). The token is never
+  written or printed.
+- `-allow-remote-server` permits a server that is not on a loopback address.
+  Use it only for your own instance.
+- `-invite-root DIR` names another directory of invited instances to refuse.
+
+Audio and credentials are never exported.
+
+**Invited instances are never exported.** The command refuses, before sending
+anything, a server on a port of the invite tool's default range (18201–18299),
+or whose port or host name belongs to an instance (also a removed one) under
+`FLH_INVITE_ROOT`, `~/flh-invite` or `-invite-root`. An invited instance as the
+invite tool creates it also has sign-in on and no command-line token, so it
+answers 401. Limit: the server does not say who it belongs to. An instance
+reached through a tunnel or proxy, created with another root and port range on
+another machine, **and** given a command-line token would not be recognized, so
+point the command only at your own instance.
+
+**Your files are safe in the following sense.** A note is replaced only if it
+still is exactly what an export wrote (a marker line under the frontmatter
+carries a checksum). A file of the same name that you wrote, or an exported note
+that you edited, is kept and listed as `kept`; move it away to get a fresh one.
+Nothing is deleted: a note whose record or Concept is no longer exported is
+listed as `stale`, with a remark when it was exported with original texts. A
+symbolic link at the vault itself, `FLH/`, a subfolder or a note, or a `..` in
+the vault path, stops the run before anything is written (links in the
+directories above the vault are followed).
+
+The server is read with several requests, not as one snapshot: avoid editing in
+the workbench during an export. A failed read writes nothing; if writing itself
+fails, notes already written stay and the next run completes them.
+
 ## Troubleshooting
 
 | Symptom | Cause / action |

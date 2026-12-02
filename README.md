@@ -338,6 +338,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/SEMANTIC_SEARCH.md](docs/SEMANTIC_SEARCH.md) | Optional semantic search: setup, index operations, recovery, Go walkthrough |
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker release, backup, restore, upgrades, browser boundary settings |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | Private daily use with real providers: settings file, start/stop, tunnel, what calls a model, the daily journey, backup/restore, upgrade and health checks |
+| [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`: part of your records as Markdown notes in `<vault>/FLH/`, without your original text unless asked |
 | [docs/INVITE.md](docs/INVITE.md) | Invited users, one private instance each (`scripts/invite/`, Chinese): what needs root, an outside account or money; fixed per-instance networks, scheduled backup and clean-up, restore, export and deletion. Not yet run with real Docker or a public entry |
 | [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 release notes (draft, not released): speaking transcription on a CUDA GPU, invite-only instance scripts, request body limits, local read-aloud and dictation, an unwired accounts experiment |
 | [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 release notes: Home by default, browser sign-in fix, stricter history export checks, newer-database warnings, keyboard scroll areas |
@@ -361,13 +362,14 @@ The development history, organized by theme and linked to that evidence, is in
 cmd/server, cmd/capture    server entry point; thin capture CLI
 cmd/semantic-index         operator CLI for the optional semantic index
 cmd/history-export         writes a learning history export into a chosen directory
+cmd/obsidian-export        writes mistakes, vocabulary, the week and explanations into an Obsidian vault
 cmd/flh-migrate            migration-gate status and backup record (read-only status)
 cmd/listening-pull         one Daily Listening pull (also in the image)
 internal/                  domain, application, storage/sqlite, transport/http, config;
                            providers: analyzer, extractor, suggester, llm,
                            embedding, vectorindex; practice: listening, reading,
                            writing, speaking, exam; captureclient, clientauth,
-                           historyexport, learningunits, publicdemo; internal/tenancy
+                           historyexport, obsidianexport, learningunits, publicdemo; internal/tenancy
                            is an unwired per-account database experiment
 migrations/                embedded, forward-only SQL migrations
 tools/extraction/          extraction-model data preparation and evaluation harness

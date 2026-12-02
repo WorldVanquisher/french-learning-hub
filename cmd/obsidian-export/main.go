@@ -1,0 +1,113 @@
+// Command obsidian-export writes learning records as Markdown notes into an
+// Obsidian vault. It writes only the vault's folder FLH/: Mistake Notebook
+// records, saved vocabulary, this week's practice, and questions with their
+// effective explanations and Concepts. It only reads the server (GET).
+//
+//	obsidian-export -vault DIR [-url URL] [-include-original] [-zone NAME]
+//	                [-allow-remote-server] [-invite-root DIR]
+//
+// The learner's original text is left out unless -include-original; audio and
+// credentials are never written. An invited instance is refused. A file that
+// the command did not write, or that was edited since, is kept and reported;
+// nothing is deleted.
+//
+// The server URL resolves as -url, then FRENCH_HUB_URL, then
+// http://localhost:8080. A server with FLH_AUTH_MODE=session needs
+// FRENCH_HUB_TOKEN_FILE (a path to the token file, never the token itself).
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"french-learning-app/internal/clientauth"
+	"french-learning-app/internal/obsidianexport"
+)
+
+// notice is printed before anything else, on every run.
+const notice = `obsidian-export writes FLH content into an Obsidian vault. If the vault is
+synchronized (for example by Syncthing to a NAS), whatever is exported leaves
+this machine with it, and copies or old versions may remain there after you
+delete a note here.
+`
+
+func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+
+func run(args []string, out, errOut io.Writer) int {
+	fmt.Fprint(out, notice)
+	fs := flag.NewFlagSet("obsidian-export", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	vault := fs.String("vault", "", "root directory of the Obsidian vault (required); only its FLH/ folder is written")
+	base := fs.String("url", "", "server URL (default FRENCH_HUB_URL, then http://localhost:8080)")
+	include := fs.Bool("include-original", false, "include the learner's own texts (questions, contexts, quoted words, titles, prompts)")
+	zone := fs.String("zone", "UTC", "IANA time zone of the learning week, such as Europe/Paris")
+	remote := fs.Bool("allow-remote-server", false, "permit a server that is not on a loopback address (your own instance only)")
+	inviteRoot := fs.String("invite-root", "", "another directory of invited instances to refuse (besides FLH_INVITE_ROOT and ~/flh-invite)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *vault == "" || fs.NArg() != 0 {
+		fmt.Fprintln(errOut, "obsidian-export: -vault DIR is required and no other argument is accepted")
+		return 2
+	}
+	if *base == "" {
+		*base = os.Getenv("FRENCH_HUB_URL")
+	}
+	if *base == "" {
+		*base = "http://localhost:8080"
+	}
+	fail := func(code int, err error) int {
+		fmt.Fprintln(errOut, "obsidian-export:", err)
+		return code
+	}
+	roots := []string{os.Getenv("FLH_INVITE_ROOT")}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fail(1, errors.New("no home directory, so invited instances under it cannot be ruled out"))
+	}
+	roots = append(roots, filepath.Join(home, "flh-invite"))
+	if *inviteRoot != "" {
+		if info, err := os.Stat(*inviteRoot); err != nil || !info.IsDir() {
+			return fail(1, fmt.Errorf("-invite-root %s is not a directory of invited instances", *inviteRoot))
+		}
+		roots = append(roots, *inviteRoot)
+	}
+	token, err := clientauth.TokenFromEnv(os.Getenv)
+	if err != nil {
+		return fail(2, err)
+	}
+	res, err := obsidianexport.Run(*base, token, obsidianexport.Options{
+		Vault: *vault, IncludeOriginal: *include, Zone: *zone, AllowRemote: *remote, InviteRoots: roots,
+	})
+	report(out, res)
+	if err != nil {
+		return fail(1, err)
+	}
+	if *include {
+		fmt.Fprintln(out, "the learner's original texts were included")
+	} else {
+		fmt.Fprintln(out, "the learner's original texts were left out (-include-original adds them)")
+	}
+	return 0
+}
+
+func report(out io.Writer, res obsidianexport.Result) {
+	for _, p := range res.Written {
+		fmt.Fprintf(out, "written\t%s\n", p)
+	}
+	for _, s := range res.Skipped {
+		fmt.Fprintf(out, "kept\t%s\t%s\n", s.Path, s.Reason)
+	}
+	for _, s := range res.Stale {
+		note := "from an earlier export; not deleted"
+		if s.IncludesOriginal {
+			note += "; it was exported with original texts"
+		}
+		fmt.Fprintf(out, "stale\t%s\t%s\n", s.Path, note)
+	}
+	fmt.Fprintf(out, "%d written, %d unchanged, %d kept, %d stale\n", len(res.Written), len(res.Unchanged), len(res.Skipped), len(res.Stale))
+}
