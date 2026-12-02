@@ -166,6 +166,14 @@ describe("the public demo build's output", () => {
     expect(css).not.toMatch(/dictation/);
   });
 
+  it("contains none of the workbench's earlier-question lookup (FLH-158)", () => {
+    const source = ["src/api/client.ts", "src/components/PriorQuestions.tsx"].map((f) => readFileSync(resolve(web, f), "utf8")).join("\n");
+    expect(source).toMatch(/\/prior-questions/);
+    expect(source).toMatch(/intake\.prior\./);
+    expect(js).not.toMatch(/prior-questions|prior_questions|intake\.prior|Have I asked this before|这个我问过吗/);
+    expect(css).not.toMatch(/prior-question/);
+  });
+
   it("carries no rule of the workbench's Endfield theme (RST-003)", () => {
     // Minified CSS may drop the quotes: [data-theme=endfield].
     const endfield = /\[data-theme=(["']?)endfield\1\]/;

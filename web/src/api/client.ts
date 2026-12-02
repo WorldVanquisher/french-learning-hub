@@ -3,6 +3,7 @@
 // in one file. All calls go through the "/api" prefix, which Vite proxies to the Go
 // backend in development (see vite.config.ts).
 
+import type { PriorQuestions } from "../types/priorQuestions";
 import type { VocabularyList, VocabularyRemoveResult, VocabularySaveResult } from "../types/vocabulary";
 import type { LearningWeek, ReviewToday } from "../types/reviewToday";
 import type { HistoryExportOptions, HistoryExportPreview, HistoryImportPreview } from "../types/history";
@@ -193,6 +194,16 @@ export async function listLearningRecords(
     fetchImpl,
   );
   return { records: data.records ?? [], next_before_entry_id: data.next_before_entry_id ?? null };
+}
+
+// PRIOR_QUESTION_MAX is the longest text GET /prior-questions accepts, in
+// characters (code points).
+export const PRIOR_QUESTION_MAX = 500;
+
+// findPriorQuestions reads the earlier records closest to a new question
+// (FLH-158). Read-only; the text is not stored.
+export function findPriorQuestions(text: string, fetchImpl: typeof fetch = fetch): Promise<PriorQuestions> {
+  return request<PriorQuestions>("GET", `/prior-questions?${new URLSearchParams({ q: text })}`, undefined, fetchImpl);
 }
 
 // getEntry reads the learner-authored source record (original input and context).
