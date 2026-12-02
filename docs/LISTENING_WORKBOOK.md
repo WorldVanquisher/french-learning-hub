@@ -35,7 +35,8 @@ your pasted transcript) has two panels above the exercise.
   **Check**. Only then the sentence appears, with a list of what differs, each
   with a hint: a number or time written another way; two words that sound alike
   (*a / à*, *et / est*…); an apostrophe, hyphen, or words joined or split; only
-  an accent or cedilla; the *-é / -er / -ez* endings; a possibly silent ending
+  an accent or cedilla; an abbreviation or ordinal written another way (*Mme /
+  madame*, *3e / troisième*); the *-é / -er / -ez* endings; a possibly silent ending
   (agreement or verb ending); a spelling slip; a different, missing or extra
   word. Capitals and punctuation are not compared.
 - The hints come from simple spelling rules on the page and **can be wrong**.

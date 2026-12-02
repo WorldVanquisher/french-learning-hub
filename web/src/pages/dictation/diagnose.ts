@@ -9,6 +9,7 @@ export type DictationCategory =
   | "homophone" // a common pair that sounds alike
   | "joining" // apostrophe, hyphen, or written together / apart
   | "accent" // only accents or the cedilla
+  | "shortForm" // an abbreviation or an ordinal: Mme / madame, 3e / troisième
   | "eEnding" // -é / -ée / -és / -ées / -er / -ez
   | "silentEnding" // a possibly silent ending: agreement or verb ending
   | "spelling" // the words look close
@@ -79,6 +80,68 @@ function isNumberWords(keys: string[]): boolean {
   return parts.every((p) => p === "et" || NUMBER_WORDS.has(p)) && NUMBER_WORDS.has(parts[0]) && NUMBER_WORDS.has(parts[parts.length - 1]);
 }
 
+// Titles and address words as written short. Only these pairs.
+const ABBREVIATIONS = new Map<string, readonly string[]>([
+  ["m", ["monsieur"]],
+  ["mm", ["messieurs"]],
+  ["mme", ["madame"]],
+  ["mmes", ["mesdames"]],
+  ["mlle", ["mademoiselle"]],
+  ["mlles", ["mesdemoiselles"]],
+  ["dr", ["docteur", "docteure"]],
+  ["pr", ["professeur", "professeure"]],
+  ["st", ["saint"]],
+  ["ste", ["sainte"]],
+  ["av", ["avenue"]],
+  ["bd", ["boulevard"]],
+  ["env", ["environ"]],
+  ["ex", ["exemple"]],
+]);
+const abbreviates = (short: string, long: string) => ABBREVIATIONS.get(short)?.includes(long) ?? false;
+// Part by part, so that « St-Denis » matches « Saint-Denis ».
+function abbreviation(a: string, b: string): boolean {
+  const x = a.split("-");
+  const y = b.split("-");
+  return x.length === y.length && x.every((p, i) => p === y[i] || abbreviates(p, y[i]) || abbreviates(y[i], p));
+}
+
+// « 1er », « 1re », « 2nd », « 3e », « 3ème »: the number and the kind of ending.
+// NFKC turns the raised letters of « 3ᵉ » into plain ones.
+function ordinalSign(key: string): { n: string; kind: "first" | "second" | "nth" } | null {
+  const m = /^(\p{N}+)(?:(er|re|ère)|(nde?)|(e|è|ème|eme|ième|ieme))s?$/u.exec(key.normalize("NFKC"));
+  if (!m) return null;
+  const [, n, first, second] = m;
+  if (first) return n === "1" ? { n, kind: "first" } : null;
+  if (second) return n === "2" ? { n, kind: "second" } : null;
+  return n === "1" ? null : { n, kind: "nth" };
+}
+const ORDINAL_WORDS = new Set(
+  (
+    "unieme deuxieme troisieme quatrieme cinquieme sixieme septieme huitieme neuvieme dixieme onzieme douzieme treizieme " +
+    "quatorzieme quinzieme seizieme vingtieme trentieme quarantieme cinquantieme soixantieme centieme millieme millionieme milliardieme"
+  ).split(" "),
+);
+// Whether these words may be how the ordinal sign is said. As with numbers, the
+// value of an « -ième » word is not checked.
+function saysOrdinal(sign: string, keys: string[]): boolean {
+  const ordinal = ordinalSign(sign);
+  if (!ordinal) return false;
+  const parts = keys.flatMap((k) => noAccent(k).split("-"));
+  const head = parts.slice(0, -1);
+  const last = parts[parts.length - 1].replace(/s$/, "");
+  if (ordinal.kind === "first") return head.length === 0 && (last === "premier" || last === "premiere");
+  if (ordinal.n === "2" && head.length === 0 && (last === "second" || last === "seconde")) return true;
+  return ordinal.kind === "nth" && ORDINAL_WORDS.has(last) && (head.length === 0 || (NUMBER_WORDS.has(head[0]) && head.every((p) => p === "et" || NUMBER_WORDS.has(p))));
+}
+// Two signs for one ordinal: « 3e » and « 3ème ».
+function sameOrdinal(a: string, b: string): boolean {
+  const x = ordinalSign(a);
+  const y = ordinalSign(b);
+  return !!x && !!y && x.n === y.n && x.kind === y.kind;
+}
+
+const shortForm = (a: string, b: string) => abbreviation(a, b) || saysOrdinal(a, [b]) || saysOrdinal(b, [a]) || sameOrdinal(a, b);
+
 const E_ENDINGS = ["é", "ée", "és", "ées", "er", "ez"];
 const sameEEnding = (a: string, b: string) =>
   E_ENDINGS.some((x) => {
@@ -118,6 +181,7 @@ function classify(a: string, b: string): DictationCategory {
   if (homophones(a, b)) return "homophone";
   if (noAccent(a) === noAccent(b)) return "accent";
   if (skeleton(a) === skeleton(b)) return "joining";
+  if (shortForm(a, b)) return "shortForm";
   if (AUDIBLE_PAIRS.has(`${a} ${b}`) || AUDIBLE_PAIRS.has(`${b} ${a}`)) return "otherWord";
   if (sameEEnding(a, b)) return "eEnding";
   if (silentEnding(a, b)) return "silentEnding";
@@ -131,6 +195,7 @@ function classify(a: string, b: string): DictationCategory {
 function merged(one: Word, many: Word[]): DictationCategory | null {
   if (many.length <= 3 && skeleton(many.map((w) => w.key).join("")) === skeleton(one.key)) return "joining";
   if (isDigits(one.key) && isNumberWords(many.map((w) => w.key))) return "number";
+  if (saysOrdinal(one.key, many.map((w) => w.key))) return "shortForm"; // « 21e »
   return null;
 }
 

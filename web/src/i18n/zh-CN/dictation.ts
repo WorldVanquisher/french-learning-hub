@@ -37,6 +37,7 @@ export const messages = {
   "dictation.category.homophone": "可能是两个读音相近的词。",
   "dictation.category.joining": "可能是撇号、连字符或分写合写的问题。",
   "dictation.category.accent": "可能只差重音符号或软音符。",
+  "dictation.category.shortForm": "可能是缩写或序数的写法不同（Mme 或 madame、3e 或 troisième）；请确认指的是同一个。",
   "dictation.category.eEnding": "可能是 -é / -er / -ez 这类读音可能相同的词尾。",
   "dictation.category.silentEnding": "可能是不发音的词尾：或许是性数配合或动词词尾。",
   "dictation.category.spelling": "可能是拼写失误：两个词很接近。",

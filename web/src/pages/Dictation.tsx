@@ -424,6 +424,7 @@ const categoryKey: Record<DictationCategory, MessageKey> = {
   homophone: "dictation.category.homophone",
   joining: "dictation.category.joining",
   accent: "dictation.category.accent",
+  shortForm: "dictation.category.shortForm",
   eEnding: "dictation.category.eEnding",
   silentEnding: "dictation.category.silentEnding",
   spelling: "dictation.category.spelling",

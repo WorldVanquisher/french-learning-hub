@@ -37,6 +37,7 @@ export const messages = {
   "dictation.category.homophone": "May be two words that sound alike.",
   "dictation.category.joining": "May be an apostrophe, a hyphen, or words written together or apart.",
   "dictation.category.accent": "May be only an accent or cedilla.",
+  "dictation.category.shortForm": "May be how an abbreviation or an ordinal is written (Mme or madame, 3e or troisième); check that it is the same one.",
   "dictation.category.eEnding": "May be the -é / -er / -ez endings, which can sound the same.",
   "dictation.category.silentEnding": "May be a silent ending: possibly gender or number agreement, or a verb ending.",
   "dictation.category.spelling": "May be a spelling slip: the two words look close.",

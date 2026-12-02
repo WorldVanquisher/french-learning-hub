@@ -1115,7 +1115,8 @@ the learning workflow only through §4.1.
     (`web/src/pages/dictation/diagnose.ts`): a word alignment that allows
     several words against one, each difference named as the first fitting hint
     of number or hour writing, sound-alike pair, apostrophe/hyphen/joining,
-    accent, -é/-er family, possibly silent ending, close spelling, other,
+    accent, abbreviation or ordinal writing (a fixed list: *Mme*/*madame*,
+    *3e*/*troisième*; an « -ième » value is not checked), -é/-er family, possibly silent ending, close spelling, other,
     missing or extra word. The hints are heuristics; there is no score;
   - typed text stays in component state: no request and no browser storage. The
     one write is an explicit **Save learning record** after a difference: a
