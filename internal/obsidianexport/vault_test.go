@@ -276,3 +276,16 @@ func TestVault_NoteDifferingOnlyInCaseIsReportedAndNotWritten(t *testing.T) {
 		}
 	}
 }
+
+// The exact note beside a case variant is not rewritten either, so what it holds
+// is still said.
+func TestVault_NoteSkippedForCaseStillSaysItHoldsOriginals(t *testing.T) {
+	_, srv := newFake(t)
+	dir := t.TempDir()
+	mustExport(t, srv.URL, dir, original)
+	write(t, filepath.Join(dir, "FLH", "Flh-Index.md"), "mine\n")
+	res := mustExport(t, srv.URL, dir)
+	if len(res.Skipped) != 1 || res.Skipped[0].Path != "FLH/flh-index.md" || !res.Skipped[0].IncludesOriginal {
+		t.Fatalf("skipped %+v", res.Skipped)
+	}
+}

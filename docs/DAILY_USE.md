@@ -946,6 +946,8 @@ your own instance.
 still is exactly what an export wrote (a marker line under the frontmatter
 carries a checksum). A file of the same name that you wrote, or an exported note
 that you edited, is kept and listed as `kept`; move it away to get a fresh one.
+A kept note whose frontmatter still says it was exported with original texts is
+listed with that remark: those texts are still in it.
 Nothing is deleted: a note whose record or Concept is no longer exported is
 listed as `stale`, with a remark when it was exported with original texts. A
 symbolic link at the vault itself, `FLH/`, a subfolder or a note, or a `..` in

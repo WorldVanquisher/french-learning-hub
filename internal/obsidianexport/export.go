@@ -41,7 +41,12 @@ type Options struct {
 
 // Skipped is a note that was not written because the file there is not ours to
 // replace.
-type Skipped struct{ Path, Reason string }
+type Skipped struct {
+	Path, Reason string
+	// IncludesOriginal: the file that stays is a note exported with original
+	// texts.
+	IncludesOriginal bool
+}
 
 // Stale is a note of an earlier export that this one did not produce. It is
 // reported and left in place.

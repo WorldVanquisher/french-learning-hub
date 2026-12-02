@@ -95,17 +95,24 @@ func run(args []string, out, errOut io.Writer) int {
 	return 0
 }
 
+// withOriginals marks a note left in the vault that holds the learner's texts.
+const withOriginals = "; it was exported with original texts"
+
 func report(out io.Writer, res obsidianexport.Result) {
 	for _, p := range res.Written {
 		fmt.Fprintf(out, "written\t%s\n", p)
 	}
 	for _, s := range res.Skipped {
-		fmt.Fprintf(out, "kept\t%s\t%s\n", s.Path, s.Reason)
+		note := s.Reason
+		if s.IncludesOriginal {
+			note += withOriginals
+		}
+		fmt.Fprintf(out, "kept\t%s\t%s\n", s.Path, note)
 	}
 	for _, s := range res.Stale {
 		note := "from an earlier export; not deleted"
 		if s.IncludesOriginal {
-			note += "; it was exported with original texts"
+			note += withOriginals
 		}
 		fmt.Fprintf(out, "stale\t%s\t%s\n", s.Path, note)
 	}

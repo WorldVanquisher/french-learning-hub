@@ -223,6 +223,34 @@ func (v *vault) caseClash(seen listings, file string) (string, bool, error) {
 	return "", false, nil
 }
 
+// holdsOriginals reports whether content is a note that was exported with
+// original texts, as far as its frontmatter still says so: a note kept because it
+// was edited, or lost its marker (CRLF line ends), still holds them.
+func holdsOriginals(content string) bool {
+	rest, ok := strings.CutPrefix(strings.ReplaceAll(content, "\r\n", "\n"), "---\n")
+	if !ok {
+		return false
+	}
+	front, _, ok := strings.Cut(rest, "\n---\n")
+	front = "\n" + front + "\n"
+	return ok && strings.Contains(front, "\nsource: FLH\n") && strings.Contains(front, "\nincludes_original: true\n")
+}
+
+// kept describes a file that is left as it is.
+func (v *vault) kept(file, reason string) (Skipped, error) {
+	s := Skipped{Path: file, Reason: reason}
+	exists, err := v.check(file, false)
+	if err != nil || !exists {
+		return s, err
+	}
+	content, err := v.root.ReadFile(file)
+	if err != nil {
+		return s, fmt.Errorf("cannot read %s: %w", file, err)
+	}
+	s.IncludesOriginal = holdsOriginals(string(content))
+	return s, nil
+}
+
 type plan struct {
 	writable map[string]bool   // notes that will hold this export
 	old      map[string]string // existing content of the writable ones
@@ -249,7 +277,11 @@ func (v *vault) plan(names []string) (*plan, error) {
 			return nil, unsafePath("%s differs only in letter case from a folder of the export (%s); rename it", clash, path.Dir(file))
 		}
 		if clash != "" {
-			p.skipped = append(p.skipped, Skipped{Path: file, Reason: clash + " differs from it only in letter case"})
+			s, err := v.kept(file, clash+" differs from it only in letter case")
+			if err != nil {
+				return nil, err
+			}
+			p.skipped = append(p.skipped, s)
 			continue
 		}
 		exists, err := v.check(file, false)
@@ -263,10 +295,10 @@ func (v *vault) plan(names []string) (*plan, error) {
 			}
 			switch who, _ := inspect(string(content)); who {
 			case foreign:
-				p.skipped = append(p.skipped, Skipped{file, "a file without this command's marker is there"})
+				p.skipped = append(p.skipped, Skipped{file, "a file without this command's marker is there", holdsOriginals(string(content))})
 				continue
 			case edited:
-				p.skipped = append(p.skipped, Skipped{file, "the note was changed since it was exported"})
+				p.skipped = append(p.skipped, Skipped{file, "the note was changed since it was exported", holdsOriginals(string(content))})
 				continue
 			}
 			p.old[name] = string(content)

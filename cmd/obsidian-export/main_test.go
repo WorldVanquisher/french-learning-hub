@@ -164,3 +164,53 @@ func TestObsidianExport_ReportsLeftoverPartialFiles(t *testing.T) {
 		t.Fatal("the partial file was deleted")
 	}
 }
+
+// A kept note that was exported with original texts still holds them; the output
+// says so, however the note was changed.
+func TestObsidianExport_SaysWhenAKeptNoteHoldsOriginals(t *testing.T) {
+	isolate(t)
+	srv := emptyServer(t, nil)
+	vault := t.TempDir()
+	if code, out, errOut := invoke("-vault", vault, "-url", srv.URL, "-include-original"); code != 0 {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+	change := func(name string, f func(string) string) {
+		t.Helper()
+		p := filepath.Join(vault, "FLH", name)
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(f(string(b))), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	change("flh-mistakes.md", func(s string) string { return s + "my annotation\n" })
+	change("flh-week.md", func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") })
+	change("flh-vocabulary.md", func(string) string { return "my own note\n" })
+	code, out, errOut := invoke("-vault", vault, "-url", srv.URL)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+	lines := map[string]string{}
+	for _, l := range strings.Split(out, "\n") {
+		if kind, rest, ok := strings.Cut(l, "\t"); ok && kind == "kept" {
+			path, reason, _ := strings.Cut(rest, "\t")
+			lines[path] = reason
+		}
+	}
+	for path, holds := range map[string]bool{"FLH/flh-mistakes.md": true, "FLH/flh-week.md": true, "FLH/flh-vocabulary.md": false} {
+		reason, kept := lines[path]
+		if !kept || strings.Contains(reason, "exported with original texts") != holds {
+			t.Errorf("%s: kept %t, reason %q, want a remark on originals: %t", path, kept, reason, holds)
+		}
+	}
+	// A note of a default export carries no such remark.
+	change("flh-index.md", func(s string) string { return s + "x\n" })
+	_, out, _ = invoke("-vault", vault, "-url", srv.URL)
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "kept\tFLH/flh-index.md\t") && strings.Contains(l, "original texts") {
+			t.Errorf("a default export is said to hold originals: %s", l)
+		}
+	}
+}
