@@ -190,3 +190,12 @@ func TestPriorQuestionsBoundsTheQuery(t *testing.T) {
 	}
 	wantPriorIDs(t, r)
 }
+
+func TestPriorQuestionsStopsWhenTheCallerGivesUp(t *testing.T) {
+	f := &priorFakes{entries: []*domain.Entry{{ID: 1, OriginalInput: "depuis"}}}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := NewPriorQuestionService(f, f, f, f, f).Find(ctx, "depuis"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err %v", err)
+	}
+}

@@ -231,6 +231,10 @@ func (s *PriorQuestionService) Find(ctx context.Context, text string) (*PriorQue
 	holders := make([]int, len(terms)) // records holding each term
 	var candidates []*priorCandidate
 	for _, e := range entries {
+		// A caller that gave up must not keep the scan running.
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		input, surrounding := priorTokens(e.OriginalInput), priorTokens(e.OriginalContext)
 		c := &priorCandidate{entry: e}
 		for i, term := range terms {
