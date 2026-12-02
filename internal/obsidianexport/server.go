@@ -118,18 +118,25 @@ func checkInviteRoot(root, host string, port int, loopback bool) error {
 }
 
 // client follows no redirect and uses no proxy, so the data and the token go to
-// the checked address only. For a loopback address the connection must also
-// end on a loopback address.
+// the checked address only. A connection ends on this machine exactly when the
+// address was checked as loopback: another spelling of it (0.0.0.0, 127.1, a
+// hosts-file alias) would skip the instance port check.
 func (t target) client(token string) *http.Client {
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	transport := &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 		conn, err := dialer.DialContext(ctx, network, addr)
-		if err != nil || !t.loopback {
-			return conn, err
+		if err != nil {
+			return nil, err
 		}
-		if a, ok := conn.RemoteAddr().(*net.TCPAddr); !ok || !a.IP.IsLoopback() {
+		a, ok := conn.RemoteAddr().(*net.TCPAddr)
+		local := ok && (a.IP.IsLoopback() || a.IP.IsUnspecified())
+		if t.loopback && !local {
 			conn.Close()
 			return nil, refused("the name did not resolve to a loopback address")
+		}
+		if !t.loopback && (!ok || local) {
+			conn.Close()
+			return nil, refused("this address reaches this machine; name it as 127.0.0.1 or localhost")
 		}
 		return conn, nil
 	}}

@@ -935,10 +935,12 @@ anything, a server on a port of the invite tool's default range (18201–18299),
 or whose port or host name belongs to an instance (also a removed one) under
 `FLH_INVITE_ROOT`, `~/flh-invite` or `-invite-root`. An invited instance as the
 invite tool creates it also has sign-in on and no command-line token, so it
-answers 401. Limit: the server does not say who it belongs to. An instance
-reached through a tunnel or proxy, created with another root and port range on
-another machine, **and** given a command-line token would not be recognized, so
-point the command only at your own instance.
+answers 401. Limit: the server does not say who it belongs to, and the checks
+see only the address you type and the invite roots on this machine. A tunnel or
+proxy that gives an instance another port and host name, or an instance on
+another machine reached by its domain with `-allow-remote-server`, is not
+recognized; only its sign-in then stands in the way. Point the command only at
+your own instance.
 
 **Your files are safe in the following sense.** A note is replaced only if it
 still is exactly what an export wrote (a marker line under the frontmatter

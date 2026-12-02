@@ -669,3 +669,19 @@ func TestExport_TypedWordsInsideAWorkbenchLineAreLeftOut(t *testing.T) {
 		}
 	}
 }
+
+// Another spelling of this machine must not skip the instance port check.
+func TestExport_RefusesOtherSpellingsOfThisMachine(t *testing.T) {
+	f, srv := newFake(t)
+	port := srv.URL[strings.LastIndex(srv.URL, ":")+1:]
+	n, err := strconv.Atoi(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := inviteRoot(t, "ami", meta(n, "ami.example.org"))
+	vault := t.TempDir()
+	_, err = export(t, "http://0.0.0.0:"+port, vault, func(o *Options) { o.AllowRemote, o.InviteRoots = true, []string{root} })
+	if !errors.Is(err, ErrRefusedServer) || len(f.requests) != 0 {
+		t.Fatalf("error %v, requests %v", err, f.requests)
+	}
+}
