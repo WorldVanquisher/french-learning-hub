@@ -40,8 +40,8 @@ fits, read `docs/contracts/README.md`.
 | [`retrieval-evaluation.md`](docs/contracts/retrieval-evaluation.md) | `/retrieval-evaluation/v1`, `/retrieval-comparison/v1`; `concept_*retriev*`, `ConceptRetrieverRegistry`; `internal/transport/http/retrieval_*.go`, `web/src/pages/ExperimentDashboard*` |
 | [`knowledge-library.md`](docs/contracts/knowledge-library.md) | `/knowledge-library/concepts*`, `/knowledge-library/units/{id}/source`; `internal/transport/http/knowledge_library*.go`, `web/src/pages/KnowledgeLibrary*`; `scripts/demo/flh034/` |
 | [`semantic-search.md`](docs/contracts/semantic-search.md) | `/knowledge-library/semantic-search`, `/knowledge-library/hybrid-search`; `cmd/semantic-index`, `internal/vectorindex`, `internal/embedding`, `hybrid_search*`, `tools/embedding/`; migrations 010–011 |
-| [`release.md`](docs/contracts/release.md) | `Dockerfile`, `compose*.yaml`, `.dockerignore`, `cmd/server` serving flags, `/healthz`, `/readyz`, `scripts/release/`, `scripts/daily/`, `docs/RELEASE.md`, `docs/QUICKSTART.md` |
-| [`sign-in.md`](docs/contracts/sign-in.md) | `/auth/*`, `FLH_AUTH_*`, `internal/clientauth`, `compose.auth.yaml`, the auth gate |
+| [`release.md`](docs/contracts/release.md) | `Dockerfile`, `compose*.yaml`, `.dockerignore`, `cmd/server` serving flags, `/healthz`, `/readyz`, `internal/transport/http/body_limit*.go`, `scripts/release/`, `scripts/daily/`, `docs/RELEASE.md`, `docs/QUICKSTART.md` |
+| [`sign-in.md`](docs/contracts/sign-in.md) | `/auth/*`, `FLH_AUTH_*`, `internal/clientauth`, `compose.auth.yaml`, the auth gate, `internal/tenancy` |
 | [`demo-processes.md`](docs/contracts/demo-processes.md) | `LISTEN_HOST`; `scripts/demo/` launchers, `proc_guard.py` |
 | [`public-demo.md`](docs/contracts/public-demo.md) | `internal/publicdemo`, `public_demo*.go`, `web/src/demo/`, `web/src/PublicDemoApp.tsx`, `scripts/demo/flh073/`, `docs/PUBLIC_DEMO.md` |
 | [`aws-demo.md`](docs/contracts/aws-demo.md) | `deploy/aws/`, `docs/AWS_DEMO.md`, `scripts/validation/flh084/` |

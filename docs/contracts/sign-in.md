@@ -22,7 +22,7 @@ The rules in `AGENTS.md` apply as well.
 
 - Stage 1 (invite only, one instance per learner) uses `FLH_AUTH_MODE=session` unchanged:
   its own data directory, settings file, Compose project and password. It adds no account to
-  the application.
+  the application. Its scripts and rules are in [invite.md](invite.md).
 - Account mode (many learners in one process, one SQLite database per account) is a separate,
   default-off mode that may be built only under an assigned plan item. It must not change
   single-learner behaviour, must take the account only from the session, and must leave every
