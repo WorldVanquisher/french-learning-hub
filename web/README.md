@@ -708,7 +708,10 @@ practice. Contract: [ARCHITECTURE.md §4.3](../docs/ARCHITECTURE.md#43-listening
   help off, and **Check**, which alone shows the sentence and the hinted
   differences (`pages/dictation/diagnose.ts`). **Save a learning record about
   this sentence…** posts a `source: manual` capture without `source_ref`. No
-  other request, no browser storage, no score. `Listening` takes a `shown` prop
+  other request, no browser storage, no score. `LessonScreen` holds the
+  dictation state and both speakers (`usePracticeMemory`), so a re-read of the
+  lesson keeps them; the script update and restore previews warn about
+  dictation work that a new transcript would take off the page. `Listening` takes a `shown` prop
   from `App` so playback stops when another section is shown. Tests use the fake
   engine in `test/fakeSpeech.ts`; the styles (`Dictation.css`) and code are not
   in the public demo build.

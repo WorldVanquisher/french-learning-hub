@@ -24,7 +24,7 @@ import type {
   TranscriptSegment,
 } from "../types/listening";
 import { randomOperationId } from "./annotationOperation";
-import { LocalPractice } from "./Dictation";
+import { LocalPractice, usePracticeMemory } from "./Dictation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 import { DailyPanel, NotificationsSection } from "./ListeningDaily";
 import { NextScript, ScriptsPanel } from "./ListeningScripts";
@@ -300,6 +300,9 @@ function LessonScreen({
   // How many questions of the shown exercise have an answer or a self-check on
   // this page: never stored, so an update (which reloads the lesson) clears them.
   const [answered, setAnswered] = useState(0);
+  // Dictation and the local voice, kept here so reading the lesson again does
+  // not lose them.
+  const practice = usePracticeMemory(lesson.status === "ready" ? (lesson.data.transcript?.id ?? null) : lesson.status);
   // Focus the lesson heading when it loads. When the Mistake Notebook asked for
   // a question that this lesson shows, focus must not scroll the page back to
   // the heading: the question is brought to the top of the screen instead (this
@@ -351,6 +354,7 @@ function LessonScreen({
   const latestPrep = preparations[0] ?? null;
   const settled = !latestPrep || (latestPrep.state !== "unknown" && latestPrep.state !== "in_progress");
   const lastFailed = settled && latest && latest.status === "failed" && transcript && latest.transcript_id === transcript.id ? latest : null;
+  const dictating = transcript ? practice.unsaved(transcript.id) : false;
   return (
     <div>
       <section className="panel" aria-label={t("listening.lesson.region")}>
@@ -403,6 +407,7 @@ function LessonScreen({
           materialId={id}
           state={lesson.data.script_revision}
           answered={answered}
+          dictating={dictating}
           onUpdated={(from, to, replayed) => {
             setUpdated({ from, to, replayed });
             setEpoch((n) => n + 1);
@@ -415,6 +420,7 @@ function LessonScreen({
           materialId={id}
           currentRevision={lesson.data.script_revision.revision}
           answered={answered}
+          dictating={dictating}
           onRestored={(from, to, replayed) => {
             setUpdated({ from, to, replayed });
             setEpoch((n) => n + 1);
@@ -446,6 +452,7 @@ function LessonScreen({
         <>
           <LocalPractice
             key={transcript.id}
+            memory={practice}
             material={material}
             transcript={transcript}
             sourceLine={(s) => sourceLine(material, s.start_seconds)}
@@ -522,12 +529,14 @@ function ScriptUpdate({
   onUpdated,
   onReload,
   answered = 0,
+  dictating = false,
 }: {
   materialId: number;
   state: ListeningScriptRevisionState;
   onUpdated: (from: number, to: number, replayed: boolean) => void;
   onReload: () => void;
   answered?: number;
+  dictating?: boolean;
 }) {
   const { t, tp } = useI18n();
   const [flow, setFlow] = useState<UpdateFlow>({ step: "closed" });
@@ -595,6 +604,11 @@ function ScriptUpdate({
           </button>
         </div>
       ) : null}
+      {dictating && flow.step === "elsewhere" ? (
+        <div className="banner info" role="note">
+          {t("dictation.unsaved")}
+        </div>
+      ) : null}
       {flow.step !== "preview" && flow.step !== "elsewhere" ? (
         <div className="banner info" role="note">
           {t("listening.revision.available", { revision: state.revision })}{" "}
@@ -622,6 +636,11 @@ function ScriptUpdate({
           {answered > 0 ? (
             <div className="banner info" role="note">
               {tp("listening.revision.unsaved", answered)}
+            </div>
+          ) : null}
+          {dictating ? (
+            <div className="banner info" role="note">
+              {t("dictation.unsaved")}
             </div>
           ) : null}
           <ScriptChanges preview={flow.preview} />

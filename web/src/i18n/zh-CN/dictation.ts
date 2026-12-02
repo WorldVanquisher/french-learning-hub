@@ -43,6 +43,7 @@ export const messages = {
   "dictation.category.otherWord": "可能是另一个词。",
   "dictation.category.missing": "原句中的一个词可能漏写了。",
   "dictation.category.extra": "可能多写了一个词。",
+  "dictation.unsaved": "本页面上还有听写内容（打出的句子或尚未保存的记录）。这些内容没有存储，脚本换到新修订后会从页面上消失：请先保存想保留的内容，并重发结果未知的记录。",
   "dictation.save.open": "为本句保存一条学习记录…",
   "dictation.save.region": "保存听写句子",
   "dictation.save.where": "这条记录会进入“学习记录”，不会进入错题本。",

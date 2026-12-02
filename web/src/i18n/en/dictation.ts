@@ -43,6 +43,7 @@ export const messages = {
   "dictation.category.otherWord": "May be a different word.",
   "dictation.category.missing": "A word of the original may be missing.",
   "dictation.category.extra": "May be an extra word.",
+  "dictation.unsaved": "You also have dictation work on this page (typed sentences or an unsaved record). It is not stored, and a new revision of the script takes it off the page: save what you want to keep first, and resend any record whose outcome is unknown.",
   "dictation.save.open": "Save a learning record about this sentence…",
   "dictation.save.region": "Save a dictation sentence",
   "dictation.save.where": "This record goes to Learning Records, not to the Mistake Notebook.",

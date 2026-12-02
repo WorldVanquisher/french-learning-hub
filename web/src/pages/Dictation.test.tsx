@@ -2,7 +2,7 @@
 // workbench), with a fake browser speech engine and a fake server. The lines
 // are excerpted from the synthetic workbook unit u05.
 import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { installSpeech, voice, type FakeSynth, type FakeVoice } from "../test/fakeSpeech";
@@ -71,10 +71,58 @@ const FIRST = "À l'accueil";
 const SECOND = "Au guichet";
 
 type Call = { method: string; path: string; body: string };
-type Server = { calls: Call[]; loseNextCapture?: boolean; captures: Map<string, string> };
+type Server = {
+  calls: Call[];
+  loseNextCapture?: boolean;
+  captures: Map<string, string>;
+  // The first lesson as another kind: a video lesson whose preparation is still
+  // running (it offers "Check again"), or a script with a correction waiting.
+  variant?: "preparing" | "correction";
+  transcriptId?: number;
+  // The next read of the first lesson fails; reads or captures wait for release().
+  failNextRead?: boolean;
+  holdReads?: boolean;
+  holdCaptures?: boolean;
+  waiting: Array<() => void>;
+};
+const release = async (server: Server) => {
+  server.holdReads = server.holdCaptures = false;
+  await act(async () => server.waiting.splice(0).forEach((go) => go()));
+};
 
-function serve(): Server {
-  const server: Server = { calls: [], captures: new Map() };
+const FP1 = "sha256:" + "1".repeat(64);
+const FP2 = "sha256:" + "2".repeat(64);
+
+function current(server: Server, base: ListeningLesson): ListeningLesson {
+  if (base.material.id !== 5) return base;
+  if (server.variant === "preparing")
+    return {
+      ...base,
+      material: { ...base.material, source_kind: "youtube", video_id: "abc123def45", source_url: "https://www.youtube.com/watch?v=abc123def45", pack_script_id: null },
+      exercises: [],
+      current_exercise_id: null,
+      generation: { enabled: true, generator: "openai:test:listening_exercise_v1" },
+      state: "in_progress",
+      preparations: [
+        { id: 1, operation_id: "p1", material_id: 5, transcript_id: 500, trigger: "explicit", pull_run_id: null, after_unknown: false, started_at: "2026-11-11T08:00:00Z", deadline_at: "2026-11-11T08:05:00Z", finished_at: null, state: "in_progress", exercise_id: null },
+      ],
+    };
+  if (server.variant === "correction") {
+    const id = server.transcriptId ?? 500;
+    const revision = id - 499;
+    return {
+      ...base,
+      transcript: { ...base.transcript!, id, version: revision },
+      exercises: [{ ...exercise, transcript_id: id }],
+      script_revision: { script_id: "ls-wb1-u05", revision, fingerprint: revision === 1 ? FP1 : FP2, pack_status: revision === 1 ? "update_available" : "up_to_date", pack_fingerprint: FP2 },
+    };
+  }
+  return base;
+}
+
+function serve(options: Partial<Server> = {}): Server {
+  const server: Server = { calls: [], captures: new Map(), waiting: [], ...options };
+  const held = () => new Promise<void>((go) => server.waiting.push(go));
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   const all = [lesson(5, FIRST), lesson(6, SECOND)];
   globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -88,7 +136,29 @@ function serve(): Server {
         materials: all.map((l) => ({ material: l.material, transcript_version: 1, segment_count: 3, latest_exercise: null, state: "prepared", in_playlist: false })),
       });
     const m = /^\/api\/listening\/materials\/(\d+)$/.exec(p);
-    if (m) return json(200, all.find((l) => l.material.id === Number(m[1])));
+    if (m) {
+      if (server.holdReads) await held();
+      if (server.failNextRead) {
+        server.failNextRead = false;
+        return json(500, { error: "read failed" });
+      }
+      return json(200, current(server, all.find((l) => l.material.id === Number(m[1]))!));
+    }
+    if (p === "/api/listening/materials/5/script-update") {
+      const preview = { material_id: 5, script_id: "ls-wb1-u05", current_revision: 1, current_fingerprint: FP1, pack_status: "update_available", pack_fingerprint: FP2, next_revision: 2, changes: { lines: [], questions: [], annotations_changed: true } };
+      if (method === "GET") return json(200, preview);
+      server.transcriptId = 501;
+      return json(201, { revision: 2, replayed: false, lesson: current(server, all[0]) });
+    }
+    if (p === "/api/listening/materials/5/revisions")
+      return json(200, {
+        material_id: 5, title: FIRST, script_id: "ls-wb1-u05", current_revision: 1, pack_status: "update_available", pack_fingerprint: FP2,
+        revisions: [{ revision: 2, current: false, created_at: "2026-11-11T08:00:00Z", fingerprint: FP2, transcript_id: 501, lines: 3, exercise_id: 901, generator: exercise.generator, questions: 1, audio: "none", linked_records: [] }],
+      });
+    if (p === "/api/listening/materials/5/restore") {
+      const ref = (revision: number) => ({ revision, fingerprint: revision === 1 ? FP1 : FP2, exercise_id: 899 + revision, created_at: "2026-11-11T08:00:00Z" });
+      return json(200, { material_id: 5, current_revision: 1, from: ref(1), to: ref(2), blocks: [], changes: { lines: [], questions: [], annotations_changed: true }, target_revision: 2, target_fingerprint: FP2, next_revision: 2, blocked: null, current_exercise_id: 900, records_on_current: [] });
+    }
     if (p === "/api/listening/scripts") return json(200, { pack: "flh_listening_script_pack_v1", scripts: [] });
     if (p === "/api/listening/daily")
       return json(200, {
@@ -103,6 +173,7 @@ function serve(): Server {
       const known = server.captures.get(doc.capture_id);
       if (known !== undefined && known !== body) return json(409, { error: "capture_id already exists with different content" });
       server.captures.set(doc.capture_id, body);
+      if (server.holdCaptures) await held();
       if (server.loseNextCapture) {
         server.loseNextCapture = false;
         throw new TypeError("network down");
@@ -127,9 +198,9 @@ async function openLesson(title = FIRST) {
   await screen.findByRole("heading", { name: title });
 }
 
-async function openWith(voices: FakeVoice[]): Promise<{ synth: FakeSynth; server: Server }> {
+async function openWith(voices: FakeVoice[], options: Partial<Server> = {}): Promise<{ synth: FakeSynth; server: Server }> {
   const synth = installSpeech(voices);
-  const server = serve();
+  const server = serve(options);
   await openLesson();
   return { synth, server };
 }
@@ -367,5 +438,148 @@ describe("saving a dictation as a learning record (A6)", () => {
     expect(sent).toHaveLength(2);
     expect(sent[1].body).toBe(sent[0].body);
     expect((JSON.parse(sent[0].body) as Record<string, string>).original_context).toContain("Typed: « oui la semaine derniere »");
+  });
+});
+
+// Reading the lesson again unmounts its panels while the request runs; the
+// learner has not left the lesson.
+describe("reading the lesson again", () => {
+  const NOTE = "What did you miss, or what do you want to ask?";
+  const answer = () => within(dictation()).getByLabelText("Type what you hear");
+  const form = () => within(dictation()).getByRole("form", { name: "Save a dictation sentence" });
+  const startSave = (note: string) => {
+    pick(3);
+    typeAnswer("oui la semaine derniere");
+    check();
+    fireEvent.click(within(dictation()).getByRole("button", { name: "Save a learning record about this sentence…" }));
+    fireEvent.change(within(form()).getByLabelText(NOTE), { target: { value: note } });
+    fireEvent.click(within(form()).getByRole("checkbox", { name: /Include what I typed/ }));
+  };
+  // "Check again" on a running preparation re-reads the lesson.
+  const reread = async (server: Server) => {
+    server.holdReads = true;
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByText("Loading the lesson…")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Dictation" })).toBeNull();
+  };
+  const back = async (server: Server) => {
+    await release(server);
+    await screen.findByRole("region", { name: "Dictation" });
+  };
+
+  it("keeps what was typed, the open panel and a save of unknown outcome with its capture_id", async () => {
+    const { server } = await openWith([thomas], { variant: "preparing", loseNextCapture: true });
+    openDictation();
+    pick(1);
+    typeAnswer("vous avez");
+    startSave("accent");
+    fireEvent.click(within(form()).getByRole("button", { name: "Save learning record" }));
+    expect(await within(form()).findByRole("alert")).toHaveTextContent("may or may not be saved");
+
+    await reread(server);
+    await back(server);
+    expect(within(dictation()).getByLabelText("Sentence")).toHaveValue("3");
+    expect(answer()).toHaveValue("oui la semaine derniere");
+    expect(within(form()).getByLabelText(NOTE)).toHaveValue("accent");
+    expect(within(form()).getByLabelText(NOTE)).toBeDisabled();
+    fireEvent.click(within(form()).getByRole("button", { name: "Send the same record again" }));
+    expect(await within(dictation()).findByText("Already saved as learning record #41.")).toBeInTheDocument();
+    const sent = server.calls.filter((c) => c.method === "POST");
+    expect(sent).toHaveLength(2);
+    expect(sent[1].body).toBe(sent[0].body);
+    pick(1);
+    expect(answer()).toHaveValue("vous avez");
+  });
+
+  it("records the answer to a save that arrives while the lesson is being read", async () => {
+    const { server } = await openWith([thomas], { variant: "preparing", holdCaptures: true });
+    openDictation();
+    startSave("accent");
+    fireEvent.click(within(form()).getByRole("button", { name: "Save learning record" }));
+    await reread(server);
+    await back(server);
+    expect(await within(dictation()).findByText("Saved as learning record #41.")).toBeInTheDocument();
+    expect(server.calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("keeps the work when the read fails and is retried", async () => {
+    const { server, synth } = await openWith([thomas], { variant: "preparing" });
+    openDictation();
+    typeAnswer("bonjour je voudrais");
+    fireEvent.click(within(reading()).getByRole("button", { name: "Read the whole text aloud" }));
+    const before = synth.cancelCalls;
+    server.failNextRead = true;
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("read failed");
+    // The error page has no Stop button, so nothing keeps playing behind it.
+    expect(synth.cancelCalls).toBeGreaterThan(before);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByRole("region", { name: "Dictation" });
+    expect(answer()).toHaveValue("bonjour je voudrais");
+    expect(reading()).not.toHaveTextContent("Playing the local voice");
+  });
+
+  it("goes on reading aloud, with its Stop button back afterwards", async () => {
+    const { server, synth } = await openWith([thomas], { variant: "preparing" });
+    fireEvent.click(within(reading()).getByRole("button", { name: "Read the whole text aloud" }));
+    const before = synth.cancelCalls;
+    await reread(server);
+    await back(server);
+    expect(synth.cancelCalls).toBe(before);
+    expect(synth.speakCalls).toBe(sentences.length);
+    expect(reading()).toHaveTextContent("Playing the local voice");
+    fireEvent.click(within(reading()).getByRole("button", { name: "Stop reading" }));
+    expect(synth.cancelCalls).toBeGreaterThan(before);
+  });
+
+  it("forgets the work once the lesson is left", async () => {
+    await openWith([thomas]);
+    openDictation();
+    typeAnswer("bonjour");
+    fireEvent.click(screen.getByRole("button", { name: "← All listening material" }));
+    fireEvent.click(await screen.findByRole("button", { name: FIRST }));
+    await screen.findByRole("heading", { name: FIRST });
+    openDictation();
+    expect(answer()).toHaveValue("");
+  });
+
+  const WARNING = /dictation work on this page/;
+  const review = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Review the changes" }));
+    return screen.findByRole("button", { name: "Update this lesson to revision 2" });
+  };
+
+  it("warns in the update preview about dictation work, and a new transcript starts clean and silent", async () => {
+    const { synth } = await openWith([thomas], { variant: "correction" });
+    openDictation();
+    typeAnswer("bonjour");
+    fireEvent.click(within(reading()).getByRole("button", { name: "Read the whole text aloud" }));
+    const confirm = await review();
+    expect(screen.getByText(WARNING)).toBeInTheDocument();
+    const before = synth.cancelCalls;
+    fireEvent.click(confirm);
+    await screen.findByText(/This lesson now shows revision 2/);
+    await waitFor(() => expect(synth.cancelCalls).toBeGreaterThan(before));
+    expect(reading()).not.toHaveTextContent("Playing the local voice");
+    openDictation();
+    expect(answer()).toHaveValue("");
+  });
+
+  it("warns in the restore preview too", async () => {
+    await openWith([thomas], { variant: "correction" });
+    openDictation();
+    typeAnswer("bonjour");
+    fireEvent.click(screen.getByRole("button", { name: /Revision history/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Preview restoring revision 2" }));
+    await screen.findByRole("group", { name: "Restore preview" });
+    expect(screen.getByText(WARNING)).toBeInTheDocument();
+  });
+
+  it("gives no dictation warning when there is nothing to lose", async () => {
+    await openWith([thomas], { variant: "correction" });
+    openDictation();
+    typeAnswer("   ");
+    await review();
+    expect(screen.queryByText(WARNING)).toBeNull();
   });
 });

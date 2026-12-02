@@ -1104,9 +1104,11 @@ the learning workflow only through §4.1.
     claim and cannot be verified;
   - playback starts only on a click, one utterance per sentence, at a normal or
     slow rate; with two or more voices the script's speakers take turns and
-    speaker names are not read. It is cancelled on Stop, when the lesson or
-    panel unmounts, when the section is hidden (the view stays mounted) and on
-    `pagehide`; a playback error is shown;
+    speaker names are not read. It is cancelled on Stop, when the lesson is left,
+    when reading the lesson again fails or brings another transcript, when the
+    section is hidden (the view stays mounted) and on `pagehide`; closing
+    dictation or picking another sentence stops that sentence only; a playback
+    error is shown;
   - reading the whole transcript shows none of it. Sentence dictation (closed
     until opened, with a warning) shows a sentence only after **Check**, with
     differences from the pure `compareDictation`
@@ -1123,6 +1125,13 @@ the learning workflow only through §4.1.
     `source_ref` (no source type names a transcript line), so it appears in
     Learning Records, not the Mistake Notebook. A resend after a lost response
     reuses the capture ID while the lesson stays open;
+  - the lesson screen holds the dictation (per transcript) and the two
+    speakers (`usePracticeMemory`), so reading the lesson again (after a
+    preparation, a notification or a retry) keeps the typed text, the save
+    form with its capture ID and a reading in progress. A failed read or
+    another transcript stops playback. Leaving the lesson or reloading the page
+    forgets the dictation; a script update or restore brings another transcript,
+    so its preview says when dictation work would leave the page;
   - no audio is recorded, produced as a file, stored or uploaded. The code is
     part of the workbench build only (`DemoBuild.test.ts`). Pinned by
     `frenchVoice.test.ts`, `diagnose.test.ts` and `Dictation.test.tsx` with a

@@ -39,8 +39,10 @@ your pasted transcript) has two panels above the exercise.
   (agreement or verb ending); a spelling slip; a different, missing or extra
   word. Capitals and punctuation are not compared.
 - The hints come from simple spelling rules on the page and **can be wrong**.
-  There is no score. What you type is not sent or stored and is gone when you
-  leave the lesson.
+  There is no score. What you type is not sent or stored. It stays while you are
+  in the lesson, also when the lesson is read again, and is gone when you leave
+  the lesson or reload the page. Updating or restoring a script also takes it
+  off the page; the preview says so first.
 - To keep something, **Save a learning record about this sentence…**: write your
   note, optionally tick to include what you typed, then **Save learning
   record**. It goes to **Learning Records**, not to the Mistake Notebook. If no

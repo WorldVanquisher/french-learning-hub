@@ -16,7 +16,10 @@ import "./Dictation.css";
 // - Reading the whole transcript shows none of it. In dictation a sentence is
 //   shown only after "Check".
 // - What the learner types stays in component state: never sent, logged or put
-//   in browser storage, and there is no score. The only write is an explicit
+//   in browser storage, and there is no score. The lesson screen holds that
+//   state and the two speakers (usePracticeMemory), so reading the lesson again
+//   (which unmounts these panels) loses nothing; leaving the lesson does.
+// - The only write is an explicit
 //   "Save learning record" through the existing capture path (source "manual",
 //   no source_ref: no source type names a transcript line).
 
@@ -29,11 +32,13 @@ interface Sentence {
 }
 
 export function LocalPractice({
+  memory,
   material,
   transcript,
   sourceLine,
   onOpenRecord,
 }: {
+  memory: PracticeMemory;
   material: ListeningMaterial;
   transcript: ListeningTranscript;
   // Where a sentence comes from, as a saved record names it.
@@ -50,8 +55,11 @@ export function LocalPractice({
   const spoken = (s: Sentence): SpokenLine => ({ text: s.text, voice: voiceForLine(voices.voices, speakers, s.voice) });
   return (
     <>
-      <ReadAloud voices={voices} lines={() => sentences.map(spoken)} />
+      <ReadAloud voices={voices} speaker={memory.reader} lines={() => sentences.map(spoken)} />
       <DictationPanel
+        speaker={memory.dictation}
+        work={memory.work(transcript.id)}
+        setWork={(change) => memory.setWork(transcript.id, change)}
         available={voices.voices.length > 0}
         material={material}
         transcript={transcript}
@@ -80,9 +88,8 @@ function PlaybackStatus({ speaker }: { speaker: Speaker }) {
   );
 }
 
-function ReadAloud({ voices, lines }: { voices: FrenchVoices; lines: () => SpokenLine[] }) {
+function ReadAloud({ voices, speaker, lines }: { voices: FrenchVoices; speaker: Speaker; lines: () => SpokenLine[] }) {
   const { t } = useI18n();
-  const speaker = useSpeaker();
   return (
     <section className="panel dictation" aria-label={t("dictation.read.region")}>
       <h3>{t("dictation.read.heading")}</h3>
@@ -133,7 +140,61 @@ interface Attempt {
 
 const locked = (d: Draft | undefined) => d?.state.status === "saving" || d?.state.status === "unknown";
 
+// The dictation of one transcript: kept per sentence, nowhere but in the page.
+interface Work {
+  open: boolean;
+  index: number;
+  attempts: Record<number, Attempt>;
+  drafts: Record<number, Draft>;
+}
+const NO_WORK: Work = { open: false, index: 0, attempts: {}, drafts: {} };
+
+export interface PracticeMemory {
+  reader: Speaker;
+  dictation: Speaker;
+  work: (transcriptId: number) => Work;
+  setWork: (transcriptId: number, change: (w: Work) => Work) => void;
+  // Typed words or a record not yet saved, which a new transcript takes off the page.
+  unsaved: (transcriptId: number) => boolean;
+}
+
+// What a lesson screen keeps for LocalPractice while the learner stays in the
+// lesson. `shown` is what the screen shows now: the transcript's id (null for
+// none), or that it is reading the lesson or failed to. A reading goes on while
+// the lesson is read again; it stops when the read fails (that page has no Stop
+// button) or brings another transcript.
+export function usePracticeMemory(shown: number | null | "loading" | "error"): PracticeMemory {
+  const reader = useSpeaker();
+  const dictation = useSpeaker();
+  const [works, setWorks] = useState<Record<number, Work>>({});
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (shown === "loading") return;
+    if (shown === "error" || (last.current !== null && shown !== last.current)) {
+      if (reader.playing) reader.stop();
+      if (dictation.playing) dictation.stop();
+    }
+    if (shown !== "error") last.current = shown;
+  }, [shown]);
+  return {
+    reader,
+    dictation,
+    work: (id) => works[id] ?? NO_WORK,
+    setWork: (id, change) => setWorks((all) => ({ ...all, [id]: change(all[id] ?? NO_WORK) })),
+    unsaved: (id) => {
+      const w = works[id] ?? NO_WORK;
+      return (
+        Object.values(w.attempts).some((a) => a.typed.trim() !== "") ||
+        Object.values(w.drafts).some((d) => locked(d) || (d.state.status !== "saved" && d.note.trim() !== ""))
+      );
+    },
+  };
+}
+
 function DictationPanel({
+  speaker,
+  work,
+  setWork,
   available,
   material,
   transcript,
@@ -142,6 +203,9 @@ function DictationPanel({
   sourceLine,
   onOpenRecord,
 }: {
+  speaker: Speaker;
+  work: Work;
+  setWork: (change: (w: Work) => Work) => void;
   available: boolean;
   material: ListeningMaterial;
   transcript: ListeningTranscript;
@@ -151,11 +215,7 @@ function DictationPanel({
   onOpenRecord?: (entryId: number) => void;
 }) {
   const { t } = useI18n();
-  const speaker = useSpeaker();
-  const [open, setOpen] = useState(false);
-  const [index, setIndex] = useState(0);
-  const [attempts, setAttempts] = useState<Record<number, Attempt>>({});
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const { open, index, attempts, drafts } = work;
   const sentence = sentences[index];
   const attempt = attempts[index] ?? { typed: "", checked: false };
   const draft = drafts[index];
@@ -173,11 +233,17 @@ function DictationPanel({
   }, [moved]);
   const move = (to: "result" | "answer") => setMoved((m) => ({ to, n: (m?.n ?? 0) + 1 }));
 
-  const setAttempt = (next: Attempt) => setAttempts((all) => ({ ...all, [index]: next }));
-  const setDraft = (at: number, change: (d: Draft) => Draft) => setDrafts((all) => (all[at] ? { ...all, [at]: change(all[at]) } : all));
+  const setAttempt = (next: Attempt) => setWork((w) => ({ ...w, attempts: { ...w.attempts, [index]: next } }));
+  const setDraft = (at: number, change: (d: Draft) => Draft) =>
+    setWork((w) => (w.drafts[at] ? { ...w, drafts: { ...w.drafts, [at]: change(w.drafts[at]) } } : w));
+  const dropDraft = () =>
+    setWork((w) => {
+      const { [index]: _dropped, ...rest } = w.drafts;
+      return { ...w, drafts: rest };
+    });
   const tryAgain = () => {
     setAttempt({ typed: "", checked: false });
-    setDrafts(({ [index]: _dropped, ...rest }) => rest);
+    dropDraft();
     move("answer");
   };
 
@@ -227,7 +293,7 @@ function DictationPanel({
               aria-expanded={open}
               onClick={() => {
                 if (speaker.playing) speaker.stop(); // not the whole-text reading
-                setOpen(!open);
+                setWork((w) => ({ ...w, open: !w.open }));
               }}
             >
               {t(open ? "dictation.close" : "dictation.open")}
@@ -244,7 +310,8 @@ function DictationPanel({
             value={index}
             onChange={(e) => {
               if (speaker.playing) speaker.stop();
-              setIndex(Number(e.target.value));
+              const next = Number(e.target.value);
+              setWork((w) => ({ ...w, index: next }));
             }}
           >
             {sentences.map((s, i) => (
@@ -317,17 +384,15 @@ function DictationPanel({
                   <button
                     type="button"
                     className="ghost"
-                    onClick={() =>
-                      setDrafts((all) => ({
-                        ...all,
-                        [index]: {
-                          captureId: `dictation-${material.id}-${transcript.id}-${sentence.line}-${sentence.number}-${randomOperationId()}`,
-                          note: "",
-                          includeTyped: false,
-                          state: { status: "editing" },
-                        },
-                      }))
-                    }
+                    onClick={() => {
+                      const created: Draft = {
+                        captureId: `dictation-${material.id}-${transcript.id}-${sentence.line}-${sentence.number}-${randomOperationId()}`,
+                        note: "",
+                        includeTyped: false,
+                        state: { status: "editing" },
+                      };
+                      setWork((w) => ({ ...w, drafts: { ...w.drafts, [index]: created } }));
+                    }}
                   >
                     {t("dictation.save.open")}
                   </button>
@@ -342,7 +407,7 @@ function DictationPanel({
                   context={context(draft.includeTyped)}
                   onChange={(change) => setDraft(index, (d) => ({ ...d, ...change }))}
                   onSubmit={send}
-                  onCancel={() => setDrafts(({ [index]: _dropped, ...rest }) => rest)}
+                  onCancel={dropDraft}
                   onOpenRecord={onOpenRecord}
                 />
               ) : null}
