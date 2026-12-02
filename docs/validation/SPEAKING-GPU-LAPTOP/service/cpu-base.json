@@ -1,0 +1,171 @@
+{
+ "cpu_list": "0-3",
+ "deployment_id": "whisper-base@e37978b90ca9/flh_speaking_transcribe_v1/cpu-fp32/2df2008c3446f00b",
+ "device": "cpu",
+ "dtype": "float32",
+ "gpu_used_mib_before_start": null,
+ "idle_gpu_used_mib": null,
+ "idle_rss_mib": 813.4,
+ "latency": {
+  "10s": {
+   "identical_text": true,
+   "median_wall_s": 0.675,
+   "rtf": 0.068,
+   "runs": [
+    {
+     "decode_s": 0.01,
+     "model_s": 0.671,
+     "status": "transcribed",
+     "text_sha256": "4981b99627ca8bc1",
+     "wall_s": 0.702,
+     "windows": 1
+    },
+    {
+     "decode_s": 0.008,
+     "model_s": 0.642,
+     "status": "transcribed",
+     "text_sha256": "4981b99627ca8bc1",
+     "wall_s": 0.663,
+     "windows": 1
+    },
+    {
+     "decode_s": 0.009,
+     "model_s": 0.653,
+     "status": "transcribed",
+     "text_sha256": "4981b99627ca8bc1",
+     "wall_s": 0.675,
+     "windows": 1
+    }
+   ]
+  },
+  "120s": {
+   "identical_text": true,
+   "median_wall_s": 4.153,
+   "rtf": 0.035,
+   "runs": [
+    {
+     "decode_s": 0.054,
+     "model_s": 4.065,
+     "status": "transcribed",
+     "text_sha256": "264e8ba46d951ee8",
+     "wall_s": 4.249,
+     "windows": 5
+    },
+    {
+     "decode_s": 0.049,
+     "model_s": 3.988,
+     "status": "transcribed",
+     "text_sha256": "264e8ba46d951ee8",
+     "wall_s": 4.153,
+     "windows": 5
+    },
+    {
+     "decode_s": 0.05,
+     "model_s": 3.982,
+     "status": "transcribed",
+     "text_sha256": "264e8ba46d951ee8",
+     "wall_s": 4.145,
+     "windows": 5
+    }
+   ]
+  },
+  "30s": {
+   "identical_text": true,
+   "median_wall_s": 1.454,
+   "rtf": 0.048,
+   "runs": [
+    {
+     "decode_s": 0.016,
+     "model_s": 1.406,
+     "status": "transcribed",
+     "text_sha256": "2e87f60a112c5049",
+     "wall_s": 1.454,
+     "windows": 1
+    },
+    {
+     "decode_s": 0.016,
+     "model_s": 1.37,
+     "status": "transcribed",
+     "text_sha256": "2e87f60a112c5049",
+     "wall_s": 1.42,
+     "windows": 1
+    },
+    {
+     "decode_s": 0.016,
+     "model_s": 1.482,
+     "status": "transcribed",
+     "text_sha256": "2e87f60a112c5049",
+     "wall_s": 1.532,
+     "windows": 1
+    }
+   ]
+  },
+  "60s": {
+   "identical_text": true,
+   "median_wall_s": 2.967,
+   "rtf": 0.049,
+   "runs": [
+    {
+     "decode_s": 0.027,
+     "model_s": 2.876,
+     "status": "transcribed",
+     "text_sha256": "56ef293daedc2c7f",
+     "wall_s": 2.967,
+     "windows": 3
+    },
+    {
+     "decode_s": 0.027,
+     "model_s": 2.867,
+     "status": "transcribed",
+     "text_sha256": "56ef293daedc2c7f",
+     "wall_s": 2.959,
+     "windows": 3
+    },
+    {
+     "decode_s": 0.028,
+     "model_s": 2.898,
+     "status": "transcribed",
+     "text_sha256": "56ef293daedc2c7f",
+     "wall_s": 2.989,
+     "windows": 3
+    }
+   ]
+  }
+ },
+ "load_s": 2.178,
+ "metrics": {
+  "counters": {
+   "abstained": 0,
+   "busy": 0,
+   "errors": 0,
+   "refused": 0,
+   "requests": 12,
+   "timeouts": 0,
+   "transcribed": 12
+  },
+  "status": "ready"
+ },
+ "mode": "process",
+ "model_subdir": "openai/whisper-base/e37978b90ca9030d5170a5c07aadb050351a65bb",
+ "peak_rss_mib": 1129.0,
+ "readiness_transitions": [
+  [
+   0.01,
+   "down",
+   "URLError"
+  ],
+  [
+   0.51,
+   503,
+   "loading"
+  ],
+  [
+   5.08,
+   200,
+   "ready"
+  ]
+ ],
+ "ready_after_s": 5.08,
+ "threads": 4,
+ "warm_s": 0.394
+}

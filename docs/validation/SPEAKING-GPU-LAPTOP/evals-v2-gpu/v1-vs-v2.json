@@ -1,0 +1,157 @@
+{
+ "base-test": {
+  "items": 240,
+  "raw_identical_v1_v2": 240,
+  "served_changed": [],
+  "served_changes_expected_by_rule": [],
+  "rescore_rc": 0,
+  "rescored_v1_equals_v2_served": 240,
+  "wer_served": {
+   "v1": 0.27115,
+   "v2": 0.27115
+  },
+  "status_v1": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  },
+  "status_v2": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  }
+ },
+ "base-ood": {
+  "items": 289,
+  "raw_identical_v1_v2": 289,
+  "served_changed": [],
+  "served_changes_expected_by_rule": [],
+  "rescore_rc": 0,
+  "rescored_v1_equals_v2_served": 289,
+  "wer_served": {
+   "v1": 0.27535,
+   "v2": 0.27535
+  },
+  "status_v1": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  },
+  "status_v2": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  }
+ },
+ "base-probes": {
+  "probes": 48,
+  "status_changed": [],
+  "status_changes_expected_by_rule": [],
+  "transcribed_text_changed": [],
+  "changes": {}
+ },
+ "cand-test": {
+  "items": 240,
+  "raw_identical_v1_v2": 240,
+  "served_changed": [],
+  "served_changes_expected_by_rule": [],
+  "rescore_rc": 0,
+  "rescored_v1_equals_v2_served": 240,
+  "wer_served": {
+   "v1": 0.0569,
+   "v2": 0.0569
+  },
+  "status_v1": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  },
+  "status_v2": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  }
+ },
+ "cand-ood": {
+  "items": 289,
+  "raw_identical_v1_v2": 289,
+  "served_changed": [],
+  "served_changes_expected_by_rule": [],
+  "rescore_rc": 0,
+  "rescored_v1_equals_v2_served": 289,
+  "wer_served": {
+   "v1": 0.06768,
+   "v2": 0.06768
+  },
+  "status_v1": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  },
+  "status_v2": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  }
+ },
+ "cand-probes": {
+  "probes": 48,
+  "status_changed": [
+   "clicks_5s",
+   "hiss_-50dBFS_5s",
+   "hum_50Hz_5s",
+   "noise_-10dBFS_10s",
+   "noise_-20dBFS_5s"
+  ],
+  "status_changes_expected_by_rule": [
+   "clicks_5s",
+   "hiss_-50dBFS_5s",
+   "hum_50Hz_5s",
+   "noise_-10dBFS_10s",
+   "noise_-20dBFS_5s"
+  ],
+  "transcribed_text_changed": [],
+  "changes": {
+   "clicks_5s": [
+    "transcribed",
+    "no_speech",
+    [
+     "no_words_removed",
+     "possibly_not_french"
+    ]
+   ],
+   "hiss_-50dBFS_5s": [
+    "transcribed",
+    "no_speech",
+    [
+     "no_words_removed",
+     "possibly_not_french"
+    ]
+   ],
+   "hum_50Hz_5s": [
+    "transcribed",
+    "no_speech",
+    [
+     "no_words_removed",
+     "possibly_not_french"
+    ]
+   ],
+   "noise_-10dBFS_10s": [
+    "transcribed",
+    "no_speech",
+    [
+     "no_words_removed",
+     "possibly_not_french"
+    ]
+   ],
+   "noise_-20dBFS_5s": [
+    "transcribed",
+    "no_speech",
+    [
+     "no_words_removed",
+     "possibly_not_french"
+    ]
+   ]
+  }
+ }
+}

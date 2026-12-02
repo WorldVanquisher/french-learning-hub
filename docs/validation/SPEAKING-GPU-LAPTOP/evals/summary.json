@@ -1,0 +1,279 @@
+{
+ "base-test": {
+  "model_dir": "e37978b90ca9030d5170a5c07aadb050351a65bb",
+  "utterances": 240,
+  "clusters": 8,
+  "wer": 0.27115,
+  "wer_ci95": [
+   0.25371,
+   0.28912
+  ],
+  "cer": 0.11478,
+  "raw_wer": 0.27115,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  },
+  "warnings": {
+   "low_confidence": 1,
+   "repetitive_output": 1
+  },
+  "style": {
+   "outputs": 240,
+   "with_punctuation": 1.0,
+   "with_uppercase": 0.9875
+  },
+  "timing": {
+   "audio_s": 3649.1,
+   "batch": 4,
+   "compute_s": 33.5,
+   "device": "cuda",
+   "dtype": "float16",
+   "gpu_max_allocated_mb": 235.6,
+   "model_load_s": 4.82,
+   "peak_rss_mb": 2136.7,
+   "real_time_factor": 0.0092,
+   "threads": 4
+  }
+ },
+ "base-ood": {
+  "model_dir": "e37978b90ca9030d5170a5c07aadb050351a65bb",
+  "utterances": 289,
+  "clusters": 137,
+  "wer": 0.27535,
+  "wer_ci95": [
+   0.25025,
+   0.30185
+  ],
+  "cer": 0.12453,
+  "raw_wer": 0.27535,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  },
+  "warnings": {
+   "repetitive_output": 1
+  },
+  "style": {
+   "outputs": 289,
+   "with_punctuation": 1.0,
+   "with_uppercase": 0.9965
+  },
+  "timing": {
+   "audio_s": 2862.8,
+   "batch": 4,
+   "compute_s": 29.3,
+   "device": "cuda",
+   "dtype": "float16",
+   "gpu_max_allocated_mb": 235.5,
+   "model_load_s": 4.7,
+   "peak_rss_mb": 2130.7,
+   "real_time_factor": 0.0102,
+   "threads": 4
+  }
+ },
+ "base-probes": {
+  "as_expected": 46,
+  "not_as_expected": [],
+  "not_run": [],
+  "probes": 48,
+  "recorded_only": [
+   "speech_first_0.5s",
+   "speech_first_1.5s"
+  ]
+ },
+ "cand-test": {
+  "model_dir": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+  "utterances": 240,
+  "clusters": 8,
+  "wer": 0.0569,
+  "wer_ci95": [
+   0.04706,
+   0.06846
+  ],
+  "cer": 0.02893,
+  "raw_wer": 0.0569,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  },
+  "warnings": {},
+  "style": {
+   "outputs": 240,
+   "with_punctuation": 0.025,
+   "with_uppercase": 0.0292
+  },
+  "timing": {
+   "audio_s": 3649.1,
+   "batch": 4,
+   "compute_s": 43.1,
+   "device": "cuda",
+   "dtype": "float16",
+   "gpu_max_allocated_mb": 1723.1,
+   "model_load_s": 10.17,
+   "peak_rss_mb": 2537.0,
+   "real_time_factor": 0.0118,
+   "threads": 4
+  }
+ },
+ "cand-ood": {
+  "model_dir": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+  "utterances": 289,
+  "clusters": 137,
+  "wer": 0.06768,
+  "wer_ci95": [
+   0.05205,
+   0.08537
+  ],
+  "cer": 0.0334,
+  "raw_wer": 0.06768,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  },
+  "warnings": {},
+  "style": {
+   "outputs": 289,
+   "with_punctuation": 0.9965,
+   "with_uppercase": 0.9896
+  },
+  "timing": {
+   "audio_s": 2862.8,
+   "batch": 4,
+   "compute_s": 44.3,
+   "device": "cuda",
+   "dtype": "float16",
+   "gpu_max_allocated_mb": 1723.1,
+   "model_load_s": 6.35,
+   "peak_rss_mb": 2536.9,
+   "real_time_factor": 0.0155,
+   "threads": 4
+  }
+ },
+ "cand-probes": {
+  "as_expected": 41,
+  "not_as_expected": [
+   "clicks_5s",
+   "hiss_-50dBFS_5s",
+   "hum_50Hz_5s",
+   "noise_-10dBFS_10s",
+   "noise_-20dBFS_5s"
+  ],
+  "not_run": [],
+  "probes": 48,
+  "recorded_only": [
+   "speech_first_0.5s",
+   "speech_first_1.5s"
+  ]
+ },
+ "compare-test": {
+  "items": 240,
+  "clusters": 8,
+  "wer_a": 0.27115,
+  "wer_b": 0.0569,
+  "delta": -0.21426,
+  "delta_ci95": [
+   -0.22805,
+   -0.20078
+  ],
+  "utterances_better": 231,
+  "utterances_worse": 7,
+  "utterances_same": 2,
+  "clusters_better": 8,
+  "clusters_worse": 0,
+  "cluster_sign_test_p": 0.00781
+ },
+ "compare-ood": {
+  "items": 289,
+  "clusters": 137,
+  "wer_a": 0.27535,
+  "wer_b": 0.06768,
+  "delta": -0.20766,
+  "delta_ci95": [
+   -0.22842,
+   -0.18614
+  ],
+  "utterances_better": 256,
+  "utterances_worse": 8,
+  "utterances_same": 25,
+  "clusters_better": 132,
+  "clusters_worse": 2,
+  "cluster_sign_test_p": 0.0
+ },
+ "acceptance": {
+  "rule": "flh_speaking_acceptance_v1",
+  "verdict": "KEEP_BASELINE",
+  "failed": [
+   "A4_abstention"
+  ],
+  "production_go": false,
+  "criteria": {
+   "A1_in_domain_gain": {
+    "ci95": [
+     -0.22805,
+     -0.20078
+    ],
+    "delta": -0.21426,
+    "pass": true,
+    "wer_base": 0.27115,
+    "wer_candidate": 0.0569
+   },
+   "A2_no_ood_loss": {
+    "ci95": [
+     -0.22842,
+     -0.18614
+    ],
+    "delta": -0.20766,
+    "pass": true,
+    "wer_base": 0.27535,
+    "wer_candidate": 0.06768
+   },
+   "A3_no_speaker_loss": {
+    "pass": true,
+    "worst_delta": -0.18189,
+    "worst_speaker": "2114"
+   },
+   "A4_abstention": {
+    "abstentions_lost": [
+     "clicks_5s",
+     "hiss_-50dBFS_5s",
+     "hum_50Hz_5s",
+     "noise_-10dBFS_10s",
+     "noise_-20dBFS_5s"
+    ],
+    "extra_abstentions_on_french": 0,
+    "pass": false
+   },
+   "A5_readable_output": {
+    "base": {
+     "outputs": 289,
+     "with_punctuation": 1.0,
+     "with_uppercase": 0.9965
+    },
+    "candidate": {
+     "outputs": 289,
+     "with_punctuation": 0.9965,
+     "with_uppercase": 0.9896
+    },
+    "pass": true
+   },
+   "A6_not_leakage": {
+    "ci95": [
+     -0.22805,
+     -0.20078
+    ],
+    "delta": -0.21426,
+    "items": 240,
+    "pass": true
+   },
+   "A7_runtime": {
+    "pass": true,
+    "real_time_factor": 0.0118
+   }
+  }
+ }
+}

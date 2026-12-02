@@ -3,7 +3,7 @@
 | Identifier | Value |
 |---|---|
 | Service response | `flh_speaking_transcription_v1` (`flh_speaking/service.py`) |
-| Decoding policy | `flh_speaking_transcribe_v1` (`flh_speaking/model.py`) |
+| Decoding policy | `flh_speaking_transcribe_v2` (`flh_speaking/model.py`; v2 = v1 plus: a window whose text has no word is dropped) |
 | Deployment manifest | `flh_speaking_deployment_manifest_v1` (`GET /manifest`, `python -m flh_speaking manifest`) |
 | Audio convention | `pcm_f32le/16000Hz/mono/ffmpeg-swr-v1` (`flh_speaking/audio.py`), the same in data preparation, training, evaluation and the service |
 | Frontend ↔ backend | **unchanged**: the existing Speaking v1 endpoints (`docs/ARCHITECTURE.md` §4.7) |
@@ -50,19 +50,20 @@ An `Authorization` header is accepted and ignored; it is never logged.
     "language": {"p_fr": 0.98, "top": "fr", "p_top": 0.98},
     "duration_s": 4.2, "sound_s": 3.9, "windows": 1,
     "audio_sha256": "<sha256 of the uploaded bytes>",
-    "deployment_id": "whisper-base@e37978b90ca9/flh_speaking_transcribe_v1/cpu-fp32/<16 hex>",
+    "deployment_id": "whisper-base@e37978b90ca9/flh_speaking_transcribe_v2/cpu-fp32/<16 hex>",
     "timing": {"decode_s": 0.02, "model_s": 0.61}
   }
 }
 ```
 
 FLH's Go client reads `text`, and checks that `flh.deployment_id` equals its
-configured `SPEAKING_TRANSCRIPTION_MODEL`. `status`:
+configured `SPEAKING_TRANSCRIPTION_MODEL`. The runtime segment of the identity
+is `cpu-fp32`, `cuda-fp32` or `cuda-fp16`. `status`:
 
 | `status` | `text` | Meaning | What FLH stores today |
 |---|---|---|---|
 | `transcribed` | non-empty | a machine draft the learner must check | a completed transcription |
-| `no_speech` | `""` | silence or near-silence (model not run), every window judged silent, or only known phantom phrases | a failed transcription, `failure_code` `invalid_output` ("no usable transcript"); the learner types |
+| `no_speech` | `""` | silence or near-silence (model not run), every window judged silent, or only known phantom phrases or windows without a word ("..."; warning `no_words_removed`) | a failed transcription, `failure_code` `invalid_output` ("no usable transcript"); the learner types |
 | `not_french` | `""` | language identification: P(fr) < 0.2 and another language > 0.6 | same as `no_speech` |
 
 `warnings` (the text is still returned): `low_confidence`, `repetitive_output`,

@@ -1,0 +1,230 @@
+{
+ "gpu-base-test": {
+  "wer": 0.27115,
+  "wer_ci95": [
+   0.25371,
+   0.28912
+  ],
+  "cer": 0.11478,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  },
+  "timing": {
+   "audio_s": 3649.1,
+   "batch": 4,
+   "compute_s": 27.7,
+   "device": "cuda",
+   "dtype": "float16",
+   "gpu_max_allocated_mb": 235.6,
+   "model_load_s": 4.33,
+   "peak_rss_mb": 1859.6,
+   "real_time_factor": 0.0076,
+   "threads": 4
+  },
+  "style": {
+   "outputs": 240,
+   "with_punctuation": 1.0,
+   "with_uppercase": 0.9875
+  }
+ },
+ "gpu-base-ood": {
+  "wer": 0.27535,
+  "wer_ci95": [
+   0.25025,
+   0.30185
+  ],
+  "cer": 0.12453,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  },
+  "timing": {
+   "audio_s": 2862.8,
+   "batch": 4,
+   "compute_s": 24.2,
+   "device": "cuda",
+   "dtype": "float16",
+   "gpu_max_allocated_mb": 235.5,
+   "model_load_s": 4.17,
+   "peak_rss_mb": 1853.2,
+   "real_time_factor": 0.0085,
+   "threads": 4
+  },
+  "style": {
+   "outputs": 289,
+   "with_punctuation": 1.0,
+   "with_uppercase": 0.9965
+  }
+ },
+ "gpu-cand-test": {
+  "wer": 0.0569,
+  "wer_ci95": [
+   0.04706,
+   0.06846
+  ],
+  "cer": 0.02893,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  },
+  "timing": {
+   "audio_s": 3649.1,
+   "batch": 4,
+   "compute_s": 40.7,
+   "device": "cuda",
+   "dtype": "float16",
+   "gpu_max_allocated_mb": 1723.1,
+   "model_load_s": 5.89,
+   "peak_rss_mb": 2419.7,
+   "real_time_factor": 0.0112,
+   "threads": 4
+  },
+  "style": {
+   "outputs": 240,
+   "with_punctuation": 0.025,
+   "with_uppercase": 0.0292
+  }
+ },
+ "gpu-cand-ood": {
+  "wer": 0.06768,
+  "wer_ci95": [
+   0.05205,
+   0.08537
+  ],
+  "cer": 0.0334,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  },
+  "timing": {
+   "audio_s": 2862.8,
+   "batch": 4,
+   "compute_s": 43.6,
+   "device": "cuda",
+   "dtype": "float16",
+   "gpu_max_allocated_mb": 1723.1,
+   "model_load_s": 4.82,
+   "peak_rss_mb": 2419.0,
+   "real_time_factor": 0.0152,
+   "threads": 4
+  },
+  "style": {
+   "outputs": 289,
+   "with_punctuation": 0.9965,
+   "with_uppercase": 0.9896
+  }
+ },
+ "cpu-base-test": {
+  "wer": 0.27115,
+  "wer_ci95": [
+   0.25394,
+   0.28924
+  ],
+  "cer": 0.1148,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  },
+  "timing": {
+   "audio_s": 3649.1,
+   "batch": 4,
+   "compute_s": 176.7,
+   "model_load_s": 3.79,
+   "peak_rss_mb": 967.5,
+   "real_time_factor": 0.0484,
+   "threads": 4
+  },
+  "style": {
+   "outputs": 240,
+   "with_punctuation": 1.0,
+   "with_uppercase": 0.9875
+  }
+ },
+ "cpu-base-ood": {
+  "wer": 0.2752,
+  "wer_ci95": [
+   0.24993,
+   0.30155
+  ],
+  "cer": 0.12438,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  },
+  "timing": {
+   "audio_s": 2862.8,
+   "batch": 4,
+   "compute_s": 173.7,
+   "model_load_s": 4.05,
+   "peak_rss_mb": 967.8,
+   "real_time_factor": 0.0607,
+   "threads": 4
+  },
+  "style": {
+   "outputs": 289,
+   "with_punctuation": 1.0,
+   "with_uppercase": 0.9965
+  }
+ },
+ "cpu-cand-test": {
+  "wer": 0.05679,
+  "wer_ci95": [
+   0.04716,
+   0.06795
+  ],
+  "cer": 0.02886,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 240
+  },
+  "timing": {
+   "audio_s": 3649.1,
+   "batch": 4,
+   "compute_s": 1789.1,
+   "model_load_s": 4.22,
+   "peak_rss_mb": 5005.7,
+   "real_time_factor": 0.4903,
+   "threads": 4
+  },
+  "style": {
+   "outputs": 240,
+   "with_punctuation": 0.025,
+   "with_uppercase": 0.0292
+  }
+ },
+ "cpu-cand-ood": {
+  "wer": 0.06855,
+  "wer_ci95": [
+   0.0531,
+   0.08595
+  ],
+  "cer": 0.03409,
+  "status": {
+   "no_speech": 0,
+   "not_french": 0,
+   "transcribed": 289
+  },
+  "timing": {
+   "audio_s": 2862.8,
+   "batch": 4,
+   "compute_s": 2195.8,
+   "model_load_s": 4.17,
+   "peak_rss_mb": 5006.3,
+   "real_time_factor": 0.767,
+   "threads": 4
+  },
+  "style": {
+   "outputs": 289,
+   "with_punctuation": 1.0,
+   "with_uppercase": 0.9931
+  }
+ }
+}
