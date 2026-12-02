@@ -1596,7 +1596,8 @@ Reading, Writing and Speaking. A notebook item is an ordinary learning record
 - **Mine versus suggested:** an item keeps the learner's side ("What I got
   wrong": their quoted words or included answer, and their record) apart from
   the reference, which is labelled by `reference_origin`: `authored` (provenance
-  `authored:<pack>`, written and reviewed by a person) or `generated` (any
+  `authored:<pack>`, written by the pack's author; authored does not mean
+  reviewed) or `generated` (any
   model provenance; nobody reviewed it), with the stored `generator`. Nothing
   generated becomes a record, a confirmed mistake or a Concept membership
   except through the learner's explicit save.

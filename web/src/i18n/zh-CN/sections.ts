@@ -4,7 +4,7 @@ import type { messages as en } from "../en/sections";
 
 export const messages: Record<keyof typeof en, string> = {
   "sections.side.mine": "我做错的地方",
-  "sections.side.authored": "编写的参考答案（由人编写并审核）",
+  "sections.side.authored": "编写的参考答案（作者编写，未经审核）",
   "sections.side.generated": "来自 {generator} 的系统建议（没有人审核过）",
   "sections.side.unknownGenerator": "未记录的生成来源",
   "sections.source.missing": "这条记录保存的来源已无法读取（{type} #{record}，第 {n} 项）。你的记录没有变化；不会用猜测来代替它。",

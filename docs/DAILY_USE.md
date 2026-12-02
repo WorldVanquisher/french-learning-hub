@@ -789,7 +789,8 @@ Speaking), each linked to the exact item it came from.
 
 Reading an item: **What I got wrong** is your side (your words or included
 answer, and your record). The reference says who wrote it: an **authored
-reference** was written and reviewed by a person; a **system suggestion**
+reference** was written by the pack's author (authored does not mean
+reviewed); a **system suggestion**
 names the model and nobody reviewed it. If the lesson or transcript has a
 newer version, the item says so and stays as it was saved; **Open source**
 marks the question when the lesson still shows it, and says so when it does

@@ -2,7 +2,7 @@
 // tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
 export const messages = {
   "sections.side.mine": "What I got wrong",
-  "sections.side.authored": "Authored reference (written and reviewed by a person)",
+  "sections.side.authored": "Authored reference (written by its author, not reviewed)",
   "sections.side.generated": "System suggestion from {generator} (no person reviewed it)",
   "sections.side.unknownGenerator": "an unrecorded generator",
   "sections.source.missing": "The stored source of this record can no longer be read ({type} #{record}, item {n}). Your record is unchanged; nothing is guessed in its place.",
