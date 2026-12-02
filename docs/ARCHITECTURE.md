@@ -1093,6 +1093,40 @@ the learning workflow only through §4.1.
   question and Cancel are locked: the only action is to resend the identical
   record under the same capture ID, which the server replays (`200`). An
   edited resend would conflict (`409`) although the record exists.
+- **Local read-aloud and dictation** (FLH-157, browser only: no route, table,
+  setting or provider). A lesson with a transcript hands its lines, cut into
+  sentences (`splitSentences`), to the browser's speech synthesis
+  (`web/src/speech/frenchVoice.ts`):
+  - only a voice whose `lang` is French and whose `localService` is `true`,
+    `fr-FR` first; every utterance names its voice, and with no such voice
+    `speak` is never called (the default voice may be an online one, which would
+    send the text to the browser's maker). `localService` is the browser's own
+    claim and cannot be verified;
+  - playback starts only on a click, one utterance per sentence, at a normal or
+    slow rate; with two or more voices the script's speakers take turns and
+    speaker names are not read. It is cancelled on Stop, when the lesson or
+    panel unmounts, when the section is hidden (the view stays mounted) and on
+    `pagehide`; a playback error is shown;
+  - reading the whole transcript shows none of it. Sentence dictation (closed
+    until opened, with a warning) shows a sentence only after **Check**, with
+    differences from the pure `compareDictation`
+    (`web/src/pages/dictation/diagnose.ts`): a word alignment that allows
+    several words against one, each difference named as the first fitting hint
+    of number or hour writing, sound-alike pair, apostrophe/hyphen/joining,
+    accent, -é/-er family, possibly silent ending, close spelling, other,
+    missing or extra word. The hints are heuristics; there is no score;
+  - typed text stays in component state: no request and no browser storage. The
+    one write is an explicit **Save learning record** after a difference: a
+    `learning_capture_v1` with `source: manual`, the learner's note as
+    `original_input`, the lesson, source, transcript version, line and sentence
+    (and the typed text only if ticked) as `original_context`, and no
+    `source_ref` (no source type names a transcript line), so it appears in
+    Learning Records, not the Mistake Notebook. A resend after a lost response
+    reuses the capture ID while the lesson stays open;
+  - no audio is recorded, produced as a file, stored or uploaded. The code is
+    part of the workbench build only (`DemoBuild.test.ts`). Pinned by
+    `frenchVoice.test.ts`, `diagnose.test.ts` and `Dictation.test.tsx` with a
+    fake speech engine; real voices have not been verified by these tests.
 - **Not in the public demo:** the routes are not on its allowlist, the three
   tables must be empty in a demo artifact, and the demo UI has no Listening view.
   Because the demo's migration ledger must equal the embedded migrations, a demo

@@ -3,20 +3,57 @@
 A short guide for the learner. Chinese: [LISTENING_WORKBOOK.zh-CN.md](LISTENING_WORKBOOK.zh-CN.md).
 Contract: [ARCHITECTURE.md §4.3](ARCHITECTURE.md#43-listening-lessons-exam-listening-lesson-v1).
 
-## Written scripts, not audio
+## Written scripts, not recordings
 
 The 12 workbook "listening" lessons are **written scripts**: dialogues with
 speakers and line numbers (`s1`, `s2`…), written for someone to read aloud.
-There is **no audio, no video and no timestamp**, and nothing in the app plays
-or records sound. "Line 8" means the eighth line of the script, never a time.
+There is **no recording, no video and no timestamp**, and nothing in the app
+records sound. "Line 8" means the eighth line of the script, never a time.
 The scripts and their questions are **synthetic and unreviewed** (no teacher or
 native speaker has checked them), and the levels are targets, not certified
 CEFR levels. A YouTube lesson (Listening → **Add a video**) is different: you
 watch real audio on YouTube and paste your own transcript.
 
-So that the exercise trains your ear, someone else reads the script to you
-(**Show the script to the person reading it aloud** shows it to them, with no
-answers), or you record it yourself and listen back without looking.
+So that the exercise trains your ear, listen with the **local voice** (below),
+have someone else read the script to you (**Show the script to the person
+reading it aloud** shows it to them, with no answers), or record it yourself and
+listen back without looking.
+
+## Local voice and dictation
+
+Every lesson with a transcript (a workbook script, or your own video lesson with
+your pasted transcript) has two panels above the exercise.
+
+- **Local voice → Read the whole text aloud** (or **Read it slowly**; **Stop
+  reading**). The reading is **machine-synthesised by your browser, not a
+  recording**, and shows no text. Speaker names are not read; with two or more
+  French voices, the speakers take turns. Nothing plays until you click, and
+  leaving the lesson or the section stops it.
+- **Sentence dictation → Open dictation.** *Checking shows the original
+  sentence*, so answer the questions first if you want to try them unseen. Pick
+  a sentence, **Play sentence** or **Play slowly**, type what you hear, then
+  **Check**. Only then the sentence appears, with a list of what differs, each
+  with a hint: a number or time written another way; two words that sound alike
+  (*a / à*, *et / est*…); an apostrophe, hyphen, or words joined or split; only
+  an accent or cedilla; the *-é / -er / -ez* endings; a possibly silent ending
+  (agreement or verb ending); a spelling slip; a different, missing or extra
+  word. Capitals and punctuation are not compared.
+- The hints come from simple spelling rules on the page and **can be wrong**.
+  There is no score. What you type is not sent or stored and is gone when you
+  leave the lesson.
+- To keep something, **Save a learning record about this sentence…**: write your
+  note, optionally tick to include what you typed, then **Save learning
+  record**. It goes to **Learning Records**, not to the Mistake Notebook. If no
+  answer arrives, **Send the same record again** cannot create a duplicate (stay
+  in the lesson until it succeeds).
+
+**Which voices are used.** Only a French voice that your browser reports as
+installed on the device (`localService`). An online voice would send the
+sentences to the browser's maker, so it is never used; the page cannot check the
+browser's report beyond that. If it says **No local French voice was found**,
+install a French voice in your system's speech or language settings and reload;
+some browser and system combinations offer none. How the synthetic voice sounds
+depends entirely on that voice.
 
 ## One lesson, start to finish (phone or desktop)
 
@@ -148,6 +185,10 @@ The ten minutes: read the questions (1), first listening (3), second listening
 transfer dialogue and one sentence of your own (2).
 
 ## Good to know
+
+- A transcript line is cut into dictation sentences at sentence punctuation. In
+  your own transcript, anything written on a line (a speaker's name, a note) is
+  read and dictated as part of it.
 
 - Every question can be answered from its dialogue alone; the 2026-11-11
   evidence audit removed the few that relied on the unit's reading text, and

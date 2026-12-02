@@ -698,6 +698,21 @@ practice. Contract: [ARCHITECTURE.md §4.3](../docs/ARCHITECTURE.md#43-listening
   no response, the question and **Cancel** are locked until **Send the same
   record again**, which replays the identical record.
 
+- **Local voice and sentence dictation** (`Dictation.tsx`, above the exercise
+  on any lesson with a transcript; [ARCHITECTURE.md
+  §4.3](../docs/ARCHITECTURE.md#43-listening-lessons-exam-listening-lesson-v1)).
+  **Read the whole text aloud** / **Read it slowly** / **Stop reading** use
+  only a French voice with `localService === true` (`speech/frenchVoice.ts`);
+  otherwise both panels say why nothing can be read. **Open dictation** offers a
+  sentence list, **Play sentence** / **Play slowly**, an answer box with spelling
+  help off, and **Check**, which alone shows the sentence and the hinted
+  differences (`pages/dictation/diagnose.ts`). **Save a learning record about
+  this sentence…** posts a `source: manual` capture without `source_ref`. No
+  other request, no browser storage, no score. `Listening` takes a `shown` prop
+  from `App` so playback stops when another section is shown. Tests use the fake
+  engine in `test/fakeSpeech.ts`; the styles (`Dictation.css`) and code are not
+  in the public demo build.
+
 ### Daily Listening
 
 Contract: [ARCHITECTURE.md §4.4](../docs/ARCHITECTURE.md#44-daily-listening-pull-prepare-notify);

@@ -499,6 +499,14 @@ without a provider, save that transcript with any well-formed link (for
 example `https://youtu.be/FLHlisten01`, which is not a real video) and leave
 `LISTENING_PROVIDER=disabled`: the lesson says preparation is off.
 
+**Local voice and dictation** (no provider, nothing billed). A lesson with a
+transcript can be read aloud by a French voice installed on your **[Mac]** or
+other device and offers sentence dictation with hints about what differs. The
+voice is machine-synthesised, an online voice is never used, and what you type
+stays on the page. Steps and limits:
+[LISTENING_WORKBOOK.md](LISTENING_WORKBOOK.md#local-voice-and-dictation). It
+works the same for your own transcript and the workbook scripts.
+
 **Limitations:**
 - **You supply the transcript.** Nothing is transcribed, downloaded or read
   from YouTube captions. Timestamps exist only where your source gave them.

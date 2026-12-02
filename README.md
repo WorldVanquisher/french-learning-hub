@@ -93,8 +93,12 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   videos wait for your transcript), prepares at most one lesson a day and can
   announce it on Telegram; nothing is retried by itself. The 12 listening
   scripts of the synthetic workbook import as script-only lessons with their
-  questions, without a model call; they have no audio, video or timestamp, so
-  someone reads the script aloud.
+  questions, without a model call; they have no audio, video or timestamp.
+  A lesson with a transcript can be read aloud by a French voice installed on
+  your device (the browser's own speech synthesis; machine-synthesised, not a
+  recording; a voice the browser reports as online is never used), and offers
+  sentence-by-sentence dictation with hints about what differs (accents,
+  sound-alike words, silent endings…). Nothing you type is sent or scored.
 - Practise exam-style **Reading** with authored example passages or your own
   French article: the passage stays visible, answers and highlighted evidence
   appear only when you reveal them, one opt-in request (`READING_PROVIDER`)
@@ -336,7 +340,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/AWS_DEMO.md](docs/AWS_DEMO.md) | AWS runbook for the read-only public demo: one EC2 instance, private preview over Session Manager; optional public HTTPS entry point prepared, not applied (FLH-088) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the system works, with the HTTP API reference in Appendix A |
 | [web/README.md](web/README.md) | Workbench views and annotation behaviour |
-| [docs/LISTENING_WORKBOOK.md](docs/LISTENING_WORKBOOK.md) | Studying with the 12 workbook listening scripts (written scripts, no audio): one lesson end to end, the answer overview, updating a lesson after a workbook correction, the Mistake Notebook and the printable ten-minute study packs |
+| [docs/LISTENING_WORKBOOK.md](docs/LISTENING_WORKBOOK.md) | Studying with the 12 workbook listening scripts (written scripts, no recordings): the local voice and dictation, one lesson end to end, the answer overview, updating a lesson after a workbook correction, the Mistake Notebook and the printable ten-minute study packs |
 | [docs/LOCAL_LEARNING_WORKFLOW.zh-CN.md](docs/LOCAL_LEARNING_WORKFLOW.zh-CN.md) | Reusable local learning loop (Simplified Chinese), with the [capture prompt](docs/CAPTURE_PROMPT.zh-CN.md) |
 | [docs/history/](docs/history/README.md) | How the design evolved, with dates and evidence |
 | [docs/blog/](docs/blog/README.md) | Retrospective article drafts |
