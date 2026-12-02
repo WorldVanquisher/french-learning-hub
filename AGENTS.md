@@ -345,6 +345,8 @@ Unless explicitly requested, do not introduce:
 * Review scheduling or mastery systems
 * Speech processing
 * Authentication, multi-user features, or commercial product expansion
+  (real-user distribution is limited to the assigned plan items; rules in
+  `docs/contracts/sign-in.md`)
 * Additional AI providers or automatic provider fallback
 * Automatic retry systems, streaming, or batch analysis beyond the
   explicitly scoped batch resolution suggestions

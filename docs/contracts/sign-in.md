@@ -17,3 +17,15 @@ The rules in `AGENTS.md` apply as well.
   never widen that exception. Compose forwards `FLH_AUTH_*`; `compose.auth.yaml` mounts the secrets directory
   read-only and `flh-daily.sh` layers it only in session mode. The public demo never wires it. It is
   single-learner access control, not accounts: do not build pilot accounts or invitations on it unasked.
+
+## Real-user distribution (planned, NIGHT-20261201)
+
+- Stage 1 (invite only, one instance per learner) uses `FLH_AUTH_MODE=session` unchanged:
+  its own data directory, settings file, Compose project and password. It adds no account to
+  the application.
+- Account mode (many learners in one process, one SQLite database per account) is a separate,
+  default-off mode that may be built only under an assigned plan item. It must not change
+  single-learner behaviour, must take the account only from the session, and must leave every
+  paid provider off unless a per-account limit allows it. `internal/tenancy` is an unwired
+  experiment, not that mode.
+
