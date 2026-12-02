@@ -24,3 +24,9 @@ The rules in `AGENTS.md` apply as well.
 - Fixtures and tooling: `scripts/demo/flh073/`; operator guide
   `docs/PUBLIC_DEMO.md`. Mechanical vectors show mechanics, not relevance; a
   public release needs real-model vectors (release validation reports BLOCKED).
+- The demo page tells visitors what is kept (`web/src/demo/Privacy.tsx`): no
+  accounts, cookies, analytics or third-party scripts; one browser setting (the
+  language, once changed); a request log without IP address, query string or
+  browser details, kept at most 14 days. A change to the server's logging, the
+  proxy configuration, browser storage or the ingress must keep these true or
+  change the text in both languages. The proxy writes no nginx error log.
