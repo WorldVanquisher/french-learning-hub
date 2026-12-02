@@ -378,9 +378,10 @@ func (g *authGate) recent(key string, now time.Time) []time.Time {
 // and, if so, how many seconds until its oldest failure leaves the window. It
 // only spares a waiting client's request from being read: requests that arrive
 // together all pass it, so the limit itself is enforced by settle.
-func (g *authGate) throttled(key string, now time.Time) (bool, int) {
+func (g *authGate) throttled(key string) (bool, int) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	now := g.now() // under the lock: never earlier than a recorded failure
 	return windowFull(g.recent(key, now), now)
 }
 
@@ -398,8 +399,8 @@ func windowFull(kept []time.Time, now time.Time) (bool, int) {
 // settle takes one compared password: under one lock it checks the client's
 // window again and, if there is room, records a wrong one. When the window has
 // filled in the meantime the caller must answer 429 whether the password was
-// right or wrong, so a burst learns no more than serial attempts would. The
-// time is read here, so a request that was slow to send its body does not
+// right or wrong, so a burst learns no more than serial attempts would. A right
+// one clears the client's failures under the same lock. The time is read here, so a request that was slow to send its body does not
 // record a failure that is already old.
 func (g *authGate) settle(key string, wrong bool) (bool, int) {
 	g.mu.Lock()
@@ -414,6 +415,8 @@ func (g *authGate) settle(key string, wrong bool) (bool, int) {
 			g.makeRoom(now)
 		}
 		g.failures[key] = append(kept, now)
+	} else {
+		delete(g.failures, key)
 	}
 	return false, 0
 }
@@ -437,12 +440,6 @@ func (g *authGate) makeRoom(now time.Time) {
 	}
 }
 
-func (g *authGate) succeed(key string) {
-	g.mu.Lock()
-	delete(g.failures, key)
-	g.mu.Unlock()
-}
-
 func writeThrottled(w http.ResponseWriter, wait int) {
 	w.Header().Set("Retry-After", fmt.Sprint(wait))
 	writeError(w, http.StatusTooManyRequests, "too many failed sign-ins; wait a minute")
@@ -458,7 +455,7 @@ func (g *authGate) handleLogin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	now := g.now()
 	client := g.clientKey(r)
-	if limited, wait := g.throttled(client, now); limited {
+	if limited, wait := g.throttled(client); limited {
 		writeThrottled(w, wait)
 		return
 	}
@@ -494,7 +491,6 @@ func (g *authGate) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start a session")
 		return
 	}
-	g.succeed(client)
 	id := base64.RawURLEncoding.EncodeToString(raw)
 	exp := now.Add(g.cfg.SessionTTL)
 	g.mu.Lock()
