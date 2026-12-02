@@ -226,7 +226,7 @@ function DictationPanel({
               className="ghost"
               aria-expanded={open}
               onClick={() => {
-                if (open) speaker.stop();
+                if (speaker.playing) speaker.stop(); // not the whole-text reading
                 setOpen(!open);
               }}
             >
@@ -243,7 +243,7 @@ function DictationPanel({
             id={`dictation-sentence-${transcript.id}`}
             value={index}
             onChange={(e) => {
-              speaker.stop();
+              if (speaker.playing) speaker.stop();
               setIndex(Number(e.target.value));
             }}
           >

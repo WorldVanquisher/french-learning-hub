@@ -35,6 +35,7 @@ interface Word {
 function words(text: string): Word[] {
   const plain = text
     .normalize("NFC")
+    .replace(/\u00AD/g, "") // soft hyphens in pasted text are invisible
     .replace(/[’‘ʼ′´`]/g, "'")
     .replace(/[‐‑]/g, "-");
   return (plain.match(/\p{N}+(?:[.,]\p{N}+)+|[\p{L}\p{M}\p{N}'-]+/gu) ?? [])
@@ -87,7 +88,10 @@ const sameEEnding = (a: string, b: string) =>
   });
 
 const SILENT_ENDINGS = ["", "e", "s", "es", "x", "t", "d", "ent", "nt"];
+// Short words whose added letters change what is heard (le / les, de / des).
+const AUDIBLE_PAIRS = new Set(["le les", "de des", "ce ces", "me mes", "te tes", "se ses", "des dent", "de dent"]);
 function silentEnding(a: string, b: string): boolean {
+  if (AUDIBLE_PAIRS.has(`${a} ${b}`) || AUDIBLE_PAIRS.has(`${b} ${a}`)) return false;
   // A shared stem of at least two letters, with a different possibly silent
   // ending (or none) on each side.
   for (let n = Math.min(a.length, b.length); n >= 2; n--)
@@ -114,6 +118,7 @@ function classify(a: string, b: string): DictationCategory {
   if (homophones(a, b)) return "homophone";
   if (noAccent(a) === noAccent(b)) return "accent";
   if (skeleton(a) === skeleton(b)) return "joining";
+  if (AUDIBLE_PAIRS.has(`${a} ${b}`) || AUDIBLE_PAIRS.has(`${b} ${a}`)) return "otherWord";
   if (sameEEnding(a, b)) return "eEnding";
   if (silentEnding(a, b)) return "silentEnding";
   const longest = Math.max(a.length, b.length);
@@ -129,7 +134,7 @@ function merged(one: Word, many: Word[]): DictationCategory | null {
   return null;
 }
 
-const LONGEST_RUN = 6; // "mille neuf cent quatre vingt dix"
+const LONGEST_RUN = 9; // "deux mille neuf cent quatre vingt dix neuf"
 
 // compareDictation aligns the two word sequences at the lowest cost (dynamic
 // programming): a recognisably related pair is cheaper than an unrelated one,
@@ -175,7 +180,16 @@ export function compareDictation(expected: string, typed: string): WordDiff[] {
     i -= de;
     j -= dt;
   }
-  return out.reverse();
+  // Neighbouring number differences are one difference: which digits go with
+  // which words is not checked, so they are not paired off one by one.
+  const joined: WordDiff[] = [];
+  for (const w of out.reverse()) {
+    const last = joined[joined.length - 1];
+    if (w.category === "number" && last?.category === "number")
+      joined[joined.length - 1] = { category: "number", expected: `${last.expected} ${w.expected}`, typed: `${last.typed} ${w.typed}` };
+    else joined.push(w);
+  }
+  return joined;
 }
 
 // A period after one of these, or after a single capital, does not end a
