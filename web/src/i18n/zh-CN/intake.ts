@@ -32,7 +32,7 @@ export const messages: Record<keyof typeof en, string> = {
   "intake.prior.hint": "查找与上面问题有相同词语的以往记录。只把问题发送到本服务器；不保存任何内容。",
   "intake.prior.title": "以前的问题",
   "intake.prior.failed": "无法查找以前的问题：{error}",
-  "intake.prior.none": "没有找到以前相近的问题。",
+  "intake.prior.none": "没有找到以前相近的问题。中文按整段匹配，可以改查法语词或较短的中文词。",
   "intake.prior.noTerms": "这段文字中没有可查找的词（一个词至少需要两个字母或数字）。",
   "intake.prior.stale": "查找之后问题已修改：这些结果对应的是之前的文字。",
   "intake.prior.cut": "只查找了前 {max} 个字符。",

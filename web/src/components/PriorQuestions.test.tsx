@@ -78,7 +78,7 @@ describe("Have I asked this before?", () => {
     fireEvent.change(screen.getByLabelText("Where it came from (optional)"), { target: { value: "private context" } });
     expect(calls).toEqual([]);
     ask();
-    await screen.findByText("No earlier question close to this one was found.");
+    await screen.findByText("No earlier question close to this one was found. Chinese is matched as a whole phrase, so try a French word or a shorter Chinese term.");
     expect(calls).toEqual([{ method: "GET", url: `/api/prior-questions?${new URLSearchParams({ q: "Dépuis quand ?\n&x=1" })}` }]);
     expect(window.localStorage.length).toBe(0);
   });
@@ -89,7 +89,7 @@ describe("Have I asked this before?", () => {
     type("?!");
     ask();
     await screen.findByText(/no word that can be looked up/);
-    expect(screen.queryByText("No earlier question close to this one was found.")).toBeNull();
+    expect(screen.queryByText("No earlier question close to this one was found. Chinese is matched as a whole phrase, so try a French word or a shorter Chinese term.")).toBeNull();
   });
 
   it("shows the original words, the source, the explanation in force and the Concepts", async () => {
@@ -197,6 +197,6 @@ describe("Have I asked this before?", () => {
     );
     fireEvent.change(await screen.findByLabelText("您的问题"), { target: { value: "depuis" } });
     fireEvent.click(screen.getByRole("button", { name: "这个我问过吗" }));
-    await screen.findByText("没有找到以前相近的问题。");
+    await screen.findByText("没有找到以前相近的问题。中文按整段匹配，可以改查法语词或较短的中文词。");
   });
 });

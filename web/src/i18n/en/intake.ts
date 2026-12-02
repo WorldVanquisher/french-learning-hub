@@ -30,7 +30,7 @@ export const messages = {
   "intake.prior.hint": "Looks for your earlier records that share words with the question above. Only the question is sent, to this server; nothing is saved.",
   "intake.prior.title": "Earlier questions",
   "intake.prior.failed": "Could not look for earlier questions: {error}",
-  "intake.prior.none": "No earlier question close to this one was found.",
+  "intake.prior.none": "No earlier question close to this one was found. Chinese is matched as a whole phrase, so try a French word or a shorter Chinese term.",
   "intake.prior.noTerms": "This text has no word that can be looked up (a word needs at least two letters or digits).",
   "intake.prior.stale": "The question has changed since this lookup: these results are for the earlier text.",
   "intake.prior.cut": "Only the first {max} characters were looked up.",
