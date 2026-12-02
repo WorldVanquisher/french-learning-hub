@@ -183,6 +183,46 @@ func (v *vault) stillAt(d *os.Root, rel string) error {
 	return nil
 }
 
+// ---- names that differ only in letter case ----
+
+// listings caches, per folder, its entry names by lower-case name.
+type listings map[string]map[string][]string
+
+// caseClash looks along file's path for an entry that differs from a part of it
+// only in letter case: Windows and the default macOS file system hold one of the
+// two, so a synchronized vault would collide there. It returns that entry's path
+// ("" if none) and whether it stands for one of the folders.
+func (v *vault) caseClash(seen listings, file string) (string, bool, error) {
+	parts, dir := strings.Split(file, "/"), "."
+	for i, name := range parts {
+		names, ok := seen[dir]
+		if !ok {
+			entries, err := fs.ReadDir(v.root.FS(), dir)
+			if err != nil {
+				return "", false, fmt.Errorf("listing %s: %w", dir, err)
+			}
+			names = map[string][]string{}
+			for _, e := range entries {
+				lower := strings.ToLower(e.Name())
+				names[lower] = append(names[lower], e.Name())
+			}
+			seen[dir] = names
+		}
+		exact := false
+		for _, other := range names[strings.ToLower(name)] {
+			if other != name {
+				return path.Join(dir, other), i < len(parts)-1, nil
+			}
+			exact = true
+		}
+		if !exact {
+			break // nothing below exists yet
+		}
+		dir = path.Join(dir, name)
+	}
+	return "", false, nil
+}
+
 type plan struct {
 	writable map[string]bool   // notes that will hold this export
 	old      map[string]string // existing content of the writable ones
@@ -193,12 +233,24 @@ type plan struct {
 func (v *vault) plan(names []string) (*plan, error) {
 	p := &plan{writable: map[string]bool{}, old: map[string]string{}}
 	slices.Sort(names)
+	seen := listings{}
 	for _, name := range names {
 		file := name + ".md"
 		for dir := path.Dir(file); dir != "."; dir = path.Dir(dir) {
 			if _, err := v.check(dir, true); err != nil {
 				return nil, err
 			}
+		}
+		clash, folder, err := v.caseClash(seen, file)
+		if err != nil {
+			return nil, err
+		}
+		if folder {
+			return nil, unsafePath("%s differs only in letter case from a folder of the export (%s); rename it", clash, path.Dir(file))
+		}
+		if clash != "" {
+			p.skipped = append(p.skipped, Skipped{Path: file, Reason: clash + " differs from it only in letter case"})
+			continue
 		}
 		exists, err := v.check(file, false)
 		if err != nil {

@@ -963,6 +963,11 @@ starts with a dot, so look for it outside Obsidian and delete it by hand. New
 notes need a file system with hard links (exFAT has none): without them the run
 stops at the first new note.
 
+Names that differ only in letter case are one name on Windows and, by default, on
+macOS. Before writing, a folder such as `flh/` or `FLH/Questions/` beside the one
+the export uses stops the run; a file such as `FLH/Flh-Week.md` keeps that note
+from being written, and it is listed as `kept`.
+
 The server is read with several requests, not as one snapshot: avoid editing in
 the workbench during an export. A failed read writes nothing; if writing itself
 fails, notes already written stay and the next run completes them.

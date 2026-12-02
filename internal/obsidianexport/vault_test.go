@@ -224,3 +224,55 @@ func TestVault_FileAppearingBeforePublishIsKept(t *testing.T) {
 		}
 	}
 }
+
+// Windows and the default macOS file system hold one of "flh" and "FLH". A name
+// that differs from a target only in letter case is reported, and nothing is
+// written beside it.
+func TestVault_FolderDifferingOnlyInCaseRefusesTheRun(t *testing.T) {
+	for _, there := range []string{"flh/flh-week.md", "Flh", "FLH/Questions/mine.md", "FLH/CONCEPTS"} {
+		_, srv := newFake(t)
+		dir := t.TempDir()
+		write(t, filepath.Join(dir, filepath.FromSlash(there)), "mine\n")
+		_, err := export(t, srv.URL, dir)
+		if !errors.Is(err, ErrUnsafePath) || !strings.Contains(err.Error(), "letter case") {
+			t.Errorf("%s: error %v, want a refusal naming the letter case", there, err)
+		}
+		if files := tree(t, dir); len(files) != 1 || files[there] != "mine\n" {
+			t.Errorf("%s: the vault changed: %d files", there, len(files))
+		}
+	}
+}
+
+func TestVault_NoteDifferingOnlyInCaseIsReportedAndNotWritten(t *testing.T) {
+	for name, exactToo := range map[string]bool{"variant only": false, "variant beside the exact note": true} {
+		_, srv := newFake(t)
+		dir := t.TempDir()
+		if exactToo {
+			mustExport(t, srv.URL, dir, original)
+		}
+		write(t, filepath.Join(dir, "FLH", "Flh-Index.md"), "mine\n")
+		write(t, filepath.Join(dir, "FLH", "questions", "FLH-QUESTION-1.MD"), "mine\n")
+		before := tree(t, dir)
+		res := mustExport(t, srv.URL, dir)
+		if got := skippedPaths(res); got != "FLH/flh-index.md,FLH/questions/flh-question-1.md" {
+			t.Errorf("%s: skipped %q", name, got)
+		}
+		for _, s := range res.Skipped {
+			if !strings.Contains(s.Reason, "letter case") || !strings.Contains(strings.ToLower(s.Reason), strings.ToLower(s.Path)) {
+				t.Errorf("%s: reason %q", name, s.Reason)
+			}
+		}
+		files := tree(t, dir)
+		for _, p := range []string{"FLH/flh-index.md", "FLH/questions/flh-question-1.md", "FLH/Flh-Index.md", "FLH/questions/FLH-QUESTION-1.MD"} {
+			was, existed := before[p]
+			if now, exists := files[p]; exists != existed || now != was {
+				t.Errorf("%s: %s was created or changed", name, p)
+			}
+		}
+		for p, body := range files {
+			if body != before[p] && (strings.Contains(body, "[[FLH/flh-index|") || strings.Contains(body, "[[FLH/questions/flh-question-1|")) {
+				t.Errorf("%s: %s links to a note that was not written", name, p)
+			}
+		}
+	}
+}
