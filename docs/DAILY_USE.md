@@ -950,7 +950,10 @@ Nothing is deleted: a note whose record or Concept is no longer exported is
 listed as `stale`, with a remark when it was exported with original texts. A
 symbolic link at the vault itself, `FLH/`, a subfolder or a note, or a `..` in
 the vault path, stops the run before anything is written (links in the
-directories above the vault are followed).
+directories above the vault are followed). If `FLH/` or a subfolder is moved or
+replaced while the command runs, it stops there and takes back the note it was
+writing; notes written earlier stay. For the instant between its checks such a
+note does exist in the moved folder, where a synchronization tool could see it.
 
 The server is read with several requests, not as one snapshot: avoid editing in
 the workbench during an export. A failed read writes nothing; if writing itself

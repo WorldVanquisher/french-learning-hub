@@ -62,6 +62,9 @@ func inspect(content string) (ownership, string) {
 
 type vault struct{ root *os.Root }
 
+// testHook lets a test act in the middle of a write; it does nothing otherwise.
+var testHook = func(stage, file string) {}
+
 func unsafePath(format string, args ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrUnsafePath}, args...)...)
 }
@@ -120,6 +123,65 @@ func (v *vault) check(rel string, dir bool) (bool, error) {
 	return true, nil
 }
 
+// openDir opens the folder rel one level at a time and returns a handle bound to
+// that very directory, so that what is then read or written through it cannot be
+// redirected by a link put in its path later. No level may be a symbolic link.
+// With create, missing levels are made. The caller closes the handle.
+func (v *vault) openDir(rel string, create bool) (*os.Root, error) {
+	cur, seen := v.root, ""
+	for _, name := range strings.Split(rel, "/") {
+		seen = path.Join(seen, name)
+		next, err := openChild(cur, name, seen, create)
+		if cur != v.root {
+			cur.Close()
+		}
+		if err != nil {
+			return nil, err
+		}
+		cur = next
+	}
+	return cur, nil
+}
+
+func openChild(parent *os.Root, name, rel string, create bool) (*os.Root, error) {
+	if create {
+		if err := parent.Mkdir(name, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+			return nil, fmt.Errorf("cannot create %s: %w", rel, err)
+		}
+	}
+	info, err := parent.Lstat(name)
+	switch {
+	case err != nil:
+		return nil, unsafePath("cannot inspect %s: %w", rel, err)
+	case !info.IsDir(): // a symbolic link is not a directory to Lstat
+		return nil, unsafePath("%s is not a directory (a symbolic link is refused)", rel)
+	}
+	child, err := parent.OpenRoot(name)
+	if err != nil {
+		return nil, unsafePath("cannot open %s: %w", rel, err)
+	}
+	if opened, err := child.Stat("."); err != nil || !os.SameFile(info, opened) {
+		child.Close()
+		return nil, unsafePath("%s changed while it was opened", rel)
+	}
+	return child, nil
+}
+
+// stillAt reports an error unless the open folder d is still the one found at rel.
+func (v *vault) stillAt(d *os.Root, rel string) error {
+	now, err := v.openDir(rel, false)
+	if err != nil {
+		return unsafePath("%s was moved or replaced during the export: %w", rel, err)
+	}
+	defer now.Close()
+	a, errA := d.Stat(".")
+	b, errB := now.Stat(".")
+	if errA != nil || errB != nil || !os.SameFile(a, b) {
+		return unsafePath("%s was moved or replaced during the export", rel)
+	}
+	return nil
+}
+
 type plan struct {
 	writable map[string]bool   // notes that will hold this export
 	old      map[string]string // existing content of the writable ones
@@ -172,16 +234,7 @@ func (v *vault) apply(p *plan, notes map[string]string) (Result, error) {
 			res.Unchanged = append(res.Unchanged, file)
 			continue
 		}
-		if err := v.root.MkdirAll(path.Dir(file), 0o755); err != nil {
-			return res, fmt.Errorf("cannot create %s: %w", path.Dir(file), err)
-		}
-		var err error
-		if existed {
-			err = v.replace(file, old, content)
-		} else {
-			err = v.create(file, content)
-		}
-		if err != nil {
+		if err := v.write(file, old, content, existed); err != nil {
 			return res, fmt.Errorf("writing %s (%d notes written before it): %w", file, len(res.Written), err)
 		}
 		res.Written = append(res.Written, file)
@@ -191,9 +244,54 @@ func (v *vault) apply(p *plan, notes map[string]string) (Result, error) {
 	return res, err
 }
 
+// write puts one note in place: a new one, or content over old. The folder is
+// held open from its check on, and checked again before and after the note
+// appears; if it was moved or replaced meanwhile, the write is taken back.
+func (v *vault) write(file, old, content string, existed bool) error {
+	rel, base := path.Split(file)
+	rel = path.Clean(rel)
+	d, err := v.openDir(rel, true)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	testHook("write", file)
+	if err := v.stillAt(d, rel); err != nil {
+		return err
+	}
+	check := func() error {
+		if err := v.stillAt(d, rel); err != nil {
+			return err
+		}
+		testHook("publish", file)
+		return nil
+	}
+	if existed {
+		err = replace(d, base, old, content, check)
+	} else if err = check(); err == nil {
+		err = create(d, base, content)
+	}
+	if err != nil {
+		return err
+	}
+	moved := v.stillAt(d, rel)
+	if moved == nil {
+		return nil
+	}
+	if existed {
+		err = replace(d, base, content, old, func() error { return nil })
+	} else {
+		err = d.Remove(base) // created by this call
+	}
+	if err != nil {
+		return errors.Join(moved, fmt.Errorf("and the write of %s could not be taken back: %w", file, err))
+	}
+	return moved
+}
+
 // create writes a new file and refuses to touch anything already there.
-func (v *vault) create(file, content string) error {
-	f, err := v.root.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+func create(d *os.Root, name, content string) error {
+	f, err := d.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
 	}
@@ -202,30 +300,40 @@ func (v *vault) create(file, content string) error {
 		err = closeErr
 	}
 	if err != nil {
-		_ = v.root.Remove(file) // created by this call
+		_ = d.Remove(name) // created by this call
 	}
 	return err
 }
 
-// replace swaps in new content through a temporary file, if the note still is
-// what the plan read.
-func (v *vault) replace(file, old, content string) error {
+func temporaryName() (string, error) {
 	var suffix [8]byte
 	if _, err := rand.Read(suffix[:]); err != nil {
+		return "", err
+	}
+	return ".flh-export-" + hex.EncodeToString(suffix[:]) + ".tmp", nil
+}
+
+// replace swaps in new content through a temporary file, if the note still is
+// what was read before. check runs last before the swap.
+func replace(d *os.Root, name, old, content string, check func() error) error {
+	tmp, err := temporaryName()
+	if err != nil {
 		return err
 	}
-	tmp := path.Join(path.Dir(file), ".flh-export-"+hex.EncodeToString(suffix[:])+".tmp")
-	if err := v.create(tmp, content); err != nil {
+	if err := create(d, tmp, content); err != nil {
 		return err
 	}
-	defer func() { _ = v.root.Remove(tmp) }() // gone already after a rename
-	if exists, err := v.check(file, false); err != nil || !exists {
-		return errors.Join(errors.New("the note changed during the export"), err)
+	defer func() { _ = d.Remove(tmp) }() // gone already after a rename
+	if err := check(); err != nil {
+		return err
 	}
-	if now, err := v.root.ReadFile(file); err != nil || string(now) != old {
+	if info, err := d.Lstat(name); err != nil || !info.Mode().IsRegular() {
 		return errors.New("the note changed during the export")
 	}
-	return v.root.Rename(tmp, file)
+	if now, err := d.ReadFile(name); err != nil || string(now) != old {
+		return errors.New("the note changed during the export")
+	}
+	return d.Rename(tmp, name)
 }
 
 // stale lists marked notes under the managed folder that are not part of notes.

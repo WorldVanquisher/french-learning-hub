@@ -1887,8 +1887,10 @@ only through its CURRENT supporting units.
   any request, and a non-loopback server needs `-allow-remote-server`. No redirect or proxy is
   followed. The limits of this recognition are in
   [DAILY_USE.md §17](DAILY_USE.md#17-export-notes-into-an-obsidian-vault).
-- **Files:** written through an `os.Root` on the vault; symbolic links refused; a file is replaced
-  only while it matches the checksum in its own marker line; nothing is deleted.
+- **Files:** written through an `os.Root` on the vault. Each folder is opened one level at a time
+  (no symbolic link), the note is written through that handle, and the path is checked to still lead
+  there before and after the note appears; otherwise the write is taken back. A file is replaced
+  only while it matches the checksum in its own marker line; no earlier file is deleted.
 - **Determinism:** fixed order and no generation time. The reads are separate requests, not one
   snapshot.
 
