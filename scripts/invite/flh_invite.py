@@ -460,6 +460,12 @@ def check_exposure(name, meta, settings, allow_ai):
                       ("FLH_AUTH_TRUSTED_PROXIES", meta["trusted_proxies"])):
         if settings.get(key) != want:
             raise Refused(f"instance {name}: settings.env must have {key}={want}")
+    # `local` is a transcription service the operator runs for their own instance: no flag sends an
+    # invited person's recording there. An allowlist, so another spelling of the value is refused too.
+    if settings.get("SPEAKING_TRANSCRIPTION_PROVIDER", "").strip("'") not in ("", "disabled", "openai"):
+        raise Refused(f"instance {name}: SPEAKING_TRANSCRIPTION_PROVIDER must be disabled or openai; a local "
+                      "transcription service is the operator's own and takes no invited person's recording, "
+                      "with or without --allow-ai")
     on = [k for k in PROVIDERS_OFF if settings.get(k, "") not in ("", "disabled")]
     if settings.get("AI_PROVIDER") != "rule-based":
         on.insert(0, "AI_PROVIDER")

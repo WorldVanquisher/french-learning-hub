@@ -29,6 +29,9 @@ import json, os, re, sys
 argv = sys.argv[1:]
 with open(os.environ["FAKE_DOCKER_LOG"], "a") as fh:
     fh.write(json.dumps(argv) + "\n")
+if os.environ.get("FAKE_DOCKER_ENV_LOG"):  # which speaking settings the call inherited (names only)
+    with open(os.environ["FAKE_DOCKER_ENV_LOG"], "a") as fh:
+        fh.write(json.dumps([argv[0], sorted(k for k in os.environ if k.startswith("SPEAKING_"))]) + "\n")
 def opt(name):
     return [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == name]
 env = {}
