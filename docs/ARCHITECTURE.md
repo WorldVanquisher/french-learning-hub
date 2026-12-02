@@ -3473,9 +3473,10 @@ gate unchanged: each invited person gets a separate instance (its own data
 directory, settings file, password and Compose project) behind a proxy the
 operator sets up. The application gets no account from it, and `internal/tenancy`
 is a separate experiment that no command imports. A new instance has every
-provider off; the instance script refuses the `local` transcription provider, so
-an invited person's recording is not configured to reach the operator's own
-speech service. Real Docker, nginx and a tunnel have not been run.
+provider off, and the instance script refuses the `local` transcription provider.
+It does not check `OPENAI_BASE_URL`: with `--allow-ai` and the `openai` provider,
+keeping that away from the operator's own speech service is up to the operator.
+Real Docker, nginx and a tunnel have not been run.
 
 **Request body limits** (`internal/transport/http/body_limit.go`) sit behind
 sign-in and in front of every handler. Each write route has a declared limit,
