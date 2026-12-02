@@ -163,7 +163,7 @@ jobs:
 
       # --hermetic: no AWS settings, an empty HOME, and aws/terraform/docker trapped (any call fails).
       # Speaking's offline suite runs once tools/speaking/scripts/run_tests.py exists (NOT-PRESENT before).
-      - name: Python tool suites (ci-runner, release, private-staging, extraction, workbooks, speaking if present)
+      - name: Python tool suites (ci-runner, release, private-staging, extraction, workbooks, invite, speaking if present)
         run: |
           python3 --version
           python3 -B scripts/ci/python_suites.py --hermetic --summary "$GITHUB_STEP_SUMMARY" --json "$RUNNER_TEMP/python-suites.json"
