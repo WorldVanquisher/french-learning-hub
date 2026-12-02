@@ -334,7 +334,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker release, backup, restore, upgrades, browser boundary settings |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | Private daily use with real providers: settings file, start/stop, tunnel, what calls a model, the daily journey, backup/restore, upgrade and health checks |
 | [docs/INVITE.md](docs/INVITE.md) | Invited users, one private instance each (`scripts/invite/`, Chinese): what needs root, an outside account or money; fixed per-instance networks, scheduled backup and clean-up, restore, export and deletion. Not yet run with real Docker or a public entry |
-| [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 release notes (draft, not released): speaking transcription on a CUDA GPU, invite-only instance scripts, request body limits, an unwired accounts experiment |
+| [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 release notes (draft, not released): speaking transcription on a CUDA GPU, invite-only instance scripts, request body limits, local read-aloud and dictation, an unwired accounts experiment |
 | [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 release notes: Home by default, browser sign-in fix, stricter history export checks, newer-database warnings, keyboard scroll areas |
 | [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) | v1.2.0 release notes: maintenance (focus fix, demo packaging check, case-only names, agent contracts) |
 | [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md) | v1.1.0 release notes: exam practice, Anthropic provider, optional sign-in, guarded upgrades |
