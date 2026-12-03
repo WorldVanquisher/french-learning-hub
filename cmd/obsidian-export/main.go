@@ -3,8 +3,12 @@
 // records, saved vocabulary, this week's practice, and questions with their
 // effective explanations and Concepts. It only reads the server (GET).
 //
-//	obsidian-export -vault DIR [-url URL] [-include-original] [-zone NAME]
-//	                [-allow-remote-server] [-invite-root DIR]
+//	obsidian-export -vault DIR [-dry-run] [-url URL] [-include-original]
+//	                [-zone NAME] [-allow-remote-server] [-invite-root DIR]
+//
+// With -dry-run the same checks and GET requests are made and the same report is
+// printed, and nothing in the vault is written, created or removed. What only
+// writing can show (permissions, hard links, free space) is not checked.
 //
 // The fields holding the learner's original text are left out unless
 // -include-original; corrected sentences and explanations are exported and can
@@ -12,6 +16,10 @@
 // written. An invited instance is refused. A file that
 // the command did not write, or that was edited since, is kept and reported;
 // nothing is deleted.
+//
+// Exit status: 0 the run or the dry run finished (also when files are kept,
+// stale or left over), 1 refused or failed, 2 wrong usage or an unusable token
+// file.
 //
 // The server URL resolves as -url, then FRENCH_HUB_URL, then
 // http://localhost:8080. A server with FLH_AUTH_MODE=session needs
@@ -25,6 +33,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"french-learning-app/internal/clientauth"
 	"french-learning-app/internal/obsidianexport"
@@ -37,12 +46,31 @@ this machine with it, and copies or old versions may remain there after you
 delete a note here.
 `
 
+// A dry run says so before the report and after it: the report's lines are
+// those of a real run, "written" included.
+const (
+	dryBefore = "dry run: nothing is written, created or removed in the vault. The report below is the one a run without -dry-run would print now.\n"
+	dryAfter  = "dry run: nothing was written. A run reads the server again, and can still fail where only writing shows it (permissions, no hard links, a full disk).\n"
+)
+
+const exitStatus = `Exit status:
+  0  the run, or the dry run, finished (also when files are kept, stale or leftover)
+  1  refused (server or vault path) or failed
+  2  wrong or missing arguments (also after -h), or an unusable token file setting
+`
+
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, out, errOut io.Writer) int {
 	fmt.Fprint(out, notice)
 	fs := flag.NewFlagSet("obsidian-export", flag.ContinueOnError)
 	fs.SetOutput(errOut)
+	fs.Usage = func() {
+		fmt.Fprintln(errOut, "Usage of obsidian-export:")
+		fs.PrintDefaults()
+		fmt.Fprint(errOut, exitStatus)
+	}
+	dry := fs.Bool("dry-run", false, "make every check and request of a run and print its report; writes nothing: no folder, note or temporary file")
 	vault := fs.String("vault", "", "root directory of the Obsidian vault (required); only its FLH/ folder is written")
 	base := fs.String("url", "", "server URL (default FRENCH_HUB_URL, then http://localhost:8080)")
 	include := fs.Bool("include-original", false, "include the learner's own texts (questions, contexts, quoted words, titles, prompts); without it, corrected sentences and explanations can still quote them")
@@ -82,18 +110,26 @@ func run(args []string, out, errOut io.Writer) int {
 	if err != nil {
 		return fail(2, err)
 	}
+	if *dry {
+		fmt.Fprint(out, dryBefore)
+	}
 	res, err := obsidianexport.Run(*base, token, obsidianexport.Options{
-		Vault: *vault, IncludeOriginal: *include, Zone: *zone, AllowRemote: *remote, InviteRoots: roots,
+		Vault: *vault, IncludeOriginal: *include, Zone: *zone, AllowRemote: *remote, InviteRoots: roots, DryRun: *dry,
 	})
 	report(out, res)
 	if err != nil {
 		fmt.Fprintln(out, "the run stopped early: stale and leftover files were not looked for, whatever the counts above say")
 		return fail(1, err)
 	}
+	included, leftOut := "were included", "were left out"
+	if *dry {
+		fmt.Fprint(out, dryAfter)
+		included, leftOut = "would be included", "would be left out"
+	}
 	if *include {
-		fmt.Fprintln(out, "the learner's original texts were included")
+		fmt.Fprintf(out, "the learner's original texts %s\n", included)
 	} else {
-		fmt.Fprintln(out, "the fields with the learner's original texts were left out (-include-original adds them); corrected sentences and explanations can still quote them")
+		fmt.Fprintf(out, "the fields with the learner's original texts %s (-include-original adds them); corrected sentences and explanations can still quote them\n", leftOut)
 	}
 	return 0
 }
@@ -103,7 +139,11 @@ const withOriginals = "; it was exported with original texts"
 
 func report(out io.Writer, res obsidianexport.Result) {
 	for _, p := range res.Written {
-		fmt.Fprintf(out, "written\t%s\n", p)
+		note := "new note"
+		if slices.Contains(res.Replaced, p) {
+			note = "replaces the note of an earlier export"
+		}
+		fmt.Fprintf(out, "written\t%s\t%s\n", p, note)
 	}
 	for _, s := range res.Skipped {
 		note := s.Reason

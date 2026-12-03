@@ -261,6 +261,7 @@ type plan struct {
 	writable map[string]bool   // notes that will hold this export
 	old      map[string]string // existing content of the writable ones
 	skipped  []Skipped
+	dryRun   bool // decide, and write nothing
 }
 
 // plan checks every target before anything is written.
@@ -315,7 +316,8 @@ func (v *vault) plan(names []string) (*plan, error) {
 }
 
 // apply writes the planned notes and reports older notes this export no longer
-// produces. It deletes nothing but what the same run created.
+// produces. It deletes nothing but what the same run created. In a dry run the
+// one step that writes is left out; everything else is the same code.
 func (v *vault) apply(p *plan, notes map[string]string) (Result, error) {
 	res := Result{Skipped: p.skipped}
 	for _, name := range slices.Sorted(maps.Keys(p.writable)) {
@@ -325,10 +327,15 @@ func (v *vault) apply(p *plan, notes map[string]string) (Result, error) {
 			res.Unchanged = append(res.Unchanged, file)
 			continue
 		}
-		if err := v.write(file, old, content, existed); err != nil {
-			return res, fmt.Errorf("writing %s (%d notes written before it): %w", file, len(res.Written), err)
+		if !p.dryRun {
+			if err := v.write(file, old, content, existed); err != nil {
+				return res, fmt.Errorf("writing %s (%d notes written before it): %w", file, len(res.Written), err)
+			}
 		}
 		res.Written = append(res.Written, file)
+		if existed {
+			res.Replaced = append(res.Replaced, file)
+		}
 	}
 	var err error
 	res.Stale, res.Leftover, err = v.stale(notes)

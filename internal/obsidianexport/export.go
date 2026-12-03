@@ -37,6 +37,10 @@ type Options struct {
 	// InviteRoots are directories of scripts/invite instances on this machine;
 	// a server belonging to one of them is refused. Missing ones are ignored.
 	InviteRoots []string
+	// DryRun makes every check and read of a run and decides every note the
+	// same way, but writes, creates and removes nothing. The Result then says
+	// what a run would do now.
+	DryRun bool
 }
 
 // Skipped is a note that was not written because the file there is not ours to
@@ -58,8 +62,11 @@ type Stale struct {
 // Result lists what one export did. Paths are relative to the vault.
 type Result struct {
 	Written, Unchanged []string
-	Skipped            []Skipped
-	Stale              []Stale
+	// Replaced are those of Written that take the place of a note of an
+	// earlier export; the others are new notes.
+	Replaced []string
+	Skipped  []Skipped
+	Stale    []Stale
 	// Leftover are temporary files an interrupted export left behind. They may
 	// hold part of a note, original texts included. They are not deleted.
 	Leftover []string
@@ -67,7 +74,9 @@ type Result struct {
 
 // Run exports from the server at base into opts.Vault. token is the
 // command-line bearer token ("" when sign-in is off). Everything is read and
-// every target is checked before the first file is written.
+// every target is checked before the first file is written. With opts.DryRun
+// nothing is written; what only writing can show (permissions, hard links, free
+// space) is then not checked.
 func Run(base, token string, opts Options) (Result, error) {
 	if opts.Zone == "" {
 		opts.Zone = "UTC"
@@ -92,5 +101,6 @@ func Run(base, token string, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	plan.dryRun = opts.DryRun
 	return vault.apply(plan, render(data, opts.IncludeOriginal, plan.writable))
 }
