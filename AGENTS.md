@@ -58,6 +58,7 @@ fits, read `docs/contracts/README.md`.
 | [`review-today.md`](docs/contracts/review-today.md) | `/review-today`, `/learning-week`, `web/src/pages/ReviewToday*.tsx`, `NotebookPractice.tsx`, `practiceDraft.ts`, `LearningWeek*`, `internal/transport/http/review_today*.go`, `learning_week.go`, `scripts/demo/review_today/` |
 | [`practice-prototype.md`](docs/contracts/practice-prototype.md) | `web/src/prototype/`, `scripts/validation/practice_feed/`, `scripts/validation/extraction_practice/` |
 | [`history-export.md`](docs/contracts/history-export.md) | `/learning-history/*`, `cmd/history-export`, `internal/historyexport`, `web/src/pages/HistoryExport*` |
+| [`obsidian-export.md`](docs/contracts/obsidian-export.md) | `cmd/obsidian-export`, `internal/obsidianexport` |
 | [`mistake-notebook.md`](docs/contracts/mistake-notebook.md) | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 |
 | [`invite.md`](docs/contracts/invite.md) | `scripts/invite/`, `docs/INVITE.md`, `docs/invite/` |
 | [`mock-exam.md`](docs/contracts/mock-exam.md) | `/exam/*`, `internal/exam`, `internal/transport/http/exam*.go`, `web/src/pages/MockExam*`; migration 020 |
