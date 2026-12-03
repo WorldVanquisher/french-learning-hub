@@ -470,3 +470,184 @@ describe("Mistake Notebook: the seven sections (FLH sections v1)", () => {
     expect(within(home).getByRole("button", { name: "打开词汇" })).toBeTruthy();
   });
 });
+
+// A retry session over the given items (all marked), rendered directly.
+async function startRetry(items: NotebookItem[], locale: "en" | "zh-CN" = "en") {
+  window.localStorage.setItem("flh.ui-locale.v1", locale);
+  const server = serve(items.map((it) => ({ ...it, retry: { marked: true, since: "t" } })));
+  render(
+    <LocaleProvider>
+      <MistakeNotebook modeRequest={{ mode: "retry", nonce: 1 }} />
+    </LocaleProvider>,
+  );
+  const zh = locale === "zh-CN";
+  fireEvent.click(await screen.findByRole("button", { name: zh ? "开始重练" : "Start retry session" }));
+  return { ...server, session: () => screen.getByRole("region", { name: zh ? "重练" : "Retry session" }) };
+}
+const card = (n: number) => screen.getByRole("group", { name: `Retry item ${n}` });
+const type = (n: number, value: string) => fireEvent.change(within(card(n)).getByLabelText("Try again (not saved)"), { target: { value } });
+const press = (n: number, name: string) => fireEvent.click(within(card(n)).getByRole("button", { name }));
+// Reveal, optionally self-check, and move on.
+function pass(n: number, last: boolean, check?: "I had it" | "Not yet", typed?: string) {
+  if (typed !== undefined) type(n, typed);
+  press(n, "Reveal reference");
+  if (check) press(n, check);
+  press(n, last ? "Finish" : "Next item");
+}
+const storage = () => JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }]);
+
+describe("Mistake Notebook retry: differences after Reveal", () => {
+  const [, writing, reading] = ITEMS;
+
+  it("has neither the reference nor a comparison before Reveal, whatever is typed", async () => {
+    const s = await startRetry([reading]);
+    type(1, "Le lundi matin");
+    const page = s.session();
+    expect(page.textContent).not.toContain("Le mardi.");
+    expect(page.textContent).not.toContain("mardi.");
+    expect(page.querySelector("ins, del")).toBeNull();
+    expect(within(page).queryByRole("group", { name: /^Differences from/ })).toBeNull();
+  });
+
+  it("shows the word differences with ins and del that are also said in words, as hints and never a count", async () => {
+    await startRetry([reading]);
+    type(1, "Le mardy matin");
+    press(1, "Reveal reference");
+    const diff = within(card(1)).getByRole("group", { name: "Differences from the reference answer" });
+    expect(diff).toHaveTextContent("hints made on this page");
+    const rows = within(diff).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.textContent).toMatch(/^May /);
+    expect(rows[0].textContent).toContain("You typed: mardy In the reference: mardi");
+    expect(rows[0].querySelector("del")!.textContent).toBe("mardy");
+    expect(rows[0].querySelector("ins")!.textContent).toBe("mardi");
+    expect(rows[1].textContent).toContain("You typed: matin");
+    expect(rows[1].querySelector("del")!.textContent).toBe("matin");
+    expect(rows[1].querySelector("ins")).toBeNull();
+    for (const el of diff.querySelectorAll("ins, del")) expect(el.getAttribute("lang")).toBe("fr");
+    expect(diff.textContent).not.toMatch(/[0-9%]/);
+  });
+
+  it("names a missing word as missing from what was typed", async () => {
+    await startRetry([reading]);
+    type(1, "mardi");
+    press(1, "Reveal reference");
+    const row = within(within(card(1)).getByRole("group", { name: "Differences from the reference answer" })).getByRole("listitem");
+    expect(row.textContent).toBe("May be a word you left out. In the reference: Le");
+    expect(row.querySelector("del")).toBeNull();
+  });
+
+  it("calls a generated reference a suggestion, not a reference answer", async () => {
+    await startRetry([writing]);
+    type(1, "Je suis arrivé vers 20 heures");
+    press(1, "Reveal reference");
+    const diff = within(card(1)).getByRole("group", { name: "Differences from the suggestion" });
+    expect(diff.textContent).toContain("In the suggestion: J'arriverai");
+    expect(diff.textContent).not.toContain("In the reference:");
+    expect(within(card(1)).queryByRole("group", { name: "Differences from the reference answer" })).toBeNull();
+  });
+
+  it("says when the words are the same as the reference", async () => {
+    await startRetry([reading]);
+    type(1, "le mardi");
+    press(1, "Reveal reference");
+    const diff = within(card(1)).getByRole("group", { name: "Differences from the reference answer" });
+    expect(diff).toHaveTextContent("Same as the reference. Capitals and punctuation are not compared.");
+    expect(diff.querySelector("ins, del, li")).toBeNull();
+  });
+
+  it("shows no comparison when nothing was typed", async () => {
+    await startRetry([reading]);
+    type(1, "   ");
+    press(1, "Reveal reference");
+    expect(within(card(1)).getByRole("group", { name: "Reference" })).toBeInTheDocument();
+    expect(within(card(1)).queryByRole("group", { name: /^Differences from/ })).toBeNull();
+    expect(card(1).querySelector("ins, del")).toBeNull();
+  });
+
+  it("says it in Simplified Chinese for both kinds of reference", async () => {
+    await startRetry([writing, reading], "zh-CN");
+    const zh = (n: number) => screen.getByRole("group", { name: `重练条目 ${n}` });
+    fireEvent.change(within(zh(1)).getByLabelText("再试一次（不保存）"), { target: { value: "Je suis arrivé vers 20 heures" } });
+    fireEvent.click(within(zh(1)).getByRole("button", { name: "显示参考" }));
+    const diff = within(zh(1)).getByRole("group", { name: "和建议的差别" });
+    expect(diff.textContent).toContain("你输入的：");
+    expect(diff.textContent).toContain("建议中：");
+    for (const row of within(diff).getAllByRole("listitem")) expect(row.textContent).toMatch(/^可能/);
+    fireEvent.click(within(zh(1)).getByRole("button", { name: "下一条" }));
+    fireEvent.change(within(zh(2)).getByLabelText("再试一次（不保存）"), { target: { value: "Le mardi" } });
+    fireEvent.click(within(zh(2)).getByRole("button", { name: "显示参考" }));
+    expect(within(zh(2)).getByRole("group", { name: "和参考答案的差别" })).toHaveTextContent("和参考一致");
+  });
+});
+
+describe("Mistake Notebook retry: practise only what is still not right", () => {
+  it("runs again over the Not yet cards only, in order, empty, sending and storing nothing", async () => {
+    const s = await startRetry(ITEMS);
+    const before = s.calls.length;
+    const stored = storage();
+    pass(1, false, "Not yet", "premier essai");
+    pass(2, false, "I had it", "deuxième essai");
+    pass(3, false, undefined, "troisième essai"); // revealed, never self-checked
+    pass(4, true, "Not yet", "quatrième essai");
+    fireEvent.click(within(s.session()).getByRole("button", { name: "Practise only the 2 not yet right" }));
+    expect(within(s.session()).getByRole("heading", { name: "Item 1 of 2" })).toBeInTheDocument();
+    expect(card(1)).toHaveTextContent(ITEMS[0].title);
+    expect(within(card(1)).getByLabelText("Try again (not saved)")).toHaveValue("");
+    expect(within(card(1)).queryByRole("group", { name: "Reference" })).toBeNull();
+    expect(card(1).querySelector("ins, del")).toBeNull();
+    press(1, "Reveal reference");
+    expect(within(card(1)).getByRole("button", { name: "Not yet" })).toHaveAttribute("aria-pressed", "false");
+    press(1, "I had it");
+    press(1, "Next item");
+    expect(card(2)).toHaveTextContent(ITEMS[3].title);
+    expect(within(card(2)).getByLabelText("Try again (not saved)")).toHaveValue("");
+    pass(2, true, "Not yet");
+    expect(within(s.session()).getByText("You went through 2: 1 you had, 1 not yet.")).toBeInTheDocument();
+    // And again, down to the one that is left.
+    fireEvent.click(within(s.session()).getByRole("button", { name: "Practise only the 1 not yet right" }));
+    expect(within(s.session()).getByRole("heading", { name: "Item 1 of 1" })).toBeInTheDocument();
+    expect(card(1)).toHaveTextContent(ITEMS[3].title);
+    pass(1, true, "I had it");
+    expect(within(s.session()).queryByRole("button", { name: /^Practise only/ })).toBeNull();
+    expect(s.calls.slice(before)).toEqual([]);
+    expect(storage()).toBe(stored);
+  });
+
+  it("keeps the items had in earlier rounds removable at the end", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]]);
+    pass(1, false, "I had it");
+    pass(2, true, "Not yet");
+    fireEvent.click(within(s.session()).getByRole("button", { name: "Practise only the 1 not yet right" }));
+    pass(1, true, "I had it");
+    const remove = within(s.session()).getAllByRole("button", { name: "Marked for retry: remove" });
+    expect(remove).toHaveLength(2);
+    expect(remove[0].closest("li")).toHaveTextContent(ITEMS[0].title);
+    expect(s.calls.filter((c) => c.method !== "GET")).toEqual([]);
+    fireEvent.click(remove[0]);
+    await waitFor(() => expect(s.calls.filter((c) => c.method === "PUT").map((c) => c.path)).toEqual(["/api/mistake-notebook/items/41/retry"]));
+    expect(await within(s.session()).findByText(/removed from the retry list/)).toBeInTheDocument();
+  });
+
+  it("offers nothing to repeat when no card was marked Not yet, and says which cards had no self-check", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]]);
+    pass(1, false, "I had it");
+    pass(2, true);
+    expect(within(s.session()).queryByRole("button", { name: /^Practise only/ })).toBeNull();
+    expect(s.session()).toHaveTextContent("Without a self-check: 1. These are counted as not yet above; only items you marked Not yet can be practised again on their own.");
+  });
+
+  it("starts over from the whole list with Back to the start", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]]);
+    pass(1, false, "I had it");
+    pass(2, true, "Not yet");
+    fireEvent.click(within(s.session()).getByRole("button", { name: "Practise only the 1 not yet right" }));
+    pass(1, true, "I had it");
+    fireEvent.click(within(s.session()).getByRole("button", { name: "Back to the start" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start retry session" }));
+    expect(within(s.session()).getByRole("heading", { name: "Item 1 of 2" })).toBeInTheDocument();
+    pass(1, false);
+    pass(2, true);
+    expect(within(s.session()).queryByRole("button", { name: "Marked for retry: remove" })).toBeNull();
+  });
+});
