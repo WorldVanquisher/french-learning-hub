@@ -58,7 +58,7 @@ func TestBudgetSecondRunOnTheSameOutSendsNothing(t *testing.T) {
 	ex := fakeExtractor(srv.URL)
 	first := make(chan error, 1)
 	go func() {
-		_, err := budgetRun(ex, in, out, cfgFor(1, 10), nil)
+		_, err := budgetRun(ex, in, out, cfgFor(3, 10), nil)
 		first <- err
 	}()
 	waitFor(t, "the first request", api.arrived)
@@ -67,7 +67,7 @@ func TestBudgetSecondRunOnTheSameOutSendsNothing(t *testing.T) {
 	var err error
 	second := make(chan struct{})
 	go func() {
-		sum, err = budgetRun(ex, in, out, cfgFor(1, 10), nil)
+		sum, err = budgetRun(ex, in, out, cfgFor(3, 10), nil)
 		close(second)
 	}()
 	select {
@@ -81,8 +81,8 @@ func TestBudgetSecondRunOnTheSameOutSendsNothing(t *testing.T) {
 	if e := <-first; e != nil {
 		t.Fatal(e)
 	}
-	if n := api.calls.Load(); n != 1 {
-		t.Errorf("two runs with -max-requests 1 sent %d requests", n)
+	if n := api.calls.Load(); n != 3 {
+		t.Errorf("two runs with -max-requests 3 sent %d requests", n)
 	}
 	if err == nil || !strings.Contains(err.Error(), out+".lock") || sum.Sent != 0 {
 		t.Errorf("second run: sent=%d err=%v; want a refusal naming %s.lock", sum.Sent, err, out)
