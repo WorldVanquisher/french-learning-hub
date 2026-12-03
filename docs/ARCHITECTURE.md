@@ -1491,13 +1491,14 @@ through §4.1. Migration `018`.
     local transcription service (`tools/speaking`, contract
     `tools/speaking/CONTRACT.md`) at `SPEAKING_TRANSCRIPTION_BASE_URL`, with its
     own `SPEAKING_TRANSCRIPTION_TIMEOUT` (default 60 s) and no API key, so it
-    runs beside `SPEAKING_PROVIDER=openai`. `SPEAKING_TRANSCRIPTION_MODEL` is
+    runs beside `SPEAKING_PROVIDER=openai` or `anthropic`. `SPEAKING_TRANSCRIPTION_MODEL` is
     the service's `deployment_id`; an answer naming another deployment is
     refused (`provider_unavailable`), and audio the service refuses (HTTP
     413/415/422) is `invalid_output`. A connection closed without an answer is
     a definite `provider_unavailable` (the service bills and keeps nothing, so
     a new click is safe); a timeout stays `unknown`. The request deadline is
-    the longer of the two timeouts plus 30 s.
+    the longest of `OPENAI_TIMEOUT`, this timeout and, with Anthropic feedback,
+    `ANTHROPIC_TIMEOUT`, plus 30 s. Transcription has no Anthropic provider.
   - One `POST /speaking/takes/{id}/transcriptions` per click, after a panel
     that names the take, its length, size and type, and the provider.
   - The audio travels as base64 inside JSON: the HTTP boundary accepts browser
@@ -1523,9 +1524,13 @@ through §4.1. Migration `018`.
   - Versions are immutable; a text identical to the latest is refused
     (`409 unchanged`). Feedback is requested only for a confirmed version.
 - **Feedback** (`speaking_feedback`, `speaking_feedback_requests`): opt-in
-  `SPEAKING_PROVIDER=openai` (reuses `OPENAI_*`). One explicit
-  `POST /speaking/transcripts/{id}/feedback` per click, with Writing's
-  discipline (§4.6).
+  `SPEAKING_PROVIDER=openai` (reuses `OPENAI_*`) or `SPEAKING_PROVIDER=anthropic`
+  (reuses `ANTHROPIC_*`; one strict tool, `record_speaking_feedback`; provenance
+  `anthropic:<model>:speaking_feedback_v1`; same instruction, user payload,
+  decoding, validation, grounding, error classes and unknown-outcome rule). One
+  explicit `POST /speaking/transcripts/{id}/feedback` per click, with Writing's
+  discipline (§4.6). The Anthropic adapter has been tested against local fake
+  servers only.
   - **Content:**
     - `task_fulfilment` (`met`/`partly_met`/`not_met`, which is not a score);
     - `clarity`;
@@ -3490,7 +3495,7 @@ empty values behave as unset. Defaults work out of the box:
 | `LISTENING_PROVIDER` | `disabled`                  | Listening exercise generator ([§4.3](#43-listening-lessons-exam-listening-lesson-v1)): `disabled` or `openai`; reuses `OPENAI_*` |
 | `READING_PROVIDER`   | `disabled`                  | Reading exercise generator ([§4.5](#45-exam-reading-v1)): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`); authored examples work without it |
 | `WRITING_PROVIDER`   | `disabled`                  | Writing feedback generator ([§4.6](#46-exam-writing-v1)): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`, R6-EXT-063); tasks and drafts work without it |
-| `SPEAKING_PROVIDER`  | `disabled`                  | Speaking feedback generator ([§4.7](#47-speaking-v1)): `disabled` or `openai`; reuses `OPENAI_*`; recording and typed transcripts work without it |
+| `SPEAKING_PROVIDER`  | `disabled`                  | Speaking feedback generator ([§4.7](#47-speaking-v1)): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`); recording and typed transcripts work without it |
 | `SPEAKING_TRANSCRIPTION_PROVIDER` | `disabled`     | Speaking transcription ([§4.7](#47-speaking-v1)): `disabled`, `openai` (reuses `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_TIMEOUT`) or `local` (the local service, `tools/speaking`; no key); sends one take's audio per explicit request, never stores it |
 | `SPEAKING_TRANSCRIPTION_MODEL` | _(none)_          | Required for `openai` transcription (the operator's transcription model, e.g. `gpt-transcribe`) and for `local` (the service's `deployment_id` from `GET /manifest`) |
 | `SPEAKING_TRANSCRIPTION_BASE_URL` | _(none)_       | Required for `local`: the service's http(s) base URL, e.g. `http://127.0.0.1:8765/v1` (loopback or a private address) |

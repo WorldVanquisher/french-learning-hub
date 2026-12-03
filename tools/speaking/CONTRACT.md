@@ -119,8 +119,9 @@ SPEAKING_TRANSCRIPTION_BASE_URL=http://127.0.0.1:8765/v1   # as FLH's process re
 SPEAKING_TRANSCRIPTION_TIMEOUT=60                           # seconds (default 60)
 ```
 
-- FLH sends no API key, and the provider runs beside `SPEAKING_PROVIDER=openai`:
-  feedback keeps `OPENAI_*`, transcription uses only these four settings.
+- FLH sends no API key, and the provider runs beside `SPEAKING_PROVIDER=openai`
+  or `anthropic`: feedback keeps its own `OPENAI_*` or `ANTHROPIC_*`,
+  transcription uses only these four settings.
 - Timeouts nest: the service's `inference_timeout_s` (50 s, counted from
   arrival) < `SPEAKING_TRANSCRIPTION_TIMEOUT` (60 s) < `HTTP_WRITE_TIMEOUT`
   (the daily template's 75 s). FLH then always gets a definite answer, and the

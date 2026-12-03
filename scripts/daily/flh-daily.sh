@@ -134,7 +134,11 @@ if "anthropic" in (rd, wr) and not anthropic_used:
     if not envr.get("ANTHROPIC_API_KEY"): problems.append("ANTHROPIC_API_KEY must be set (the value is never shown)")
     if not envr.get("ANTHROPIC_MODEL"): problems.append("ANTHROPIC_MODEL must be set to the model you chose")
 sp = envr.get("SPEAKING_PROVIDER", "") or "disabled"
-if sp not in ("openai", "disabled"): problems.append("SPEAKING_PROVIDER must be openai or disabled")
+if sp not in ("anthropic", "openai", "disabled"): problems.append("SPEAKING_PROVIDER must be anthropic, openai or disabled")
+if sp == "anthropic" and not anthropic_used:
+    anthropic_used = True
+    if not envr.get("ANTHROPIC_API_KEY"): problems.append("ANTHROPIC_API_KEY must be set (the value is never shown)")
+    if not envr.get("ANTHROPIC_MODEL"): problems.append("ANTHROPIC_MODEL must be set to the model you chose")
 stt = envr.get("SPEAKING_TRANSCRIPTION_PROVIDER", "") or "disabled"
 if stt not in ("openai", "local", "disabled"): problems.append("SPEAKING_TRANSCRIPTION_PROVIDER must be openai, local or disabled")
 if stt == "openai" and not envr.get("SPEAKING_TRANSCRIPTION_MODEL"):
@@ -259,7 +263,7 @@ if mode == "summary":
     print(f"writing:    {wr}" + (" — explicit feedback requests call the provider and may be billed" if wr in ("openai", "anthropic") else " — off (drafting and revising still work)"))
     print(f"speaking transcription: {stt}" + (" — each explicit click sends the audio of one take to the provider (never stored) and may be billed" if stt == "openai"
           else " — each explicit click sends the audio of one take to your local service (never stored, not billed)" if stt == "local" else " — off (type the transcript)"))
-    print(f"speaking feedback: {sp}" + (" — explicit feedback requests call the provider and may be billed" if sp == "openai" else " — off (recording and transcripts still work)"))
+    print(f"speaking feedback: {sp}" + (" — explicit feedback requests call the provider and may be billed" if sp in ("openai", "anthropic") else " — off (recording and transcripts still work)"))
     if src == "disabled" and auto == "disabled":
         print("daily listening: off")
     else:

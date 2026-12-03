@@ -67,7 +67,7 @@ repository checkout.
    | `ANTHROPIC_WORKSPACE_ID` | only if your key is not bound to one workspace (the API otherwise answers 400 "must include the anthropic-workspace-id header") |
    | `ANTHROPIC_TIMEOUT`, `HTTP_WRITE_TIMEOUT` | the template's `60` / `75`; the provider timeout must stay below the write timeout |
    | `EXTRACTOR_CONTRACT` | optional; `knowledge_extraction_v3` is recommended for daily use (it classifies depuis / pendant as grammar and keeps a contrast as one unit; recommended default, pending the owner's confirmation). Unset means `knowledge_extraction_v2`. The contract is part of each new extraction's provenance; earlier extractions keep theirs |
-   | `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_TIMEOUT` | only when a provider is `openai`: the backup, and the optional Listening and Speaking features, which have no Anthropic option. Suggestions (`SUGGESTION_PROVIDER`), Reading (`READING_PROVIDER`) and Writing feedback (`WRITING_PROVIDER`) take `anthropic` or `openai` |
+   | `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_TIMEOUT` | only when a provider is `openai`: the backup, and the optional Listening and Speaking transcription features, which have no Anthropic option. Suggestions (`SUGGESTION_PROVIDER`), Reading (`READING_PROVIDER`), Writing feedback (`WRITING_PROVIDER`) and Speaking feedback (`SPEAKING_PROVIDER`) take `anthropic` or `openai` |
    | `FLH_HOST_PORT` | `8080` unless that port is taken |
 
    To use another settings file, set `FLH_DAILY_ENV=/path/to/file` in front of
@@ -713,7 +713,10 @@ and only when `READING_PROVIDER=anthropic` (it uses your `ANTHROPIC_MODEL`) or
 no model.** Only **Send audio for transcription** (with
 `SPEAKING_TRANSCRIPTION_PROVIDER=openai`, or `local` for your own service, and
 `SPEAKING_TRANSCRIPTION_MODEL`) and **Request feedback on version N** (with
-`SPEAKING_PROVIDER=openai`) call a model, each once per click.
+`SPEAKING_PROVIDER=anthropic`, which uses your `ANTHROPIC_MODEL`, or
+`SPEAKING_PROVIDER=openai`) call a model, each once per click. Anthropic
+feedback has been tested against local fake servers only; no real request has
+been made with it yet.
 
 1. **[Mac]** Open **Speaking** and **Start** one of the three practice prompts
    (a voicemail reply to an invitation, a request for information, a change of

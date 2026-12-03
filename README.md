@@ -120,8 +120,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   or type what you said. Opt-in requests transcribe one take you choose
   (`SPEAKING_TRANSCRIPTION_PROVIDER`: OpenAI, or `local`, a Whisper service on
   your own machine, `tools/speaking`) and give feedback on one transcript
-  version you confirmed (`SPEAKING_PROVIDER`), based on the text only and never
-  on pronunciation. Takes can be compared, and a mistake can be saved as a
+  version you confirmed (`SPEAKING_PROVIDER`: Anthropic or OpenAI), based on the
+  text only and never on pronunciation. Takes can be compared, and a mistake can be saved as a
   normal learning record. A practice overview counts only takes whose checked
   transcript has feedback, suggests one next step per exercise with its
   reason, and exports every attempt (never audio) as NDJSON.
@@ -302,6 +302,7 @@ credentials:
 | `EXTRACTOR_PROVIDER` | `disabled` | Knowledge extractor: `disabled`, `anthropic` or `openai` |
 | `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | Extraction contract; `knowledge_extraction_v3` adds the depuis / pendant rules (recommended in the daily settings file, [DAILY_USE §1](docs/DAILY_USE.md#1-one-time-setup-nas)) |
 | `SUGGESTION_PROVIDER` | `disabled` | Concept suggestions: `disabled`, `anthropic` or `openai` |
+| `SPEAKING_PROVIDER` | `disabled` | Speaking feedback: `disabled`, `anthropic` or `openai` (transcription is `SPEAKING_TRANSCRIPTION_PROVIDER`, with no Anthropic option) |
 | `EMBEDDING_PROVIDER` | `disabled` | Embedding service: `disabled` or `http` |
 | `SEMANTIC_SEARCH` | `disabled` | Persistent semantic index: `disabled` or `qdrant` |
 | `HTTP_ALLOWED_HOSTS` | loopback names only | Extra exact Host names or IPs to accept |
