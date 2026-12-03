@@ -132,3 +132,11 @@ func TestPriorQuestionsSameQuestionCountsOneCharacterWords(t *testing.T) {
 	// 1 is the question asked; 2 differs by one character and is newer.
 	wantPriorIDs(t, priorFind(t, "pour 和 par ?", "Pour 和 par", "pour 或 par"), 1, 2)
 }
+
+// Chinese punctuation and spacing do not make it another question.
+func TestPriorQuestionsSameChineseQuestionIgnoresPunctuationAndSpacing(t *testing.T) {
+	for _, written := range []string{"为什么，用现在时？", "为什么 用现在时"} {
+		wantPriorIDs(t, priorFind(t, "为什么用现在时", written, "为什么用现在时呢"), 1, 2)
+		wantPriorIDs(t, priorFind(t, written, "为什么用现在时", "为什么用现在时呢"), 1, 2)
+	}
+}

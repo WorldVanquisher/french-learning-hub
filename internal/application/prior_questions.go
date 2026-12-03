@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -183,12 +182,11 @@ type priorQuery struct {
 	terms     []priorTerm // distinct, in the order of the question
 	truncated bool
 	runs      []string // distinct Chinese runs longer than one pair
-	tokens    []string // every token of the question
 	plain     string   // the whole question, as priorPlain writes it
 }
 
 func parsePriorQuery(text string) priorQuery {
-	q := priorQuery{tokens: priorTokens(text), plain: priorPlain(text)}
+	q := priorQuery{plain: priorPlain(text)}
 	var all []priorTerm
 	at := map[string]int{}
 	add := func(t priorTerm) {
@@ -202,7 +200,7 @@ func parsePriorQuery(text string) priorQuery {
 		}
 	}
 	seenRun := map[string]bool{}
-	for group, token := range q.tokens {
+	for group, token := range priorTokens(text) {
 		if !isHanToken(token) {
 			add(priorTerm{text: token, weak: priorWeakWords[token], group: group})
 			continue
@@ -279,24 +277,37 @@ func priorTokens(value string) []string {
 
 // priorPlain writes a text so that two askings of the same question are equal:
 // letters and digits only, one-character words kept, case, accents, ligatures,
-// punctuation and spacing ignored.
+// punctuation and spacing ignored. Chinese is written without spaces, so next to
+// a Chinese character a separator counts for nothing.
 func priorPlain(value string) string {
 	var b strings.Builder
-	space := false
+	space, previousHan := false, false
 	for _, r := range norm.NFD.String(strings.ToLower(priorSplit(value))) {
 		switch {
 		case unicode.IsMark(r):
 		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			if space && b.Len() > 0 {
+			han := unicode.Is(unicode.Han, r)
+			if space && b.Len() > 0 && !han && !previousHan {
 				b.WriteByte(' ')
 			}
-			space = false
+			space, previousHan = false, han
 			b.WriteRune(r)
 		default:
 			space = true
 		}
 	}
 	return b.String()
+}
+
+// priorAllWithin is a cheap test that must pass before two questions can be
+// equal: the question asked holds every token of the record's.
+func priorAllWithin(tokens []string, plain string) bool {
+	for _, t := range tokens {
+		if !strings.Contains(plain, t) {
+			return false
+		}
+	}
+	return true
 }
 
 func isHanToken(token string) bool {
@@ -436,8 +447,9 @@ func (s *PriorQuestionService) Find(ctx context.Context, text string) (*PriorQue
 				c.runs++
 			}
 		}
-		// The tokens drop one-character words, so equal ones are checked again.
-		c.same = slices.Equal(input, query.tokens) && priorPlain(e.OriginalInput) == query.plain
+		// Not by tokens: they drop one-character words, and Chinese punctuation
+		// changes where they are cut.
+		c.same = priorAllWithin(input, query.plain) && priorPlain(e.OriginalInput) == query.plain
 		candidates = append(candidates, c)
 	}
 	for _, c := range candidates {
