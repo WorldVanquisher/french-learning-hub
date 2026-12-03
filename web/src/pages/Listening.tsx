@@ -305,7 +305,12 @@ function TranscriptImport({ value, onChange }: { value: string; onChange: (next:
   };
   const merge = () => {
     const merged = mergeTimedLines(latest.current);
-    if (!merged.ok) refuse(msg(merged.reason === "untimed" ? "listening.import.merge.untimed" : "listening.import.merge.tooLong"));
+    if (!merged.ok)
+      refuse(
+        merged.reason === "backwards"
+          ? msg("listening.import.merge.backwards", { line: merged.line })
+          : msg(merged.reason === "untimed" ? "listening.import.merge.untimed" : "listening.import.merge.tooLong"),
+      );
     else replace(merged.text, [msg("listening.import.merged", { count: checkTranscript(merged.text).lines })]);
   };
   const over = used ? checkTranscript(value) : null;

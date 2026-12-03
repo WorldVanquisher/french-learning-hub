@@ -215,7 +215,11 @@ export function checkTranscript(text: string): TranscriptCheck {
   };
 }
 
-export type MergeResult = { ok: true; text: string } | { ok: false; reason: "untimed" | "tooLong" };
+export type MergeResult =
+  | { ok: true; text: string }
+  | { ok: false; reason: "untimed" | "tooLong" }
+  // line is numbered as the server numbers segments.
+  | { ok: false; reason: "backwards"; line: number };
 
 type Entry = { start: number; text: string; chars: number };
 
@@ -249,7 +253,10 @@ export function mergeTimedLines(text: string): MergeResult {
     const match = stored.exec(line);
     const words = match?.[4].trim();
     if (!match || !words) return { ok: false, reason: "untimed" };
-    entries.push({ start: Number(match[1] ?? 0) * 3600 + Number(match[2]) * 60 + Number(match[3]), text: words, chars: chars(words) });
+    const start = Number(match[1] ?? 0) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+    // Merging drops the later times, so it must not hide one that goes backwards.
+    if (start < (entries[entries.length - 1]?.start ?? 0)) return { ok: false, reason: "backwards", line: entries.length + 1 };
+    entries.push({ start, text: words, chars: chars(words) });
   }
   if (pack(entries, entries.length).length > TRANSCRIPT_LIMITS.lines) return { ok: false, reason: "tooLong" };
   let low = Math.ceil(entries.length / TRANSCRIPT_LIMITS.lines);

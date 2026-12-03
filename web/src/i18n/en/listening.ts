@@ -58,6 +58,7 @@ export const messages = {
   "listening.import.merge": "Merge neighbouring lines to fit 200",
   "listening.import.merged": "Merged into {count} lines; no words were removed.",
   "listening.import.merge.untimed": "Only a transcript whose every line has a time can be merged.",
+  "listening.import.merge.backwards": "The time goes backwards at segment {line}. Nothing is merged or reordered; correct it first.",
   "listening.import.merge.tooLong": "Merging cannot reach 200 lines without making a line longer than 500 characters. Choose a shorter extract.",
   "listening.import.shorter": "Choose a shorter extract.",
   "listening.back": "← All listening material",

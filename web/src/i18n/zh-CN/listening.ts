@@ -60,6 +60,7 @@ export const messages: Record<keyof typeof en, string> = {
   "listening.import.merge": "合并相邻行，压到 200 行以内",
   "listening.import.merged": "已合并为 {count} 行；没有删掉任何字词。",
   "listening.import.merge.untimed": "只有每一行都带时间的文字稿才能合并。",
+  "listening.import.merge.backwards": "时间在第 {line} 个片段倒退了。不会合并或重新排序；请先改正。",
   "listening.import.merge.tooLong": "要合并到 200 行以内，必然有一行超过 500 个字符。请选一段更短的节选。",
   "listening.import.shorter": "请选一段更短的节选。",
   "listening.back": "← 全部听力材料",

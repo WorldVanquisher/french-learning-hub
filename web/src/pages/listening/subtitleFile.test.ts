@@ -167,6 +167,14 @@ describe("mergeTimedLines", () => {
     expect(mergeTimedLines(timed(201, () => "z".repeat(300)))).toEqual({ ok: false, reason: "tooLong" });
   });
 
+  it("refuses to merge times that go backwards instead of hiding them", () => {
+    const lines = Array.from({ length: 201 }, (_, i) => {
+      const at = i === 101 ? 5 : i;
+      return `[${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}] mot${i}`;
+    }).join("\n");
+    expect(mergeTimedLines(lines)).toEqual({ ok: false, reason: "backwards", line: 102 });
+  });
+
   it("only merges lines that all carry a time", () => {
     expect(mergeTimedLines(`${timed(201)}\nsans heure`)).toEqual({ ok: false, reason: "untimed" });
   });
