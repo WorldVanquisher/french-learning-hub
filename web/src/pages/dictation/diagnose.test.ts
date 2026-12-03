@@ -17,6 +17,9 @@ describe("compareDictation", () => {
     ["a decomposed accent (NFC)", "été", "été"],
     ["guillemets, dashes and non-breaking spaces", "— « Oui », dit-il…", "oui dit-il"],
     ["oe typed for the ligature", "Ma sœur", "ma soeur"],
+    ["the ligature typed for oe", "Mon coeur", "mon cœur"],
+    ["oe typed for a capital ligature", "Œuvre complète", "oeuvre complète"],
+    ["ae typed for the ligature", "un ex æquo", "un ex aequo"],
     ["a non-breaking hyphen", "Est\u2011ce", "est-ce"],
     ["a soft hyphen in pasted text", "Pre\u00ADnez", "prenez"],
   ])("finds no difference: %s", (_, expected, typed) => {
