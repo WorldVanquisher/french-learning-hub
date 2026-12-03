@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import * as api from "../api/client";
-import { ApiError } from "../api/client";
 import { ScrollRegion } from "../components/ScrollRegion";
 import { useI18n } from "../i18n";
 import type { SourceOpen } from "../types/notebook";
 import type { LearningCorrection, LearningWeek as LearningWeekData } from "../types/reviewToday";
+import { LearningWeekRecent } from "./LearningWeekRecent";
+import { dayLabel as calendarDay, describeError } from "./LearningWeekText";
 
 // This week (learning_week_v1, private workbench): counts of what the learner
 // did in the last seven local days, read from stored records on every visit.
@@ -12,9 +13,8 @@ import type { LearningCorrection, LearningWeek as LearningWeekData } from "../ty
 // own corrections apart from feedback a provider wrote. Each count is one
 // item per kind and day, so a repeated save never inflates it. Below the
 // server's threshold only counts are shown, never a percentage. Earlier
-// weeks (the seven days before, up to 52 times) are derived the same way.
-
-const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
+// weeks (the seven days before, up to 52 times) are derived the same way, and
+// "Last 8 weeks" below lists their counts (LearningWeekRecent).
 
 // The server's limit for weeks_ago.
 const MAX_WEEKS_AGO = 52;
@@ -30,17 +30,13 @@ export function LearningWeek({ onOpenSource, epoch = 0 }: { onOpenSource: (open:
     let live = true;
     api.getLearningWeek(undefined, undefined, weeksAgo).then(
       (data) => live && setLoad({ ago: weeksAgo, status: "ready", data }),
-      (e) => live && setLoad({ ago: weeksAgo, status: "error", message: describe(e) }),
+      (e) => live && setLoad({ ago: weeksAgo, status: "error", message: describeError(e) }),
     );
     return () => {
       live = false;
     };
   }, [epoch, weeksAgo]);
-  // A stored day (YYYY-MM-DD in the learner's zone) shown as that calendar day.
-  const dayLabel = (day: string) => {
-    const d = new Date(`${day}T12:00:00Z`);
-    return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-  };
+  const dayLabel = (day: string) => calendarDay(day, locale);
   const load: Load = stored.ago === weeksAgo ? stored : { ago: weeksAgo, status: "loading" };
   const past = weeksAgo > 0;
   const step = (by: number) => setWeeksAgo((n) => Math.min(MAX_WEEKS_AGO, Math.max(0, n + by)));
@@ -154,6 +150,7 @@ export function LearningWeek({ onOpenSource, epoch = 0 }: { onOpenSource: (open:
       ) : (
         summary(load.data)
       )}
+      <LearningWeekRecent epoch={epoch} />
     </section>
   );
 }
