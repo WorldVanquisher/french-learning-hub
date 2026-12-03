@@ -51,6 +51,7 @@ delete a note here.
 const (
 	dryBefore = "dry run: nothing is written, created or removed in the vault. The report below is the one a run without -dry-run would print now.\n"
 	dryAfter  = "dry run: nothing was written. A run reads the server again, and can still fail where only writing shows it (permissions, no hard links, a full disk).\n"
+	dryFailed = "dry run: it stopped with an error before the plan was complete; nothing was written.\n"
 )
 
 const exitStatus = `Exit status:
@@ -119,6 +120,9 @@ func run(args []string, out, errOut io.Writer) int {
 	report(out, res)
 	if err != nil {
 		fmt.Fprintln(out, "the run stopped early: stale and leftover files were not looked for, whatever the counts above say")
+		if *dry {
+			fmt.Fprint(out, dryFailed)
+		}
 		return fail(1, err)
 	}
 	included, leftOut := "were included", "were left out"

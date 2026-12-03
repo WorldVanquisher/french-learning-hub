@@ -144,6 +144,9 @@ func TestObsidianExport_DryRunExitCodesAndHelp(t *testing.T) {
 	if entries, err := os.ReadDir(vault); err != nil || len(entries) != 0 {
 		t.Errorf("the vault changed: %d entries (%v)", len(entries), err)
 	}
+	if _, out, _ := invoke("-dry-run", "-vault", vault, "-url", "http://192.0.2.1:8080"); !strings.HasSuffix(out, dryFailed) {
+		t.Errorf("a refused dry run does not end by saying so:\n%s", out)
+	}
 	_, _, help := invoke("-h")
 	for _, want := range []string{"-dry-run", "writes nothing", "Exit status:", "\n  0 ", "\n  1 ", "\n  2 "} {
 		if !strings.Contains(help, want) {
