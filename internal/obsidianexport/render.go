@@ -128,12 +128,24 @@ var escapes = strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`, "<", "&lt;", 
 var autolink = regexp.MustCompile(`(?i)(://)|(www)\.|(mailto|xmpp):`)
 
 func defang(s string) string {
-	return autolink.ReplaceAllStringFunc(s, func(m string) string {
-		if m == "://" {
-			return "[:]//"
+	var b strings.Builder
+	done := 0
+	for _, at := range autolink.FindAllStringIndex(s, -1) {
+		m := s[at[0]:at[1]]
+		// "www." at the end of a Latin word ("Awww.") starts no address.
+		if before, _ := utf8.DecodeLastRuneInString(s[:at[0]]); strings.EqualFold(m, "www.") && unicode.Is(unicode.Latin, before) {
+			continue
 		}
-		return m[:len(m)-1] + "[" + m[len(m)-1:] + "]"
-	})
+		b.WriteString(s[done:at[0]])
+		if m == "://" {
+			b.WriteString("[:]//")
+		} else {
+			b.WriteString(m[:len(m)-1] + "[" + m[len(m)-1:] + "]")
+		}
+		done = at[1]
+	}
+	b.WriteString(s[done:])
+	return b.String()
 }
 
 // escape makes server text one line that creates no link, embed, tag, comment,
