@@ -41,7 +41,7 @@ export const messages: Record<keyof typeof en, string> = {
   "week.past.corrections.heading": "你那一周的修改",
   "week.past.corrections.none": "那一周没有你自己的修改。",
   "week.recent.toggle": "最近 8 周",
-  "week.recent.note": "每行是七天：先是截至今天的七天，再是之前的七天，依此类推。按你现在保存的记录计算；标记为完成的错题记录按最后一次改动标记的日期计。",
+  "week.recent.note": "每行是七天：先是截至今天的七天，再是之前的七天，依此类推。按你现在保存的记录计算；标记为完成的错题记录按最后一次改动标记的日期计，之后又重新标记的不会出现在较早的行里。",
   "week.recent.caption": "最近 8 周的每周计数（{zone}）",
   "week.recent.col.week": "周",
   "week.recent.range": "{from} 至 {to}",

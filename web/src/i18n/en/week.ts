@@ -39,7 +39,7 @@ export const messages = {
   "week.past.corrections.heading": "Your corrections in that week",
   "week.past.corrections.none": "No corrections of your own in that week.",
   "week.recent.toggle": "Last 8 weeks",
-  "week.recent.note": "Each row is seven days: the seven ending today, then the seven before, and so on. Counted now from your saved records; a notebook record you marked done counts on the day of its latest mark change.",
+  "week.recent.note": "Each row is seven days: the seven ending today, then the seven before, and so on. Counted now from your saved records; a notebook record you marked done counts on the day of its latest mark change, so one marked again since is missing from earlier rows.",
   "week.recent.caption": "Counts for each of the last 8 weeks in {zone}",
   "week.recent.col.week": "Week",
   "week.recent.range": "{from} to {to}",
