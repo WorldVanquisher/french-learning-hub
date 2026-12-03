@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"runtime"
 	"strings"
 )
 
@@ -21,6 +22,12 @@ const EnvTokenFile = "FRENCH_HUB_TOKEN_FILE"
 // or "" when the variable is unset. The file must be a regular file that group
 // and others cannot read.
 func TokenFromEnv(getenv func(string) string) (string, error) {
+	return tokenFromEnv(getenv, runtime.GOOS)
+}
+
+// tokenFromEnv is TokenFromEnv as on the operating system goos, which only
+// words the refusal of a file whose permission bits are too open.
+func tokenFromEnv(getenv func(string) string, goos string) (string, error) {
 	path := strings.TrimSpace(getenv(EnvTokenFile))
 	if path == "" {
 		return "", nil
@@ -33,6 +40,11 @@ func TokenFromEnv(getenv func(string) string) (string, error) {
 		return "", fmt.Errorf("%s: not a regular file", EnvTokenFile)
 	}
 	if info.Mode().Perm()&0o077 != 0 {
+		// Go on Windows derives these bits from the read-only attribute alone, so
+		// every file looks readable by all and chmod cannot help.
+		if goos == "windows" {
+			return "", fmt.Errorf("%s: on Windows the permission bits cannot show that only you can read the file, so it is refused; run the command inside WSL, with the file in your WSL home directory", EnvTokenFile)
+		}
 		return "", fmt.Errorf("%s: the file must not be readable by group or others (chmod 600)", EnvTokenFile)
 	}
 	b, err := os.ReadFile(path)
