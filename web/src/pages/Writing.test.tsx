@@ -390,6 +390,25 @@ describe("Writing (private workbench)", () => {
     expect(feedbackPosts(server)).toEqual([]);
   });
 
+  it("the accent bar writes into the editor: the count follows and the version is saved with it", async () => {
+    const server = newServer([taskView(1, [draftV1])]);
+    serve(server);
+    await openTask();
+    const editor = screen.getByLabelText("Text of version 2") as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "Un gar " } });
+    expect(screen.getByText(/^2 words/)).toBeInTheDocument();
+    editor.focus();
+    editor.setSelectionRange(7, 7);
+    const bar = screen.getByRole("toolbar", { name: "French characters" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Insert ç" }));
+    expect(editor).toHaveValue("Un gar ç");
+    expect(screen.getByText(/^3 words/)).toBeInTheDocument();
+    expect(writes(server)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 2" }));
+    await waitFor(() => expect(writes(server)).toHaveLength(1));
+    expect(JSON.parse(writes(server)[0].body)).toEqual({ text: "Un gar ç" });
+  });
+
   it("follows the explanation-language preference", async () => {
     window.localStorage.setItem("flh.explanation-language.v1", "zh");
     const server = newServer([taskView(1, [draftV1])]);

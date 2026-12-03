@@ -166,6 +166,15 @@ describe("the public demo build's output", () => {
     expect(css).not.toMatch(/dictation/);
   });
 
+  it("contains none of the workbench's French accent bar", () => {
+    const source = ["src/components/AccentBar.tsx", "src/i18n/en/accents.ts", "src/components/AccentBar.css"].map((f) => readFileSync(resolve(web, f), "utf8")).join("\n");
+    expect(source).toMatch(/accents\./);
+    expect(source).toMatch(/\.accent-bar/);
+    expect(js).not.toMatch(/accents\.|accent-bar|French characters|法语字符/);
+    expect(css).not.toMatch(/accent-bar/);
+    expect(DEMO_MESSAGE_NAMESPACES).not.toContain("accents");
+  });
+
   it("contains none of the workbench's earlier-question lookup (FLH-158)", () => {
     const source = ["src/api/client.ts", "src/components/PriorQuestions.tsx"].map((f) => readFileSync(resolve(web, f), "utf8")).join("\n");
     expect(source).toMatch(/\/prior-questions/);

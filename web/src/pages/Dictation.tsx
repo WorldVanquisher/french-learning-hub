@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
+import { AccentBar } from "../components/AccentBar";
 import { useI18n, type MessageKey } from "../i18n";
 import { NORMAL_RATE, SLOW_RATE, useFrenchVoices, useSpeaker, voiceForLine, type FrenchVoices, type Speaker, type SpokenLine } from "../speech/frenchVoice";
 import type { ListeningMaterial, ListeningTranscript, TranscriptSegment } from "../types/listening";
@@ -349,6 +350,7 @@ function DictationPanel({
             readOnly={attempt.checked}
             onChange={(e) => setAttempt({ typed: e.target.value, checked: false })}
           />
+          <AccentBar fieldRef={answerRef} value={attempt.typed} disabled={attempt.checked} onChange={(typed) => setAttempt({ typed, checked: false })} />
           <div className="actions">
             {attempt.checked ? (
               <button type="button" className="ghost" onClick={tryAgain} disabled={locked(draft)}>

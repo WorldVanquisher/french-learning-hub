@@ -673,3 +673,46 @@ describe("reading the lesson again", () => {
     expect(screen.queryByText(WARNING)).toBeNull();
   });
 });
+
+describe("the French accent bar in dictation", () => {
+  const accents = () => within(dictation()).getByRole("toolbar", { name: "French characters" });
+  const insert = (ch: string) => fireEvent.click(within(accents()).getByRole("button", { name: `Insert ${ch}` }));
+  const answer = () => within(dictation()).getByLabelText("Type what you hear") as HTMLTextAreaElement;
+
+  it("writes into the answer, which is checked and saved with the character in it", async () => {
+    const { synth, server } = await openWith([thomas]);
+    openDictation();
+    pick(3);
+    const fetches = server.calls.length;
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    typeAnswer("oui franais");
+    answer().focus();
+    answer().setSelectionRange(8, 8);
+    insert("ç");
+    expect(answer()).toHaveValue("oui français");
+    expect(document.activeElement).toBe(answer());
+    expect(server.calls.length).toBe(fetches);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(synth.speakCalls).toBe(0);
+    check();
+    expect(within(dictation()).getByRole("region", { name: "Dictation result" })).toHaveTextContent("français");
+    // Checked: the answer is read-only and so is the bar.
+    expect(within(accents()).getByRole("button", { name: "Insert é" })).toBeDisabled();
+    fireEvent.click(within(dictation()).getByRole("button", { name: "Save a learning record about this sentence…" }));
+    const form = within(dictation()).getByRole("form", { name: "Save a dictation sentence" });
+    fireEvent.change(within(form).getByRole("textbox"), { target: { value: "la cédille" } });
+    fireEvent.click(within(form).getByRole("checkbox"));
+    fireEvent.click(within(form).getByRole("button", { name: "Save learning record" }));
+    await waitFor(() => expect(server.captures.size).toBe(1));
+    expect(JSON.parse([...server.captures.values()][0]).original_context).toContain("Typed: « oui français »");
+  });
+
+  it("respects the answer's length limit", async () => {
+    await openWith([thomas]);
+    openDictation();
+    typeAnswer("a".repeat(1000));
+    insert("é");
+    expect(answer().value).toHaveLength(1000);
+    expect(answer().value).not.toContain("é");
+  });
+});
