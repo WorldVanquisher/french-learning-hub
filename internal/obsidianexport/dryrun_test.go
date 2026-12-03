@@ -235,6 +235,11 @@ func TestDryRun_KeepsTheRefusals(t *testing.T) {
 			t.Errorf("%s: %v, want ErrRefusedServer", name, err)
 		}
 	}
+	// Without a token, so that the token-over-http refusal cannot stand in for
+	// the loopback one. The vault is absent: nothing is dialed if it is gone.
+	if _, err := Run("http://192.0.2.1:8080", "", Options{Vault: absent, DryRun: true}); !errors.Is(err, ErrRefusedServer) {
+		t.Errorf("not loopback, no token: %v, want ErrRefusedServer", err)
+	}
 	outside, base := t.TempDir(), t.TempDir()
 	mkdirs(t, base, "v", "linked-FLH")
 	link := func(target, at string) {
