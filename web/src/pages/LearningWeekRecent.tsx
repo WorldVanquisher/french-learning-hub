@@ -56,7 +56,9 @@ function RecentWeeks({ epoch }: { epoch: number }) {
     })();
     return () => controller.abort();
   }, [epoch, zone]);
-  const caption = t("week.recent.caption", { zone });
+  // A browser that cannot tell its zone sends none; the server then says which it used.
+  const used = rows.flatMap((r) => (r.status === "ready" ? [r.data.zone] : []))[0];
+  const caption = t("week.recent.caption", { zone: zone || used || "UTC" });
   return (
     <>
       <p className="hint">{t("week.recent.note")}</p>

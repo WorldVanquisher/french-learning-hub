@@ -4,6 +4,7 @@
 // older one, and its late answer is never written into the table.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as api from "../api/client";
 import { LocaleProvider } from "../i18n";
 import type { LearningWeek as Week } from "../types/reviewToday";
 import { LearningWeek } from "./LearningWeek";
@@ -208,6 +209,14 @@ describe("Last 8 weeks", () => {
     expect(calls).toHaveLength(10);
     expect(toggle()).toHaveAttribute("aria-expanded", "true");
     expect(cells(rows()[7])).toEqual(["17", "27", "37", "47"]);
+  });
+
+  it("names the zone the server used when the browser cannot tell its own", async () => {
+    vi.spyOn(api, "learnerZone").mockReturnValue("");
+    serve((ago) => json(200, { ...week(ago), zone: "UTC" }));
+    render(ui());
+    fireEvent.click(toggle());
+    expect(await screen.findByRole("table", { name: "Counts for each of the last 8 weeks in UTC" })).toBeInTheDocument();
   });
 
   it("says it in Chinese too", async () => {
