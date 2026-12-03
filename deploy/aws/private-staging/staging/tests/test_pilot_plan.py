@@ -72,7 +72,20 @@ class PilotCase(unittest.TestCase):
     def test_run_is_blocked_without_a_pilot_api(self):
         r = subprocess.run([sys.executable, "-I", "-B", TOOL, "run", "http://127.0.0.1:9"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("BLOCKED", r.stdout)
+        self.assertIn("BLOCKED: the anonymous probe is NOT READY", r.stdout)
+        self.assertNotIn("implemented nowhere", r.stdout + r.stderr)
+
+    def test_run_names_the_account_gap_once_the_gate_holds(self):
+        srv = serve(True)
+        try:
+            r = subprocess.run([sys.executable, "-I", "-B", TOOL, "run", f"http://127.0.0.1:{srv.server_address[1]}"],
+                               capture_output=True, text=True)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("READY under the single-learner gate", r.stdout)
+        self.assertIn("access gate present", r.stdout)
 
 
 class AnonymousProbe(unittest.TestCase):
@@ -106,6 +119,20 @@ class AnonymousProbe(unittest.TestCase):
     def test_server_with_auth_is_ready(self):
         res = self.probe(True)
         self.assertTrue(res["ready"], res)
+
+    def test_committed_inventory_is_the_default_source(self):
+        routes = pilot_check.private_get_routes(pilot_check.DEFAULT_ROUTES)
+        inv = read_json(pilot_check.DEFAULT_ROUTES)
+        gate_routes = sum(1 for r in inv["routes"] if r["method"] == "GET" and not r["public"] and r["registered_when"] == "auth_session_mode")
+        self.assertEqual(len(routes), inv["counts"]["private_get_normal_mode"] + gate_routes)
+        self.assertNotIn("/{$}", routes)           # the workbench page is not an API route
+        self.assertNotIn("/knowledge-library/demo", routes)
+        self.assertIn("/vocabulary", routes)
+
+    def test_go_fallback_skips_the_workbench_mux(self):
+        with open(os.path.join(self.tmp.name, "workbench.go"), "w", encoding="utf-8") as fh:
+            fh.write('mux.HandleFunc("GET /{$}", h)\n')
+        self.assertNotIn("/{$}", pilot_check.private_get_routes(self.tmp.name))
 
     def test_live_hosts_are_refused(self):
         private = "http://" + ".".join(["10", "85", "0", "5"])     # assembled: no literal private address in the repository

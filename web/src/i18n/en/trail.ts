@@ -1,0 +1,27 @@
+// Namespace "trail" (en): every key starts with "trail.". Split from the single catalog by
+// tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
+export const messages = {
+  "trail.backToListening": "← Back to Listening",
+  "trail.fromListening": "Opened from a listening lesson.",
+  "trail.backToReading": "← Back to Reading",
+  "trail.fromReading": "Opened from a reading lesson.",
+  "trail.backToWriting": "← Back to Writing",
+  "trail.fromWriting": "Opened from a writing task.",
+  "trail.label": "Return to the previous view",
+  "trail.backToRecord": "← Back to record #{id}",
+  "trail.backToSuggestions": "← Back to AI suggestions",
+  "trail.backToLibrary": "← Back to Knowledge Library",
+  "trail.fromRecord": "Opened from record #{id}.",
+  "trail.fromSuggestions": "Opened from AI suggestions.",
+  "trail.fromLibrary": "Opened from the Knowledge Library.",
+  "trail.backToSpeaking": "← Back to Speaking",
+  "trail.fromSpeaking": "Opened from a speaking exercise.",
+  "trail.fromToday": "Opened from Review Today.",
+  "trail.backToToday": "← Back to Review Today",
+  "trail.backToNotebook": "← Back to Mistake Notebook",
+  "trail.fromNotebook": "Opened from the Mistake Notebook.",
+  "trail.backToRecords": "← Back to Learning Records",
+  "trail.fromRecordSource": "Opened from a learning record's source.",
+  "trail.backToExam": "← Back to Mock Exam",
+  "trail.fromExam": "Opened from Mock Exam.",
+} satisfies Record<string, string>;

@@ -4,7 +4,20 @@ import { VIEW_COPY, VIEW_GROUPS, type View } from "./workbenchViews";
 // The workspace styles travel with the workbench module, so the public demo
 // build (which replaces ./App, and with it this file, by an empty module) carries
 // none of them. Every rule is scoped to :root[data-shell="workspace"] anyway.
+// workspace-tokens.css is the shared look (tokens, type, the shell layout, shared
+// component colours); workspace.css the workbench-only rules, after it (RST-004).
+import "./workspace-tokens.css";
 import "./workspace.css";
+// The opt-in Endfield theme (theme.tsx sets data-theme only in the workbench)
+// travels with the workbench too, so the public demo build does not ship it
+// (RST-003; DemoBuild.test.ts). Every rule is scoped to :root[data-theme="endfield"].
+// It must still come after styles.css, as it did when main.tsx imported both:
+// some of its rules tie with styles.css rules and win only by coming later. So
+// styles.css is imported here first (main.tsx imports it too, for the demo; a
+// stylesheet is placed where it is first imported), and the workbench keeps its
+// cascade: the workspace look, styles.css, then the theme (RST-004 check).
+import "./styles.css";
+import "./theme-endfield.css";
 
 // The private workspace shell (workspace.css): a sidebar of grouped sections on
 // wide screens and a single scrolling row of sections on narrow ones, beside or
@@ -94,7 +107,11 @@ const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]
 //   focus to its nearest surviving neighbour in document order, within the closest
 //   container that still exists;
 // - a focused control that is disabled while a request runs gets focus back when it
-//   is enabled again.
+//   is enabled again;
+// - R6-DEM-036: a focused control whose section is replaced (a link into another
+//   section, such as Home's "Open Vocabulary") hands focus to the shown section's
+//   title (h1[tabindex=-1]), as Back and the skip control do. A control that is
+//   only hidden in place is treated like a removed one.
 // It acts only while focus is on the page (body), never after a pointer press
 // elsewhere, and never inside [data-focus-managed] (components that place focus
 // themselves, such as ExplicitAction).
@@ -105,11 +122,14 @@ export function useFocusRescue() {
     let prev: HTMLElement[] = [];
     let ancestors: HTMLElement[] = [];
     let managed = false;
+    // The shown section's title when the last control got focus (R6-DEM-036).
+    let titleAtFocus: string | null = null;
     // The last focused control was disabled after it got focus (a request is running).
     let wasDisabled = false;
     let waitEnable: MutationObserver | null = null;
     let frame = 0;
     const usable = (e: HTMLElement) => e.isConnected && !e.closest("[hidden]") && !(e as HTMLButtonElement).disabled && (e.checkVisibility?.() ?? true);
+    const shownTitle = () => Array.from(document.querySelectorAll<HTMLElement>('h1[tabindex="-1"]')).find(usable) ?? null;
     const onFocusIn = (ev: FocusEvent) => {
       const t = ev.target;
       if (!(t instanceof HTMLElement) || t === document.body) return;
@@ -124,6 +144,7 @@ export function useFocusRescue() {
       ancestors = [];
       for (let p = t.parentElement; p; p = p.parentElement) ancestors.push(p);
       managed = Boolean(t.closest("[data-focus-managed]"));
+      titleAtFocus = shownTitle()?.textContent ?? null;
     };
     const onPointer = (ev: PointerEvent) => {
       if (!(ev.target instanceof Element) || !ev.target.closest(FOCUSABLE)) last = null;
@@ -132,7 +153,9 @@ export function useFocusRescue() {
       const active = document.activeElement;
       if (!last || managed || (active && active !== document.body)) return;
       const el = last;
-      if (el.isConnected) {
+      if (el.isConnected && !(el as HTMLButtonElement).disabled && !usable(el)) {
+        // Hidden in place (its section or panel was hidden): handled as removed, below.
+      } else if (el.isConnected) {
         if (!(el as HTMLButtonElement).disabled) {
           // Enabled again after a disabled spell, focus still on the page: give it back.
           if (wasDisabled) {
@@ -153,7 +176,14 @@ export function useFocusRescue() {
         waitEnable.observe(el, { attributes: true, attributeFilter: ["disabled"] });
         return;
       }
-      const container = ancestors.find((p) => p.isConnected);
+      // Another section is shown now: its title, not a neighbour from the old one.
+      const title = shownTitle();
+      if (title && (title.textContent ?? null) !== titleAtFocus) {
+        last = null;
+        title.focus();
+        return;
+      }
+      const container = ancestors.find((p) => p.isConnected && !p.closest("[hidden]"));
       const target = [...next, ...prev].find((e) => usable(e) && (!container || container.contains(e)));
       last = null;
       target?.focus();
@@ -163,7 +193,7 @@ export function useFocusRescue() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(rescue);
     });
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled"] });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("pointerdown", onPointer, true);
     return () => {

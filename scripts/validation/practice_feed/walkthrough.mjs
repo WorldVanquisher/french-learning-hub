@@ -25,6 +25,12 @@
 // only.
 import { chromium } from "playwright";
 import fs from "node:fs";
+// The catalog's text, as one file or split by namespace (R6-WB-032): the entry plus every
+// module in /i18n/<locale>/ when that directory exists.
+const catalogText = (locale) =>
+  [`/i18n/${locale}.ts`, ...(fs.existsSync(`/i18n/${locale}`) ? fs.readdirSync(`/i18n/${locale}`).filter((f) => f.endsWith(".ts")).sort().map((f) => `/i18n/${locale}/${f}`) : [])]
+    .map((p) => fs.readFileSync(p, "utf8"))
+    .join("\n");
 
 const OUT = process.env.OUT || "/out";
 const combos = JSON.parse(process.env.COMBOS);
@@ -32,7 +38,7 @@ const results = [];
 const FORBIDDEN = JSON.parse(process.env.FORBIDDEN || "[]");
 const catalog = (locale) => {
   const cat = {};
-  const text = fs.readFileSync(`/i18n/${locale}.ts`, "utf8");
+  const text = catalogText(locale);
   for (const m of text.matchAll(/^\s*("(?:[^"\\\n]|\\.)+"):\s*("(?:[^"\\\n]|\\.)*")/gm)) cat[JSON.parse(m[1])] = JSON.parse(m[2]);
   const T = (key, vars = {}) => {
     if (cat[key] === undefined) throw new Error(`missing ${key}`);

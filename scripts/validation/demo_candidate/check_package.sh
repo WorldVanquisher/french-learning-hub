@@ -19,6 +19,7 @@
 #   --node-modules DIR      a node_modules holding playwright-core (no browser download);
 #                           the browser stage also needs CHROME=/path/to/chromium
 #   --suites matrix|all     the UX matrix only (default), or also accept_paths, the
+#                           overflow sweep and tour history (R6-DEM-016/017),
 #                           first-visit suites and the FLH-076 browser acceptance
 #   --skip-browser          identity, health, boundary, writes and examples only
 #   --examples SPEC         the example data to check (default web/src/demo/discovery.json)
@@ -48,7 +49,7 @@
 set -uo pipefail
 REPO=$(cd "$(dirname "$0")/../../.." && pwd)
 PKG=${1:-}; WORK=${2:-}
-[ -n "$PKG" ] && [ -n "$WORK" ] || { sed -n '2,47p' "$0" >&2; exit 2; }
+[ -n "$PKG" ] && [ -n "$WORK" ] || { sed -n '2,48p' "$0" >&2; exit 2; }
 shift 2
 EXPECT_VERSION= EXPECT_MANIFEST= EXPECT_STATUS= EXPECT_SUMS= PINNED= PORT=18986 NODE_MODULES= SUITES=matrix SKIP_BROWSER=0
 EXAMPLES=$REPO/web/src/demo/discovery.json
@@ -238,7 +239,7 @@ fi
 # The suites the browser stage runs for --suites; a stage that does not run
 # names them in summary.json "omitted", so a low-memory check says what it left out.
 BROWSER_SUITES="accept_matrix"
-[ "$SUITES" = all ] && BROWSER_SUITES="accept_matrix accept_paths accept_guided accept_resilience accept_a11y flh076_accept"
+[ "$SUITES" = all ] && BROWSER_SUITES="accept_matrix accept_paths accept_guided accept_resilience accept_a11y overflow_sweep tour_history flh076_accept"
 if [ "$SKIP_BROWSER" = 1 ]; then
   stage browser "NOT RUN" "--skip-browser; omitted: $BROWSER_SUITES"
 elif [ -z "${CHROME:-}" ] || [ ! -x "${CHROME:-}" ] || [ -z "$NODE_MODULES" ] || [ ! -d "$NODE_MODULES/playwright-core" ]; then
@@ -250,6 +251,7 @@ else
   ln -s "$(cd "$NODE_MODULES" && pwd)" "$T/node_modules"
   export PLAYWRIGHT_CORE_DIR="$T/node_modules/playwright-core"
   cp "$REPO/scripts/validation/demo_ux/accept_matrix.mjs" "$REPO/scripts/validation/demo_refresh/accept_paths.mjs" \
+     "$REPO/scripts/validation/demo_ux/overflow_sweep.mjs" "$REPO/scripts/validation/demo_ux/tour_history.mjs" \
      "$REPO"/scripts/validation/demo_first_visit/*.mjs "$T/"
   results=()
   run_suite() { # NAME ARGS...
@@ -263,6 +265,9 @@ else
     run_suite accept_guided accept_guided.mjs "$B/" "$WORK/browser/guided" "$VECTORS"
     run_suite accept_resilience accept_resilience.mjs "$B/" "$WORK/browser/resilience"
     run_suite accept_a11y accept_a11y.mjs "$B/" "$WORK/browser/a11y"
+    # R6-DEM-016/017: no horizontal scroll on any screen; the tour's links and Back/Forward.
+    run_suite overflow_sweep overflow_sweep.mjs "$B/" "$WORK/browser/overflow"
+    run_suite tour_history tour_history.mjs "$B/" "$WORK/browser/tour"
     run_suite flh076_accept "$REPO/scripts/demo/flh076/browser/accept.mjs" --url "$B" --out "$WORK/browser/flh076" \
       --chrome "$CHROME" --expect-vectors "$VECTORS"
   fi

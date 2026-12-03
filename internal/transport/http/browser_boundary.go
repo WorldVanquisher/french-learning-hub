@@ -73,13 +73,14 @@ func NewBrowserBoundary(next http.Handler, policy config.HTTPBoundaryConfig) (ht
 		}
 
 		// Preserve bodyless workbench POSTs and existing no-Origin CLI clients.
-		// A browser mutation with a body must use JSON, never form/simple types.
+		// A browser mutation with a body must use JSON, never form/simple types,
+		// except the sign-in page's own form, which has passed the checks above.
 		if len(origins) > 0 || len(r.Header.Values("Sec-Fetch-Site")) > 0 {
 			contentTypes := r.Header.Values("Content-Type")
 			bodyPresent := r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0
 			if bodyPresent || len(contentTypes) > 0 {
 				mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-				if len(contentTypes) != 1 || err != nil || mediaType != "application/json" {
+				if len(contentTypes) != 1 || err != nil || (mediaType != "application/json" && !signInForm(r, mediaType)) {
 					writeError(w, http.StatusUnsupportedMediaType, "browser request body must use application/json")
 					return
 				}
@@ -87,4 +88,21 @@ func NewBrowserBoundary(next http.Handler, policy config.HTTPBoundaryConfig) (ht
 		}
 		next.ServeHTTP(w, r)
 	}), nil
+}
+
+// signInPath is the sign-in route (auth.go); the workbench also serves it under
+// WorkbenchAPIPrefix.
+const signInPath = "/auth/login"
+
+// signInForm reports whether r is the script-free sign-in page posting its
+// form: a urlencoded POST to exactly /auth/login or /api/auth/login. That page
+// cannot send JSON. The caller has already refused it from any other origin, so
+// a form posted from another site is still 403, and every other route keeps the
+// JSON rule.
+func signInForm(r *http.Request, mediaType string) bool {
+	if r.Method != http.MethodPost || mediaType != "application/x-www-form-urlencoded" {
+		return false
+	}
+	path := r.URL.EscapedPath()
+	return path == signInPath || path == WorkbenchAPIPrefix+signInPath
 }

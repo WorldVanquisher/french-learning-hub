@@ -1,0 +1,73 @@
+name: Speaking dependencies
+
+# R6-REL-015 (option a): the tools/speaking tests that need NumPy and PyAV, which
+# the hermetic python-tools job skips ("needs numpy and av", 23 tests on
+# 2026-11-22). Only those two hash-pinned wheels are installed
+# (scripts/ci/speaking-numpy-av.lock, copied from tools/speaking/
+# requirements-cpu.lock); torch and transformers are not, so the six training
+# tests still skip and remain the image run's job (tools/speaking/README.md).
+# No model, weights, network service or secret is used after the install.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/speaking.yml"
+      - "tools/speaking/**"
+      - "scripts/ci/speaking-numpy-av.lock"
+      - "scripts/ci/speaking_deps_check.py"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/speaking.yml"
+      - "tools/speaking/**"
+      - "scripts/ci/speaking-numpy-av.lock"
+      - "scripts/ci/speaking_deps_check.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels that PR's older run; main and manual
+# runs are never cancelled (R6-REL-014).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  speaking-numpy-av:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12 (the lock's wheels are cp312)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install NumPy and PyAV only (hash-locked)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --no-deps --require-hashes --only-binary=:all: -r scripts/ci/speaking-numpy-av.lock
+          "$RUNNER_TEMP/venv/bin/python" -c "import numpy, av; print('numpy', numpy.__version__, 'av', av.__version__)"
+
+      - name: Speaking tests with NumPy and PyAV
+        working-directory: tools/speaking
+        run: PYTHONPATH=. "$RUNNER_TEMP/venv/bin/python" -B scripts/run_tests.py --json "$RUNNER_TEMP/speaking.json"
+
+      - name: No NumPy/PyAV test skipped
+        if: ${{ !cancelled() }}
+        run: python3 -B scripts/ci/speaking_deps_check.py "$RUNNER_TEMP/speaking.json" --min-ran 138
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: speaking-numpy-av
+          path: ${{ runner.temp }}/speaking.json
+          if-no-files-found: warn
+          retention-days: 14

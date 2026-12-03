@@ -92,7 +92,7 @@ func TestMigration021_KeepsEveryListeningRowAndForeignKey(t *testing.T) {
 	}
 	raw.Close()
 
-	db, err := Open(path) // applies 021 only
+	db, err := openApplying(t, path) // applies 021 only (FLH_MIGRATE=apply, R6-WB-003)
 	if err != nil {
 		t.Fatalf("open with 021: %v", err)
 	}

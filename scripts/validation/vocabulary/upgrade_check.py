@@ -65,6 +65,7 @@ class Server:
         port = free_port()
         self.url = f"http://127.0.0.1:{port}"
         env = {"PATH": "/usr/bin:/bin", "HOME": str(d), "LISTEN_HOST": "127.0.0.1", "PORT": str(port), "DB_PATH": str(db),
+               "FLH_MIGRATE": "apply",  # upgrades populated fixtures on purpose (R6-WB-003 migration gate)
                "AI_PROVIDER": "rule-based", "EXTRACTOR_PROVIDER": "openai", "OPENAI_API_KEY": "sk-local-demo-not-a-secret",
                "OPENAI_BASE_URL": f"http://127.0.0.1:{stub_port}", "OPENAI_MODEL": "stub-model", "EMBEDDING_PROVIDER": "disabled",
                "SPEAKING_PROVIDER": "disabled", "SPEAKING_TRANSCRIPTION_PROVIDER": "disabled", "LISTENING_PROVIDER": "disabled"}

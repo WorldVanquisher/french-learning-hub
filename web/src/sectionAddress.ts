@@ -17,7 +17,7 @@ import { VIEWS, type View } from "./workbenchViews";
 // the address and, as before, none of it survives a reload. Nothing is written
 // to browser storage.
 
-export const DEFAULT_VIEW: View = "review";
+export const DEFAULT_VIEW: View = "home";
 export const MAX_ADDRESS_QUERY = 200;
 
 export interface LibraryAddress {

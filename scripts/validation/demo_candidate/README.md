@@ -19,7 +19,7 @@ CHROME=/usr/bin/chromium bash scripts/validation/demo_candidate/check_package.sh
 | live | the package's `deploy/ctl.sh start` | `/healthz` and `/readyz` 200; `/knowledge-library/demo` serves `RELEASE.json`'s artifact identity, read-only and synthetic; `/` is this package's page (`RELEASE.json` `web`: build id, entry script, `index.html` SHA-256), so a package sharing the artifact cannot pass in its place |
 | writes | `write_probe.sh` | 14 well-formed writes (capture, entry, Concept, pin, clear; root and `/api`) all answered 405, the demo's identity and counters unchanged |
 | examples | `check_examples.py` | every guided example, comparison and suggested search in `web/src/demo/discovery.json` (or `--examples SPEC`) resolves against the served artifact the way the page resolves it; a stale entry fails with one readable reason. Writes the support matrix `WORK/examples/examples-matrix.md` |
-| browser | `demo_ux/accept_matrix.mjs`; with `--suites all` also `demo_refresh/accept_paths.mjs`, `demo_first_visit/*.mjs`, `flh076/browser/accept.mjs` | every suite exits 0 (vectors `mechanical` for a `BLOCKED` package, else `model`) |
+| browser | `demo_ux/accept_matrix.mjs`; with `--suites all` also `demo_refresh/accept_paths.mjs`, `demo_first_visit/*.mjs`, `demo_ux/overflow_sweep.mjs` (no horizontal scroll on any screen, R6-DEM-016), `demo_ux/tour_history.mjs` (the tour's links and Back/Forward, R6-DEM-017), `flh076/browser/accept.mjs` | every suite exits 0 (vectors `mechanical` for a `BLOCKED` package, else `model`) |
 | stop | `deploy/ctl.sh stop` | no demo process left for this package; package files unchanged |
 
 - **Low-memory path:** `--skip-browser` runs identity, boundary, live, writes,
@@ -96,7 +96,16 @@ failure is actually detected (`DETECTED`; `MISSED` exits 1):
 |---|---|---|
 | identity-version, identity-manifest | `check_package.sh` with a wrong `--expect-version`, then a wrong `--expect-manifest` | exit 1, with "identity mismatch" in both the offline identity and the served identity |
 | write | the package's own server started **without** `-public-demo-artifact` (a normal server, providers off, on a throwaway database in WORK) | `write_probe.sh` exits 1 naming the accepted writes, and the database holds the probe's entries, so the writes really happened |
-| link | `check_package.sh` on a package built from a tree without the malformed-link handling (for example main at `521279a`) | exit 1 with identity, boundary, live and writes passing and only the browser stage failing, on "a malformed link opens the start with a notice" |
+| link | `check_package.sh` on a package built from a tree without the malformed-link handling | exit 1 with identity, boundary, live and writes passing and only the browser stage failing, on "a malformed link opens the start with a notice" |
+| fields (R6-DEM-022) | a copy of the package whose `RELEASE.json` carries injected private fields (an unknown key with a private host, a nested unknown key with a URL, a local path in an allowed field), `SHA256SUMS` regenerated so only the field gate can catch it | exit 1, the identity stage FAIL naming each of the 3 key paths under "public fields", and none of the injected values printed |
 
 The link control is `NOT RUN` without `--control-package`, `CHROME` and
-`--node-modules`. It uses ports `--port`..`--port`+4 (default 18986).
+`--node-modules`. The ports used are `--port`..`--port`+5 (default 18986).
+
+**The link control package (R6-DEM-022):**
+- The 2026-11-12 control (main at `521279a`) no longer fits. Today's `accept_matrix.mjs` stops on screens that build lacks, before it reaches the malformed-link check.
+- Build a current one instead. `make_link_control.sh` copies this tree, turns off only the malformed-link notice in the copy, and packages it:
+
+```sh
+bash scripts/validation/demo_candidate/make_link_control.sh /abs/artifact /abs/new/work   # prints the control package
+```

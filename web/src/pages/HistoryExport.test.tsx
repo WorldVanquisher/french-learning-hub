@@ -38,7 +38,7 @@ const checked: HistoryImportPreview = {
   new: 0, same: 1, conflicts: 1, writes: false,
 };
 
-function serve() {
+function serve(check: HistoryImportPreview = checked, size: { bytes?: number; check_max_bytes?: number } = {}) {
   const calls: { method: string; url: string; body: string }[] = [];
   globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
@@ -46,8 +46,8 @@ function serve() {
     calls.push({ method, url: url.pathname + url.search, body: String(init?.body ?? "") });
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
     if (url.pathname === "/api/learning-history/export-preview")
-      return json(200, preview(url.searchParams.get("transcripts") === "true", url.searchParams.get("notes") === "true"));
-    if (url.pathname === "/api/learning-history/import-preview" && method === "POST") return json(200, checked);
+      return json(200, { ...preview(url.searchParams.get("transcripts") === "true", url.searchParams.get("notes") === "true"), ...size });
+    if (url.pathname === "/api/learning-history/import-preview" && method === "POST") return json(200, check);
     return json(404, { error: "not found" });
   }) as unknown as typeof fetch;
   return calls;
@@ -103,5 +103,130 @@ describe("Portable learning history", () => {
     expect(result).toHaveTextContent("Nothing was written.");
     const posts = calls.filter((c) => c.method === "POST");
     expect(posts).toEqual([{ method: "POST", url: "/api/learning-history/import-preview", body: text }]);
+  });
+
+  it("says what is and is not exported (R6-WB-039)", () => {
+    serve();
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Export or check your learning history…" }));
+    expect(
+      screen.getByText("Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Not exported: your everyday questions, their analyses, Concepts and saved vocabulary."),
+    ).toBeInTheDocument();
+  });
+
+  it("does not show per-line results as trustworthy when the file failed its integrity check (R6-WB-045)", async () => {
+    serve({
+      ...checked,
+      integrity: "corrupted",
+      problems: ["the records do not match the footer's SHA-256: the file was changed after export"],
+      rows: checked.rows.map((r) => ({ ...r, status: "untrusted", fields: [], resolution: "server text" })),
+      new: 0, same: 0, conflicts: 0, untrusted: 2,
+    });
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Export or check your learning history…" }));
+    fireEvent.change(screen.getByLabelText("Export file"), { target: { files: [new File(["x"], "edited.ndjson")] } });
+    const result = await screen.findByRole("group", { name: "File check" });
+    expect(result).toHaveAttribute("data-integrity", "corrupted");
+    expect(result).toHaveTextContent("Not compared: the file failed its integrity check, so none of its 2 lines can be trusted. Export again from the source.");
+    expect(result).not.toHaveTextContent("already stored");
+    expect(result.querySelector('[data-status="same"]')).toBeNull();
+    expect(result.querySelectorAll('[data-status="untrusted"]')).toHaveLength(2);
+    expect(result.querySelector('[data-status="untrusted"]')).toHaveTextContent("not compared");
+    expect(result).toHaveTextContent("Nothing was written.");
+  });
+});
+
+describe("FLHXHist008: an export too large for the page's own check", () => {
+  const max = 8 * 1024 * 1024;
+  const show = async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Export or check your learning history…|导出或检查你的学习记录…/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Preview the export|预览导出/ }));
+    return screen.findByRole("group", { name: /Export preview|导出预览/ });
+  };
+  afterEach(() => window.localStorage.clear());
+
+  it.each([
+    ["en", `This export is ${max + 1} bytes, but the app's check below reads at most ${max} bytes, so it cannot check this file. You can still download it.`],
+    ["zh-CN", `此导出有 ${max + 1} 字节，而下方的应用检查最多读取 ${max} 字节，因此无法检查这个文件。仍然可以下载。`],
+  ])("says so with both sizes (%s) and still offers both downloads", async (locale, note) => {
+    window.localStorage.setItem("flh.ui-locale.v1", locale);
+    serve(checked, { bytes: max + 1, check_max_bytes: max });
+    renderPanel();
+    const region = await show();
+    expect(within(region).getByRole("note")).toHaveTextContent(note);
+    expect(within(region).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it.each([
+    ["exactly the limit", { bytes: max, check_max_bytes: max }],
+    ["a small export", { bytes: 1234, check_max_bytes: max }],
+    ["a server that gives no limit", { bytes: max + 1 }],
+  ])("shows no note for %s", async (_name, size) => {
+    serve(checked, size);
+    renderPanel();
+    const region = await show();
+    expect(within(region).queryByRole("note")).toBeNull();
+    expect(region).not.toHaveTextContent("at most");
+  });
+});
+
+describe("FLHXHist009: kinds the check did not compare", () => {
+  afterEach(() => window.localStorage.clear());
+  const check = async (result: HistoryImportPreview) => {
+    serve(result);
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /Export or check your learning history…|导出或检查你的学习记录…/ }));
+    fireEvent.change(screen.getByLabelText(/Export file|导出文件/, { selector: "input" }), { target: { files: [new File(["x"], "newer.ndjson")] } });
+    return screen.findByRole("group", { name: /File check|文件检查/ });
+  };
+
+  it.each([
+    ["en", "Not compared with what is stored, whatever status their lines show: concept, review_plan (file revision 3)."],
+    ["zh-CN", "以下类型没有与已存储的内容比较（无论其各行显示什么状态）：concept, review_plan（文件修订版 3）。"],
+  ])("names them and the file's revision (%s)", async (locale, note) => {
+    window.localStorage.setItem("flh.ui-locale.v1", locale);
+    const result = await check({ ...checked, revision: 3, uncompared_kinds: ["concept", "review_plan"] });
+    expect(within(result).getByRole("note")).toHaveTextContent(note);
+    // The server's statuses are shown as before.
+    expect(result.querySelectorAll('[data-status="same"]')).toHaveLength(1);
+    expect(result.querySelectorAll('[data-status="conflict"]')).toHaveLength(1);
+  });
+
+  it.each([
+    ["an empty list", { revision: 2, uncompared_kinds: [] }],
+    ["a server that gives none", {}],
+  ])("adds nothing for %s", async (_name, extra) => {
+    const result = await check({ ...checked, ...extra });
+    expect(within(result).queryByRole("note")).toBeNull();
+    expect(result).not.toHaveTextContent("revision");
+  });
+});
+
+describe("HIST-D2: the message for a changed file", () => {
+  afterEach(() => window.localStorage.clear());
+  // Here the checksum matches: only the header was changed. The message must be
+  // true for every cause, so it points at the problems listed under it.
+  const problem = "the header says included.entries is false, but the file holds what it covers: the file was changed after export";
+
+  it.each([
+    ["en", "edited.ndjson (learning_history_export_v1) was changed after export: see the problems listed.", "Export again from the source."],
+    ["zh-CN", "edited.ndjson（learning_history_export_v1）在导出后被修改：见下列问题。", "请从来源重新导出。"],
+  ])("says it was changed, lists why and says what to do (%s)", async (locale, message, action) => {
+    window.localStorage.setItem("flh.ui-locale.v1", locale);
+    serve({
+      ...checked,
+      integrity: "corrupted",
+      problems: [problem],
+      rows: checked.rows.map((r) => ({ ...r, status: "untrusted", fields: [], resolution: "server text" })),
+      new: 0, same: 0, conflicts: 0, untrusted: 2,
+    });
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /Export or check your learning history…|导出或检查你的学习记录…/ }));
+    fireEvent.change(screen.getByLabelText(/Export file|导出文件/, { selector: "input" }), { target: { files: [new File(["x"], "edited.ndjson")] } });
+    const result = await screen.findByRole("group", { name: /File check|文件检查/ });
+    expect(within(result).getByRole("status").textContent).toBe(message);
+    expect(within(result).getByText(problem)).toBeInTheDocument();
+    expect(result).toHaveTextContent(action);
+    expect(result).not.toHaveTextContent(/checksum does not match|校验和不一致/);
   });
 });

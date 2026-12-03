@@ -357,8 +357,9 @@ const segmentDomId = (lessonId: number, segment: string) => `reading-${lessonId}
 // in its paragraph (validated by the backend), so it is marked where it is.
 function PassageView({ lessonId, passage, highlight }: { lessonId: number; passage: ReadingPassage; highlight: Highlight }) {
   const { t } = useI18n();
+  // At wide widths the passage scrolls by itself and holds nothing focusable.
   return (
-    <section className="panel reading-passage" aria-label={t("reading.passage.region")}>
+    <section className="panel reading-passage" aria-label={t("reading.passage.region")} tabIndex={0}>
       <h3>{t("reading.passage.heading")}</h3>
       {passage.segments.map((s) => {
         const hit = highlight && highlight.segment === s.id ? s.text.indexOf(highlight.excerpt) : -1;

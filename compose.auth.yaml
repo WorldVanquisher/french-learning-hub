@@ -1,0 +1,15 @@
+# Layered over compose.yaml only when FLH_AUTH_MODE=session (docs/RELEASE.md
+# "Signing in"). scripts/daily/flh-daily.sh adds it by itself; by hand:
+#   docker compose -f compose.yaml -f compose.auth.yaml --env-file SETTINGS up -d
+# It mounts the directory holding the password file (and the optional token
+# file) read-only at /run/flh-auth. The directory must already exist, be owned
+# by FLH_UID and be private (chmod 700, files chmod 600); it is never created.
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${FLH_AUTH_SECRETS_DIR:?FLH_AUTH_SECRETS_DIR must name the directory that holds the password file}
+        target: /run/flh-auth
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,5 +1,7 @@
 // Mock Exam v1 in the private workbench, against a stateful fake server that
 // owns the clock, the frozen questions, the answers and the submission.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -157,6 +159,37 @@ async function startExpress() {
 }
 
 describe("Mock Exam (private workbench)", () => {
+  it("FLHX-WEB-005: the passage is in the tab order and named by its title, while answering and in the result", async () => {
+    serve();
+    await startExpress();
+    const check = () => {
+      const passages = [...document.querySelectorAll<HTMLElement>(".reading-passage")];
+      expect(passages.length).toBeGreaterThan(0);
+      for (const passage of passages) {
+        const title = passage.querySelector("h3")!.textContent!;
+        expect(screen.getByRole("article", { name: title })).toBe(passage);
+        expect(passage).toHaveAttribute("tabindex", "0");
+        expect(passage).toHaveAttribute("lang", "fr");
+        passage.focus();
+        expect(passage).toHaveFocus();
+      }
+    };
+    check();
+    fireEvent.click(screen.getByRole("radio", { name: "Toutes les heures." }));
+    await screen.findByText("Saved.");
+    fireEvent.click(screen.getByRole("button", { name: "Submit my answers" }));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Confirm submission" })).getByRole("button", { name: "Submit now" }));
+    const q2 = await screen.findByRole("group", { name: "Question 2" });
+    check();
+    const show = within(q2).getByRole("button", { name: "Show evidence in p2" });
+    show.focus();
+    fireEvent.click(show);
+    expect(document.querySelector("mark")?.textContent).toBe("toutes les dix minutes");
+    expect(show).toHaveFocus();
+    const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+    expect(css).toMatch(/\.reading-passage:focus-visible[^{}]*\{\s*outline:\s*3px solid var\(--text\);/);
+  });
+
   it("starts under a key, shows no answer key, saves each answer as chosen and resumes from the server after a reload", async () => {
     const s = serve();
     const timer = await startExpress();

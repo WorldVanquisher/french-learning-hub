@@ -73,32 +73,46 @@ small domain interfaces (repositories, `Analyzer`, `Extractor`,
 `EmbeddingProvider`). Provider adapters live in their own packages and are
 selected at startup.
 
+<!-- doc-facts:begin source-tree -->
 ```text
-cmd/server            program entry point + graceful shutdown
-cmd/capture           thin CLI that posts a learning_capture_v1 file/stdin to POST /captures
-cmd/semantic-index    operator CLI for the optional semantic index (build/sync/rebuild/status)
-cmd/listening-pull    operator CLI for the Daily Listening pull (the same operation as "Pull now")
-internal/domain       entities from Entry to Concept and annotation, small interfaces, validation
-internal/application  use cases: entries, analysis, feedback, effective views, inventory, capture,
-                      extraction, concepts and annotation, dataset/quality/retrieval, Knowledge Library
-internal/analyzer     local rule-based Analyzer + OpenAI Analyzer + named rule engine (assessment)
-internal/extractor    OpenAI knowledge Extractor (opt-in) selected by EXTRACTOR_PROVIDER
-internal/embedding    optional HTTP text-to-vector provider (M12-D evaluation, FLH-040 index)
-internal/listening    listening exercise generator, YouTube playlist source, Telegram notifier, wiring
-internal/reading      reading exercise generator (opt-in, READING_PROVIDER) and the embedded authored pack
-internal/writing      writing feedback generator (opt-in, WRITING_PROVIDER) and the embedded authored prompts
-internal/speaking     speaking transcriber and feedback generator (opt-in, SPEAKING_*) and the embedded authored prompts
-internal/vectorindex  single-instance Qdrant REST adapter for the optional semantic index
-internal/captureclient   thin HTTP client for POST /captures (used by cmd/capture)
-internal/storage/sqlite  SQLite repositories + migration runner
-internal/transport/http  HTTP handlers and routing
-internal/config       environment-based configuration
-migrations            embedded .sql migrations
-examples/captures     example learning_capture_v1 documents
-web                   internal workbench (React + Vite + TS): Learning Records, Knowledge Library,
-                      Concept Review, Annotation Inspector, Experiment Dashboard
-scripts/demo/flh034   synthetic Knowledge Library demo (isolated database, local stub extractor)
+cmd/capture                           a thin CLI for the French Learning Hub POST /captures endpoint
+cmd/extraction-render                 an offline tool for the knowledge-extraction dataset
+cmd/flh-migrate                       inspects the migration gate of a database and records a verified backup for it
+cmd/history-export                    writes a portable learning history export from a running server into a directory you choose
+cmd/listening-pull                    runs the Daily Listening pull
+cmd/semantic-index                    runs the explicit, operator-initiated semantic index operations
+cmd/server                            runs the French-learning HTTP API
+internal/analyzer                     the local rule-based, OpenAI and Anthropic implementations of domain.Analyzer
+internal/application                  use cases that coordinate domain objects and the repository
+internal/captureclient                a thin HTTP client for the French Learning Hub POST /captures endpoint
+internal/clientauth                   lets the command-line clients reach a server that runs with FLH_AUTH_MODE=session
+internal/config                       loads runtime configuration from the process environment and an optional .env file in the working …
+internal/domain                       the core learning-record entities and the repository interface
+internal/embedding                    replaceable text-to-vector provider adapters for semantic retrieval
+internal/exam                         the authored Mock Exam v1 forms
+internal/extractor                    knowledge-extractor implementations
+internal/historyexport                writes a learning history export into a directory the learner selected, and never anywhere else
+internal/learningunits                a read-only Go reader for the extraction lane's experimental flh_learning_units_v1 export
+internal/listening                    the Exam Listening Lesson v1 exercise generator
+internal/listening/listeningfake      local stand-ins for the three outside services Daily Listening talks to
+internal/llm                          what the model-backed providers share
+internal/llm/anthropic                a minimal Anthropic Messages API client for structured output through one strict tool
+internal/llm/anthropic/anthropicfake  a local stand-in for the Anthropic Messages API, for tests only
+internal/publicdemo                   implements the FLH-073 read-only public demo
+internal/reading                      the Exam Reading v1 exercise generator
+internal/speaking                     the Speaking v1 providers
+internal/speaking/speakingfake        a local stand-in for the OpenAI transcription endpoint
+internal/storage/sqlite               a SQLite-backed implementation of the domain repository, plus helpers to open the database and …
+internal/suggester                    the FLH-097 Concept membership suggester
+internal/transport/http               adapts HTTP requests to the application use cases
+internal/vectorindex                  the disposable vector-store adapter used by the semantic index
+internal/writing                      the Exam Writing v1 feedback generator
+migrations                            embedded .sql migrations
+examples/captures                     example learning_capture_v1 documents
+web                                   workbench (React + Vite + TypeScript); its views are listed in section 10.4
+scripts/demo/flh034                   synthetic Knowledge Library demo (isolated database, local stub extractor)
 ```
+<!-- doc-facts:end source-tree -->
 
 The end-to-end data flow, from the learner's question to the research reports:
 
@@ -167,7 +181,8 @@ HTTP request (POST /entries/{id}/analysis)
 The `Analyzer` interface lives at the domain boundary. Milestone 2 ships a
 deterministic rule-based analyzer (`internal/analyzer`) so the full workflow
 runs and is testable without any external AI provider; an
-OpenAI-backed implementation (milestone 4) sits behind the same interface
+OpenAI-backed implementation (milestone 4) and, since R6, an Anthropic-backed one
+sit behind the same interface
 ([§3.3](#33-analyzer-providers)), chosen at
 startup without touching the transport, application, or storage layers.
 
@@ -206,9 +221,14 @@ the flow is unchanged:
   output with `additionalProperties: false` and a `category` `enum` derived from
   the domain taxonomy, mapping exactly onto `AnalysisResult`. The model is
   instructed not to rewrite or normalize the original entry. Provenance is
-  `openai:<model>:fr_l2_taxonomy_v1`, where the prompt version is a code
-  constant tracking the taxonomy version. No database columns or migrations were
-  added — the existing `entry_analyses.analyzer` TEXT column carries provenance.
+  `openai:<model>:fr_l2_taxonomy_v1.explanation_en_zh_v1`, where the prompt
+  version is a code constant: the taxonomy version plus the bilingual
+  explanation contract. Provenance itself needed no database column — the
+  existing `entry_analyses.analyzer` TEXT column carries it.
+- **anthropic** (opt-in): `analyzer.Anthropic` calls the Anthropic Messages API
+  with the same instruction and payload; the result is the input of one strict
+  tool and goes through the same decoding and validation (operational notes
+  below). It reads the `ANTHROPIC_*` settings.
 
 Categories are a shared domain concept, not a provider detail. The
 `fr_l2_taxonomy_v1` taxonomy (vocabulary, grammar, morphology, orthography,
@@ -217,12 +237,15 @@ lives in `domain` as the single source of truth. `AnalysisResult.Validate`
 normalizes the category (trim + lowercase) and rejects any value outside the
 taxonomy, so the database never stores provider-specific category systems. Both
 analyzers map onto it: the rule-based analyzer emits taxonomy values directly
-(e.g. `comprehension`/`grammar`/`vocabulary`/`other`), and the OpenAI analyzer
-constrains output via the schema enum and is validated again before storage.
+(e.g. `comprehension`/`grammar`/`vocabulary`/`other`), and the model-backed
+analyzers constrain output via the schema enum, which is validated again before
+storage.
 
-Configuration is validated at startup (`config.Load`): an unknown `AI_PROVIDER`,
-or `openai` without `OPENAI_API_KEY`/`OPENAI_MODEL`, is a fatal startup error
-rather than a silent fallback. The API key is never logged or placed in error
+Configuration is validated at startup (`config.Load`): an unknown `AI_PROVIDER`
+(including `disabled`: the analyzer has no off state, `rule-based` is the local
+no-cost choice), `openai` without `OPENAI_API_KEY`/`OPENAI_MODEL`, or `anthropic`
+without `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL`, is a fatal startup error rather
+than a silent fallback. No model has a built-in default. The API key is never logged or placed in error
 messages. `OPENAI_TIMEOUT` (default 8s) is kept below `HTTP_WRITE_TIMEOUT`
 (default 10s) so a provider request cannot normally outlive the response
 deadline.
@@ -239,13 +262,45 @@ key, Authorization header, full provider response, or original learning content.
 Provider error bodies are read through a bounded reader. No retries are
 performed.
 
+Failure reason codes (R6-EXT-046). Analysis and extraction failures keep the
+statuses above and add a stable `code` to the JSON body; the provider client logs
+one line per failed call with the upstream status and the code (never the key,
+headers, bodies or learner text), and one line per answered call with the token
+counts (`provider usage: … input_tokens=N output_tokens=N`). Usage is logged, not
+stored.
+
+| Upstream | `code` | Status |
+|---|---|---|
+| 401, 403 | `provider_auth_failed` | 502 |
+| 402 | `provider_billing` | 502 |
+| 429 | `provider_rate_limited` | 502 |
+| 404, 410 (model unknown, retired or not available to the key) | `provider_model_unavailable` | 502 |
+| 4xx asking for the `anthropic-workspace-id` header (organization key, `ANTHROPIC_WORKSPACE_ID` not set) | `provider_workspace_required` | 502 |
+| other 4xx | `provider_request_rejected` | 502 |
+| 5xx, overloaded, network failure | `provider_unavailable` | 502 |
+| deadline | `provider_timeout` | 504 |
+| refusal | `provider_refused` | 502 |
+| unusable output (not JSON, no tool call, truncated) | `invalid_output` | 502 |
+| parsed output with an unexpected, missing or null field, or a value the domain rejects | `invalid_output` | 422 |
+
+Structured output is decoded strictly for both providers: an extra key, a
+missing key or a null where none is allowed is `invalid_output`; nothing is
+dropped or zero-filled.
+
 Operational notes:
 
 - `AI_PROVIDER=openai` calls the OpenAI Responses API; that usage is billed by
-  OpenAI and is separate from any ChatGPT subscription.
+  OpenAI and is separate from any ChatGPT subscription. (`anthropic`, next, is the
+  other hosted analyzer.)
+- `AI_PROVIDER=anthropic` calls the Anthropic Messages API (raw HTTP,
+  `anthropic-version: 2026-10-21`) with the same instruction and payload; the
+  result is the input of one strict tool (`record_analysis`) and goes through the
+  same decoding and validation. Provenance is
+  `anthropic:<model>:fr_l2_taxonomy_v1.explanation_en_zh_v1`. Design note:
+  `docs/plans/R6-EXT-anthropic-provider.md`.
 - Enable providers only through the process environment or an untracked `.env`
   file ([§10.2](#102-configuration)); never place credentials in Git.
-- Automatic hybrid routing between the local engine and OpenAI is not
+- Automatic hybrid routing between the local engine and a hosted provider is not
   implemented; there is no fallback in either direction.
 
 ### 3.4 Local rule engine
@@ -840,6 +895,11 @@ The backend URL is resolved with the precedence `-url` flag → `FRENCH_HUB_URL`
 convention without adding a configuration framework or reading `.env` files, in
 keeping with the project's dependency and configuration discipline.
 
+Against a server with sign-in on (`FLH_AUTH_MODE=session`), the CLI sends the
+bearer token from the file named by `FRENCH_HUB_TOKEN_FILE`
+(`internal/clientauth`; a path, never the token itself, in a file that group and
+others cannot read). Without the variable nothing changes.
+
 ### 4.3 Listening lessons (Exam Listening Lesson v1)
 
 A private workbench section for exam-style listening practice. It is source
@@ -1019,8 +1079,9 @@ the learning workflow only through §4.1.
   re-inserted after the rebuilt table takes the old name, which settles the
   deferred foreign-key counts of transcripts, exercises, playlist items and
   preparations before commit. IDs and the `AUTOINCREMENT` high-water mark are
-  kept; existing rows become `youtube`. `018`–`020` are reserved for the private
-  stack (Speaking, Mistake Notebook, Mock Exam).
+  kept; existing rows become `youtube`. Migrations `018`–`020` add Speaking,
+  the Mistake Notebook and the Mock Exam
+  ([§11](#11-persistence-migrations-and-recovery)).
 - **Missed point:** the workbench posts a normal `learning_capture_v1` with
   `source: manual` (§4.1), only on an explicit "Save learning record". The
   learner's text is `original_input`; the title, the source (the video link at
@@ -1163,7 +1224,10 @@ only through §4.1. Migration `016`.
   `POST /reading/examples/{id}` imports one with its reviewed exercise. It makes
   no model call; importing again replays it, and different content conflicts.
 - **Generation:** `READING_PROVIDER=openai` (default `disabled`, reuses
-  `OPENAI_*`) enables one explicit `POST /reading/lessons/{id}/exercises` per
+  `OPENAI_*`) or `READING_PROVIDER=anthropic` (reuses `ANTHROPIC_*`; one tool,
+  `record_reading_exercise`, sent without `strict`; provenance
+  `anthropic:<model>:reading_exercise_v1`; same instruction and payload, validation
+  and error classes) enables one explicit `POST /reading/lessons/{id}/exercises` per
   click over the latest passage version.
   - The request discipline is the Listening generator's. The model sees
     paragraph IDs and text only.
@@ -1228,8 +1292,11 @@ feeds the learning workflow only through §4.1. Migration `017`.
   `not_found` otherwise. A report is never re-attached to another version: a
   revision has no feedback until it is requested for that version.
 - **Generation:** `WRITING_PROVIDER=openai` (default `disabled`, reuses
-  `OPENAI_*`) enables one explicit `POST /writing/drafts/{id}/feedback` per
-  click.
+  `OPENAI_*`) or `WRITING_PROVIDER=anthropic` (reuses `ANTHROPIC_*`; one strict tool,
+  `record_writing_feedback`; provenance `anthropic:<model>:writing_feedback_v1`; same
+  decoding, grounding, error classes and unknown-outcome rule) enables one explicit
+  `POST /writing/drafts/{id}/feedback` per click. The request deadline follows the
+  selected provider's timeout.
   - The request discipline is the Listening generator's. The model sees the
     task, its content points and range, the word count and the draft.
   - **Attempts before calls:** `writing_feedback_requests` follows §4.4's
@@ -1525,11 +1592,12 @@ Reading, Writing and Speaking. A notebook item is an ordinary learning record
   Mistake Notebook). It reads and writes nothing. Grammar and Vocabulary open
   the notebook's kind views; a Concept opens in the Knowledge Library, which
   shows its source records and starts Recall Practice. The default view is
-  still Concept Review.
+  `home` ([§10.4](#104-workbench)).
 - **Mine versus suggested:** an item keeps the learner's side ("What I got
   wrong": their quoted words or included answer, and their record) apart from
   the reference, which is labelled by `reference_origin`: `authored` (provenance
-  `authored:<pack>`, written and reviewed by a person) or `generated` (any
+  `authored:<pack>`, written by the pack's author; authored does not mean
+  reviewed) or `generated` (any
   model provenance; nobody reviewed it), with the stored `generator`. Nothing
   generated becomes a record, a confirmed mistake or a Concept membership
   except through the learner's explicit save.
@@ -1651,11 +1719,31 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 **Portable learning history** (`learning_history_export_v1`, workbench and `cmd/history-export`):
 - The export is NDJSON: a header, records with a portable `key`, and a footer with a count and
   SHA-256.
+- Scope: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. The
+  server and `cmd/history-export` add two sections only on request (header `revision` 2,
+  `docs/plans/R6-WB-HISTORY-EXPORT-SCOPE.md`): learning entries (`entries=true`, their original
+  input and context only with `entry_texts=true`) and saved vocabulary (`vocabulary=true`). The
+  page does not offer them. Analyses and Concepts are **not** exported; extending the scope is an
+  owner decision.
 - Texts (transcripts; notes and drafts) are included only on request. Each is `included`,
   `omitted` or `absent`. Audio and credentials are never exported.
+- Each Speaking transcript version carries `transcriber` (the provenance of the machine
+  transcription it was confirmed from; `null` for a typed version). Additive (R6-WB-055).
+- `exported_at` has a fixed nine-digit fraction, so the export preview's byte count equals the
+  downloaded file's (R6-WB-045).
 - `POST /learning-history/import-preview` reports integrity and `new`/`same`/`conflict` per key,
-  with the resolution "keep stored", and reads older `speaking_attempt_export_v1` files. It never
-  writes; there is no import.
+  with the resolution "keep stored", and reads older `speaking_attempt_export_v1` files. A file
+  that fails its integrity check (`truncated`, `corrupted`) gets no per-line comparison: every
+  line is `untrusted` and counted in `untrusted` (R6-WB-045). `transcriber` is compared only when
+  both sides carry it. It never writes; there is no import.
+- The header is outside the footer's checksum, so the check compares it with the records: a
+  `counts` entry of a compared kind that disagrees (in a file otherwise `complete`), or a text or
+  section that a `false` `included` flag covers, makes the file `corrupted`. A repeated key is
+  listed in `problems` without changing integrity or rows (FLHX-HIST-002…004). The page names
+  `uncompared_kinds`, and says when an export is larger than `check_max_bytes` (FLHX-HIST-008, 009).
+- `cmd/history-export` writes nothing unless the NDJSON has its header, footer, record count and
+  SHA-256 right and both answers are within 64 MiB; a failed write removes its partial file
+  (FLHX-HIST-005…007).
 - Details: `docs/validation/PORTABLE-HISTORY.md`.
 
 **Make practice from notes** (Mistake Notebook mode, `practice_draft_v1`, workbench only):
@@ -1759,7 +1847,7 @@ reviewable learning material: zero or more atomic **knowledge units**.
 
     learning entry (immutable) + current effective analysis
         -> ExtractionSource        (both original data AND effective interpretation)
-        -> Extractor               (one real implementation: OpenAI)
+        -> Extractor               (OpenAI or Anthropic)
         -> validated ExtractionResult (zero or more units; empty is valid)
         -> knowledge_admission_v1  (one machine recommendation per unit)
         -> atomic persistence      (extraction + units + recommendations, versioned)
@@ -1824,17 +1912,24 @@ from the interaction taxonomy `fr_l2_taxonomy_v1`. The two answer different
 questions ("what objective arose" vs. "what kind of interaction was this"), so
 they are modeled as distinct types with distinct validation.
 
-#### One real extractor, decoupled configuration
+#### Provider extractors, decoupled configuration
 
-Only a semantic OpenAI extractor ships; there is no rule-based extractor by
-design. It closely mirrors the milestone-4 OpenAI analyzer: standard-library
-HTTP, explicit timeout via context, no retries, `store:false`, no tools, no
-conversation state, strict JSON-schema structured output, bounded error-body
-reads, and validation of the parsed result before it is returned. Provenance is
-`openai:<model>:knowledge_extraction_v1`.
+Only semantic provider extractors ship (OpenAI, and Anthropic since R6); there is
+no rule-based extractor by design. The OpenAI one closely mirrors the milestone-4
+OpenAI analyzer: standard-library HTTP, explicit timeout via context, no retries,
+`store:false`, no tools, no conversation state, strict JSON-schema structured
+output, bounded error-body reads, and validation of the parsed result before it
+is returned. Both decode through one strict contract and the same layout
+normalization. Provenance is `openai:<model>:knowledge_extraction_v2` (FLH-095
+bilingual statements) or `anthropic:<model>:knowledge_extraction_v2`.
+`EXTRACTOR_CONTRACT=knowledge_extraction_v3` (opt-in, R6-EXT-056) sends the v2 instruction plus
+classification rules for depuis / pendant (always grammar; one unit for a contrast) with the same output
+schema and decoding; provenance then ends in `knowledge_extraction_v3`. v2 stays the default, unchanged.
 
 Extractor selection is a separate `EXTRACTOR_PROVIDER` knob (`disabled` default,
-or `openai`), independent of `AI_PROVIDER`, so a deployment may run the
+`openai` or `anthropic`; the Anthropic extractor returns the units through one
+strict tool, `record_knowledge_units`, with provenance
+`anthropic:<model>:knowledge_extraction_v2`), independent of `AI_PROVIDER`, so a deployment may run the
 rule-based analyzer and the OpenAI extractor together. When disabled, the factory
 returns a nil extractor: the server runs normally and the extraction endpoint
 returns `503` — never a silent fallback to another provider.
@@ -2201,15 +2296,16 @@ a deterministic idempotent no-op (no fabricated event). Exposed at
       -> resolution labels (append-only events = future training data)
 
 **Frontend (`web/`).** React + Vite + TypeScript, native `fetch`, plain CSS — no
-state-management or component framework, no authentication. In
+state-management or component framework. Sign-in is optional and enforced by the
+server ([§10.3](#103-browser-request-boundary)). In
 development the browser talks to the Go backend through a `/api` prefix that the
 Vite dev server proxies to `:8080`, so requests are same-origin and **no backend
 CORS is weakened**; the proxy strips `/api` before forwarding, so Go routes are
 untouched. Run the backend (`go run ./cmd/server`) and the frontend
 (`npm run dev` in `web/`) in two terminals — see `web/README.md`.
 
-The UI presents the six human decisions — **SAME, NEW CONCEPT, BROADER, NARROWER,
-RELATED, INVALID** — one reviewable unit at a time. Two invariants matter most:
+The UI presents seven human decisions — **SAME, NEW CONCEPT, BROADER, NARROWER,
+RELATED, DISTINCT, INVALID** — one reviewable unit at a time ([§7.2](#72-annotation-labels-invalid-and-distinct)). Two invariants matter most:
 
 - **Current membership is read only from `GET
   /knowledge-units/{id}/concept-membership`**, never inferred from the append-only
@@ -2224,8 +2320,8 @@ RELATED, INVALID** — one reviewable unit at a time. Two invariants matter most
 
 Every decision produces backend data sufficient to later construct training
 examples (SAME = positive identity pair; new concept = the candidate didn't match;
-BROADER/NARROWER/RELATED = structured non-SAME relations; INVALID = negative
-resolution evidence). The UI ensures the provenance needed later is never discarded; the
+BROADER/NARROWER/RELATED = structured non-SAME relations; DISTINCT = an explicit
+negative pair; INVALID = negative resolution evidence). The UI ensures the provenance needed later is never discarded; the
 read-only dataset export built on it is described in
 [§8.1](#81-concept-annotation-dataset-v1).
 
@@ -2419,7 +2515,10 @@ confirmation records a human SAME.
 the provider):
 - Opt-in with `SUGGESTION_PROVIDER=openai` (default `disabled`), independent of
   the analyzer and extractor, reusing `OPENAI_*`. Generator provenance:
-  `openai:<model>:concept_suggestion_v1`. No other provider, no fallback, no
+  `openai:<model>:concept_suggestion_v1`. `SUGGESTION_PROVIDER=anthropic` (R6-EXT-061)
+  reuses `ANTHROPIC_*` with the same instruction, output (one strict tool,
+  `record_concept_suggestions`), validation and failure codes; provenance
+  `anthropic:<model>:concept_suggestion_v1`. No fallback between providers, no
   retry, no background work, nothing on startup or on reading.
 - A UUID `Idempotency-Key` is required. A committed run under the key is the
   answer for that key: the same `unit_ids` replay it (header
@@ -3011,7 +3110,9 @@ Known limitations:
 - Each request scans all Concepts and derives support per Concept; there is no
   index. This is adequate at personal scale, not for a large library.
 - DISTINCT pairs are not listed on the Concept page.
-- There is no URL state: a browser reload returns to the default view.
+- Of the library's own state only the keyword search is in the address
+  (`#/library?q=…&state=…`, [§10.4](#104-workbench)), so a search survives a
+  reload and can be bookmarked; the open Concept does not.
 
 ### 9.2 Concept detail and source view
 
@@ -3032,7 +3133,9 @@ It reports the entry's latest analysis separately, so later reinterpretation is
 visible without rewriting provenance.
 
 The workbench tab stays mounted while hidden, so the query and open screen
-survive view switches. There is no router and no URL state. See
+survive view switches. There is no router library: sections have URL fragments
+and the keyword search is part of the library's own
+(§[10.4](#104-workbench)). See
 [FLH-034](plans/FLH-034-knowledge-library.md).
 
 The workbench wording is plain English: a CURRENT SAME member is shown as a
@@ -3116,8 +3219,9 @@ in [SEMANTIC_SEARCH.md](SEMANTIC_SEARCH.md); the contract is:
   if healthy it writes nothing, otherwise it republishes from the cache. That
   repairs a missing point, a point replaced with the count preserved, stale or
   foreign payloads, a wrong shape and a lost collection.
-- **Search.** The query (trimmed text, `concept_search_query_v1`) is embedded
-  once and never stored. Qdrant returns up to four times the page size (at most
+- **Search.** The query (the trimmed text inside the
+  `concept_search_query_v2` envelope; `v1` is the earlier, unwrapped form) is
+  embedded once and never stored. Qdrant returns up to four times the page size (at most
   200) hits; each is re-read against SQLite and dropped if its Concept no longer
   exists, its document hash is stale, its payload belongs to another space, or
   its similarity is not positive. The `state` filter (all/active/orphaned/
@@ -3194,7 +3298,9 @@ improvement is claimed.
 ### 10.1 Process and serving
 
 `cmd/server` loads configuration, opens SQLite (creating the file and its
-directory on first run), applies embedded migrations, wires repositories,
+directory on first run), applies pending embedded migrations (a database that
+holds learner data only behind the backup gate of
+[§11](#11-persistence-migrations-and-recovery)), wires repositories,
 providers and services, and serves HTTP with graceful shutdown on SIGINT/SIGTERM.
 
 To serve the built workbench from the same server, without the Vite dev server,
@@ -3241,12 +3347,13 @@ empty values behave as unset. Defaults work out of the box:
 | `DB_PATH`            | `data/app.db`               | SQLite database file path                     |
 | `HTTP_READ_TIMEOUT`  | `10`                        | Read timeout (seconds)                        |
 | `HTTP_WRITE_TIMEOUT` | `10`                        | Write timeout (seconds)                       |
-| `AI_PROVIDER`        | `rule-based`                | Analyzer provider: `rule-based` or `openai`   |
-| `EXTRACTOR_PROVIDER` | `disabled`                  | Knowledge extractor: `disabled` or `openai`   |
-| `SUGGESTION_PROVIDER` | `disabled`                 | Concept suggester (FLH-097): `disabled` or `openai`; reuses `OPENAI_*` |
+| `AI_PROVIDER`        | `rule-based`                | Analyzer provider: `rule-based`, `anthropic` or `openai` (no `disabled`) |
+| `EXTRACTOR_PROVIDER` | `disabled`                  | Knowledge extractor: `disabled`, `anthropic` or `openai` |
+| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2`   | Extraction contract: `knowledge_extraction_v2` or `knowledge_extraction_v3` (depuis/pendant rules) |
+| `SUGGESTION_PROVIDER` | `disabled`                 | Concept suggester (FLH-097): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`, R6-EXT-061) |
 | `LISTENING_PROVIDER` | `disabled`                  | Listening exercise generator ([§4.3](#43-listening-lessons-exam-listening-lesson-v1)): `disabled` or `openai`; reuses `OPENAI_*` |
-| `READING_PROVIDER`   | `disabled`                  | Reading exercise generator ([§4.5](#45-exam-reading-v1)): `disabled` or `openai`; reuses `OPENAI_*`; authored examples work without it |
-| `WRITING_PROVIDER`   | `disabled`                  | Writing feedback generator ([§4.6](#46-exam-writing-v1)): `disabled` or `openai`; reuses `OPENAI_*`; tasks and drafts work without it |
+| `READING_PROVIDER`   | `disabled`                  | Reading exercise generator ([§4.5](#45-exam-reading-v1)): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`); authored examples work without it |
+| `WRITING_PROVIDER`   | `disabled`                  | Writing feedback generator ([§4.6](#46-exam-writing-v1)): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`, R6-EXT-063); tasks and drafts work without it |
 | `SPEAKING_PROVIDER`  | `disabled`                  | Speaking feedback generator ([§4.7](#47-speaking-v1)): `disabled` or `openai`; reuses `OPENAI_*`; recording and typed transcripts work without it |
 | `SPEAKING_TRANSCRIPTION_PROVIDER` | `disabled`     | Speaking transcription ([§4.7](#47-speaking-v1)): `disabled`, `openai` (reuses `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_TIMEOUT`) or `local` (the local service, `tools/speaking`; no key); sends one take's audio per explicit request, never stores it |
 | `SPEAKING_TRANSCRIPTION_MODEL` | _(none)_          | Required for `openai` transcription (the operator's transcription model, e.g. `gpt-transcribe`) and for `local` (the service's `deployment_id` from `GET /manifest`) |
@@ -3269,6 +3376,12 @@ empty values behave as unset. Defaults work out of the box:
 | `OPENAI_MODEL`       | _(none)_                    | Required for `openai`; the model to use       |
 | `OPENAI_BASE_URL`    | `https://api.openai.com/v1` | API base URL (override for gateways/testing)  |
 | `OPENAI_TIMEOUT`     | `8`                         | Per-request provider timeout (seconds)        |
+| `ANTHROPIC_API_KEY`  | _(none)_                    | Required for `anthropic`; sent as `x-api-key`; never logged |
+| `ANTHROPIC_MODEL`    | _(none)_                    | Required for `anthropic`; the model to use (no default) |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | API root; `/v1/messages` is appended          |
+| `ANTHROPIC_TIMEOUT`  | `8`                         | Per-request provider timeout (seconds)        |
+| `ANTHROPIC_WORKSPACE_ID` | _(none)_                | Optional; sent as `anthropic-workspace-id` (keys not bound to one workspace) |
+| `ANTHROPIC_EFFORT`   | _(none)_                    | Optional `output_config.effort`: `low`, `medium`, `high`, `xhigh`, `max` |
 | `EMBEDDING_PROVIDER` | `disabled`                  | Semantic retrieval provider: `disabled` or `http` |
 | `EMBEDDING_MODEL`    | _(none)_                    | Required when embedding provider is `http`    |
 | `EMBEDDING_BASE_URL` | _(none)_                    | Required OpenAI-compatible API base for `http` |
@@ -3283,15 +3396,19 @@ empty values behave as unset. Defaults work out of the box:
 | `EMBEDDING_DIMENSIONS` | _(none)_                  | Required for `qdrant`: vector dimensions (1–8192) |
 | `SEMANTIC_BATCH_SIZE` | `32`                       | Documents per provider/Qdrant call (1–256)    |
 
+<!-- doc-facts:allow defaults "127.0.0.1:8765": the local transcription service (tools/speaking), not this server -->
+
 `EXTRACTOR_PROVIDER` is independent of `AI_PROVIDER`: knowledge extraction is a
 separate, opt-in capability, so `AI_PROVIDER=rule-based` together with
 `EXTRACTOR_PROVIDER=openai` is a valid combination (and so is enabling the
 analyzer but not the extractor). When `EXTRACTOR_PROVIDER=openai`, the extractor
-reuses the same `OPENAI_*` settings above. See
+reuses the same `OPENAI_*` settings above; when it is `anthropic`, it reads the
+`ANTHROPIC_*` settings, validated separately from the analyzer's. See
 [§5](#5-knowledge-extraction-and-admission) for details.
 
-`EMBEDDING_PROVIDER` is a third, independent selection boundary used only by the
-M12-D retrieval evaluation baseline. The default `disabled` mode requires no key,
+`EMBEDDING_PROVIDER` is a third, independent selection boundary, used by the
+M12-D retrieval evaluation baseline and by the optional semantic and hybrid
+search ([§9.3](#93-optional-semantic-search-flh-040)). The default `disabled` mode requires no key,
 model, GPU, or embedding service and leaves `embedding_retriever_v1` unregistered;
 explicitly selecting that name then returns the existing HTTP `400` unknown-
 retriever response. `http` requires `EMBEDDING_MODEL` and
@@ -3305,14 +3422,24 @@ is no fallback to another retriever.
 `LISTEN_HOST` (FLH-036) is a plain bind option: empty keeps `":" + PORT` (all
 interfaces), an IP literal binds `LISTEN_HOST:PORT`, and a hostname or malformed
 value stops startup. It is not access control; the Docker release does not
-forward it. It is not yet listed in `.env.example`.
+forward it (`.env.example` lists it, commented out).
+
+Two groups of settings are read from the process environment only, never from
+`.env`: the sign-in settings and the migration gate. `FLH_AUTH_MODE` (`off`,
+the default, or `session`), `FLH_AUTH_PASSWORD_FILE`, `FLH_AUTH_TOKEN_FILE`,
+`FLH_AUTH_SESSION_TTL`, `FLH_AUTH_COOKIE_SECURE` and `FLH_AUTH_TRUSTED_PROXIES`
+turn on and configure single-learner sign-in
+([§10.3](#103-browser-request-boundary),
+[RELEASE.md](RELEASE.md#signing-in-optional)). `FLH_MIGRATE=apply` applies
+pending migrations without a backup check
+([§11](#11-persistence-migrations-and-recovery)).
 
 The server reads `.env` from its working directory (the repository root for
 `make run`); a missing file is fine, and a malformed one stops startup without
 showing its values. A variable already present in the process environment wins
 over `.env`, even when empty. Put values containing `$` or `#` in single quotes.
-Invalid provider configuration (unknown provider, or `openai` without key or
-model) stops startup with a clear error rather than silently falling back. The
+Invalid provider configuration (unknown provider, or `openai` or `anthropic`
+without its key or model) stops startup with a clear error rather than silently falling back. The
 container release never copies `.env` into the image
 ([RELEASE.md](RELEASE.md#configuration)).
 
@@ -3320,20 +3447,57 @@ container release never copies `.env` into the image
 
 The complete HTTP handler validates the request `Host` before serving either the
 workbench or the API, and checks `Origin`/Fetch Metadata plus a JSON content
-type for browser mutations before any application service runs (FLH-019, after
+type for browser mutations (the sign-in page's same-origin form post is the one
+urlencoded exception) before any application service runs (FLH-019, after
 the FLH-013 and FLH-017 findings). It is browser-request protection, **not**
-authentication: anyone with network access can still use the API or CLI. The
+authentication: with sign-in off (the default) anyone with network access can
+use the API or CLI. The
 settings `HTTP_ALLOWED_HOSTS` and `HTTP_TRUSTED_ORIGINS`, their exact syntax and
 the NAS guidance are documented once, in
 [RELEASE.md](RELEASE.md#browser-request-boundary-and-nas-access).
 
+**Optional sign-in** (`internal/transport/http/auth.go`) is a separate gate
+behind that boundary. With `FLH_AUTH_MODE=off` the API is not wrapped and no
+`/auth` route exists. With `session`, only `/healthz`, `/readyz`,
+`/auth/login` and the workbench's static files (which hold no learner data)
+answer anonymously; every other API request needs a session cookie
+(one password, read from `FLH_AUTH_PASSWORD_FILE`; sessions live in memory) or
+the command-line bearer token from `FLH_AUTH_TOKEN_FILE`, and gets `401`
+otherwise. It is one learner, not accounts or roles. Setup is in
+[RELEASE.md](RELEASE.md#signing-in-optional); the routes are in
+[Appendix A.22](#a22-sign-in-optional).
+
 ### 10.4 Workbench
 
 The workbench (`web/`) is an internal annotation and data-collection UI, not a
-consumer product. It has eight views — Learning Records, Knowledge Library,
-Listening ([§4.3](#43-listening-lessons-exam-listening-lesson-v1)), Reading ([§4.5](#45-exam-reading-v1)), Writing ([§4.6](#46-exam-writing-v1)), Concept Review (write-capable),
-Annotation Inspector and Experiment Dashboard —
-and keeps business rules and current authority in the backend: the browser
+consumer product. Its views are:
+
+<!-- doc-facts:begin workbench-views -->
+13 views in tab order; the default view is `home`.
+
+| Tab | Address | Navigation group |
+| --- | --- | --- |
+| Home | `#/home` | start |
+| Review Today | `#/today` | start |
+| Learning Records | `#/records` | knowledge |
+| Knowledge Library | `#/library` | knowledge |
+| Listening | `#/listening` | practice |
+| Reading | `#/reading` | practice |
+| Writing | `#/writing` | practice |
+| Speaking | `#/speaking` | practice |
+| Mistake Notebook | `#/notebook` | practice |
+| Mock Exam | `#/exam` | practice |
+| Concept Review | `#/review` | curation |
+| Annotation Inspector | `#/inspector` | curation |
+| Experiment Dashboard | `#/experiments` | curation |
+<!-- doc-facts:end workbench-views -->
+
+Listening ([§4.3](#43-listening-lessons-exam-listening-lesson-v1)), Reading
+([§4.5](#45-exam-reading-v1)), Writing ([§4.6](#46-exam-writing-v1)), Speaking
+([§4.7](#47-speaking-v1)), the Mistake Notebook ([§4.8](#48-mistake-notebook-v1)),
+Review Today ([§4.8.1](#481-review-today-private-workbench)) and the Mock Exam
+([§4.9](#49-mock-exam-v1)) have their own sections. Concept Review is
+write-capable. The workbench keeps business rules and current authority in the backend: the browser
 renders backend facts and never recomputes them. In development, Vite proxies
 `/api` to the Go server (stripping the prefix); in production the Go server
 serves the built files itself ([§10.1](#101-process-and-serving)). A unit
@@ -3351,7 +3515,13 @@ a typed catalog in `web/src/i18n/` translates application text, while learner
 and stored content, identities, IDs, wire values, provenance, the decision
 vocabulary and raw server errors are rendered unchanged. The choice is a
 browser-local preference; it never reaches the server and changes no API,
-schema or stored data.
+schema or stored data. The catalogs are one module per namespace and language
+(`en/<ns>.ts`, `zh-CN/<ns>.ts`, gathered by `en.ts` and `zh-CN.ts`;
+R6-WB-032). In the public demo the Chinese catalog is a separate chunk
+requested on first need (`zhCatalog.onDemand.ts`, R6-I18N-006): English
+visitors never load it; a stored Chinese choice shows a loading status until
+it arrives; a failed request leaves English with a notice and is retried only
+when the visitor chooses again. The workbench bundles both catalogs.
 
 The private workbench also offers an opt-in **Endfield preview** theme
 (`web/src/theme.tsx`, `web/src/theme-endfield.css`); the standard theme stays
@@ -3366,12 +3536,39 @@ leading, a 68-character measure, highlights as a highlighter stroke); cut
 corners are gradient corners, never `clip-path`, so focus rings are never
 clipped; `prefers-reduced-motion: reduce` turns every transition off.
 
+**Workspace shell and entry preview (WS-WORKSPACE-UI, 2026-11-21).**
+- **Shell** (`web/src/workspace.tsx`, `web/src/workspace.css`): at ≥ 1024 px a
+  sticky left rail with grouped sections (`VIEW_GROUPS` in
+  `web/src/workbenchViews.ts`, the unchanged tab order); below it a one-row
+  section strip. Section buttons, `aria-pressed`, `#/<view>` addresses and
+  history are unchanged; a skip control is the first keyboard stop.
+- **Scope:** every workspace rule is scoped to `:root[data-shell="workspace"]`,
+  which only the private `App` sets, and the stylesheet is imported by
+  `workspace.tsx`, so the public demo build contains none of it
+  (`workspace.test.tsx`; the built demo is checked by
+  `web/src/demo/DemoBuild.test.ts`). Colours are tokens, dark by default and
+  light under `prefers-color-scheme: light`; the Endfield theme keeps its own.
+- **Records:** a record's source evidence comes first in reading order and is a
+  sticky column beside the analysis and extraction at ≥ 1180 px.
+- **Focus:** after a cross-view Back, focus returns to the control the link was
+  followed from, else to the section title. A removed or disabled focused
+  control hands focus to its nearest surviving neighbour (`useFocusRescue`);
+  components that place focus themselves opt out with `data-focus-managed`.
+  Escape closes the innermost open disclosure; each kept section keeps its
+  scroll position.
+- **Entry preview** (`web/src/portal.tsx`, `/?portal`, private server only):
+  it states that FLH has no accounts; "Open the private workspace" makes one
+  `GET /api/readyz` and opens `/#/home`, with distinct pending and failure
+  states. It links the public demo only when the build sets
+  `VITE_FLH_PUBLIC_DEMO_URL` to an https URL.
+
 **Addresses, delivery and browser-local state (demo-refresh frontend batch).**
 - **Section addresses:** each workbench section has a fragment address,
   `#/<view>` (`web/src/sectionAddress.ts`). The Knowledge Library's keyword
   search adds `?q=…&state=…`.
   - Choosing a section adds a history entry; a new search replaces it.
-  - An unknown fragment opens Concept Review and is corrected in place.
+  - An empty fragment opens Home; an unknown one opens Home and is corrected
+    in place (R6-WB-017).
   - The address names the section and the search only: drafts, recorded audio
     and open items stay in memory.
 - **Continue where you left off:** the learning home reads the existing
@@ -3410,12 +3607,22 @@ forward-only; there are no down migrations.
 | `012_bilingual_explanations` | nullable explanation/statement language variants, per-language corrections and reviewed languages on feedback (FLH-095; see [§3.9](#39-bilingual-explanations-flh-095)) |
 | `013_concept_suggestions` | advisory `concept_suggestion_runs`, `concept_suggestion_items`, `concept_suggestion_confirmations` (FLH-097; see [§7.6](#76-ai-assisted-concept-suggestions-flh-097)) |
 | `014_listening_lessons` | `listening_materials`, `listening_transcripts`, `listening_exercises`, all append-only (Listening v1; see [§4.3](#43-listening-lessons-exam-listening-lesson-v1)) |
-| `016_reading_lessons` | `reading_lessons`, `reading_passages`, `reading_exercises`, `reading_preparations` (Reading v1; see [§4.5](#45-exam-reading-v1)) |
 | `015_listening_daily` | `listening_pull_runs`, `listening_playlist_items`, `listening_preparations`, `listening_notifications`: receipts inserted before each outside call and finished once (Daily Listening; see [§4.4](#44-daily-listening-pull-prepare-notify)) |
+| `016_reading_lessons` | `reading_lessons`, `reading_passages`, `reading_exercises`, `reading_preparations` (Reading v1; see [§4.5](#45-exam-reading-v1)) |
 | `017_writing_tasks` | `writing_tasks`, `writing_drafts`, `writing_feedback`, `writing_feedback_requests` (Writing v1; see [§4.6](#46-exam-writing-v1)) |
 | `018_speaking_exercises` | `speaking_exercises`, `speaking_takes` (audio metadata only), `speaking_transcriptions`, `speaking_transcription_requests`, `speaking_transcripts`, `speaking_feedback`, `speaking_feedback_requests` (Speaking v1; see [§4.7](#47-speaking-v1)) |
 | `019_mistake_notebook` | `learning_capture_sources` (one structured source per capture, written with it), `mistake_retry_marks` (append-only) (Mistake Notebook v1; see [§4.8](#48-mistake-notebook-v1)) |
 | `020_mock_exams` | `exam_sessions`, `exam_session_items` (frozen authored questions with content hashes), `exam_answers` (append-only), `exam_submissions` (at most one per session) (Mock Exam v1; see [§4.9](#49-mock-exam-v1)) |
+| `021_listening_authored_scripts` | rebuilds `listening_materials` with `source_kind` (`youtube`/`authored_script`) and a unique `pack_script_id`, keeping IDs and the AUTOINCREMENT counter (authored listening scripts; see [§4.3](#43-listening-lessons-exam-listening-lesson-v1)) |
+| `022_vocabulary` | `vocabulary_marks`, `vocabulary_examples`, both append-only (saved vocabulary; see [§4.8.2](#482-saved-vocabulary-private-workbench-migration-022)) |
+
+<!-- doc-facts:begin migration-count -->
+`migrations/` holds 22 migrations, `001`–`022`.
+<!-- doc-facts:end migration-count -->
+
+Migration numbers are allocated by the owner in each round's plan; a lane never takes one by
+writing the file first. `023` is reserved (R6-20261122) for practice storage or `review_defers`
+and does not exist yet.
 
 The optional Qdrant index is not part of the database: it holds no authority
 and is recreated with `semantic-index rebuild` from the embedding cache in
@@ -3424,9 +3631,17 @@ SQLite, so only the SQLite database needs backing up.
 Consequences that operators must respect, documented with exact procedures in
 [RELEASE.md](RELEASE.md#upgrades-and-migration-rollback-limits):
 
-- Back up before every upgrade; a newer binary may migrate the database as soon
-  as it starts.
-- An older binary does not refuse a newer database; never run one on it.
+- Back up before every upgrade. A newer binary migrates a new or empty database
+  as soon as it starts, but a database with learner data only behind a matching
+  backup marker (`<DB_PATH>.migrate-backup.json`, written by
+  `cmd/flh-migrate mark-backup` or the daily wrapper after its verified backup)
+  or with `FLH_MIGRATE=apply`. Otherwise it migrates nothing and stays up with
+  `/readyz` 503 `migration_backup_required` (R6-WB-003,
+  `docs/plans/R6-WB-MIGRATION-GATE.md`).
+- An older binary does not refuse a newer database; never run one on it. It
+  logs one warning on open naming the ledger migrations it does not ship,
+  `flh-migrate status` lists them (`unknown`), and `flh-daily.sh up` prints a
+  note on stderr (FLHX-OPS). Binaries built before this change stay silent.
 - Back up only while the service is stopped, copying the database and its
   WAL/SHM sidecars; restore into a staging directory and swap it in at the same
   configured path.
@@ -3447,8 +3662,10 @@ committed roadmap items:
   BROADER/NARROWER inference, and no forced merging of ambiguous candidates.
   FLH-097 AI suggestions are advisory and are never applied without an explicit
   per-item human confirmation; there is no bulk acceptance.
-- No spaced repetition, review scheduling, mastery estimation, CEFR or
-  difficulty scoring.
+- No stored or automatic review schedule, mastery estimation, CEFR or
+  difficulty scoring. Review Today only shows an advisory next-review date,
+  derived on read and never applied
+  ([§4.8.1](#481-review-today-private-workbench)).
 - No knowledge or prerequisite graph and no cross-interaction normalization.
 - No training, dataset splits, SQLite FTS or reranking. The only fusion is
   the explicit, fixed-policy Knowledge Library hybrid search
@@ -3457,7 +3674,9 @@ committed roadmap items:
   persistent vector index is the optional, disposable FLH-040 semantic search
   index ([§9.3](#93-optional-semantic-search-flh-040)), with no RAG answer
   generation and no automatic SAME decisions.
-- No authentication or multi-user support; the release binds to localhost.
+- No accounts, roles or multi-user support. Sign-in is an optional single-password
+  gate, off by default ([§10.3](#103-browser-request-boundary)); the release binds
+  to localhost.
 - No staleness signal for extractions (the stored provenance is sufficient to
   derive one later).
 
@@ -3470,6 +3689,10 @@ are not implemented.
 
 ## Appendix A: HTTP API reference
 
+<!-- doc-facts:begin route-count -->
+The server registers 132 routes: 50 that write and 82 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
+<!-- doc-facts:end route-count -->
+
 Conventions:
 
 - Every route is available at the root path and, when the server runs with
@@ -3479,8 +3702,11 @@ Conventions:
 - Common statuses: `400` bad id or JSON, `404` not found, `409` conflict, `422`
   validation failure, `500` storage failure; provider failures are `502`
   (unavailable) or `504` (timeout).
-- The service is unauthenticated. Browser mutations must pass the request
-  boundary ([§10.3](#103-browser-request-boundary)).
+- With `FLH_AUTH_MODE=off` (the default) the service is unauthenticated; with
+  `session` every route except `/healthz`, `/readyz` and `/auth/login` needs a
+  session or the bearer token ([A.22](#a22-sign-in-optional)) and answers `401`
+  otherwise. Browser mutations must also pass the request boundary
+  ([§10.3](#103-browser-request-boundary)).
 
 ### A.1 Health
 
@@ -3567,9 +3793,10 @@ Categories, provenance strings and validation are described in
 [§3.2](#32-versioned-analysis) and [§3.3](#33-analyzer-providers).
 
 Analyzing the same entry again appends `version: 2`, and so on. A missing entry
-returns `404`; metadata that fails validation returns `422`. When the OpenAI
-provider is enabled, a provider timeout returns `504` and other provider
-failures return `502`; in both cases no analysis is stored.
+returns `404`; metadata that fails validation returns `422`. When a model
+provider (`openai` or `anthropic`) is enabled, a provider timeout returns `504`
+and other provider failures return `502`; in both cases no analysis is stored
+([§3.3](#33-analyzer-providers) lists the `code` values).
 
 #### List analyses for an entry (oldest version first)
 
@@ -3892,6 +4119,8 @@ content → `409`, existing capture untouched.
 
 #### Look up a capture
 
+`GET /captures/{capture_id}`:
+
 ```bash
 curl localhost:8080/captures/manual-2026-08-04-001
 ```
@@ -3939,9 +4168,10 @@ error chains, or authorization headers.
 
 `source` is descriptive metadata, not an authorization signal: a `chatgpt-web`
 capture is not trusted more than a `manual` one, and the analyzer provenance is
-always constructed on the server. The endpoint is unauthenticated, like the rest
-of this service — do not expose it directly to untrusted networks without putting
-authentication in front of it. It performs no outbound request and reads no
+always constructed on the server. Like the rest of this service, the endpoint is
+unauthenticated unless sign-in is on ([A.22](#a22-sign-in-optional)) — do not
+expose it directly to untrusted networks without sign-in or other authentication
+in front of it. It performs no outbound request and reads no
 secret material.
 
 ### A.8 Knowledge extraction and admission
@@ -3951,9 +4181,9 @@ disabled by default and returns `503` until an extractor is configured:
 
 ```bash
 # Enable knowledge extraction (independent of AI_PROVIDER):
-export EXTRACTOR_PROVIDER=openai
-export OPENAI_API_KEY=sk-your-key-here
-export OPENAI_MODEL=gpt-4o-mini
+export EXTRACTOR_PROVIDER=anthropic            # or openai with OPENAI_*
+export ANTHROPIC_API_KEY=replace-with-your-key
+export ANTHROPIC_MODEL=replace-with-your-model  # see docs/DAILY_USE.md for the recommendation
 go run ./cmd/server
 ```
 
@@ -3962,7 +4192,7 @@ go run ./cmd/server
 ```bash
 curl -sS -X POST http://localhost:8080/entries/1/extractions
 # 201 -> {"id":10,"entry_id":1,"version":1,"source_analysis_id":3,
-#         "source_feedback_id":null,"extractor":"openai:...:knowledge_extraction_v1",
+#         "source_feedback_id":null,"extractor":"anthropic:...:knowledge_extraction_v2",
 #         "created_at":"...","units":[{"id":100,"ordinal":1,"kind":"grammar",
 #         "canonical":"vouloir + infinitif","statement":"...","example":null,
 #         "confidence":0.9,"admission":{"ruleset":"knowledge_admission_v1",
@@ -4013,7 +4243,11 @@ The `GET` endpoints never call the extractor. Only `POST
 | Extractor disabled                              | `503`  |
 | Provider timeout                                | `504`  |
 | Provider unavailable / invalid provider output  | `502`  |
+
 | Unexpected storage failure                      | `500`  |
+
+Provider failures carry a `code` (`provider_auth_failed`, `provider_rate_limited`,
+`provider_model_unavailable`, …) as listed in [§3.3](#33-analyzer-providers).
 
 On any failure nothing partial is persisted, and a result whose source
 interpretation changed while the provider ran is discarded with `409`
@@ -4098,6 +4332,9 @@ export FRENCH_HUB_URL=http://localhost:8080
 go run ./cmd/capture -file examples/captures/manual-example.json
 ```
 
+A server with `FLH_AUTH_MODE=session` additionally needs
+`FRENCH_HUB_TOKEN_FILE` ([§4.2](#42-capture-cli)).
+
 #### Batch import and preview
 
 Several prepared files can be sent in one run. Preview first; it reads the files
@@ -4166,18 +4403,18 @@ Handlers contain no SQL; all decisions run through the application
   with a seed SAME establishes membership only for an unresolved unit and never
   reassigns.
 - `POST /knowledge-units/{id}/concept-membership/reject` — explicit human
-  **INVALID** judgment (milestone 10.6): the candidate belongs to no concept.
-  Clears the unit's current SAME membership and records the rejection as an
+  membership-level clear (milestone 10.6): the unit does not belong to its
+  current Concept. It is not the unit-level INVALID judgment
+  ([§7.2](#72-annotation-labels-invalid-and-distinct), A.11). Clears the unit's current SAME membership and records the rejection as an
   immutable append-only event (`relation='same'`, `status='rejected'`) that
   supersedes the in-force SAME — negative evidence, not a deleted row. Also clears
   a now-invalid `preferred_unit_id`. Idempotent: rejecting a unit with no current
   SAME is a `200` no-op with a null `link`. `404` if the unit does not exist. The
-  concept's derived support drops on the next read. INVALID is deliberately **not**
-  a relation.
+  concept's derived support drops on the next read.
 - `POST /knowledge-units/{id}/concept-links/relation` — record
   broader/narrower/related.
-- `GET  /reviewable-units` (optional `?entry_id=`) — units with no accepted SAME
-  membership, with their derived candidate identity for a reviewer. Each entry also
+- `GET  /reviewable-units` (optional `?entry_id=`) — units of a current
+  extraction with no CURRENT SAME membership that are not currently INVALID, with their derived candidate identity for a reviewer. Each entry also
   carries the unit's `example` and extraction `confidence` (milestone 10.6) so the
   review UI needs no extra round-trip. Without the paging parameters below, the
   response is the original complete list `{"reviewable_units":[...]}`, unchanged
@@ -4368,21 +4605,6 @@ Lesson reads also carry `state` (`waiting_for_transcript`, `ready_to_prepare`,
 `deadline_at`, `finished_at`, `state` (`in_progress`, `completed`, `failed`,
 `unknown`) and `exercise_id`.
 
-### A.17 Reading (Reading v1)
-
-| Endpoint (also under `/api`) | Behaviour |
-| --- | --- |
-| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`) and `generation`. No provider call |
-| `POST /reading/lessons` | Body `{"title", "text", "source_url"?}` (unknown fields refused, 32 KiB). `201` lesson; `422` invalid title, text or link (https only, never fetched) |
-| `GET /reading/lessons/{id}` | `lesson`, `passage` (latest: `id`, `version`, `segments` [`id`, `text`]), `versions`, `exercises` (newest first, with `content`), `preparations`, `state` (`ready_to_prepare`, `in_progress`, `prepared`, `failed`, `outcome_unknown`), `generation`. No provider call |
-| `POST /reading/lessons/{id}/passages` | Body `{"text"}`: the next passage version (`201`); `422` for an authored example |
-| `GET /reading/examples` | `pack`, `notice`, `examples` (`id`, `title`, `format`, `style_level`, `paragraphs`, `questions`, `has_inference`, `imported_lesson_id`) |
-| `POST /reading/examples/{passage_id}` | Imports the authored passage and its reviewed exercise (no provider call). `201` new; `200` already imported (`Idempotency-Replayed: true`); `404`; `409 pack_conflict` |
-| `POST /reading/lessons/{id}/exercises` | Optional UUID `Idempotency-Key`, optional `{"confirm_unknown_retry": true}`. One provider call. `201` `{preparation, exercise}`; `200` same-key replay; `502`/`504` stored failure or unknown outcome; `409` `{code}`: `preparation_in_progress`, `outcome_unknown`, `key_conflict`; `503` disabled; `404` |
-| `GET /reading/preparations/{key}` | `{preparation, exercise}`; `404` nothing recorded under the key |
-
-The public demo boundary does not expose these routes.
-
 ### A.16 Daily Listening
 
 | Endpoint (also under `/api`) | Behaviour |
@@ -4403,6 +4625,21 @@ A notification has `id`, `operation_id`, `exercise_id`, `channel`, `trigger`,
 `state` (`in_progress`, `sent`, `failed`, `unknown`) and `failure_code`
 (`not_sent`, `refused`, `no_response` or null). The public demo boundary does
 not expose these routes.
+
+### A.17 Reading (Reading v1)
+
+| Endpoint (also under `/api`) | Behaviour |
+| --- | --- |
+| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`) and `generation`. No provider call |
+| `POST /reading/lessons` | Body `{"title", "text", "source_url"?}` (unknown fields refused, 32 KiB). `201` lesson; `422` invalid title, text or link (https only, never fetched) |
+| `GET /reading/lessons/{id}` | `lesson`, `passage` (latest: `id`, `version`, `segments` [`id`, `text`]), `versions`, `exercises` (newest first, with `content`), `preparations`, `state` (`ready_to_prepare`, `in_progress`, `prepared`, `failed`, `outcome_unknown`), `generation`. No provider call |
+| `POST /reading/lessons/{id}/passages` | Body `{"text"}`: the next passage version (`201`); `422` for an authored example |
+| `GET /reading/examples` | `pack`, `notice`, `examples` (`id`, `title`, `format`, `style_level`, `paragraphs`, `questions`, `has_inference`, `imported_lesson_id`) |
+| `POST /reading/examples/{passage_id}` | Imports the authored passage and its reviewed exercise (no provider call). `201` new; `200` already imported (`Idempotency-Replayed: true`); `404`; `409 pack_conflict` |
+| `POST /reading/lessons/{id}/exercises` | Optional UUID `Idempotency-Key`, optional `{"confirm_unknown_retry": true}`. One provider call. `201` `{preparation, exercise}`; `200` same-key replay; `502`/`504` stored failure or unknown outcome; `409` `{code}`: `preparation_in_progress`, `outcome_unknown`, `key_conflict`; `503` disabled; `404` |
+| `GET /reading/preparations/{key}` | `{preparation, exercise}`; `404` nothing recorded under the key |
+
+The public demo boundary does not expose these routes.
 
 ### A.18 Writing (Writing v1)
 
@@ -4465,9 +4702,9 @@ Review Today (§4.8.1):
 |---|---|
 | `GET /review-today?zone=Z` | `review_today_v1`: `zone`, `today` (local day in Z; UTC when no zone; `400` unknown zone), `items` (`key`, `source` `speaking`/`notebook`, `reason` [a `speaking_practice_v1` reason or `retry_marked`], `priority`, `since`, `since_day`, `speaking` [a practice queue item] or `notebook` [a Mistake Notebook item], optional `also_entry_ids` [other marked records of the same workbook question], `schedule` [`class`, `due_day`, `rule`, `if_completed`/`if_missed`: `day`, `interval_days`, `rule`]), `history` (`notebook_items`, `speaking_exercises`, `speaking_takes`), `sources`. `503` when neither Speaking nor the notebook is configured. Read-only, no provider call |
 | `GET /learning-week?zone=Z` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `400` unknown zone; `503` not wired. Read-only, private |
-| `GET /learning-history/export-preview?transcripts=&notes=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials` or a non-boolean. Read-only |
-| `GET /learning-history/export?transcripts=&notes=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
-| `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`, `fields`, `resolution`], `new`, `same`, `conflicts`, `writes: false`. `413` too large. Never writes |
+| `GET /learning-history/export-preview?transcripts=&notes=&entries=&entry_texts=&vocabulary=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials`, a non-boolean, or `entry_texts` without `entries`. Read-only |
+| `GET /learning-history/export?transcripts=&notes=&entries=&entry_texts=&vocabulary=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
+| `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `revision`, `uncompared_kinds`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |
 
 ### A.21 Mock Exam (Mock Exam v1)
 
@@ -4482,3 +4719,30 @@ Review Today (§4.8.1):
 | `POST /exam/sessions/{id}/retries` | Body `{"position"}`, UUID `Idempotency-Key`. `201`/`200` replay: a one-question related session (`retry_seconds` = 120); `409` while the exam is in progress or when no related authored question is left |
 
 The public demo boundary does not expose these routes.
+
+### A.22 Sign-in (optional)
+
+These routes exist only with `FLH_AUTH_MODE=session`; with `off` they return
+`404`. They are not under the public demo allowlist.
+
+| Endpoint (also under `/api`) | Behaviour |
+| --- | --- |
+| `GET /auth/login` | The sign-in page (HTML form). Anonymous |
+| `POST /auth/login` | Anonymous. Takes `{"password": "…"}` (JSON: `204` with the session cookie) or the sign-in page's form-encoded body (`303` to `/`). The browser boundary in front of it ([§10.3](#103-browser-request-boundary)) admits that form from the same origin or a trusted one; from another site it is `403`, and a browser body that is neither JSON nor this form is `415`. `400` invalid request; `401` wrong password; `429` with `Retry-After` after repeated failures from one client |
+| `POST /auth/logout` | Ends the caller's session and clears the cookie, `204`. Needs a session or token (`401` otherwise) |
+| `GET /auth/session` | `{"authenticated": true, "method": "session" or "token", "expires_at"}` (`expires_at` for a session only). `401` otherwise |
+
+The session cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` over HTTPS or
+with `FLH_AUTH_COOKIE_SECURE=always`. A restart ends every session.
+
+### A.23 Public demo
+
+These routes exist only when the server runs as the public demo
+([PUBLIC_DEMO.md](PUBLIC_DEMO.md)); a normal server answers `404`.
+
+| Endpoint (also under `/api`) | Behaviour |
+| --- | --- |
+| `GET /knowledge-library/demo` | `knowledge_library_public_demo_v1`: `read_only`, `data`, the `artifact` identity, `query_policy`, `presets` (`id`, `label`, `text`) and lookup `counters` |
+| `GET /knowledge-library/demo/semantic-search?preset=&state=&limit=` | The semantic search response for a preset's exact text. `400` missing `preset`, any other or repeated parameter; `404` unknown preset |
+| `GET /knowledge-library/demo/hybrid-search?preset=&state=&limit=&depth=` | The same for hybrid search |
+

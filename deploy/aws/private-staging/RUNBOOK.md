@@ -444,7 +444,7 @@ the counts in the plan and names any resource type without a rate.
 | Backup, restore, failed prepare, receipt | `recovery_rehearsal.py` (two sizes) | S3 transfer and EBS times |
 | Cutover and rollback | `aborted_cutover_rehearsal.py` with recorded evidence | the NAS and AWS hosts, SSM as the access path, DNS unchanged |
 | First run | `first_run.py` from a fresh fixture | §0–§4 and §9 (authorization, IAM, Terraform, parameters, teardown) |
-| CI | the runner, hermetic, on this machine | GitHub Actions: `python-tools`, and `speaking.yml` after the Speaking Lab commit |
+| CI | the runner, hermetic, on this machine | GitHub Actions: `python-tools`, and `speaking.yml` (NumPy/PyAV tests; torch stays in the image run) |
 | Logging, storage, restart, teardown | partly (§7.1 "Rehearsed locally") | V4, V5, V7, V8 |
 
 1. IAM: the four policies against real calls. Every `AccessDenied` names the

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Self-tests for scripts/ci/python_suites.py and the python-tools CI job (standard library only).
 
-  python3 -B -m unittest discover -s scripts/ci -p test_python_suites.py
+  python3 -B -m unittest discover -s scripts/ci -p test_python_suites.py   (the ci-runner suite runs -p 'test_*.py')
 """
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -184,6 +186,100 @@ class RunnerEvidence(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("trapped calls: 1 (aws)", out)
         self.assertIn("FAILED: hermetic (1 trapped call(s))", out)
+
+
+class SkipKinds(unittest.TestCase):
+    """A skip for a missing optional dependency depends on the host; every other skip depends on
+    the tree and is counted apart (skipped_other), which the suite-count check compares."""
+
+    def run_body(self, body):
+        td = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, td)
+        write(os.path.join(td, "s", "tests", "test_s.py"), "import sys, unittest\n" + body)
+        suites = {"s": ("s", ["-B", "-m", "unittest", "discover", "-s", "tests", "-v"], [])}
+        js = os.path.join(td, "r.json")
+        rc, out = run_main(["--json", js], suites, td)
+        self.assertEqual(rc, 0, out)
+        with open(js) as fh:
+            return json.load(fh)["suites"][0], out
+
+    def test_the_two_kinds_are_counted_apart(self):
+        r, out = self.run_body(
+            "class T(unittest.TestCase):\n"
+            "    @unittest.skip('needs numpy and av')\n    def test_dep(self): pass\n"
+            "    @unittest.skip('web/src/i18n is already split')\n    def test_tree(self):\n"
+            "        \"\"\"A docstring moves the result to its own line.\"\"\"\n"
+            "    def test_quote(self): self.skipTest(\"an owner's file is not in this tree\")\n")
+        self.assertEqual((r["skipped"], r["skipped_other"]), (3, 2), out)
+        self.assertEqual(r["skip_reasons"], {"needs numpy and av": 1, "web/src/i18n is already split": 1,
+                                             "an owner's file is not in this tree": 1})
+        self.assertIn("not a missing optional dependency (compared exactly): s 2", out)
+
+    def test_a_reason_that_is_not_listed_is_never_a_dependency(self):
+        r, _ = self.run_body("class T(unittest.TestCase):\n"
+                             "    @unittest.skip('needs numpy and av, probably')\n    def test_a(self): pass\n")
+        self.assertEqual(r["skipped_other"], 1)
+
+    def test_output_that_imitates_a_skip_line_cannot_lower_the_count(self):
+        r, out = self.run_body(
+            "class T(unittest.TestCase):\n"
+            "    def test_prints(self): print(\"x ... skipped 'needs numpy and av'\", file=sys.stderr)\n"
+            "    @unittest.skip('web/src/i18n is already split')\n    def test_tree(self): pass\n")
+        self.assertEqual((r["skipped"], r["skipped_other"]), (1, 1), out)
+
+    def test_every_listed_reason_is_one_a_test_declares(self):
+        # A renamed reason must be renamed here too, or the list silently stops matching.
+        sources = []
+        for top in ("scripts/release", "deploy/aws/private-staging/staging/tests", "tools/extraction/tests",
+                    "tools/workbooks/tests", "tools/speaking/tests"):
+            for root, _, files in os.walk(os.path.join(REPO, top)):
+                for f in files:
+                    if f.endswith(".py"):
+                        with open(os.path.join(root, f), encoding="utf-8") as fh:
+                            sources.append(fh.read())
+        text = "\n".join(sources)
+        for reason in sorted(PS.DEPENDENCY_SKIPS):
+            self.assertTrue(f'"{reason}"' in text, reason)
+
+    def test_every_suite_runs_verbosely_enough_to_name_its_skips(self):
+        for label, (_, args, _) in PS.SUITES.items():
+            self.assertTrue("-v" in args or label == "speaking", label)
+
+
+class WithoutWait4(unittest.TestCase):
+    """FLHX-OPS-007: os.wait4 does not exist everywhere (Windows)."""
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.td)
+        for name, body in (("good", "pass"), ("bad", "self.fail('boom')")):
+            write(os.path.join(self.td, name, "tests", f"test_{name}.py"),
+                  f"import unittest\nclass T(unittest.TestCase):\n    def test_a(self): {body}\n")
+        write(os.path.join(self.td, "crash", "tests", "test_crash.py"), "import sys\nsys.exit(3)\n")
+        discover = ["-B", "-m", "unittest", "discover", "-s", "tests"]
+        self.suites = {"good-suite": ("good", discover, []), "bad-suite": ("bad", discover, []),
+                       "crash-suite": ("crash", ["-B", "tests/test_crash.py"], [])}
+        if hasattr(os, "wait4"):
+            self.addCleanup(setattr, os, "wait4", os.wait4)
+            del os.wait4
+
+    def test_FLHXOps007_suites_pass_and_fail_by_the_same_rule_without_wait4(self):
+        self.assertFalse(hasattr(PS.os, "wait4"))
+        js = os.path.join(self.td, "r.json")
+        rc, out = run_main(["--suite", "good-suite", "--json", js], self.suites, self.td)
+        self.assertEqual(rc, 0, out)
+        self.assertRegex(out, r"\| good-suite \| PASS \| 0 \| 1 \| 0 \| 0 \| 0 \| 0 \| [0-9.]+ \| - \| - \|")
+        with open(js) as fh:
+            result = json.load(fh)["suites"][0]
+        self.assertIsNone(result["cpu_seconds"])
+        self.assertIsNone(result["max_rss_mb"])
+        self.assertGreater(result["seconds"], 0)
+        rc, out = run_main([], self.suites, self.td)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAILED: bad-suite, crash-suite", out)
+        self.assertRegex(out, r"\| good-suite \| PASS \| 0 \|")
+        self.assertRegex(out, r"\| bad-suite \| FAIL \| 1 \| 1 \| 0 \| 0 \| 1 \|")
+        self.assertRegex(out, r"\| crash-suite \| FAIL \| 3 \|")
 
 
 class RealSuites(unittest.TestCase):

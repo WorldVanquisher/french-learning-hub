@@ -15,7 +15,7 @@ and `CUTOVER-RUNBOOK.md`. They are kept in that lane's handoff area, not in Git.
 Its decisions are kept:
 - a separate host, never the public-demo instance;
 - a durable data volume;
-- private access only (the workbench has no authentication);
+- private access only (the workbench's sign-in is optional and off by default);
 - SQLite stays;
 - exactly one writable instance at any time.
 
@@ -38,7 +38,7 @@ read-only commands in "Billable-resource check" below.
 | Dependency (NAS today) | Staging target (this plan) | Notes |
 | --- | --- | --- |
 | One Docker image (Go server + workbench), Compose project `french-learning-hub`, `scripts/daily/flh-daily.sh` | **The same image, byte for byte** (`docker save` of the pinned revision, `image.tar` in the bundle), Docker + pinned Compose plugin + sqlite on Amazon Linux 2023 x86_64, `flh-daily.sh` in isolated mode (`flh-staging` project, bundle override, no build on the host), installed and identity-checked by `flh-staging-bundle` | x86_64 (t3.small) because no arm64 image can be built here (no buildx/QEMU); t4g.small is ~20% cheaper once an arm64 image is built and tested |
-| SQLite `app.db` + WAL in `FLH_DATA_DIR`, 21 migrations checked at start | Separate encrypted gp3 EBS volume mounted at `/srv/flh-staging/data` | Never the root volume (deleted on termination) |
+| SQLite `app.db` + WAL in `FLH_DATA_DIR`, 22 migrations checked at start | Separate encrypted gp3 EBS volume mounted at `/srv/flh-staging/data` | Never the root volume (deleted on termination) |
 | Backups: `flh-daily.sh backup` / `restore` | Same commands on the host; copies off-host to `s3://<bucket>/backups/` (SSE-S3, 14-day lifecycle for staging) | The restore runs `restore_write_check.py` (PR 5) and refuses a database the service cannot write |
 | Settings `~/.config/flh/daily.env` (0600) with `OPENAI_API_KEY` etc. | SSM Parameter Store under `/flh/staging/` (String; SecureString for keys), rendered to `/srv/flh-staging/staging.env` (0600, `ec2-user` = uid 1000, the container's `FLH_UID`) by `flh-staging-env` | Values never in user data, Terraform state, logs or the repository. **Staging keeps every provider disabled** |
 | Providers (OpenAI analyzer/extractor, optional others) | Disabled | No paid call; matches the batch's rules |

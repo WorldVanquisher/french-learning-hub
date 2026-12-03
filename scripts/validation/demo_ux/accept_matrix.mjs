@@ -23,6 +23,11 @@
 //   node accept_matrix.mjs URL OUT_DIR [mechanical|model]
 //
 // Needs playwright-core (no browser download) and CHROME=/path/to/chromium.
+//
+// Locators (RST-002, DEMO-WORKSPACE-STYLE.md step 1): elements are found by role,
+// accessible name, visible text, element ids the components set for focus and
+// links, and the address; never by a demo style class, so the matrix survives
+// the demo taking the workspace look. The selectors are collected in `S` below.
 import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -46,9 +51,12 @@ const SIZES = [
   { size: "desktop", width: 1280, height: 900, mobile: false },
 ];
 const LOCALES = ["en", "zh-CN"];
+// Visible text and accessible names (web/src/i18n/en.ts, zh-CN.ts).
 const TEXT = {
-  en: { step3: "Step 3 of 4 · Concept", step4: "Step 4 of 4 · Source evidence", noMatch: "Nothing found? Try one of these", empty: "This demo build has no Concepts to show." },
-  "zh-CN": { step3: "第 3 步，共 4 步 · 概念", step4: "第 4 步，共 4 步 · 来源证据", noMatch: "没有找到？试试这些", empty: "此演示构建中没有可显示的概念。" },
+  en: { step3: "Step 3 of 4 · Concept", step4: "Step 4 of 4 · Source evidence", noMatch: "Nothing found? Try one of these", empty: "This demo build has no Concepts to show.",
+    ret: "Return", back: "← Back to examples and search", exLoading: "Loading the example…", readOnly: "Read-only", synthetic: "Synthetic data", mechanical: "Development build", placeholder: "Placeholder vectors:" },
+  "zh-CN": { step3: "第 3 步，共 4 步 · 概念", step4: "第 4 步，共 4 步 · 来源证据", noMatch: "没有找到？试试这些", empty: "此演示构建中没有可显示的概念。",
+    ret: "返回", back: "← 返回示例和搜索", exLoading: "正在加载示例…", readOnly: "只读", synthetic: "合成数据", mechanical: "开发构建", placeholder: "占位向量：" },
 };
 // The D1 authored examples (fixture data; shown untranslated in every locale).
 // R2: the most beginner-friendly question first, and a fourth example whose
@@ -59,11 +67,46 @@ const EXAMPLES = [
   { key: "il-faut-venir", question: "Pourquoi « viennes » et pas « viens » ?", units: 1, concepts: 1 },
   { key: "imparfait", question: "When do I use the imparfait instead of the passé composé?", units: 2, concepts: 2 },
 ];
+// Selectors: element, ARIA and id attributes only (no class). Ids are the ones the
+// components set for focus return and links (ExampleScreen.tsx, KnowledgeLibrary.tsx).
+const S = {
+  cards: EXAMPLES.map((e) => `#demo-example-${e.key}`).join(", "),
+  // The example screen: its "What next" heading is there in every state.
+  example: "#demo-next-heading",
+  // The learner's question: the quotation under step 1 of an example, under the record on the evidence.
+  question: "#demo-step-question ~ blockquote",
+  evidenceQuestion: "#src-entry ~ blockquote",
+  evidence: "#src-entry",
+  extracted: "#demo-step-extracted ~ ul > li",
+  conceptsOf: "#demo-step-concepts ~ ul > li",
+  openConcept: 'button[id^="demo-ex-open-concept-"]',
+  // A loaded Concept: the region whose sibling lists the supporting units.
+  conceptRegion: "div:has(> section > #lib-support) > section:first-of-type",
+  conceptH2: "div:has(> section > #lib-support) > section:first-of-type h2",
+  // Source buttons of the current evidence (preferred and supporting units).
+  source: 'button[id^="library-source-preferred-"], button[id^="library-source-supporting-"]',
+  result: 'button[id^="library-result-"]',
+  resultItem: 'li:has(> button[id^="library-result-"])',
+  badLink: '[role="status"]:has(#demo-bad-link-example)',
+  notFound: '[role="status"]:has(#demo-not-found-example)',
+  noMatchHelp: 'section[aria-labelledby="demo-no-match-heading"]',
+  noMatchText: 'div:has(> section[aria-labelledby="demo-no-match-heading"]) > :first-child',
+  ret: (T) => `nav[aria-label="${T.ret}"]`,
+};
 const ALLOWED = /^\/(api\/)?(knowledge-library\/(concepts(\/\d+)?|units\/\d+\/source|demo(\/(semantic|hybrid)-search)?)|assets\/[^/]+|favicon\.[a-z]+|readyz|healthz)?$/;
 // The evidence-row layout before the fix (and before this lane's demo rules).
+// (Structural selectors: the evidence rows are a description list's groups.)
+// With it, the self-test also writes LONG_ID (an identifier without break points)
+// into one text-only evidence value: RST-010 found that under the workspace look
+// the fixture ID that used to overflow a 390 px phone by 9 px fits, so the
+// self-test no longer depends on one stored value's width.
 const OLD_LAYOUT = `
-  .unit-evidence div { grid-template-columns: 110px 1fr !important; }
-  .unit-evidence dd, .library .hint, .demo-app .library dd { overflow-wrap: normal !important; }`;
+  dl > div { display: grid !important; grid-template-columns: 110px 1fr !important; }
+  dl dd, dl dd *, main p, main dd { overflow-wrap: normal !important; word-break: normal !important; }`;
+const LONG_VALUE = (id) => {
+  const dd = [...document.querySelectorAll("#src-entry ~ dl dd, dl dd")].find((d) => !d.children.length);
+  if (dd) dd.textContent = id;
+};
 // A "fix" that hides the overflow instead: the page no longer scrolls sideways,
 // so only the element check can still see the cut-off text.
 const CLIPPED = "html, body { overflow-x: hidden !important; }";
@@ -136,27 +179,28 @@ const focusVisible = (page) =>
     const s = getComputedStyle(el);
     return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none" || /^H[23]$/.test(el.tagName);
   });
-const notUnderBar = (page) =>
-  page.evaluate(() => {
+const notUnderBar = (page, T) =>
+  page.evaluate((sel) => {
     const el = document.activeElement;
-    const bar = document.querySelector(".demo-return");
+    const bar = document.querySelector(sel);
     if (!el || !bar || bar.contains(el)) return true;
     const a = el.getBoundingClientRect();
     const b = bar.getBoundingClientRect();
     return a.top >= b.bottom - 1 || a.bottom <= b.top;
-  });
+  }, S.ret(T));
 const visibleH2 = (page) => page.evaluate(() => [...document.querySelectorAll("h2")].find((h) => h.offsetParent !== null)?.textContent?.trim() ?? "");
+// Which screen shows, from the elements only that screen renders (ids and structure).
+const KIND = [["source", S.evidence], ["concept", S.conceptRegion], ["example", S.example], ["start", S.cards]];
 const screenKind = (page) =>
-  page.evaluate(() => {
-    const shown = (s) => { const e = document.querySelector(s); return Boolean(e && e.offsetParent !== null); };
-    return shown("#src-entry") ? "source" : shown(".library-concept") ? "concept" : shown(".demo-example") ? "example" : shown(".demo-example-card") ? "start" : "other";
-  });
+  page.evaluate((kinds) => {
+    const shown = (s) => [...document.querySelectorAll(s)].some((e) => e.offsetParent !== null);
+    return kinds.find(([, s]) => shown(s))?.[0] ?? "other";
+  }, KIND);
 const waitKind = async (page, kind) => {
-  await page.waitForFunction((k) => {
-    const shown = (s) => { const e = document.querySelector(s); return Boolean(e && e.offsetParent !== null); };
-    const now = shown("#src-entry") ? "source" : shown(".library-concept") ? "concept" : shown(".demo-example") ? "example" : shown(".demo-example-card") ? "start" : "other";
-    return now === k;
-  }, kind, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(([k, kinds]) => {
+    const shown = (s) => [...document.querySelectorAll(s)].some((e) => e.offsetParent !== null);
+    return (kinds.find(([, s]) => shown(s))?.[0] ?? "other") === k;
+  }, [kind, KIND], { timeout: 8000 }).catch(() => {});
   return screenKind(page);
 };
 const settle = async (page, sel) => page.waitForSelector(sel, { timeout: 8000 }).catch(() => {});
@@ -167,6 +211,12 @@ async function keyTo(page, matcher, { back = false, max = 80 } = {}) {
   }
   return -1;
 }
+// Focus predicates for keyTo / waitForFunction (run in the page).
+const matchesFocus = (sel) => new Function(`return document.activeElement?.matches(${JSON.stringify(sel)}) ?? false;`);
+const focusNamed = (name) => new Function(`const e = document.activeElement; return Boolean(e && e.tagName === "BUTTON" && e.textContent.trim() === ${JSON.stringify(name)});`);
+// A button in the return bar: the one naming a Concept by number ("#12") or not.
+const inReturnBar = (T, numbered) => new Function(
+  `const e = document.activeElement; return Boolean(e && e.closest(${JSON.stringify(`nav[aria-label="${T.ret}"]`)}) && ${numbered ? "" : "!"}/#\\d/.test(e.textContent ?? ""));`);
 const requestChecks = (tag, requests, errors) => {
   const bad = requests.filter((r) => {
     const u = new URL(r.url);
@@ -187,15 +237,28 @@ for (const sz of SIZES) {
     // 1. Start.
     const t0 = Date.now();
     await page.goto(base);
-    await settle(page, ".demo-example-card");
-    check(`${tag}: start: ${EXAMPLES.length} examples`, (await page.locator(".demo-example-card").count()) === EXAMPLES.length);
-    check(`${tag}: start: read-only and synthetic labels`, (await page.locator(".demo-labels .demo-label").count()) >= 2);
-    check(`${tag}: start: development-build label matches the vectors`, (await page.locator(".demo-label.warn").count()) === (expectVectors === "mechanical" ? 1 : 0));
+    await settle(page, S.cards);
+    check(`${tag}: start: ${EXAMPLES.length} examples`, (await page.locator(S.cards).count()) === EXAMPLES.length);
+    check(`${tag}: start: read-only and synthetic labels`,
+      (await page.getByText(T.readOnly, { exact: true }).count()) >= 1 && (await page.getByText(T.synthetic, { exact: true }).count()) >= 1);
+    check(`${tag}: start: development-build label matches the vectors`, (await page.getByText(T.mechanical, { exact: true }).count()) === (expectVectors === "mechanical" ? 1 : 0));
     // The first example is whole on the first screen from 390 px up; on a 320 px
-    // phone its title line is (a mechanical build's warning takes the room).
+    // phone its title line is. A mechanical (never public) build adds a
+    // development-only banner above it; R6-DEM-028: since R5's start actions,
+    // that banner alone pushed the title off a 320 px screen, so for mechanical
+    // vectors the check measures the layout a released build has, i.e. without
+    // the banner's height. A model build is measured as it is.
     const card = await page.locator(`#demo-example-${EXAMPLES[0].key}`).boundingBox();
+    // Found by role and name (the status inside the "Start here" region,
+    // PublicDemoApp.tsx), not by its style, so the check survives a restyle.
+    let devBanner = 0;
+    if (expectVectors === "mechanical") {
+      const st = page.getByRole("region", { name: /^(Start here|从这里开始)$/ }).getByRole("status").first();
+      const box = (await st.count()) ? await st.boundingBox() : null;
+      devBanner = box ? box.height + (await st.evaluate((b) => parseFloat(getComputedStyle(b).marginTop) + parseFloat(getComputedStyle(b).marginBottom))) : 0;
+    }
     const need = sz.width >= 390 ? card?.height ?? 0 : 64;
-    check(`${tag}: start: first example on the first screen`, card && card.y >= 0 && card.y + need <= sz.height, JSON.stringify(card));
+    check(`${tag}: start: first example on the first screen`, card && card.y >= 0 && card.y - devBanner + need <= sz.height, JSON.stringify({ ...card, devBanner }));
     metrics[`${tag}: first example card top (px)`] = Math.round(card?.y ?? -1);
     await fits(page, sz, tag, "start");
     await shot("start");
@@ -203,28 +266,28 @@ for (const sz of SIZES) {
     // 2. Each example: question → units → Concept → evidence, then back.
     for (const ex of EXAMPLES) {
       await page.click(`#demo-example-${ex.key}`);
-      await settle(page, ".demo-question");
+      await settle(page, S.question);
       if (ex.key === "y-en") metrics[`${tag}: ms from load to the first question`] = Date.now() - t0;
-      check(`${tag}: ${ex.key}: question shown unchanged`, (await page.locator(".demo-question").innerText()).includes(ex.question));
+      check(`${tag}: ${ex.key}: question shown unchanged`, (await page.locator(S.question).innerText()).includes(ex.question));
       check(`${tag}: ${ex.key}: four steps on the example`, (await page.locator("#demo-step-question, #demo-step-extracted, #demo-step-concepts, #demo-step-evidence").count()) === 4);
       check(`${tag}: ${ex.key}: ${ex.units} units and ${ex.concepts} Concept(s)`,
-        (await page.locator("#demo-step-extracted ~ ul .demo-unit").count()) === ex.units && (await page.locator("#demo-step-concepts ~ ul .demo-unit").count()) === ex.concepts);
+        (await page.locator(S.extracted).count()) === ex.units && (await page.locator(S.conceptsOf).count()) === ex.concepts);
       await fits(page, sz, tag, `${ex.key} example`);
       await shot(`example-${ex.key}`);
-      await page.locator("#demo-step-concepts ~ ul button.primary").first().click();
-      await settle(page, ".library-concept h2");
-      check(`${tag}: ${ex.key}: Concept names step 3`, (await page.locator(".library-concept .demo-eyebrow").textContent()) === T.step3);
+      await page.locator(S.openConcept).first().click();
+      await settle(page, S.conceptH2);
+      check(`${tag}: ${ex.key}: Concept names step 3`, (await page.locator(S.conceptRegion).getByText(T.step3, { exact: true }).count()) === 1);
       await fits(page, sz, tag, `${ex.key} Concept`);
       await shot(`concept-${ex.key}`);
-      await page.locator(".library-section.current .library-unit .link-button").first().click();
-      await settle(page, "#src-entry");
-      check(`${tag}: ${ex.key}: evidence names step 4`, (await page.locator(".demo-eyebrow", { hasText: T.step4 }).count()) === 1);
-      check(`${tag}: ${ex.key}: evidence shows a learner question`, (await page.locator("#src-entry ~ .demo-question").innerText()).length > 0);
+      await page.locator(S.source).first().click();
+      await settle(page, S.evidence);
+      check(`${tag}: ${ex.key}: evidence names step 4`, (await page.getByText(T.step4, { exact: true }).count()) === 1);
+      check(`${tag}: ${ex.key}: evidence shows a learner question`, (await page.locator(S.evidenceQuestion).innerText()).length > 0);
       await fits(page, sz, tag, `${ex.key} evidence`);
       await shot(`evidence-${ex.key}`);
       // In-page back, then the browser's Back: one move further back each time.
       const lengthBefore = await page.evaluate(() => history.length);
-      await page.locator(".demo-return .actions button").first().click();
+      await page.locator(`${S.ret(T)} button`).first().click();
       check(`${tag}: ${ex.key}: in-page back to the Concept`, (await waitKind(page, "concept")) === "concept");
       check(`${tag}: ${ex.key}: in-page back adds no history entry`, (await page.evaluate(() => history.length)) === lengthBefore);
       await page.goBack();
@@ -235,9 +298,9 @@ for (const sz of SIZES) {
       check(`${tag}: ${ex.key}: …and to the evidence`, (await waitKind(page, "source")) === "source");
       await page.reload();
       check(`${tag}: ${ex.key}: reload stays on the evidence`, (await waitKind(page, "source")) === "source");
-      await page.locator(".demo-return .actions button").nth(1).click(); // back to the example
+      await page.locator(`${S.ret(T)} button`).nth(1).click(); // back to the example
       check(`${tag}: ${ex.key}: evidence → back to the example`, (await waitKind(page, "example")) === "example");
-      await page.locator(".demo-example > .panel button.ghost").first().click();
+      await page.getByRole("button", { name: T.back, exact: true }).click();
       await waitKind(page, "start");
       await page.waitForFunction((k) => document.activeElement?.id === `demo-example-${k}`, ex.key, { timeout: 3000 }).catch(() => {});
       check(`${tag}: ${ex.key}: back at the start, focus on its card`, await page.evaluate((k) => document.activeElement?.id === `demo-example-${k}`, ex.key));
@@ -246,27 +309,27 @@ for (const sz of SIZES) {
     // 3. A search: an entry of its own, kept by a reload and by the way back.
     await page.fill("#library-query", "il faut");
     await page.press("#library-query", "Enter");
-    await settle(page, ".library-results .link-button");
+    await settle(page, S.result);
     check(`${tag}: search: the address names it`, new URL(page.url()).hash === "#q=il+faut", page.url());
     // FLH-153 follow-up: Search shows its result without the visitor scrolling, focus stays in the field.
-    const onScreen = () => page.evaluate(() => {
-      const r = document.querySelector(".library-results .library-result")?.getBoundingClientRect();
+    const onScreen = () => page.evaluate((sel) => {
+      const r = document.querySelector(sel)?.getBoundingClientRect();
       const f = document.activeElement?.getBoundingClientRect();
       return { result: Boolean(r) && r.top >= 0 && r.top < innerHeight, field: document.activeElement?.id === "library-query" && Boolean(f) && f.top >= 0 && f.bottom <= innerHeight };
-    });
-    await page.waitForFunction(() => { const r = document.querySelector(".library-results .library-result")?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; }, null, { timeout: 3000 }).catch(() => {});
+    }, S.resultItem);
+    await page.waitForFunction((sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; }, S.resultItem, { timeout: 3000 }).catch(() => {});
     const seen = await onScreen();
     check(`${tag}: search: the first result is on screen after Search`, seen.result, JSON.stringify(seen));
     check(`${tag}: search: …and the search field keeps focus, in view`, seen.field, JSON.stringify(seen));
-    await page.locator(".library-results .link-button").first().click();
-    await settle(page, ".library-concept h2");
+    await page.locator(S.result).first().click();
+    await settle(page, S.conceptH2);
     const title = await visibleH2(page);
     await page.reload();
-    await settle(page, ".library-concept h2");
+    await settle(page, S.conceptH2);
     check(`${tag}: search: reload keeps the Concept`, (await visibleH2(page)) === title, title);
-    check(`${tag}: search: …and the way back to the search`, (await page.locator(".demo-return button").first().innerText()).includes("il faut"));
-    await page.locator(".demo-return button").first().click();
-    await settle(page, ".library-results .link-button");
+    check(`${tag}: search: …and the way back to the search`, (await page.locator(`${S.ret(T)} button`).first().innerText()).includes("il faut"));
+    await page.locator(`${S.ret(T)} button`).first().click();
+    await settle(page, S.result);
     check(`${tag}: search: back to its results with the query`, (await page.inputValue("#library-query")) === "il faut");
     await page.waitForFunction(() => document.activeElement?.id?.startsWith("library-result-"), null, { timeout: 3000 }).catch(() => {});
     check(`${tag}: search: focus back on the Concept opened`, await page.evaluate(() => document.activeElement?.id?.startsWith("library-result-")));
@@ -277,30 +340,30 @@ for (const sz of SIZES) {
 
     // 4. Keyboard only: start → example → Concept → evidence, focus visible.
     await page.goto(base);
-    await settle(page, ".demo-example-card");
+    await settle(page, S.cards);
     let keys = 0;
     const stop = async (name, presses) => {
       check(`${tag}: keyboard: ${name}`, presses > 0, presses);
       if (presses > 0) keys += presses;
       check(`${tag}: keyboard: ${name}: focus visible`, await focusVisible(page));
-      check(`${tag}: keyboard: ${name}: not under the return bar`, await notUnderBar(page));
+      check(`${tag}: keyboard: ${name}: not under the return bar`, await notUnderBar(page, T));
     };
     const enter = async (sel) => { await page.keyboard.press("Enter"); keys += 1; await settle(page, sel); };
     await stop("first example card", await keyTo(page, () => document.activeElement?.id === "demo-example-y-en"));
-    await enter(".demo-question");
-    await stop("“Open the Concept”", await keyTo(page, () => document.activeElement?.matches("#demo-step-concepts ~ ul button.primary") ?? false));
-    await enter(".library-concept h2");
+    await enter(S.question);
+    await stop("“Open the Concept”", await keyTo(page, matchesFocus(S.openConcept)));
+    await enter(S.conceptH2);
     check(`${tag}: keyboard: Concept heading focused`, await page.evaluate(() => document.activeElement?.tagName === "H2"));
-    await stop("a source link", await keyTo(page, () => document.activeElement?.matches(".library-section.current .library-unit .link-button") ?? false));
-    await enter("#src-entry");
+    await stop("a source link", await keyTo(page, matchesFocus(S.source)));
+    await enter(S.evidence);
     check(`${tag}: keyboard: evidence heading focused`, await page.evaluate(() => document.activeElement?.tagName === "H2"));
     await shot("keyboard-evidence", false);
-    await stop("“Back to the example” (Shift+Tab)", await keyTo(page, () => document.activeElement?.closest(".demo-return") !== null && !/#\d/.test(document.activeElement?.textContent ?? ""), { back: true }));
-    await enter(".demo-question");
-    await page.waitForFunction(() => document.activeElement?.matches("#demo-step-concepts ~ ul button.primary"), null, { timeout: 3000 }).catch(() => {});
+    await stop("“Back to the example” (Shift+Tab)", await keyTo(page, inReturnBar(T, false), { back: true }));
+    await enter(S.question);
+    await page.waitForFunction(matchesFocus(S.openConcept), null, { timeout: 3000 }).catch(() => {});
     check(`${tag}: keyboard: back on the example, focus on “Open the Concept”, the control used`,
-      await page.evaluate(() => document.activeElement?.matches("#demo-step-concepts ~ ul button.primary") ?? false));
-    await stop("“Back to examples and search” (Shift+Tab)", await keyTo(page, () => document.activeElement?.matches(".demo-example > .panel:first-child button.ghost") ?? false, { back: true }));
+      await page.evaluate(matchesFocus(S.openConcept)));
+    await stop("“Back to examples and search” (Shift+Tab)", await keyTo(page, focusNamed(T.back), { back: true }));
     await page.keyboard.press("Enter");
     keys += 1;
     await page.waitForFunction(() => document.activeElement?.id === "demo-example-y-en", null, { timeout: 3000 }).catch(() => {});
@@ -314,37 +377,37 @@ for (const sz of SIZES) {
       const fresh = async (hash) => { await page.goto("about:blank"); await page.goto(`${base}${hash}`); };
       const errorsBefore = errors.length;
       await fresh("#concept=abc");
-      await settle(page, ".demo-example-card");
+      await settle(page, S.cards);
       check(`${tag}: links: a malformed link opens the start with a notice`,
-        (await page.locator(".demo-bad-link[role=status]").count()) === 1 && new URL(page.url()).hash === "", page.url());
+        (await page.locator(S.badLink).count()) === 1 && new URL(page.url()).hash === "", page.url());
       await fits(page, sz, tag, "malformed-link notice");
       await shot("link-malformed", false);
       for (const [hash, kind] of [["#concept=999", "Concept"], ["#concept=12&unit=999", "unit"]]) {
         await fresh(hash);
-        await settle(page, ".demo-not-found");
+        await settle(page, S.notFound);
         check(`${tag}: links: ${hash} says the ${kind} is not in this demo, with no retry`,
-          (await page.locator(".demo-not-found").count()) === 1 && (await page.locator(".demo-not-found button", { hasText: /Try again|再试一次/ }).count()) === 0);
+          (await page.locator(S.notFound).count()) === 1 && (await page.locator(S.notFound).getByRole("button", { name: /Try again|再试一次/ }).count()) === 0);
         await fits(page, sz, tag, `not-in-demo ${kind}`);
         await shot(`link-missing-${kind}`, false);
         await page.evaluate(() => { window.__flhSameDocument = 1; });
         const before = await page.evaluate(() => history.length);
         await page.locator("#demo-not-found-example").click({ timeout: 5000 }).catch(() => {});
-        await settle(page, ".demo-question");
+        await settle(page, S.question);
         check(`${tag}: links: ${hash}: its button opens a working example without a reload`,
           (await screenKind(page)) === "example" && (await page.evaluate(() => window.__flhSameDocument === 1)) &&
           (await page.evaluate(() => history.length)) === before + 1);
         await page.goBack();
-        await settle(page, ".demo-not-found");
-        check(`${tag}: links: ${hash}: Back returns to the link's screen`, (await page.locator(".demo-not-found").count()) === 1);
+        await settle(page, S.notFound);
+        check(`${tag}: links: ${hash}: Back returns to the link's screen`, (await page.locator(S.notFound).count()) === 1);
       }
       // The way back to the start when nothing it remembers is on the page
       // focuses a heading, never the page body (FLH-153).
       const focusedId = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || "none");
       await fresh("#concept=999");
-      await settle(page, ".demo-not-found");
-      await page.locator(".demo-return button").first().focus();
+      await settle(page, S.notFound);
+      await page.locator(`${S.ret(T)} button`).first().focus();
       await page.keyboard.press("Enter");
-      await settle(page, ".demo-example-card");
+      await settle(page, S.cards);
       await page.waitForFunction(() => document.activeElement?.id === "demo-examples-heading", null, { timeout: 3000 }).catch(() => {});
       check(`${tag}: links: back from a missing Concept focuses the examples heading`, (await focusedId()) === "demo-examples-heading", await focusedId());
       const linkErrors = errors.splice(errorsBefore);
@@ -352,8 +415,8 @@ for (const sz of SIZES) {
       errors.push(...unexpected);
       check(`${tag}: links: the only console errors are the missing IDs' 404s`, unexpected.length === 0 && linkErrors.length > 0, linkErrors.length);
       await fresh("#q=il+faut&concept=12");
-      await settle(page, ".library-concept h2");
-      await page.locator(".demo-return button").first().focus();
+      await settle(page, S.conceptH2);
+      await page.locator(`${S.ret(T)} button`).first().focus();
       await page.keyboard.press("Enter");
       await settle(page, '[id^="library-result-"]');
       await page.waitForFunction(() => document.activeElement?.id === "demo-search-heading", null, { timeout: 3000 }).catch(() => {});
@@ -362,29 +425,29 @@ for (const sz of SIZES) {
         !listed && (await focusedId()) === "demo-search-heading" && (await focusVisible(page)), `${await focusedId()} listed=${listed}`);
       // Coming back focuses the control that left the screen (keyboard).
       await fresh("#example=y-en");
-      await settle(page, ".demo-question");
-      await keyTo(page, () => document.activeElement?.matches("#demo-step-concepts ~ ul button.primary") ?? false);
+      await settle(page, S.question);
+      await keyTo(page, matchesFocus(S.openConcept));
       const opener = await page.evaluate(() => document.activeElement?.id);
       await page.keyboard.press("Enter");
-      await settle(page, ".library-concept h2");
-      await keyTo(page, () => document.activeElement?.matches(".library-section.current .library-unit .link-button") ?? false);
-      await keyTo(page, () => document.activeElement?.matches(".library-section.current .library-unit .link-button") ?? false); // the second one
+      await settle(page, S.conceptH2);
+      await keyTo(page, matchesFocus(S.source));
+      await keyTo(page, matchesFocus(S.source)); // the second one
       const used = await page.evaluate(() => document.activeElement?.id);
       await page.keyboard.press("Enter");
-      await settle(page, "#src-entry");
-      await keyTo(page, () => document.activeElement?.closest(".demo-return") !== null && /#\d/.test(document.activeElement?.textContent ?? ""), { back: true });
+      await settle(page, S.evidence);
+      await keyTo(page, inReturnBar(T, true), { back: true });
       await page.keyboard.press("Enter");
-      await settle(page, ".library-concept h2");
+      await settle(page, S.conceptH2);
       await page.waitForFunction((id) => document.activeElement?.id === id, used, { timeout: 3000 }).catch(() => {});
       check(`${tag}: links: in-page back from the evidence focuses the source button used`, Boolean(used) && (await page.evaluate(() => document.activeElement?.id)) === used, used);
-      check(`${tag}: links: …visible and clear of the return bar`, (await focusVisible(page)) && (await notUnderBar(page)));
+      check(`${tag}: links: …visible and clear of the return bar`, (await focusVisible(page)) && (await notUnderBar(page, T)));
       await page.goBack();
-      await settle(page, ".demo-question");
+      await settle(page, S.question);
       await page.waitForFunction((id) => document.activeElement?.id === id, opener, { timeout: 3000 }).catch(() => {});
       check(`${tag}: links: browser Back to the example focuses its “Open the Concept” button`, Boolean(opener) && (await page.evaluate(() => document.activeElement?.id)) === opener, opener);
       // A language change keeps the screen, its address and the history.
       await fresh("#q=il+faut&concept=1");
-      await settle(page, ".library-concept h2");
+      await settle(page, S.conceptH2);
       const [hashBefore, lenBefore] = await page.evaluate(() => [location.hash, history.length]);
       const other = locale === "en" ? "zh-CN" : "en";
       await page.selectOption("header select", other);
@@ -401,14 +464,14 @@ for (const sz of SIZES) {
     for (const c of concepts) {
       await page.goto(`${base}#concept=${c}`);
       await page.reload();
-      await settle(page, ".library-concept h2");
+      await settle(page, S.conceptH2);
       await fits(page, sz, tag, `Concept ${c}`);
       screens++;
       const units = await page.evaluate(async (id) => (await (await fetch(`/knowledge-library/concepts/${id}`)).json()).supporting_units.map((u) => u.unit_id), c);
       for (const u of units) {
         await page.goto(`${base}#concept=${c}&unit=${u}`);
         await page.reload();
-        await settle(page, "#src-entry");
+        await settle(page, S.evidence);
         await fits(page, sz, tag, `evidence of unit ${u}`);
         screens++;
       }
@@ -417,11 +480,12 @@ for (const sz of SIZES) {
 
     // 6. Semantic preset results (the preset list is the widest control).
     await page.goto(base);
-    await settle(page, ".demo-example-card");
+    await settle(page, S.cards);
     await page.check('input[name="library-mode"][value="semantic"]');
     await page.click('form[role=search] button[type=submit]');
-    await settle(page, ".library-results .link-button");
-    if (expectVectors === "mechanical") check(`${tag}: semantic: mechanical notice beside the scores`, await page.locator(".demo-mechanical-results").isVisible());
+    await settle(page, S.result);
+    // The notice beside the scores is a note (role note) naming the placeholder vectors.
+    if (expectVectors === "mechanical") check(`${tag}: semantic: mechanical notice beside the scores`, await page.getByRole("note").filter({ hasText: T.placeholder }).first().isVisible());
     await fits(page, sz, tag, "semantic results");
     await shot("semantic", false);
     requestChecks(tag, requests, errors);
@@ -455,21 +519,21 @@ for (const sz of SIZES) {
         await route.fulfill({ response: r, json: d });
       });
       await page.goto(base);
-      await settle(page, ".demo-example-card");
+      await settle(page, S.cards);
       await page.click("#demo-example-y-en");
-      await settle(page, ".demo-question");
-      check(`${tag}: long text: whole long question shown`, (await page.locator(".demo-question").innerText()).includes("anticonstitutionnellement"));
+      await settle(page, S.question);
+      check(`${tag}: long text: whole long question shown`, (await page.locator(S.question).innerText()).includes("anticonstitutionnellement"));
       await fits(page, sz, tag, "long text example");
-      await page.locator("#demo-step-concepts ~ ul button.primary").first().click();
-      await settle(page, ".library-concept h2");
-      await page.locator(".library-concept .demo-details summary").click();
+      await page.locator(S.openConcept).first().click();
+      await settle(page, S.conceptH2);
+      await page.locator(`${S.conceptRegion} details > summary`).click();
       await fits(page, sz, tag, "long text Concept (details open)");
       await shot("long-concept", true, page);
-      await page.locator(".library-section.current .library-unit .link-button").first().click();
-      await settle(page, "#src-entry");
+      await page.locator(S.source).first().click();
+      await settle(page, S.evidence);
       await fits(page, sz, tag, "long text evidence");
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      const bar = await page.locator(".demo-return").boundingBox();
+      const bar = await page.locator(S.ret(T)).boundingBox();
       check(`${tag}: long text: return bar stays in view after scrolling`, bar && bar.y >= -1 && bar.y < 10, JSON.stringify(bar));
       await shot("long-evidence", true, page);
       requestChecks(`${tag} long text`, requests, errors);
@@ -482,8 +546,8 @@ for (const sz of SIZES) {
       const { ctx, page } = await open(sz, locale);
       const dirOf = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).direction : "missing"; }, sel);
       await page.goto(`${base}#example=y-en`);
-      await settle(page, ".demo-question");
-      check(`${tag}: rtl: a French question stays left-to-right`, (await dirOf(".demo-question")) === "ltr");
+      await settle(page, S.question);
+      check(`${tag}: rtl: a French question stays left-to-right`, (await dirOf(S.question)) === "ltr");
       await page.route(/\/knowledge-library\/units\/\d+\/source$/, async (route) => {
         const r = await route.fetch();
         const d = await r.json();
@@ -493,15 +557,15 @@ for (const sz of SIZES) {
       });
       await page.goto("about:blank");
       await page.goto(`${base}#example=y-en`);
-      await settle(page, ".demo-question");
-      check(`${tag}: rtl: an Arabic question on the example is laid out right-to-left`, (await dirOf(".demo-question")) === "rtl");
+      await settle(page, S.question);
+      check(`${tag}: rtl: an Arabic question on the example is laid out right-to-left`, (await dirOf(S.question)) === "rtl");
       await fits(page, sz, tag, "rtl example");
       await page.goto("about:blank");
       await page.goto(`${base}#example=y-en&concept=12&unit=12`);
-      await settle(page, "#src-entry");
+      await settle(page, S.evidence);
       check(`${tag}: rtl: on the evidence, the question and the Hebrew context are right-to-left`,
-        (await dirOf("#src-entry ~ .demo-question")) === "rtl" && (await dirOf(".unit-evidence dd bdi")) === "rtl",
-        `${await dirOf("#src-entry ~ .demo-question")} ${await dirOf(".unit-evidence dd bdi")}`);
+        (await dirOf(S.evidenceQuestion)) === "rtl" && (await dirOf("#src-entry ~ dl dd bdi")) === "rtl",
+        `${await dirOf(S.evidenceQuestion)} ${await dirOf("#src-entry ~ dl dd bdi")}`);
       await fits(page, sz, tag, "rtl evidence");
       await shot("rtl-evidence", false, page);
       await ctx.close();
@@ -514,45 +578,46 @@ for (const sz of SIZES) {
       await page.route(/\/knowledge-library\/demo$/, (route) =>
         failInfo ? route.fulfill({ status: 503, contentType: "application/json", body: '{"error":"unavailable"}' }) : route.continue());
       await page.goto(base);
-      await settle(page, ".banner.error[role=alert]");
-      check(`${tag}: unavailable: stated with its status and a retry`, (await page.locator(".banner.error").innerText()).includes("503") && (await page.locator(".banner.error button").count()) === 1);
+      await settle(page, '[role="alert"]');
+      check(`${tag}: unavailable: stated with its status and a retry`, (await page.getByRole("alert").innerText()).includes("503") && (await page.getByRole("alert").getByRole("button").count()) === 1);
       await fits(page, sz, tag, "unavailable");
       await shot("state-unavailable", false, page);
       failInfo = false;
-      await page.locator(".banner.error button").click();
-      await settle(page, ".demo-example-card");
-      check(`${tag}: unavailable: retry recovers without a reload`, (await page.locator(".demo-example-card").count()) === EXAMPLES.length);
+      await page.getByRole("alert").getByRole("button").click();
+      await settle(page, S.cards);
+      check(`${tag}: unavailable: retry recovers without a reload`, (await page.locator(S.cards).count()) === EXAMPLES.length);
 
       let release;
       const gate = new Promise((r) => (release = r));
       await page.route(/\/knowledge-library\/units\/\d+\/source$/, async (route) => { await gate; await route.continue(); });
       await page.click("#demo-example-y-en");
-      await settle(page, ".demo-example .empty[role=status]");
-      check(`${tag}: loading: example states it is loading`, (await page.locator(".demo-example .empty[role=status]").count()) === 1);
+      const loadingLine = page.getByRole("status").filter({ hasText: T.exLoading });
+      await loadingLine.first().waitFor({ timeout: 8000 }).catch(() => {});
+      check(`${tag}: loading: example states it is loading`, (await loadingLine.count()) === 1);
       await shot("state-loading", false, page);
       release();
-      await settle(page, ".demo-question");
+      await settle(page, S.question);
       await page.unroute(/\/knowledge-library\/units\/\d+\/source$/);
-      await page.locator(".demo-example > .panel button.ghost").first().click();
-      await settle(page, ".demo-example-card");
+      await page.getByRole("button", { name: T.back, exact: true }).click();
+      await settle(page, S.cards);
 
       await page.fill("#library-query", "subjonctiff");
       await page.press("#library-query", "Enter");
-      await settle(page, ".demo-no-match-help");
+      await settle(page, S.noMatchHelp);
       // R2-045: a search's outcome is announced by one status region present before the search (#demo-search-status); the visible line is plain text.
-      check(`${tag}: no match: stated, with how matching works`, (await page.locator(".demo-no-match .empty").count()) === 1 && (await page.locator("#demo-search-status[role=status]").innerText()).length > 0 && (await page.locator(".demo-no-match-help h3").innerText()) === T.noMatch);
+      check(`${tag}: no match: stated, with how matching works`, (await page.locator(S.noMatchText).count()) === 1 && (await page.locator("#demo-search-status[role=status]").innerText()).length > 0 && (await page.locator("#demo-no-match-heading").innerText()) === T.noMatch);
       await fits(page, sz, tag, "no match");
       await shot("state-no-match", false, page);
-      await page.locator(".demo-no-match-help button").first().click();
-      await settle(page, ".library-results .link-button");
-      check(`${tag}: no match: a suggestion finds Concepts`, (await page.locator(".library-results .link-button").count()) >= 1);
+      await page.locator(`${S.noMatchHelp} button`).first().click();
+      await settle(page, S.result);
+      check(`${tag}: no match: a suggestion finds Concepts`, (await page.locator(S.result).count()) >= 1);
 
       await page.route(/\/knowledge-library\/concepts(\?.*)?$/, (route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "knowledge_library_search_v1", query: "", tokens: [], state: "all", limit: 20, total_matches: 0, truncated: false, results: [] }) }));
       await page.goto(base);
       await page.reload();
-      await settle(page, ".library .empty");
-      check(`${tag}: empty: an empty catalog is the demo build's`, (await page.locator(".library .empty").innerText()) === T.empty && (await page.locator(".demo-no-match-help").count()) === 0);
+      await page.getByText(T.empty, { exact: true }).waitFor({ timeout: 8000 }).catch(() => {});
+      check(`${tag}: empty: an empty catalog is the demo build's`, (await page.getByText(T.empty, { exact: true }).count()) === 1 && (await page.locator(S.noMatchHelp).count()) === 0);
       await ctx.close();
     }
   }
@@ -565,10 +630,11 @@ for (const locale of LOCALES) {
     const tag = `regression ${sz.size}-${locale}`;
     const { ctx, page } = await open(sz, locale);
     await page.goto(`${base}#concept=10&unit=11`);
-    await settle(page, "#src-entry");
+    await settle(page, S.evidence);
     const now = await measure(page, sz.width);
     check(`${tag}: current layout fits`, now.scrollWidth <= sz.width, `${now.scrollWidth}px`);
     await page.addStyleTag({ content: OLD_LAYOUT });
+    await page.evaluate(LONG_VALUE, LONG_ID);
     await page.waitForTimeout(100);
     const old = await measure(page, sz.width);
     const caught = old.scrollWidth > sz.width && old.wide.some((w) => w.startsWith("dd"));

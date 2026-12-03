@@ -8,6 +8,10 @@
 //   node accept_guided.mjs URL OUT_DIR [mechanical|model]
 //
 // Needs playwright-core (no browser download) and CHROME=/path/to/chromium.
+//
+// Locators (RST-002, DEMO-WORKSPACE-STYLE.md step 1): role, accessible name, visible
+// text, the element ids the components set for focus and links, and the address;
+// never a demo style class (`S` below), so the suite survives a restyle.
 import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,11 +36,33 @@ const EXAMPLES = [
 ];
 const ALLOWED = /^\/(api\/)?(knowledge-library\/(concepts(\/\d+)?|units\/\d+\/source|demo(\/(semantic|hybrid)-search)?)|assets\/.+|readyz|healthz)?$/;
 const origin = new URL(url).origin;
+// Selectors: element, ARIA and id attributes only (no class).
+const S = {
+  cards: EXAMPLES.map((e) => `#demo-example-${e.key}`).join(", "),
+  question: "#demo-step-question ~ blockquote",
+  extracted: "#demo-step-extracted ~ ul > li",
+  conceptsOf: "#demo-step-concepts ~ ul > li",
+  openConcept: 'button[id^="demo-ex-open-concept-"]',
+  conceptH2: "div:has(> section > #lib-support) > section:first-of-type h2",
+  source: 'button[id^="library-source-preferred-"], button[id^="library-source-supporting-"]',
+  retButton: ':is(nav[aria-label="Return"], nav[aria-label="返回"]) button',
+  result: 'button[id^="library-result-"]',
+  noMatchText: 'div:has(> section[aria-labelledby="demo-no-match-heading"]) > :first-child',
+};
+// Visible text and accessible names (web/src/i18n/en.ts, zh-CN.ts).
+const TEXT = {
+  en: { start: "Start here", readOnly: "Read-only", synthetic: "Synthetic data", mechanical: "Development build" },
+  "zh-CN": { start: "从这里开始", readOnly: "只读", synthetic: "合成数据", mechanical: "开发构建" },
+};
+const LEAD = /^(Follow a French learner's question to the rules taken from it, the Concept they are filed under and the original evidence\.|跟随一个法语学习者的问题，查看从中提取的规则、它们归入的概念以及原始证据。)$/;
+const BACK = /^← (Back to examples and search|返回示例和搜索)$/;
+const PLACEHOLDER = /Placeholder vectors:|占位向量：/;
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ["--no-sandbox"] });
 for (const locale of ["en", "zh-CN"]) {
   for (const [w, h, size] of [[1280, 900, "desktop"], [390, 844, "mobile"]]) {
     const tag = `${locale}-${size}`;
+    const T = TEXT[locale];
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
     await ctx.addInitScript((l) => {
       try { localStorage.setItem("flh.ui-locale.v1", l); } catch {}
@@ -53,20 +79,21 @@ for (const locale of ["en", "zh-CN"]) {
     };
 
     await page.goto(url);
-    await page.waitForSelector(".demo-example-card");
-    check(`${tag}: lead sentence visible`, await page.locator(".demo-lead").isVisible());
-    check(`${tag}: ${EXAMPLES.length} example entry points`, (await page.locator(".demo-example-card").count()) === EXAMPLES.length);
-    check(`${tag}: read-only and synthetic labels visible`, (await page.locator(".demo-labels .demo-label").count()) >= 2 && (await page.locator(".demo-labels").isVisible()));
+    await page.waitForSelector(S.cards);
+    check(`${tag}: lead sentence visible`, await page.getByText(LEAD).isVisible());
+    check(`${tag}: ${EXAMPLES.length} example entry points`, (await page.locator(S.cards).count()) === EXAMPLES.length);
+    check(`${tag}: read-only and synthetic labels visible`,
+      (await page.getByText(T.readOnly, { exact: true }).isVisible()) && (await page.getByText(T.synthetic, { exact: true }).isVisible()));
     if (expectVectors === "mechanical") {
-      check(`${tag}: mechanical warning visible on landing`, await page.locator(".demo-intro .banner.info").isVisible());
-      check(`${tag}: development-build label`, await page.locator(".demo-label.warn").isVisible());
+      check(`${tag}: mechanical warning visible on landing`, await page.getByRole("region", { name: T.start, exact: true }).getByRole("status").first().isVisible());
+      check(`${tag}: development-build label`, await page.getByText(T.mechanical, { exact: true }).isVisible());
     } else {
-      check(`${tag}: no mechanical warning for a model build`, (await page.locator(".demo-label.warn").count()) === 0);
+      check(`${tag}: no mechanical warning for a model build`, (await page.getByText(T.mechanical, { exact: true }).count()) === 0);
     }
     check(`${tag}: direct search kept`, await page.locator("#library-query").isVisible());
     const firstCard = await page.locator(`#demo-example-${EXAMPLES[0].key}`).boundingBox();
     check(`${tag}: first example fully on the first screen`, firstCard && firstCard.y >= 0 && firstCard.y + firstCard.height <= h, JSON.stringify(firstCard));
-    check(`${tag}: synthetic notice and artifact identity visible`, await page.locator('section[aria-label] .hint', { hasText: /synthetic|合成|Artifact|工件/ }).first().isVisible());
+    check(`${tag}: synthetic notice and artifact identity visible`, await page.locator("section[aria-label] > p", { hasText: /synthetic|合成|Artifact|工件/ }).first().isVisible());
     await noSideScroll("landing");
     await shot("01-landing");
 
@@ -82,69 +109,70 @@ for (const locale of ["en", "zh-CN"]) {
       const n = String(i + 2).padStart(2, "0");
       if (i === 0 && reached) await page.keyboard.press("Enter");
       else await page.click(`#demo-example-${ex.key}`);
-      await page.waitForSelector(".demo-question");
+      await page.waitForSelector(S.question);
       check(`${tag}: ${ex.key}: heading focused`, await page.evaluate(() => document.activeElement?.tagName === "H2"));
-      const q = page.locator(".demo-question");
+      const q = page.locator(S.question);
       check(`${tag}: ${ex.key}: original question shown unchanged`, (await q.innerText()).includes(ex.question), await q.innerText());
       check(`${tag}: ${ex.key}: question marked with its language (${ex.lang ?? "fr"})`, (await q.getAttribute("lang")) === (ex.lang ?? "fr"));
-      check(`${tag}: ${ex.key}: ${ex.units} extracted units`, (await page.locator("#demo-step-extracted ~ ul .demo-unit").count()) === ex.units);
-      check(`${tag}: ${ex.key}: ${ex.concepts} Concepts`, (await page.locator("#demo-step-concepts ~ ul .demo-unit").count()) === ex.concepts);
+      check(`${tag}: ${ex.key}: ${ex.units} extracted units`, (await page.locator(S.extracted).count()) === ex.units);
+      check(`${tag}: ${ex.key}: ${ex.concepts} Concepts`, (await page.locator(S.conceptsOf).count()) === ex.concepts);
       await noSideScroll(`${ex.key} example`);
       await shot(`${n}-example-${ex.key}`);
 
       // Example → Concept → evidence → back to the Concept → back to the example.
-      await page.locator("#demo-step-concepts ~ ul button.primary").first().click();
-      await page.waitForSelector(".library-concept h2");
+      await page.locator(S.openConcept).first().click();
+      await page.waitForSelector(S.conceptH2);
       await noSideScroll(`${ex.key} concept`);
       await shot(`${n}-concept-${ex.key}`);
-      await page.locator(".library-section.current .library-unit .link-button").first().click();
+      await page.locator(S.source).first().click();
       await page.waitForSelector("#src-entry");
-      check(`${tag}: ${ex.key}: evidence shows a learner question`, (await page.locator("#src-entry ~ .demo-question, #src-entry ~ dl .french").first().innerText()).length > 0);
+      check(`${tag}: ${ex.key}: evidence shows a learner question`, (await page.locator("#src-entry ~ blockquote, #src-entry ~ dl [lang]").first().innerText()).length > 0);
       await noSideScroll(`${ex.key} evidence`);
       await shot(`${n}-evidence-${ex.key}`);
-      await page.locator(".demo-return .actions button, .actions button").first().click(); // back to the Concept
-      await page.waitForSelector(".library-concept h2");
-      await page.locator(".demo-return button, .library-concept button.ghost").first().click(); // back to the example
-      await page.waitForSelector(".demo-question");
-      check(`${tag}: ${ex.key}: returned to the same example`, (await page.locator(".demo-question").innerText()).includes(ex.question));
-      await page.locator(".demo-example > .panel button.ghost").first().click(); // back to the start
-      await page.waitForSelector(".demo-example-card");
+      await page.locator(S.retButton).first().click(); // back to the Concept
+      await page.waitForSelector(S.conceptH2);
+      await page.locator(S.retButton).first().click(); // back to the example
+      await page.waitForSelector(S.question);
+      check(`${tag}: ${ex.key}: returned to the same example`, (await page.locator(S.question).innerText()).includes(ex.question));
+      await page.getByRole("button", { name: BACK }).click(); // back to the start
+      await page.waitForSelector(S.cards);
       check(`${tag}: ${ex.key}: focus back on its example card`, await page.evaluate((k) => document.activeElement?.id === `demo-example-${k}`, ex.key));
     }
 
     // The browser's (or phone's) Back retraces the screens without leaving the demo.
     const startUrl = page.url();
     await page.click("#demo-example-il-faut-venir");
-    await page.waitForSelector(".demo-question");
-    await page.locator("#demo-step-concepts ~ ul button.primary").first().click();
-    await page.waitForSelector(".library-concept h2");
+    await page.waitForSelector(S.question);
+    await page.locator(S.openConcept).first().click();
+    await page.waitForSelector(S.conceptH2);
     await page.goBack();
-    await page.waitForSelector(".demo-question");
-    check(`${tag}: browser Back from a Concept returns to its example`, (await page.locator(".demo-question").innerText()).includes("viennes"));
+    await page.waitForSelector(S.question);
+    check(`${tag}: browser Back from a Concept returns to its example`, (await page.locator(S.question).innerText()).includes("viennes"));
     await page.goBack();
-    await page.waitForSelector(".demo-example-card");
-    check(`${tag}: browser Back from an example returns to the start`, page.url() === startUrl && (await page.locator(".demo-lead").isVisible()));
+    await page.waitForSelector(S.cards);
+    check(`${tag}: browser Back from an example returns to the start`, page.url() === startUrl && (await page.getByText(LEAD).isVisible()));
     check(`${tag}: browser Back restores focus on the example card`, await page.evaluate(() => document.activeElement?.id === "demo-example-il-faut-venir"));
 
     // Semantic scores in a mechanical build carry their own notice.
     if (expectVectors === "mechanical") {
       await page.check('input[name="library-mode"][value="semantic"]');
       await page.click('form[role=search] button[type=submit]');
-      await page.waitForSelector(".demo-mechanical-results");
-      check(`${tag}: mechanical notice beside semantic scores`, await page.locator(".demo-mechanical-results").isVisible());
+      const notice = page.getByRole("note").filter({ hasText: PLACEHOLDER });
+      await notice.first().waitFor({ timeout: 8000 }).catch(() => {});
+      check(`${tag}: mechanical notice beside semantic scores`, await notice.first().isVisible());
       await page.check('input[name="library-mode"][value="keyword"]');
     }
 
     // Search state survives a guided example.
     await page.fill("#library-query", "pronouns");
     await page.press("#library-query", "Enter");
-    await page.waitForSelector(".library-results .link-button");
+    await page.waitForSelector(S.result);
     await page.click("#demo-example-y-en");
-    await page.waitForSelector(".demo-question");
-    await page.locator(".demo-example > .panel button.ghost").first().click();
-    await page.waitForSelector(".demo-example-card");
+    await page.waitForSelector(S.question);
+    await page.getByRole("button", { name: BACK }).click();
+    await page.waitForSelector(S.cards);
     check(`${tag}: search query kept after an example`, (await page.inputValue("#library-query")) === "pronouns");
-    check(`${tag}: search results kept after an example`, (await page.locator(".library-results .link-button").count()) === 1);
+    check(`${tag}: search results kept after an example`, (await page.locator(S.result).count()) === 1);
 
     const bad = requests.filter((r) => {
       const u = new URL(r.url);
@@ -162,7 +190,7 @@ for (const locale of ["en", "zh-CN"]) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(url);
-  await page.waitForSelector(".demo-example-card");
+  await page.waitForSelector(S.cards);
   let release;
   const gate = new Promise((r) => (release = r));
   await page.route(/\/knowledge-library\/units\/\d+\/source$/, async (route) => {
@@ -170,30 +198,31 @@ for (const locale of ["en", "zh-CN"]) {
     await route.continue();
   });
   await page.click("#demo-example-y-en");
-  await page.waitForSelector(".empty[role=status]");
-  check("en-desktop: example shows a loading state", (await page.locator(".empty[role=status]").innerText()).length > 0);
+  const loading = page.getByRole("status").filter({ hasText: "Loading the example…" });
+  await loading.first().waitFor({ timeout: 8000 }).catch(() => {});
+  check("en-desktop: example shows a loading state", (await loading.count()) === 1 && (await loading.innerText()).length > 0);
   release();
-  await page.waitForSelector(".demo-question");
+  await page.waitForSelector(S.question);
   await page.unroute(/\/knowledge-library\/units\/\d+\/source$/);
-  await page.locator(".demo-example > .panel button.ghost").first().click();
-  await page.waitForSelector(".demo-example-card");
+  await page.getByRole("button", { name: BACK }).click();
+  await page.waitForSelector(S.cards);
 
   await page.route(/\/knowledge-library\/concepts\/\d+$/, (route) => route.fulfill({ status: 503, contentType: "application/json", body: '{"error":"unavailable"}' }));
   await page.click("#demo-example-en-train-de");
-  await page.waitForSelector(".banner.error[role=alert]");
-  check("en-desktop: failed example read is stated with a retry", (await page.locator(".banner.error button").count()) === 1);
+  await page.waitForSelector('[role="alert"]');
+  check("en-desktop: failed example read is stated with a retry", (await page.getByRole("alert").getByRole("button").count()) === 1);
   await page.screenshot({ path: join(out, "en-desktop-90-example-failed.png"), fullPage: true });
   await page.unroute(/\/knowledge-library\/concepts\/\d+$/);
-  await page.locator(".banner.error button").click();
-  await page.waitForSelector(".demo-question");
-  check("en-desktop: retry recovers the example", (await page.locator(".demo-question").innerText()).includes("cuisinant"));
-  await page.locator(".demo-example > .panel button.ghost").first().click();
-  await page.waitForSelector(".demo-example-card");
+  await page.getByRole("alert").getByRole("button").click();
+  await page.waitForSelector(S.question);
+  check("en-desktop: retry recovers the example", (await page.locator(S.question).innerText()).includes("cuisinant"));
+  await page.getByRole("button", { name: BACK }).click();
+  await page.waitForSelector(S.cards);
 
   await page.fill("#library-query", "zzzzqx");
   await page.press("#library-query", "Enter");
   // R2-045: a search's outcome is announced by one status region present before the search (#demo-search-status); the visible line is plain text.
-  const noMatch = page.locator(".library .empty", { hasText: "zzzzqx" });
+  const noMatch = page.locator(S.noMatchText, { hasText: "zzzzqx" });
   await noMatch.waitFor({ timeout: 5000 }).catch(() => {});
   check("en-desktop: no keyword match is stated", (await noMatch.count()) === 1);
   await page.screenshot({ path: join(out, "en-desktop-91-no-match.png"), fullPage: true });

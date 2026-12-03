@@ -1,0 +1,40 @@
+// Namespace "content" (zh-CN): every key starts with "content.". Split from the single catalog by
+// tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
+import type { messages as en } from "../en/content";
+
+export const messages: Record<keyof typeof en, string> = {
+  // Concept content and membership comparison (FLH-093)
+  "content.show": "查看概念 #{id} 的内容",
+  "content.hide": "收起概念 #{id} 的内容",
+  "content.loading": "正在加载概念 #{id} 的内容…",
+  "content.unavailable": "服务器上找不到概念 #{id}，因此无法显示其内容。",
+  "content.failed": "无法加载概念 #{id} 的内容：{message}",
+  "content.region": "概念 #{id} 的内容",
+  "content.intentScope": "类型：{intent} · 范围：{scope}",
+  "content.support.retired": "已由人工停用。其历史仍保留，但它不再是当前概念。",
+  "content.support.none": "目前没有任何单元支持这个概念，因此没有可供比较的当前证据。它的身份和历史仍保留。",
+  "content.support.count": "当前支持它的单元：{count} 个。",
+  "content.preferred": "首选解释",
+  "content.preferred.supporting": "由人工选为最佳解释；它同时也是这个概念的当前支持。",
+  "content.preferred.notSupporting": "由人工选为最佳解释，但它目前并不支持这个概念。",
+  "content.support.title": "当前支持证据",
+  "content.support.otherTitle": "其他当前支持证据",
+  "content.support.showing": "显示 {total} 个中的 {shown} 个。",
+  "content.support.allShown": "已显示全部 {total} 个。",
+  "content.support.showAll": "显示全部 {total} 个",
+  "content.support.showFewer": "收起",
+  "content.notSupporting": "归在这里但不计为当前支持的单元：{count} 个。这里不把它们显示为证据；知识库中列出了它们及原因。",
+  "content.history": "仅属历史的早期单元：{count} 个。它们从不计为当前支持。",
+  "content.technical": "技术细节",
+  "content.example": "例句：",
+  "content.unitMeta": "单元 #{id} · {kind} · 记录 #{record}，抽取 v{version} · 准入 {admission}",
+  "content.source.show": "查看单元 #{id} 的原始问题",
+  "content.source.hide": "收起单元 #{id} 的原始问题",
+  "content.source.loading": "正在加载单元 #{id} 的原始问题…",
+  "content.source.unavailable": "服务器上找不到单元 #{id} 的来源。",
+  "content.source.failed": "无法加载单元 #{id} 的原始问题：{message}",
+  "content.source.region": "单元 #{id} 的原始问题",
+  "content.source.record": "学习记录 #{id}：学习者写下的内容",
+  "content.source.extraction.current": "由 {extractor} 在第 {version} 版抽取中得到，这是该记录的当前抽取。",
+  "content.source.extraction.historical": "由 {extractor} 在第 {version} 版抽取中得到，这不是该记录的当前抽取。",
+};

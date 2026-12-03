@@ -40,6 +40,8 @@ interface Fake {
   everSaved: Set<number>;
   failPut?: (n: number) => "network" | "500" | null;
   failDelete?: (n: number) => "network" | "500" | null;
+  // R6-WB-019: the server's example labels, per unit (default current, no newer extraction).
+  labels?: Map<number, { status: "current" | "not_current"; newer_extraction: boolean }>;
 }
 
 function serve(state: Fake) {
@@ -62,7 +64,8 @@ function serve(state: Fake) {
           };
         return {
           unit_id: u, entry_id: unit.entry, extraction_id: 50 + unit.entry, extraction_version: 1, saved_at: "2026-11-21T08:00:00Z",
-          status: "current" as const, newer_extraction: false, term: unit.canonical, kind: "vocabulary", meaning: unit.meaning,
+          status: state.labels?.get(u)?.status ?? ("current" as const), newer_extraction: state.labels?.get(u)?.newer_extraction ?? false,
+          term: unit.canonical, kind: "vocabulary", meaning: unit.meaning,
           meanings: { en: unit.zh === null ? null : unit.meaning, zh: unit.zh }, sentence: null, extractor: "stub:test:knowledge_extraction_v1",
           source: { entry_id: unit.entry, original_input: questions[unit.entry], original_context: "contexte synthétique", created_at: "2026-11-20T08:00:00Z" },
         };
@@ -404,6 +407,45 @@ describe("Vocabulary (VOC)", () => {
     fireEvent.click(within(src).getByRole("button", { name: "← Back to my vocabulary" }));
     await waitFor(() => expect(savedRows()).toHaveLength(1));
   });
+
+  for (const [locale, notCurrent, newer] of [
+    ["en", "no longer supports this term", "a newer extraction exists; shown as saved"],
+    ["zh-CN", "不再支持这个词语", "已有更新的提取；按保存时显示"],
+  ] as const) {
+    it(`labels each example by the server's status: not current, newer extraction, both, neither, missing (R6-WB-019, ${locale})`, async () => {
+      if (locale !== "en") window.localStorage.setItem("flh.ui-locale.v1", locale);
+      try {
+        const state = fresh();
+        state.saved.set(13, [105, 106]);
+        state.saved.set(12, [101, 998]);
+        state.everSaved = new Set([12, 13]);
+        state.labels = new Map([
+          [105, { status: "not_current", newer_extraction: true }],
+          [106, { status: "current", newer_extraction: true }],
+          [101, { status: "not_current", newer_extraction: false }],
+        ]);
+        serve(state);
+        renderBook();
+        await waitFor(() => expect(savedRows()).toHaveLength(2));
+        const ex = (unit: number) => document.querySelector<HTMLElement>(`li[data-unit="${unit}"]`)!;
+        const tags = (unit: number) => [...ex(unit).querySelectorAll(".tag")].map((t) => t.textContent).filter((t) => t !== "vocabulary");
+        expect(ex(105)).toHaveAttribute("data-status", "not_current");
+        expect(tags(105)).toEqual([notCurrent, newer]);
+        expect(ex(106)).toHaveAttribute("data-status", "current");
+        expect(tags(106)).toEqual([newer]);
+        expect(ex(101)).toHaveAttribute("data-status", "not_current");
+        expect(tags(101)).toEqual([notCurrent]);
+        // Labels never hide the saved wording or meaning: the example is shown as it was saved.
+        expect(ex(105)).toHaveTextContent("amener");
+        expect(ex(101)).toHaveTextContent("apporter");
+        // An unreadable example has its own sentence and no status tags.
+        expect(ex(998)).toHaveAttribute("data-status", "missing");
+        expect(tags(998)).toEqual([]);
+      } finally {
+        window.localStorage.removeItem("flh.ui-locale.v1");
+      }
+    });
+  }
 
   it("says plainly when a saved term has no eligible review (VOC-047)", async () => {
     const state = fresh();

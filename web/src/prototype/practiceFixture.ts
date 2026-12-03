@@ -11,7 +11,7 @@
 // Grading keys come from the tutor packets the generator exported with the
 // sealed code at the moment each feed was written (FIXTURE_SOURCE says how).
 
-import { agentReturnOf, type TutorSession } from "./tutorSessions";
+import { agentReturnOf, type TutorSession } from "./tutorSessionData";
 import { ContractError, joinConcept, parseFeed, parsePacket, type ConceptPracticeData, type Feed } from "./practiceFeed";
 import { sha256Hex } from "./sha256";
 

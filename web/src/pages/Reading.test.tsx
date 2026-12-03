@@ -1,6 +1,8 @@
 // Exam Reading v1 in the private workbench, against a stateful fake server
 // built from the authored fixture (test/readingFixture, generated from the
 // embedded pack).
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { StrictMode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -131,6 +133,25 @@ async function openReading() {
 }
 
 describe("Reading (private workbench)", () => {
+  it("FLHX-WEB-005: the passage is in the tab order and named, and showing evidence leaves focus where it was", async () => {
+    serve(newServer([lessonView()]));
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reveal answers and evidence" }));
+    const passage = passageRegion();
+    expect(passage).toHaveClass("reading-passage");
+    expect(passage).toHaveAttribute("tabindex", "0");
+    passage.focus();
+    expect(passage).toHaveFocus();
+    const show = within(screen.getByRole("group", { name: "Reference for question 2" })).getByRole("button", { name: "Show in the passage (p3)" });
+    show.focus();
+    fireEvent.click(show);
+    expect(passage.querySelector("mark")?.closest("p")?.id).toBe("reading-1-p3");
+    expect(show).toHaveFocus();
+    const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+    expect(css).toMatch(/\.reading-passage:focus-visible[^{}]*\{\s*outline:\s*3px solid var\(--text\);/);
+  });
+
   it("imports an authored example without a provider call, keeps the passage visible and hides answers and evidence until reveal", async () => {
     const server = newServer();
     serve(server);
@@ -140,7 +161,7 @@ describe("Reading (private workbench)", () => {
     fireEvent.click(within(examples).getByRole("button", { name: "Use this example" }));
     await screen.findByRole("region", { name: "Reading exercise" });
     expect(writes(server).map((c) => c.path)).toEqual(["/api/reading/examples/rd-email-chaudiere"]);
-    expect(server.calls.some((c) => c.path.endsWith("/exercises"))).toBe(false);
+    expect(server.calls.some((c) => c.path.startsWith("/api/reading/") && c.path.endsWith("/exercises"))).toBe(false);
 
     // The passage is visible while answering, with paragraph IDs and no highlight.
     for (const s of segments) expect(within(passageRegion()).getByText(s.text)).toBeInTheDocument();

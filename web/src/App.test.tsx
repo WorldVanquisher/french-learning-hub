@@ -1,6 +1,15 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, configure, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+
+// R6-WB-015/016: under load (a busy CI runner, a full suite beside other jobs)
+// this file's steps were slower than testing-library's 1 s wait and vitest's
+// 5 s test budget. Every step already waits for a condition (an element, focus,
+// the address); these budgets only bound how long a condition may take to hold.
+// They are not speed claims: a wrong screen still never satisfies its wait.
+configure({ asyncUtilTimeout: 4000 });
+vi.setConfig({ testTimeout: 30_000 });
+
 
 afterEach(() => {
   cleanup();
@@ -52,7 +61,8 @@ describe("App annotation views", () => {
     }) as unknown as typeof fetch;
 
     render(<App />);
-    expect(screen.getByRole("heading", { name: "Concept Review" })).toBeInTheDocument();
+    // Home is the default section (R6-WB-017 / WBN-002); Concept Review is one switch away.
+    expect(screen.getByRole("heading", { level: 1, name: "Learning home" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Annotation Inspector" }));
 
@@ -152,6 +162,10 @@ describe("App annotation views", () => {
 // FLH-089/FLH-090: the general Concept Review queue resumes where the reviewer
 // left it, through bounded pages and the backend's from_unit_id locator.
 describe("App Concept Review position across views", () => {
+  // These tests start at Concept Review's own address: Home is the default section (R6-WB-017 / WBN-002).
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/#/review");
+  });
   const unit = (id: number) => ({
     unit_id: id, kind: "grammar", canonical: `canonical ${id}`, statement: `statement ${id}`, example: null,
     confidence: 0.9, signature: "{}", entry_id: 1,
@@ -249,6 +263,7 @@ describe("App Concept Review position across views", () => {
     await leaveAndReturn();
     expect(await screen.findByText("canonical 14")).toBeInTheDocument();
     // Search text typed for unit 13 never leaks into unit 14, which gets its own seed.
+    // FLHX-WEB-006: the render that first shows unit 14 already shows its seed.
     expect(screen.getByRole("searchbox")).toHaveValue("target 14");
     expect(
       screen.getByText("Unit #13, where you left the queue, is no longer awaiting review; continuing with the next unit in queue order."),

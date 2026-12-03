@@ -1,0 +1,28 @@
+// Namespace "inspector" (en): every key starts with "inspector.". Split from the single catalog by
+// tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
+export const messages = {
+  "inspector.source": "source:",
+  "inspector.event": "event #{id}",
+  "inspector.resolver": "resolver: {version}",
+  "inspector.unit": "Unit #{id}",
+  "inspector.corrupt": "Corrupt effective snapshot: unit ID {snapshot} does not match Unit #{id}.",
+  "inspector.noSame": "No CURRENT SAME membership.",
+  "inspector.distinct": "Effective DISTINCT",
+  "inspector.relations": "Effective relations",
+  "inspector.invalidProvenance": "INVALID provenance",
+  "inspector.loading": "Loading effective annotations…",
+  "inspector.failed": "Could not load effective annotations: {message}",
+  "inspector.notice": "Read-only view of M11-A effective annotation state. This page does not create or change annotation authority.",
+  "inspector.catalogLoading": "Loading Concept catalog…",
+  "inspector.catalogFailed": "Could not load the Concept catalog: {message}. Referenced concepts are shown by ID.",
+  "inspector.filters": "Inspector filters",
+  "inspector.statusFilter": "Annotation status",
+  "inspector.filter.resolved": "Resolved",
+  "inspector.filter.unresolved": "Unresolved",
+  "inspector.filter.invalid": "Invalid",
+  "inspector.sourceFilter": "CURRENT SAME source",
+  "inspector.filter.human": "Human",
+  "inspector.filter.automatic": "Automatic",
+  "inspector.empty": "No KnowledgeUnits exist in the current extraction.",
+  "inspector.noMatch": "No effective annotations match these filters.",
+} satisfies Record<string, string>;

@@ -185,19 +185,14 @@ func (h *Handler) handleCreateExtraction(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
+	// Provider failures keep their statuses (504, 502, 422 for output that
+	// breaks the contract) and add a reason code (R6-EXT-046). Messages never
+	// carry the API key, headers, provider body or learning content.
+	if writeProviderError(w, "extraction", err) {
+		return
+	}
 	if errors.Is(err, domain.ErrValidation) {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	// Provider failures map to gateway statuses. The message is generic: the
-	// wrapped error never carries the API key, Authorization header, full
-	// provider body, or original learning content.
-	if errors.Is(err, domain.ErrProviderTimeout) {
-		writeError(w, http.StatusGatewayTimeout, "extraction provider timed out")
-		return
-	}
-	if errors.Is(err, domain.ErrProviderUnavailable) {
-		writeError(w, http.StatusBadGateway, "extraction provider unavailable")
 		return
 	}
 	if err != nil {

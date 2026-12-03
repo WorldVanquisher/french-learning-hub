@@ -1,0 +1,248 @@
+# agents_split_allowlist.txt — exceptions for scripts/ci/agents_split_check.py (R7P-AGT-008).
+# 'old:' an old non-empty line that need not appear in the new files (block headings renamed to
+#        '## <name>' headings; the new heading is listed under 'new:').
+# 'new:' a non-empty line written by the split itself (headings, contract headers, index rows).
+# 'merged:' an exact duplicate old line kept once (none in this split).
+# Every other non-empty line must occur in the new files exactly as often as in the old AGENTS.md.
+old: M10.6:
+old: M10.7:
+old: M11-A through M11-D:
+old: M12-A:
+old: M12-B:
+old: M12-C:
+old: M12-D:
+old: M13-A0:
+old: M13-A1:
+old: v1.0 Entry ownership cleanup:
+old: v1.0 release verification:
+old: v1.0 personal-use release packaging:
+old: R6 release lane (opt-in sign-in, route inventory, release checks):
+old: FLH-023 extraction selection mode:
+old: FLH-029 annotation idempotency:
+old: FLH-034 Knowledge Library:
+old: FLH-036 listener and demo processes:
+old: FLH-040 persistent semantic search (owner-authorized for that milestone only):
+old: FLH-042 semantic index run consistency:
+old: FLH-054 search query envelope and local E5 service:
+old: FLH-073 read-only public demo (owner-authorized narrow mode):
+old: FLH-083 UI localization:
+old: Workbench theme (Endfield preview, opt-in):
+old: FLH-095 bilingual explanations:
+old: FLH-097 AI-assisted Concept suggestions:
+old: FLH-084 AWS demo deployment preparation:
+old: Recall Practice v1 (workbench, Knowledge Library):
+old: Exam Listening Lesson v1 (private workbench):
+old: Exam Reading v1 (private workbench):
+old: Exam Writing v1 (private workbench):
+old: Speaking v1 (private workbench):
+old: Review Today (private workbench):
+old: Mistake Notebook v1 (private workbench):
+old: Mock Exam v1 (private workbench):
+old: Daily Listening (pull, prepare, notify):
+old: Authored listening scripts (workbook):
+new: ## Implemented capability
+new: ## v1.0 Entry ownership cleanup
+new: # Entries, analyses, feedback and projections
+new: Contract for learner-authored Entry, versioned Analysis and Analyzer, immutable feedback, effective analysis, learning inventory.
+new: Moved unchanged from `AGENTS.md` (lines 19–41, 307–315 before the split); only headings changed.
+new: The rules in `AGENTS.md` apply as well.
+new: # Learning capture import and capture CLI
+new: Contract for `learning_capture_v1` import and the `cmd/capture` transport client.
+new: Moved unchanged from `AGENTS.md` (lines 42–67 before the split); only headings changed.
+new: ## FLH-023 extraction selection mode
+new: # Knowledge extraction and extraction selection
+new: Contract for explicit extraction into KnowledgeUnits, admission, current-extraction selection mode.
+new: Moved unchanged from `AGENTS.md` (lines 68–93, 397–404 before the split); only headings changed.
+new: ## M10.6
+new: ## M10.7
+new: ## FLH-029 annotation idempotency
+new: # Knowledge concept resolution and annotation
+new: Contract for Concepts, CURRENT SAME membership, relations, INVALID/DISTINCT, catalog discovery, annotation idempotency.
+new: Moved unchanged from `AGENTS.md` (lines 94–140, 147–157, 161–171, 408–417 before the split); only headings changed.
+new: ## M11-A through M11-D
+new: # Annotation authority, dataset and quality report
+new: Contract for M11-A effective annotation authority, M11-B Inspector, M11-C dataset, M11-D quality report.
+new: Moved unchanged from `AGENTS.md` (lines 175–185 before the split); only headings changed.
+new: ## M12-A
+new: ## M12-B
+new: ## M12-C
+new: ## M12-D
+new: ## M13-A0
+new: ## M13-A1
+new: # Retrieval evaluation and comparison
+new: Contract for M12 retrievers and evaluation policy, M13-A0 comparison, M13-A1 Experiment Dashboard.
+new: Moved unchanged from `AGENTS.md` (lines 189–200, 204–221, 225–241, 245–267, 271–289, 293–303 before the split); only headings changed.
+new: ## FLH-034 Knowledge Library
+new: # Knowledge Library
+new: Contract for read-only keyword library search, Concept detail, unit source.
+new: Moved unchanged from `AGENTS.md` (lines 421–434 before the split); only headings changed.
+new: ## FLH-040 persistent semantic search (owner-authorized for that milestone only)
+new: ## FLH-042 semantic index run consistency
+new: ## FLH-054 search query envelope and local E5 service
+new: # Persistent semantic search and local E5 service
+new: Contract for optional Qdrant semantic search, index runs, query envelope, `tools/embedding/e5/`.
+new: Moved unchanged from `AGENTS.md` (lines 449–462, 466–475, 479–493 before the split); only headings changed.
+new: ## v1.0 release verification
+new: ## v1.0 personal-use release packaging
+new: ## R6 release lane (opt-in sign-in, route inventory, release checks)
+new: # Release packaging and operations
+new: Contract for first-run truthfulness, image and Compose packaging, health/readiness, release smoke and rehearsals, `flh-daily.sh up`.
+new: Moved unchanged from `AGENTS.md` (lines 319–321, 336–368, 390–392 before the split); only headings changed.
+new: # Opt-in sign-in (FLH_AUTH_MODE)
+new: Contract for single-learner session sign-in and its Compose wiring.
+new: Moved unchanged from `AGENTS.md` (lines 375–383 before the split); only headings changed.
+new: ## FLH-036 listener and demo processes
+new: # Listener address and demo processes
+new: Contract for `LISTEN_HOST` and the FLH-034 demo launcher.
+new: Moved unchanged from `AGENTS.md` (lines 438–445 before the split); only headings changed.
+new: ## FLH-073 read-only public demo (owner-authorized narrow mode)
+new: # Read-only public demo
+new: Contract for `-public-demo-artifact` mode, its server-side allowlist and artifacts.
+new: Moved unchanged from `AGENTS.md` (lines 497–514 before the split); only headings changed.
+new: ## FLH-084 AWS demo deployment preparation
+new: # AWS demo deployment preparation
+new: Contract for `deploy/aws/` Terraform and host release tooling (prepared, not performed).
+new: Moved unchanged from `AGENTS.md` (lines 582–592, 597–601 before the split); only headings changed.
+new: ## FLH-083 UI localization
+new: ## Workbench theme (Endfield preview, opt-in)
+new: # Workbench localization and theme
+new: Contract for English/简体中文 UI catalogs and the opt-in Endfield theme.
+new: Moved unchanged from `AGENTS.md` (lines 518–531, 535–541 before the split); only headings changed.
+new: ## FLH-095 bilingual explanations
+new: # Bilingual explanations
+new: Contract for English/Chinese explanation and statement variants and their effective basis.
+new: Moved unchanged from `AGENTS.md` (lines 545–560 before the split); only headings changed.
+new: ## FLH-097 AI-assisted Concept suggestions
+new: # AI-assisted Concept suggestions
+new: Contract for bounded suggestion runs and human confirmation.
+new: Moved unchanged from `AGENTS.md` (lines 564–578 before the split); only headings changed.
+new: ## Recall Practice v1 (workbench, Knowledge Library)
+new: # Recall Practice v1
+new: Contract for session-only recall practice from Concept detail.
+new: Moved unchanged from `AGENTS.md` (lines 605–614 before the split); only headings changed.
+new: ## Exam Listening Lesson v1 (private workbench)
+new: ## Daily Listening (pull, prepare, notify)
+new: # Listening lessons and Daily Listening
+new: Contract for Exam Listening Lesson v1 and the pull/prepare/notify daily flow.
+new: Moved unchanged from `AGENTS.md` (lines 618–633, 798–821 before the split); only headings changed.
+new: ## Authored listening scripts (workbook)
+new: # Authored listening scripts (workbook)
+new: Contract for authored script pack, import, revisions, evidence audit.
+new: Moved unchanged from `AGENTS.md` (lines 825–861 before the split); only headings changed.
+new: ## Exam Reading v1 (private workbench)
+new: # Exam Reading v1
+new: Contract for reading lessons, passages, authored pack and generated exercises.
+new: Moved unchanged from `AGENTS.md` (lines 637–651 before the split); only headings changed.
+new: ## Exam Writing v1 (private workbench)
+new: # Exam Writing v1
+new: Contract for writing tasks, drafts and grounded feedback.
+new: Moved unchanged from `AGENTS.md` (lines 655–670 before the split); only headings changed.
+new: ## Speaking v1 (private workbench)
+new: # Speaking v1
+new: Contract for takes (metadata only), transcription, feedback, practice overview and export.
+new: Moved unchanged from `AGENTS.md` (lines 674–716 before the split); only headings changed.
+new: ## Review Today (private workbench)
+new: # Review Today, Make practice and learning week
+new: Contract for derived Review Today queue, page-only practice drafts, learning-week counts.
+new: Moved unchanged from `AGENTS.md` (lines 720–734 before the split); only headings changed.
+new: # Practice prototype
+new: Contract for the generated practice prototype and its parity checks.
+new: Moved unchanged from `AGENTS.md` (lines 735–747 before the split); only headings changed.
+new: # Learning history export
+new: Contract for `learning_history_export_v1` and `cmd/history-export`.
+new: Moved unchanged from `AGENTS.md` (lines 750–753 before the split); only headings changed.
+new: ## Mistake Notebook v1 (private workbench)
+new: # Mistake Notebook v1 and sections
+new: Contract for capture `source_ref`, retry marks, Grammar/Vocabulary views, Home sections.
+new: Moved unchanged from `AGENTS.md` (lines 757–778 before the split); only headings changed.
+new: ## Mock Exam v1 (private workbench)
+new: # Mock Exam v1
+new: Contract for timed mock exam sessions over authored reading questions.
+new: Moved unchanged from `AGENTS.md` (lines 782–794 before the split); only headings changed.
+new: The feature list is the table under Feature Contracts below.
+new: ## Feature Contracts
+new: Each implemented feature's contract (its rules, invariants and boundaries) lives in
+new: `docs/contracts/`, one file per feature, moved there unchanged from this file.
+new: Those files are not loaded automatically: before changing a feature's code, tests,
+new: migrations, configuration or documentation, read its whole contract file below.
+new: A change that touches several features needs each of their contracts. When no row
+new: fits, read `docs/contracts/README.md`.
+new: | Contract | Read before changing |
+new: | --- | --- |
+new: | [`entries-analysis.md`](docs/contracts/entries-analysis.md) | `/entries`, `/analyses`, `/learning-records`; `internal/analyzer`; Entry/Analysis/Feedback/inventory code; `RecordsBrowser*`; migrations 001–003 |
+new: | [`captures.md`](docs/contracts/captures.md) | `/captures`; `cmd/capture`, `internal/captureclient`; migration 004 |
+new: | [`knowledge-extraction.md`](docs/contracts/knowledge-extraction.md) | `/entries/{id}/extractions`, `/extractions`, `/knowledge-units/{id}/admission*`, `/entries/{id}/current-extraction`; `internal/extractor`; migration 005 |
+new: | [`concept-resolution.md`](docs/contracts/concept-resolution.md) | `/concepts`, `/knowledge-units/{id}/concept-*`, `/reviewable-units`, `/annotation-operations`; `internal/transport/http/concept*.go`, `internal/storage/sqlite/concept_repository.go`, `annotation_operation*`; Concept Review UI; migrations 006–009 |
+new: | [`annotation-dataset.md`](docs/contracts/annotation-dataset.md) | `/effective-annotations`, `/annotation-dataset/v1*`; `internal/transport/http/annotation_dataset*.go`, `effective_annotation*`, `web/src/pages/AnnotationInspector*` |
+new: | [`retrieval-evaluation.md`](docs/contracts/retrieval-evaluation.md) | `/retrieval-evaluation/v1`, `/retrieval-comparison/v1`; `concept_*retriev*`, `ConceptRetrieverRegistry`; `internal/transport/http/retrieval_*.go`, `web/src/pages/ExperimentDashboard*` |
+new: | [`knowledge-library.md`](docs/contracts/knowledge-library.md) | `/knowledge-library/concepts*`, `/knowledge-library/units/{id}/source`; `internal/transport/http/knowledge_library*.go`, `web/src/pages/KnowledgeLibrary*`; `scripts/demo/flh034/` |
+new: | [`semantic-search.md`](docs/contracts/semantic-search.md) | `/knowledge-library/semantic-search`, `/knowledge-library/hybrid-search`; `cmd/semantic-index`, `internal/vectorindex`, `internal/embedding`, `tools/embedding/`; migrations 010–011 |
+new: | [`release.md`](docs/contracts/release.md) | `Dockerfile`, `compose*.yaml`, `.dockerignore`, `cmd/server` serving flags, `/healthz`, `/readyz`, `scripts/release/`, `scripts/daily/`, `docs/RELEASE.md`, `docs/QUICKSTART.md` |
+new: | [`sign-in.md`](docs/contracts/sign-in.md) | `/auth/*`, `FLH_AUTH_*`, `internal/clientauth`, `compose.auth.yaml`, the auth gate |
+new: | [`demo-processes.md`](docs/contracts/demo-processes.md) | `LISTEN_HOST`; `scripts/demo/` launchers, `proc_guard.py` |
+new: | [`public-demo.md`](docs/contracts/public-demo.md) | `internal/publicdemo`, `public_demo*.go`, `web/src/demo/`, `web/src/PublicDemoApp.tsx`, `scripts/demo/flh073/`, `docs/PUBLIC_DEMO.md` |
+new: | [`aws-demo.md`](docs/contracts/aws-demo.md) | `deploy/aws/`, `docs/AWS_DEMO.md`, `scripts/validation/flh084/` |
+new: | [`workbench-ui.md`](docs/contracts/workbench-ui.md) | `web/src/i18n/`, any new UI text, `web/src/theme.tsx`, `web/src/theme-endfield.css` |
+new: | [`bilingual-explanations.md`](docs/contracts/bilingual-explanations.md) | `explanation_en/_zh`, `statement_en/_zh`, analyzer/extractor prompts and decoders, Explanation-language preference; migration 012 |
+new: | [`concept-suggestions.md`](docs/contracts/concept-suggestions.md) | `/concept-suggestion-runs*`, `/concept-suggestion-items/{id}/confirm`; `internal/suggester`, `internal/transport/http/concept_suggestion*.go`, `web/src/pages/ConceptSuggestions*`; migration 013 |
+new: | [`recall-practice.md`](docs/contracts/recall-practice.md) | `web/src/pages/RecallPractice.tsx` |
+new: | [`listening.md`](docs/contracts/listening.md) | `/listening/*` (except scripts), `cmd/listening-pull`, `internal/listening`, `LISTENING_*`, `internal/transport/http/listening.go`, `listening_daily*.go`, `web/src/pages/Listening.tsx`, `ListeningDaily.tsx`, `scripts/daily/systemd/`; migrations 014–015 |
+new: | [`listening-scripts.md`](docs/contracts/listening-scripts.md) | `/listening/scripts/*`, `/listening/materials/{id}/script-update`, `internal/listening/pack/`, `internal/transport/http/listening_script*.go`, `listening_revision_studio*`, `web/src/pages/ListeningScripts*`, `ListeningRevisions*`, `RevisionStudio*`, `tools/workbooks/`; migration 021 |
+new: | [`reading.md`](docs/contracts/reading.md) | `/reading/*`, `internal/reading`, `internal/transport/http/reading*.go`, `web/src/pages/Reading*`, `READING_PROVIDER`; migration 016 |
+new: | [`writing.md`](docs/contracts/writing.md) | `/writing/*`, `internal/writing`, `internal/transport/http/writing*.go`, `web/src/pages/Writing*`, `WRITING_PROVIDER`; migration 017 |
+new: | [`speaking.md`](docs/contracts/speaking.md) | `/speaking/*`, `internal/speaking`, `internal/transport/http/speaking*.go`, `web/src/pages/Speaking*`, `speakingRecorder.ts`, `SPEAKING_*`, `tools/speaking/`; migration 018 |
+new: | [`review-today.md`](docs/contracts/review-today.md) | `/review-today`, `/learning-week`, `web/src/pages/ReviewToday*.tsx`, `NotebookPractice.tsx`, `practiceDraft.ts`, `LearningWeek*`, `internal/transport/http/review_today*.go`, `learning_week.go`, `scripts/demo/review_today/` |
+new: | [`practice-prototype.md`](docs/contracts/practice-prototype.md) | `web/src/prototype/`, `scripts/validation/practice_feed/`, `scripts/validation/extraction_practice/` |
+new: | [`history-export.md`](docs/contracts/history-export.md) | `/learning-history/*`, `cmd/history-export`, `internal/historyexport`, `web/src/pages/HistoryExport*` |
+new: | [`mistake-notebook.md`](docs/contracts/mistake-notebook.md) | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 |
+new: | [`mock-exam.md`](docs/contracts/mock-exam.md) | `/exam/*`, `internal/exam`, `internal/transport/http/exam*.go`, `web/src/pages/MockExam*`; migration 020 |
+new: | [`README.md`](docs/contracts/README.md) (no contract file yet) | `/vocabulary*`, `vocabulary*`, `FLH_MIGRATE`, `cmd/flh-migrate`, `internal/storage/sqlite/migrate_gate.go`, `/knowledge-library/hybrid-search`, `hybrid_search*`, `web/src/workspace.*`, `web/src/portal.*` |
+new: ## Toolchains, Checks and Publication
+new: Moved unchanged from the feature blocks named in each subheading.
+new: ### From v1.0 release verification
+new: ### From Review Today
+new: ### From v1.0 personal-use release packaging
+new: ### From R6 release lane (opt-in sign-in, route inventory, release checks)
+new: ### From FLH-084 AWS demo deployment preparation
+new: # Feature contracts
+new: Each file holds one feature's contract, moved unchanged out of `AGENTS.md` when it was split into a
+new: short project constitution plus these files. `AGENTS.md` is the only instruction file loaded
+new: automatically (`CLAUDE.md` imports it); its Feature Contracts table says which file to read before
+new: changing what. `scripts/ci/agents_split_check.py` proves the move against the pre-split file.
+new: | Contract | Governs | Read before changing | Pre-split `AGENTS.md` lines |
+new: | --- | --- | --- | --- |
+new: | [`entries-analysis.md`](entries-analysis.md) — Entries, analyses, feedback and projections | learner-authored Entry, versioned Analysis and Analyzer, immutable feedback, effective analysis, learning inventory | `/entries`, `/analyses`, `/learning-records`; `internal/analyzer`; Entry/Analysis/Feedback/inventory code; `RecordsBrowser*`; migrations 001–003 | 19–41, 307–315 |
+new: | [`captures.md`](captures.md) — Learning capture import and capture CLI | `learning_capture_v1` import and the `cmd/capture` transport client | `/captures`; `cmd/capture`, `internal/captureclient`; migration 004 | 42–67 |
+new: | [`knowledge-extraction.md`](knowledge-extraction.md) — Knowledge extraction and extraction selection | explicit extraction into KnowledgeUnits, admission, current-extraction selection mode | `/entries/{id}/extractions`, `/extractions`, `/knowledge-units/{id}/admission*`, `/entries/{id}/current-extraction`; `internal/extractor`; migration 005 | 68–93, 397–404 |
+new: | [`concept-resolution.md`](concept-resolution.md) — Knowledge concept resolution and annotation | Concepts, CURRENT SAME membership, relations, INVALID/DISTINCT, catalog discovery, annotation idempotency | `/concepts`, `/knowledge-units/{id}/concept-*`, `/reviewable-units`, `/annotation-operations`; `internal/transport/http/concept*.go`, `internal/storage/sqlite/concept_repository.go`, `annotation_operation*`; Concept Review UI; migrations 006–009 | 94–140, 147–157, 161–171, 408–417 |
+new: | [`annotation-dataset.md`](annotation-dataset.md) — Annotation authority, dataset and quality report | M11-A effective annotation authority, M11-B Inspector, M11-C dataset, M11-D quality report | `/effective-annotations`, `/annotation-dataset/v1*`; `internal/transport/http/annotation_dataset*.go`, `effective_annotation*`, `web/src/pages/AnnotationInspector*` | 175–185 |
+new: | [`retrieval-evaluation.md`](retrieval-evaluation.md) — Retrieval evaluation and comparison | M12 retrievers and evaluation policy, M13-A0 comparison, M13-A1 Experiment Dashboard | `/retrieval-evaluation/v1`, `/retrieval-comparison/v1`; `concept_*retriev*`, `ConceptRetrieverRegistry`; `internal/transport/http/retrieval_*.go`, `web/src/pages/ExperimentDashboard*` | 189–200, 204–221, 225–241, 245–267, 271–289, 293–303 |
+new: | [`knowledge-library.md`](knowledge-library.md) — Knowledge Library | read-only keyword library search, Concept detail, unit source | `/knowledge-library/concepts*`, `/knowledge-library/units/{id}/source`; `internal/transport/http/knowledge_library*.go`, `web/src/pages/KnowledgeLibrary*`; `scripts/demo/flh034/` | 421–434 |
+new: | [`semantic-search.md`](semantic-search.md) — Persistent semantic search and local E5 service | optional Qdrant semantic search, index runs, query envelope, `tools/embedding/e5/` | `/knowledge-library/semantic-search`, `/knowledge-library/hybrid-search`; `cmd/semantic-index`, `internal/vectorindex`, `internal/embedding`, `tools/embedding/`; migrations 010–011 | 449–462, 466–475, 479–493 |
+new: | [`release.md`](release.md) — Release packaging and operations | first-run truthfulness, image and Compose packaging, health/readiness, release smoke and rehearsals, `flh-daily.sh up` | `Dockerfile`, `compose*.yaml`, `.dockerignore`, `cmd/server` serving flags, `/healthz`, `/readyz`, `scripts/release/`, `scripts/daily/`, `docs/RELEASE.md`, `docs/QUICKSTART.md` | 319–321, 336–368, 390–392 |
+new: | [`sign-in.md`](sign-in.md) — Opt-in sign-in (FLH_AUTH_MODE) | single-learner session sign-in and its Compose wiring | `/auth/*`, `FLH_AUTH_*`, `internal/clientauth`, `compose.auth.yaml`, the auth gate | 375–383 |
+new: | [`demo-processes.md`](demo-processes.md) — Listener address and demo processes | `LISTEN_HOST` and the FLH-034 demo launcher | `LISTEN_HOST`; `scripts/demo/` launchers, `proc_guard.py` | 438–445 |
+new: | [`public-demo.md`](public-demo.md) — Read-only public demo | `-public-demo-artifact` mode, its server-side allowlist and artifacts | `internal/publicdemo`, `public_demo*.go`, `web/src/demo/`, `web/src/PublicDemoApp.tsx`, `scripts/demo/flh073/`, `docs/PUBLIC_DEMO.md` | 497–514 |
+new: | [`aws-demo.md`](aws-demo.md) — AWS demo deployment preparation | `deploy/aws/` Terraform and host release tooling (prepared, not performed) | `deploy/aws/`, `docs/AWS_DEMO.md`, `scripts/validation/flh084/` | 582–592, 597–601 |
+new: | [`workbench-ui.md`](workbench-ui.md) — Workbench localization and theme | English/简体中文 UI catalogs and the opt-in Endfield theme | `web/src/i18n/`, any new UI text, `web/src/theme.tsx`, `web/src/theme-endfield.css` | 518–531, 535–541 |
+new: | [`bilingual-explanations.md`](bilingual-explanations.md) — Bilingual explanations | English/Chinese explanation and statement variants and their effective basis | `explanation_en/_zh`, `statement_en/_zh`, analyzer/extractor prompts and decoders, Explanation-language preference; migration 012 | 545–560 |
+new: | [`concept-suggestions.md`](concept-suggestions.md) — AI-assisted Concept suggestions | bounded suggestion runs and human confirmation | `/concept-suggestion-runs*`, `/concept-suggestion-items/{id}/confirm`; `internal/suggester`, `internal/transport/http/concept_suggestion*.go`, `web/src/pages/ConceptSuggestions*`; migration 013 | 564–578 |
+new: | [`recall-practice.md`](recall-practice.md) — Recall Practice v1 | session-only recall practice from Concept detail | `web/src/pages/RecallPractice.tsx` | 605–614 |
+new: | [`listening.md`](listening.md) — Listening lessons and Daily Listening | Exam Listening Lesson v1 and the pull/prepare/notify daily flow | `/listening/*` (except scripts), `cmd/listening-pull`, `internal/listening`, `LISTENING_*`, `internal/transport/http/listening.go`, `listening_daily*.go`, `web/src/pages/Listening.tsx`, `ListeningDaily.tsx`, `scripts/daily/systemd/`; migrations 014–015 | 618–633, 798–821 |
+new: | [`listening-scripts.md`](listening-scripts.md) — Authored listening scripts (workbook) | authored script pack, import, revisions, evidence audit | `/listening/scripts/*`, `/listening/materials/{id}/script-update`, `internal/listening/pack/`, `internal/transport/http/listening_script*.go`, `listening_revision_studio*`, `web/src/pages/ListeningScripts*`, `ListeningRevisions*`, `RevisionStudio*`, `tools/workbooks/`; migration 021 | 825–861 |
+new: | [`reading.md`](reading.md) — Exam Reading v1 | reading lessons, passages, authored pack and generated exercises | `/reading/*`, `internal/reading`, `internal/transport/http/reading*.go`, `web/src/pages/Reading*`, `READING_PROVIDER`; migration 016 | 637–651 |
+new: | [`writing.md`](writing.md) — Exam Writing v1 | writing tasks, drafts and grounded feedback | `/writing/*`, `internal/writing`, `internal/transport/http/writing*.go`, `web/src/pages/Writing*`, `WRITING_PROVIDER`; migration 017 | 655–670 |
+new: | [`speaking.md`](speaking.md) — Speaking v1 | takes (metadata only), transcription, feedback, practice overview and export | `/speaking/*`, `internal/speaking`, `internal/transport/http/speaking*.go`, `web/src/pages/Speaking*`, `speakingRecorder.ts`, `SPEAKING_*`, `tools/speaking/`; migration 018 | 674–716 |
+new: | [`review-today.md`](review-today.md) — Review Today, Make practice and learning week | derived Review Today queue, page-only practice drafts, learning-week counts | `/review-today`, `/learning-week`, `web/src/pages/ReviewToday*.tsx`, `NotebookPractice.tsx`, `practiceDraft.ts`, `LearningWeek*`, `internal/transport/http/review_today*.go`, `learning_week.go`, `scripts/demo/review_today/` | 720–734 |
+new: | [`practice-prototype.md`](practice-prototype.md) — Practice prototype | the generated practice prototype and its parity checks | `web/src/prototype/`, `scripts/validation/practice_feed/`, `scripts/validation/extraction_practice/` | 735–747 |
+new: | [`history-export.md`](history-export.md) — Learning history export | `learning_history_export_v1` and `cmd/history-export` | `/learning-history/*`, `cmd/history-export`, `internal/historyexport`, `web/src/pages/HistoryExport*` | 750–753 |
+new: | [`mistake-notebook.md`](mistake-notebook.md) — Mistake Notebook v1 and sections | capture `source_ref`, retry marks, Grammar/Vocabulary views, Home sections | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 | 757–778 |
+new: | [`mock-exam.md`](mock-exam.md) — Mock Exam v1 | timed mock exam sessions over authored reading questions | `/exam/*`, `internal/exam`, `internal/transport/http/exam*.go`, `web/src/pages/MockExam*`; migration 020 | 782–794 |
+new: ## Features without a contract file yet
+new: These have code but had no block in the pre-split `AGENTS.md`; their current descriptions are in the named plans.
+new: | Feature | Code | Plan |
+new: | --- | --- | --- |
+new: | Saved vocabulary | `/vocabulary*`, `internal/application/vocabulary_service.go`; migration 022 | `docs/plans/VOC-VOCABULARY.md` |
+new: | Migration gate | `FLH_MIGRATE`, `cmd/flh-migrate`, `internal/storage/sqlite/migrate_gate.go` | `docs/plans/R6-WB-MIGRATION-GATE.md` |
+new: | Hybrid Concept search | `/knowledge-library/hybrid-search` (outside the public demo) | `docs/plans/FLH-071-hybrid-concept-search.md` |
+new: | Workspace shell and portal | `web/src/workspace.*`, `web/src/portal.*` | none yet |

@@ -146,8 +146,15 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertNotIn("write", re.sub(r"(?m)^\s*#.*$", "", self.text).split("jobs:")[0])
         self.assertIn("persist-credentials: false", self.text)
 
-    def test_concurrency_cancels(self):
-        self.assertRegex(self.text, r"(?m)^concurrency:\n  group: .+\n  cancel-in-progress: true$")
+    def test_concurrency_cancels_pull_requests_only(self):
+        # R6-REL-014: a newer push cancels that pull request's older run; pushes
+        # to main and manual runs get their own group and are never cancelled.
+        self.assertIn(
+            "\nconcurrency:\n"
+            "  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && "
+            "format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}\n"
+            "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
+            self.text)
 
     def test_timeouts_on_job_and_every_run_step(self):
         self.assertRegex(self.text, r"(?m)^    timeout-minutes: \d+$")

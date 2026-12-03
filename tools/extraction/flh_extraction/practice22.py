@@ -101,7 +101,8 @@ class Work2(Work):
                 fh.write(tail)
             with open(path, "r+b") as fh:
                 fh.truncate(cut)
-            return f"set aside {len(tail)} bytes of an incomplete record in decisions.torn-{n}.txt; the {raw[:cut].count(b'\n')} complete records are kept"
+            kept = raw[:cut].count(b"\n")  # outside the f-string: a backslash there is a SyntaxError before Python 3.12
+            return f"set aside {len(tail)} bytes of an incomplete record in decisions.torn-{n}.txt; the {kept} complete records are kept"
 
     def _append(self, recs: list[dict]) -> None:
         self.decisions()  # refuses on a torn tail

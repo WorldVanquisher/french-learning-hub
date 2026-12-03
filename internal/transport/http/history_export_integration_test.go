@@ -126,6 +126,10 @@ func TestHistoryExport_OptionsOmittedAbsentAndNeverAudioOrCredentials(t *testing
 	if !bytes.Contains(full, []byte(text)) || !bytes.Contains(full, []byte("Chère Éloïse, à bientôt.")) {
 		t.Fatal("selected texts missing")
 	}
+	// R6-WB-055: a typed version names no transcriber (explicit null).
+	if !bytes.Contains(full, []byte(`"origin":"typed","transcriber":null`)) && !bytes.Contains(full, []byte(`"transcriber":null`)) {
+		t.Fatalf("typed version without transcriber null: %s", full)
+	}
 	// Nothing resembling a credential or configuration value.
 	for _, b := range [][]byte{body, full} {
 		for _, bad := range []string{"OPENAI", "sk-", "api_key", "Bearer", "DB_PATH", "/home/"} {

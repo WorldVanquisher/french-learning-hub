@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
+import { ScrollRegion } from "../components/ScrollRegion";
 import { useI18n } from "../i18n";
 import type { SourceOpen } from "../types/notebook";
 import type { LearningCorrection, LearningWeek as LearningWeekData } from "../types/reviewToday";
@@ -63,29 +64,31 @@ export function LearningWeek({ onOpenSource, epoch = 0 }: { onOpenSource: (open:
         <dt>{t("week.col.feedback")}</dt>
         <dd>{t("week.def.feedback")}</dd>
       </dl>
-      <table className="week-table">
-        <caption className="visually-hidden">{t("week.caption", { zone: w.zone })}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t("week.col.day")}</th>
-            <th scope="col">{t("week.col.production")}</th>
-            <th scope="col">{t("week.col.reviewed")}</th>
-            <th scope="col">{t("week.col.corrections")}</th>
-            <th scope="col">{t("week.col.feedback")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {w.days.map((d) => (
-            <tr key={d.day} data-day={d.day}>
-              <th scope="row">{dayLabel(d.day)}</th>
-              <td>{d.production}</td>
-              <td>{d.reviewed}</td>
-              <td>{d.own_corrections}</td>
-              <td>{d.provider_feedback}</td>
+      <ScrollRegion className="week-table-scroll" label={t("week.caption", { zone: w.zone })}>
+        <table className="week-table">
+          <caption className="visually-hidden">{t("week.caption", { zone: w.zone })}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("week.col.day")}</th>
+              <th scope="col">{t("week.col.production")}</th>
+              <th scope="col">{t("week.col.reviewed")}</th>
+              <th scope="col">{t("week.col.corrections")}</th>
+              <th scope="col">{t("week.col.feedback")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {w.days.map((d) => (
+              <tr key={d.day} data-day={d.day}>
+                <th scope="row">{dayLabel(d.day)}</th>
+                <td>{d.production}</td>
+                <td>{d.reviewed}</td>
+                <td>{d.own_corrections}</td>
+                <td>{d.provider_feedback}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
       <p role="status" data-week="totals">
         {t("week.totals", {
           production: n.production,

@@ -2,20 +2,24 @@
 // fresh database, save an approved term, reload and find it, read its meaning
 // and the learner's words, open its source and come back, review it with Recall
 // Practice, save two Concepts with the same spelling, search accent-blind,
-// remove a term with focus moving on, at desktop and 320 px. COMBOS (JSON
+// remove a term with focus moving on, at desktop and 320 px (R6: keyboard, desktop-zh, data-focus-managed). COMBOS (JSON
 // [{tag, locale, phone, url, facts}]); copy from the mounted catalogs (/i18n).
 import { chromium } from "playwright";
 import fs from "node:fs";
+// The catalog's text, as one file or split by namespace (R6-WB-032): the entry plus every
+// module in /i18n/<locale>/ when that directory exists.
+const catalogText = (locale) =>
+  [`/i18n/${locale}.ts`, ...(fs.existsSync(`/i18n/${locale}`) ? fs.readdirSync(`/i18n/${locale}`).filter((f) => f.endsWith(".ts")).sort().map((f) => `/i18n/${locale}/${f}`) : [])]
+    .map((p) => fs.readFileSync(p, "utf8"))
+    .join("\n");
 
 const OUT = process.env.OUT || "/out";
 const combos = JSON.parse(process.env.COMBOS);
 const results = [];
 const catalog = (locale) => {
   const cat = {};
-  for (const line of fs.readFileSync(`/i18n/${locale}.ts`, "utf8").split("\n")) {
-    const r = line.match(/^\s*"([^"]+)":\s*("(?:[^"\\]|\\.)*"),?\s*$/);
-    if (r) cat[r[1]] = JSON.parse(r[2]);
-  }
+  // R6-WB-048: a long message is wrapped onto the next line ("key":\n    "text"); match across it.
+  for (const m of catalogText(locale).matchAll(/^\s*"([^"]+)":\s*("(?:[^"\\\n]|\\.)*"),?\s*$/gm)) cat[m[1]] = JSON.parse(m[2]);
   return (key, vars = {}) => {
     if (cat[key] === undefined) throw new Error(`missing ${key}`);
     return cat[key].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
@@ -77,12 +81,14 @@ for (const c of combos) {
     const stored = await page.evaluate(() => [localStorage, sessionStorage].flatMap((st) => Object.keys(st).map((k) => `${k}=${st.getItem(k)}`)));
     check("browser storage holds no saved term, search or learner text after a reload", !stored.some((x) => /apporter|bring|vocab|Comment dit-on/i.test(x)), stored);
     // VOC-009: open the source, come back to the same control
-    await page.getByRole("button", { name: T("vocabulary.openSourceLabel", { term: "apporter" }), exact: true }).click();
+    await page.getByRole("button", { name: T("vocabulary.openSourceLabel", { term: "apporter" }), exact: true }).focus();
+    await page.keyboard.press("Enter"); // R6-REL-004: keyboard
     const src = page.getByRole("region", { name: T("vocabulary.sourceRegion"), exact: true });
     await src.waitFor();
     check("the source shows the learner's question and its extraction", ((await src.textContent()) ?? "").includes("Comment dit-on « bring »"));
     await page.screenshot({ path: `${shots}/03-source.png`, fullPage: false });
-    await src.getByRole("button", { name: T("vocabulary.backToList"), exact: true }).click();
+    await src.getByRole("button", { name: T("vocabulary.backToList"), exact: true }).focus();
+    await page.keyboard.press("Enter"); // R6-REL-004: keyboard
     const back = await waitFocus((a) => a.label === T("vocabulary.openSourceLabel", { term: "apporter" }));
     check("back from the source returns focus to its button", back.label === T("vocabulary.openSourceLabel", { term: "apporter" }), back);
     // VOC-010: start the existing Recall Practice for this term, then end it
@@ -115,10 +121,20 @@ for (const c of combos) {
     for (let i = 0; i < 40 && (await rows()).length !== 4; i++) await page.waitForTimeout(100);
     // VOC-026 / VOC-078: remove the first row, focus moves to the next row's heading
     const before = await rows();
-    await page.getByRole("button", { name: T("vocabulary.removeLabel", { term: "apporter" }), exact: true }).click();
+    await page.getByRole("button", { name: T("vocabulary.removeLabel", { term: "apporter" }), exact: true }).focus();
+    await page.keyboard.press("Enter"); // R6-REL-004: keyboard Remove
     for (let i = 0; i < 40 && (await rows()).includes(String(f.concept_apporter)); i++) await page.waitForTimeout(100);
     const afterRemove = await waitFocus((a) => a.tag === "H3");
     check("removing a term drops its row and moves focus to the next term", !(await rows()).includes(String(f.concept_apporter)) && afterRemove.tag === "H3", { before, after: await rows(), focus: afterRemove });
+    // R6-WB-012: data-focus-managed (#175). The page places focus itself, so the workspace shell's
+    // focus rescue must stay out: the focused heading is inside the managed book, and it is still
+    // focused after the rescue's frame has had time to run.
+    await page.waitForTimeout(400);
+    const fm = await page.evaluate(() => {
+      const a = document.activeElement;
+      return { tag: a?.tagName, inManaged: !!a?.closest("[data-focus-managed]"), bookManaged: !!document.querySelector(".vocabulary-book[data-focus-managed]") };
+    });
+    check("data-focus-managed: the book opts out of the shell's focus rescue; focus stays on the heading it placed", fm.bookManaged && fm.inManaged && fm.tag === "H3", fm);
     // VOC-076: a long punctuated phrase saved; everything still wraps at 320 px
     const longTerm = "il pleut des cordes, n'est-ce pas ? — « oui » (vraiment) !";
     await approved.getByRole("button", { name: T("vocabulary.saveLabel", { term: longTerm }), exact: true }).click();

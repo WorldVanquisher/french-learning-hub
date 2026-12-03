@@ -277,7 +277,9 @@ export function ConceptSuggestions({
         ) : null}
         {queueLoading && queue.length === 0 ? <p>{t("suggest.queue.loading")}</p> : null}
         {!queueLoading && queue.length === 0 ? <p>{t("suggest.queue.empty")}</p> : null}
-        <ul className="suggest-queue">
+        {/* The queue scrolls. In some states every checkbox in it is disabled and it
+            has no link, so it takes focus itself whenever it has units. */}
+        <ul className="suggest-queue" tabIndex={queue.length > 0 ? 0 : undefined} aria-label={t("suggest.select.title")}>
           {queue.map((u) => {
             const checked = selected.includes(u.unit_id);
             const full = !checked && selected.length >= maxUnits;

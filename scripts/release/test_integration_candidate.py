@@ -326,6 +326,77 @@ class Lanes(Fixture):
         self.assertIn("zh-CN lacks 1 key(s): ['b.three']", text)
         self.assertIn("different placeholders: ['a.one']", text)
 
+    def split_catalogs(self, d, en=EN, zh=ZH):
+        """The R6-WB-032 layout: index <locale>.ts that only imports, one module per namespace."""
+        for loc, text, head in (("en", en, "export const en = {"), ("zh-CN", zh, "export const zhCN: Record<MessageKey, string> = {")):
+            rows = [ln for ln in text.splitlines() if ln.startswith('  "')]
+            spaces = sorted({ln.split('"')[1].split(".")[0] for ln in rows})
+            write(d, f"web/src/i18n/{loc}.ts", "".join(f'import {{ messages as ns_{n} }} from "./{loc}/{n}";\n' for n in spaces)
+                  + head + "\n" + "".join(f"  ...ns_{n},\n" for n in spaces) + "};\n")
+            for n in spaces:
+                write(d, f"web/src/i18n/{loc}/{n}.ts", "export const messages = {\n"
+                      + "".join(ln + "\n" for ln in rows if ln.split('"')[1].startswith(n + "."))
+                      + "} satisfies Record<string, string>;\n")
+
+    def test_catalogs_read_the_split_layout(self):
+        mono, split = os.path.join(self.tmp, "mono"), os.path.join(self.tmp, "split")
+        write(mono, "web/src/i18n/en.ts", EN)
+        write(mono, "web/src/i18n/zh-CN.ts", ZH)
+        self.split_catalogs(split)
+        a, b = IC.catalog_report(mono), IC.catalog_report(split)
+        self.assertTrue(a["ok"], a["problems"])
+        self.assertTrue(b["ok"], b["problems"])
+        for rel in IC.CATALOGS:
+            self.assertEqual(a[rel]["keys"], 3)
+            self.assertEqual(b[rel]["keys"], 3)
+            self.assertEqual((a[rel]["layout"], b[rel]["layout"]), ("single", "split"))
+            self.assertEqual(b[rel]["files"], 3)  # index + namespaces "a" and "b"
+        self.assertEqual(IC.read_catalog(split, IC.CATALOGS[0]).count('"a.one"'), 1)
+        # problems inside a namespace module are still found
+        write(split, "web/src/i18n/zh-CN/b.ts", "export const messages = {\n} satisfies Record<string, string>;\n")
+        r = IC.catalog_report(split)
+        self.assertFalse(r["ok"])
+        self.assertIn("zh-CN lacks 1 key(s): ['b.three']", " ".join(r["problems"]))
+
+    def test_catalogs_with_no_keys_fail(self):
+        # R6 review finding 3: an index file whose namespace modules the reader does not see parsed to
+        # 0 keys and still exited 0. Both an unknown layout and an empty split directory must fail.
+        d = os.path.join(self.tmp, "nokeys")
+        self.split_catalogs(d)
+        for loc in ("en", "zh-CN"):
+            shutil.rmtree(os.path.join(d, "web/src/i18n", loc))
+        r = IC.catalog_report(d)
+        self.assertFalse(r["ok"])
+        self.assertIn("web/src/i18n/en.ts: no message keys found in 1 file(s)", " ".join(r["problems"]))
+        self.assertIn("web/src/i18n/zh-CN.ts: no message keys found", " ".join(r["problems"]))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = IC.main(["catalogs", d])
+        self.assertEqual(rc, 1)
+        self.assertFalse(json.loads(out.getvalue())["ok"])
+
+    def test_catalog_lane_changes_survive_a_layout_change(self):
+        base, lane, merged = (os.path.join(self.tmp, n) for n in ("cb", "cl", "cm"))
+        for d in (base,):
+            write(d, "web/src/i18n/en.ts", EN)
+            write(d, "web/src/i18n/zh-CN.ts", ZH)
+        en_l = EN.replace('  "b.three"', '  "a.four": "Four",\n  "b.three"')
+        zh_l = ZH.replace('  "b.three"', '  "a.four": "四",\n  "b.three"')
+        write(lane, "web/src/i18n/en.ts", en_l)
+        write(lane, "web/src/i18n/zh-CN.ts", zh_l)
+        self.split_catalogs(merged, en_l, zh_l)          # monolith lanes, split result
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = IC.main(["catalogs", merged, "--base", base, "--lane", f"web={lane}"])
+        r = json.loads(out.getvalue())
+        self.assertEqual(rc, 0, r["problems"])
+        self.assertEqual(r["lanes"]["web"]["web/src/i18n/en.ts"], {"changed_keys": 1, "lost": []})
+        self.split_catalogs(merged)                       # the split lost the lane's key
+        with contextlib.redirect_stdout(io.StringIO()) as out2:
+            rc = IC.main(["catalogs", merged, "--base", base, "--lane", f"web={lane}"])
+        self.assertEqual(rc, 1)
+        self.assertIn("a.four (missing after the merge)", out2.getvalue())
+
     # --- rebuild ---------------------------------------------------------------------------------------
     def test_rebuild_from_manifest_and_patch(self):
         start = os.path.join(self.tmp, "start.manifest")

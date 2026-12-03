@@ -58,6 +58,8 @@ The client rules stay those of `service.call`:
 
 These are the flags used by every local rehearsal (`scripts/runtime_rehearsal.py`, `RUN_FLAGS`):
 
+<!-- doc-facts:allow paths "scripts/runtime_rehearsal.py": relative to tools/extraction -->
+
 ```sh
 docker run -d --name flh-extraction \
   --read-only --memory 256m --memory-swap 256m --cpus 1 --pids-limit 64 \
@@ -83,6 +85,8 @@ docker run -d --name flh-extraction \
 | processes | 64 | one Python process with 4 worker threads |
 | request body | 256 KiB (service limit) | one byte over is `413 too_large` |
 | deadline | 5 s (service limit) | the largest legal request answers in 155–166 ms; a container started with `--timeout 0.001` answers it `504` and stays ready |
+
+<!-- doc-facts:allow paths "scripts/service_bench.py": relative to tools/extraction -->
 
 ## 4. Restart and state (R4-EXT-013)
 

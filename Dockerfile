@@ -4,7 +4,8 @@
 # copied in; runtime settings are passed explicitly by compose.yaml.
 
 # --- Workbench: locked install and production build ---------------------------
-FROM node:24.11.1-alpine3.22@sha256:2867d550cf9d8bb50059a0fff528741f11a84d985c732e60e19e8e75c7239c43 AS web
+# Same Node release as .nvmrc and CI (R6-REL-055; digest = the multi-arch index).
+FROM node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475 AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund

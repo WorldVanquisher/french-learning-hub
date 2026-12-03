@@ -1,0 +1,28 @@
+// Namespace "intake" (en): every key starts with "intake.". Split from the single catalog by
+// tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
+export const messages = {
+  "intake.title": "Add a learning question",
+  "intake.modes": "How to add it",
+  "intake.mode.question": "Question",
+  "intake.mode.capture": "Capture JSON",
+  "intake.hint": "Type or paste your question exactly as you would ask it. It is saved as written, without analysis or extraction; you can request those later from the record.",
+  "intake.question": "Your question",
+  "intake.context": "Where it came from (optional)",
+  "intake.save": "Save question",
+  "intake.saving": "Saving…",
+  "intake.resend": "Send the same question again",
+  "intake.check": "Check whether it was saved",
+  "intake.checking": "Checking…",
+  "intake.discard": "Stop tracking the earlier attempt",
+  "intake.open": "Open saved record #{id}",
+  "intake.saved": "Saved as new record #{record}, not yet analyzed. {open}",
+  "intake.alreadySaved": "This question was already saved as record #{record}; nothing new was stored. {open}",
+  "intake.foundSaved": "It was saved: record #{record}. {open}",
+  "intake.unknown": "No confirmation was received ({error}), so the question may or may not have been saved. Your text is kept. Check whether it was saved, or send the same question again: it cannot be saved twice.",
+  "intake.conflict": "The server refused this save as a conflict, so nothing was stored or overwritten {error}. Your text is kept.",
+  "intake.rejected": "The server rejected this question, so nothing was stored {error}. Your text is kept; correct it and save again.",
+  "intake.notSaved": "It was not saved. Your text is kept and can be saved now.",
+  "intake.checkFailed": "The check also failed ({error}). Whether the question was saved is still unknown.",
+  "intake.editedWhileUnknown": "You changed the text while the earlier save is unconfirmed. Check whether it was saved first, or stop tracking it; saving changed text could create a second record.",
+  "intake.discarded": "The earlier attempt is no longer tracked. It may still have been saved; look for it in the records before saving the same question again.",
+} satisfies Record<string, string>;

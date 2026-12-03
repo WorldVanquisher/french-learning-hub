@@ -3,6 +3,8 @@
 # settings file, every time. See docs/DAILY_USE.md.
 #
 #   bash scripts/daily/flh-daily.sh check | up | stop | start | restart | status | logs
+#     (up first takes a verified backup when the database lacks migrations this
+#      checkout ships: the new server would apply them on start; R6-REL-033)
 #   bash scripts/daily/flh-daily.sh backup
 #   bash scripts/daily/flh-daily.sh restore BACKUP_DIR
 #   bash scripts/daily/flh-daily.sh listening-pull [--scheduled]
@@ -34,6 +36,7 @@
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd -P)
+SELF="$REPO/scripts/daily/flh-daily.sh"
 ENV_FILE=${FLH_DAILY_ENV:-$HOME/.config/flh/daily.env}
 die() { echo "flh-daily: $*" >&2; exit 2; }
 
@@ -70,10 +73,19 @@ if [ -n "$ISOLATED" ] || [ -n "$OVERRIDE" ]; then
   COMPOSE_FILES+=("$OVERRIDE")
   PROJECT_ARGS=(-p "$ISOLATED" -f "$REPO/compose.yaml" -f "$OVERRIDE")
 fi
-mapfile -t COMPOSE_VARS < <(cat "${COMPOSE_FILES[@]}" | grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*' | cut -c3- | sort -u)
+# Sign-in (R6-REL-053): FLH_AUTH_MODE=session in the settings file also layers
+# compose.auth.yaml (the read-only mount of FLH_AUTH_SECRETS_DIR). Its variables
+# are dropped from the inherited environment like compose.yaml's.
+AUTH_FILE="$REPO/compose.auth.yaml"
+mapfile -t COMPOSE_VARS < <(cat "${COMPOSE_FILES[@]}" "$AUTH_FILE" | grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*' | cut -c3- | sort -u)
 UNSET=()
 for v in "${COMPOSE_VARS[@]}" COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_PROFILES; do UNSET+=(-u "$v"); done
 compose() { (cd "$REPO" && env "${UNSET[@]}" docker compose "${PROJECT_ARGS[@]}" --env-file "$ENV_FILE" "$@"); }
+auth_mode=$(compose config --environment 2> /dev/null | sed -n 's/^FLH_AUTH_MODE=//p' | tail -n 1) || auth_mode=
+if [ "$auth_mode" = session ]; then
+  [ ${#PROJECT_ARGS[@]} -gt 0 ] || PROJECT_ARGS=(-f "$REPO/compose.yaml")
+  PROJECT_ARGS+=(-f "$AUTH_FILE")
+fi
 
 # validate checks the configuration Compose will actually run, reading the
 # resolved config and interpolation environment through a pipe (never a file,
@@ -101,22 +113,36 @@ for key in ("AI_PROVIDER", "EXTRACTOR_PROVIDER"):
     if key not in given:
         problems.append(f"{key} must be stated explicitly in the settings file (no implicit default)")
 ai, ex = envr.get("AI_PROVIDER", ""), envr.get("EXTRACTOR_PROVIDER", "")
-if ai not in ("openai", "rule-based"): problems.append("AI_PROVIDER must be openai or rule-based")
-if ex not in ("openai", "disabled"): problems.append("EXTRACTOR_PROVIDER must be openai or disabled")
+if ai not in ("anthropic", "openai", "rule-based"): problems.append("AI_PROVIDER must be anthropic, openai or rule-based")
+if ex not in ("anthropic", "openai", "disabled"): problems.append("EXTRACTOR_PROVIDER must be anthropic, openai or disabled")
+xc = envr.get("EXTRACTOR_CONTRACT", "") or "knowledge_extraction_v2"
+if xc not in ("knowledge_extraction_v2", "knowledge_extraction_v3"): problems.append("EXTRACTOR_CONTRACT must be knowledge_extraction_v2 or knowledge_extraction_v3")
 sg = envr.get("SUGGESTION_PROVIDER", "") or "disabled"
-if sg not in ("openai", "disabled"): problems.append("SUGGESTION_PROVIDER must be openai or disabled")
+if sg not in ("anthropic", "openai", "disabled"): problems.append("SUGGESTION_PROVIDER must be anthropic, openai or disabled")
+anthropic_used = "anthropic" in (ai, ex, sg)
+if anthropic_used:
+    if not envr.get("ANTHROPIC_API_KEY"): problems.append("ANTHROPIC_API_KEY must be set (the value is never shown)")
+    if not envr.get("ANTHROPIC_MODEL"): problems.append("ANTHROPIC_MODEL must be set to the model you chose")
 ls = envr.get("LISTENING_PROVIDER", "") or "disabled"
 if ls not in ("openai", "disabled"): problems.append("LISTENING_PROVIDER must be openai or disabled")
 rd = envr.get("READING_PROVIDER", "") or "disabled"
-if rd not in ("openai", "disabled"): problems.append("READING_PROVIDER must be openai or disabled")
+if rd not in ("anthropic", "openai", "disabled"): problems.append("READING_PROVIDER must be anthropic, openai or disabled")
 wr = envr.get("WRITING_PROVIDER", "") or "disabled"
-if wr not in ("openai", "disabled"): problems.append("WRITING_PROVIDER must be openai or disabled")
+if wr not in ("anthropic", "openai", "disabled"): problems.append("WRITING_PROVIDER must be anthropic, openai or disabled")
+if "anthropic" in (rd, wr) and not anthropic_used:
+    anthropic_used = True
+    if not envr.get("ANTHROPIC_API_KEY"): problems.append("ANTHROPIC_API_KEY must be set (the value is never shown)")
+    if not envr.get("ANTHROPIC_MODEL"): problems.append("ANTHROPIC_MODEL must be set to the model you chose")
 sp = envr.get("SPEAKING_PROVIDER", "") or "disabled"
 if sp not in ("openai", "disabled"): problems.append("SPEAKING_PROVIDER must be openai or disabled")
 stt = envr.get("SPEAKING_TRANSCRIPTION_PROVIDER", "") or "disabled"
-if stt not in ("openai", "disabled"): problems.append("SPEAKING_TRANSCRIPTION_PROVIDER must be openai or disabled")
+if stt not in ("openai", "local", "disabled"): problems.append("SPEAKING_TRANSCRIPTION_PROVIDER must be openai, local or disabled")
 if stt == "openai" and not envr.get("SPEAKING_TRANSCRIPTION_MODEL"):
     problems.append("SPEAKING_TRANSCRIPTION_MODEL must be set to the transcription model you chose")
+if stt == "local" and not envr.get("SPEAKING_TRANSCRIPTION_MODEL"):
+    problems.append("SPEAKING_TRANSCRIPTION_MODEL must be set to the deployment_id of the local service (GET /manifest)")
+if stt == "local" and not (envr.get("SPEAKING_TRANSCRIPTION_BASE_URL") or "").startswith(("http://", "https://")):
+    problems.append("SPEAKING_TRANSCRIPTION_BASE_URL must be the http(s) URL of the local service as seen from the container")
 text_model = "openai" in (ai, ex, sg, ls, rd, wr, sp)
 real = text_model or stt == "openai"
 if real:
@@ -132,6 +158,12 @@ def secs(key, default):
 pt, wt = secs("OPENAI_TIMEOUT", 8), secs("HTTP_WRITE_TIMEOUT", 10)
 if real and pt >= wt:
     problems.append(f"OPENAI_TIMEOUT ({pt}s) must be below HTTP_WRITE_TIMEOUT ({wt}s), or a stored result can look like a lost response")
+at = secs("ANTHROPIC_TIMEOUT", 8)
+if anthropic_used and at >= wt:
+    problems.append(f"ANTHROPIC_TIMEOUT ({at}s) must be below HTTP_WRITE_TIMEOUT ({wt}s), or a stored result can look like a lost response")
+st_ = secs("SPEAKING_TRANSCRIPTION_TIMEOUT", 60)
+if stt == "local" and st_ >= wt:
+    problems.append(f"SPEAKING_TRANSCRIPTION_TIMEOUT ({st_}s) must be below HTTP_WRITE_TIMEOUT ({wt}s), or a stored result can look like a lost response")
 # Daily Listening: every part off unless stated; the server re-checks all of it.
 src = envr.get("LISTENING_PLAYLIST_SOURCE", "") or "disabled"
 auto = envr.get("LISTENING_AUTO_PREPARE", "") or "disabled"
@@ -151,6 +183,46 @@ if notify == "telegram":
 import re
 if not re.fullmatch(r"[A-Za-z_]+(/[A-Za-z0-9_+-]+)*", tz) or tz == "Local":
     problems.append("LISTENING_TIMEZONE must be an IANA time zone name such as Europe/Paris")
+# Sign-in (R6-REL-053; docs/RELEASE.md "Signing in"): the server re-checks all of it.
+auth = envr.get("FLH_AUTH_MODE", "") or "off"
+auth_keys = ("FLH_AUTH_PASSWORD_FILE", "FLH_AUTH_TOKEN_FILE", "FLH_AUTH_SESSION_TTL", "FLH_AUTH_COOKIE_SECURE", "FLH_AUTH_TRUSTED_PROXIES")
+auth_token = False
+if auth not in ("off", "session"): problems.append("FLH_AUTH_MODE must be off or session")
+elif auth == "off":
+    for key in auth_keys + ("FLH_AUTH_SECRETS_DIR",):
+        if key in given and (envr.get(key) or key == "FLH_AUTH_SECRETS_DIR"):
+            problems.append(f"{key} is set but FLH_AUTH_MODE is not session")
+else:
+    smounts = [v for v in app.get("volumes", []) if v.get("target") == "/run/flh-auth"]
+    sdir = smounts[0]["source"] if smounts else ""
+    auid = (app.get("user") or "1000:1000").split(":")[0]
+    def private_file(key, required):
+        p = envr.get(key) or ""
+        if not p:
+            if required: problems.append(f"FLH_AUTH_MODE=session needs {key}=/run/flh-auth/<file name>")
+            return False
+        if not p.startswith("/run/flh-auth/") or "/" in p[len("/run/flh-auth/"):] or p.endswith("/"):
+            problems.append(f"{key} must be /run/flh-auth/<file name> (a path inside the container, in FLH_AUTH_SECRETS_DIR)")
+            return False
+        if not sdir: return False
+        host = os.path.join(sdir, p[len("/run/flh-auth/"):])
+        if not os.path.isfile(host):
+            problems.append(f"{key}: no such file in FLH_AUTH_SECRETS_DIR")
+            return False
+        st = os.stat(host)
+        if stat.S_IMODE(st.st_mode) & 0o077: problems.append(f"{key}: the file must be private (chmod 600)")
+        if auid.isdigit() and st.st_uid != int(auid): problems.append(f"{key}: the file must be owned by FLH_UID {auid}")
+        return True
+    if not sdir or not os.path.isabs(sdir): problems.append("FLH_AUTH_MODE=session needs FLH_AUTH_SECRETS_DIR, an absolute path")
+    elif not os.path.isdir(sdir): problems.append("FLH_AUTH_SECRETS_DIR does not exist or is not a directory")
+    else:
+        rs = os.path.realpath(sdir)
+        if (rs + "/").startswith(repo.rstrip("/") + "/"): problems.append("FLH_AUTH_SECRETS_DIR must be outside the repository")
+        st = os.stat(rs)
+        if stat.S_IMODE(st.st_mode) & 0o077: problems.append("FLH_AUTH_SECRETS_DIR must be private (chmod 700)")
+        if auid.isdigit() and st.st_uid != int(auid): problems.append(f"FLH_AUTH_SECRETS_DIR must be owned by FLH_UID {auid}")
+    private_file("FLH_AUTH_PASSWORD_FILE", True)
+    auth_token = private_file("FLH_AUTH_TOKEN_FILE", False)
 if "FLH_DATA_DIR" not in given:
     problems.append("FLH_DATA_DIR must be set in the settings file (the default ./data/release is not used for daily data)")
 mounts = [v for v in app.get("volumes", []) if v.get("target") == "/data"]
@@ -179,13 +251,14 @@ base = "custom" if envr.get("OPENAI_BASE_URL") else "default (public OpenAI API)
 if mode == "summary":
     if isolated:
         print(f"project:    {isolated} (isolated rehearsal; image {image})")
-    print(f"analysis:   {ai}" + (" — explicit requests call the provider and may be billed" if ai == "openai" else " — local, no provider call"))
-    print(f"extraction: {ex}" + (" — explicit requests call the provider and may be billed" if ex == "openai" else " — off"))
-    print(f"suggestions: {sg}" + (" — explicit requests call the provider and may be billed" if sg == "openai" else " — off"))
+    print(f"analysis:   {ai}" + (" — explicit requests call the provider and may be billed" if ai in ("openai", "anthropic") else " — local, no provider call"))
+    print(f"extraction: {ex}" + (" — explicit requests call the provider and may be billed" if ex in ("openai", "anthropic") else " — off"))
+    print(f"suggestions: {sg}" + (" — explicit requests call the provider and may be billed" if sg in ("openai", "anthropic") else " — off"))
     print(f"listening:  {ls}" + (" — explicit requests call the provider and may be billed" if ls == "openai" else " — off"))
-    print(f"reading:    {rd}" + (" — explicit requests call the provider and may be billed" if rd == "openai" else " — off (authored examples still work)"))
-    print(f"writing:    {wr}" + (" — explicit feedback requests call the provider and may be billed" if wr == "openai" else " — off (drafting and revising still work)"))
-    print(f"speaking transcription: {stt}" + (" — each explicit click sends the audio of one take to the provider (never stored) and may be billed" if stt == "openai" else " — off (type the transcript)"))
+    print(f"reading:    {rd}" + (" — explicit requests call the provider and may be billed" if rd in ("openai", "anthropic") else " — off (authored examples still work)"))
+    print(f"writing:    {wr}" + (" — explicit feedback requests call the provider and may be billed" if wr in ("openai", "anthropic") else " — off (drafting and revising still work)"))
+    print(f"speaking transcription: {stt}" + (" — each explicit click sends the audio of one take to the provider (never stored) and may be billed" if stt == "openai"
+          else " — each explicit click sends the audio of one take to your local service (never stored, not billed)" if stt == "local" else " — off (type the transcript)"))
     print(f"speaking feedback: {sp}" + (" — explicit feedback requests call the provider and may be billed" if sp == "openai" else " — off (recording and transcripts still work)"))
     if src == "disabled" and auto == "disabled":
         print("daily listening: off")
@@ -199,10 +272,20 @@ if mode == "summary":
             budget += pages * secs("YOUTUBE_TIMEOUT", 10)
         if budget >= wt:
             print(f"note:       a Pull now can take up to {budget}s, beyond HTTP_WRITE_TIMEOUT ({wt}s); the workbench then checks the stored run by its key")
+    if anthropic_used:
+        abase = "custom" if envr.get("ANTHROPIC_BASE_URL") else "default (public Anthropic API)"
+        ws = "set" if envr.get("ANTHROPIC_WORKSPACE_ID") else "not set"
+        print(f"ANTHROPIC_MODEL: set · ANTHROPIC_API_KEY: set · ANTHROPIC_WORKSPACE_ID: {ws} · ANTHROPIC_BASE_URL: {abase} · timeouts: provider {at}s < write {wt}s")
     if real:
         print(f"OPENAI_MODEL: set · OPENAI_API_KEY: set · OPENAI_BASE_URL: {base} · timeouts: provider {pt}s < write {wt}s")
     print(f"database:   {data}/app.db")
     print(f"browser:    http://127.0.0.1:{host_port}/  (loopback only)")
+    if auth == "session":
+        proxies = "set" if envr.get("FLH_AUTH_TRUSTED_PROXIES") else "none"
+        token = "set" if auth_token else "not set"
+        print(f"sign-in:    session — password file set · command-line token: {token} · trusted proxies: {proxies}; sessions end when the service restarts")
+    else:
+        print("sign-in:    off — anyone who can reach the port can use the workbench")
 else:
     print(data if mode == "data" else host_port)
 '
@@ -236,13 +319,98 @@ copy_db() { # copy_db FROM_DIR TO_DIR: app.db and present WAL/SHM sidecars only
 }
 integrity_ok() { [ "$(sqlite3 -readonly "$1/app.db" 'PRAGMA integrity_check;')" = ok ]; }
 
+# R6-REL-033: the server applies pending migrations when it opens the database,
+# so `up` of a newer version would migrate the daily database before any backup
+# (DAILY_USE.md section 6 asks for one first). When app.db exists and its ledger
+# lacks migrations this checkout ships, take the normal verified backup BEFORE
+# building and starting; if it fails, nothing is upgraded. A first start (no
+# app.db) and an up-to-date ledger need no backup.
+pending_migrations() { # pending_migrations ACTIVE_DIR: names this checkout ships that the ledger lacks
+  local applied
+  applied=$(sqlite3 -readonly "$1/app.db" "SELECT name FROM schema_migrations ORDER BY name;" 2> /dev/null) || return 1
+  comm -23 <(cd "$REPO/migrations" && ls -1 -- *.sql | LC_ALL=C sort) <(printf '%s\n' "$applied" | sed '/^$/d' | LC_ALL=C sort)
+}
+# FLHX-OPS-005: a ledger name this checkout does not ship means a newer version
+# migrated the database (a rollback onto newer data). Say so once; nothing else
+# changes, and a failure here never stops `up`. Names are database content, so
+# only printable ASCII is shown.
+unknown_migrations() { # unknown_migrations ACTIVE_DIR: names the ledger holds that this checkout does not ship
+  local applied
+  applied=$(sqlite3 -readonly "$1/app.db" "SELECT name FROM schema_migrations;" 2> /dev/null) || return 1
+  LC_ALL=C comm -13 <(cd "$REPO/migrations" && ls -1 -- *.sql | LC_ALL=C sort) <(printf '%s\n' "$applied" | sed '/^$/d' | LC_ALL=C sort)
+}
+note_newer_database() { # note_newer_database ACTIVE_DIR
+  local unknown
+  unknown=$(unknown_migrations "$1" | LC_ALL=C tr -cd '[:print:]\n') || return 0
+  [ -n "$unknown" ] || return 0
+  echo "flh-daily: note: $1/app.db records $(wc -l <<< "$unknown") migration(s) this checkout does not ship ($(paste -s -d ' ' <<< "$unknown")): a newer version migrated it; do not run an older version on it (see docs/RELEASE.md, rollback: \"Upgrades and migration rollback limits\")" >&2
+}
+# R6-WB-005: record the verified pre-upgrade backup for the server's migration
+# gate (R6-WB-003, docs/plans/R6-WB-MIGRATION-GATE.md). The server migrates a
+# database with learner data only when DATA/app.db.migrate-backup.json
+# (flh-migrate-backup-marker/v1) names files byte-equal to the live ones, or
+# with FLH_MIGRATE=apply. Written only after `backup` verified the copy, and
+# only when the live files still equal the copy; otherwise the server refuses
+# and says what to run. Never deletes an older marker (a newer one replaces it).
+write_migrate_marker() { # write_migrate_marker ACTIVE_DIR BACKUP_DIR
+  local active=$1 backup=$2 db wal="" count last tmp
+  db=$(awk '$2 == "app.db" {print $1}' "$backup/SHA256SUMS")
+  [ -n "$db" ] && [ "$(sha256sum < "$active/app.db" | cut -d' ' -f1)" = "$db" ] || return 1
+  if [ -s "$active/app.db-wal" ]; then
+    wal=$(awk '$2 == "app.db-wal" {print $1}' "$backup/SHA256SUMS")
+    [ -n "$wal" ] && [ "$(sha256sum < "$active/app.db-wal" | cut -d' ' -f1)" = "$wal" ] || return 1
+  fi
+  count=$(sqlite3 -readonly "$backup/app.db" 'SELECT COUNT(*) FROM schema_migrations;') || return 1
+  last=$(sqlite3 -readonly "$backup/app.db" 'SELECT MAX(name) FROM schema_migrations;') || return 1
+  tmp=$(mktemp "$active/.migrate-backup-XXXXXX") || return 1
+  {
+    printf '{\n "format": "flh-migrate-backup-marker/v1",\n "db": "app.db",\n "backup": "%s",\n' "$(basename "$backup")"
+    printf ' "created_at": "%s",\n "ledger_count": %s,\n "ledger_last": "%s",\n "integrity": "ok",\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$count" "$last"
+    if [ -n "$wal" ]; then
+      printf ' "files": {"app.db": "%s", "app.db-wal": "%s"}\n}\n' "$db" "$wal"
+    else
+      printf ' "files": {"app.db": "%s"}\n}\n' "$db"
+    fi
+  } > "$tmp" && chmod 600 "$tmp" && mv "$tmp" "$active/app.db.migrate-backup.json"
+}
+preupgrade_backup() {
+  local active pending
+  active=$(validate data)
+  [ -f "$active/app.db" ] || return 0
+  command -v sqlite3 > /dev/null || die "missing prerequisite: sqlite3 (needed to check $active/app.db for pending migrations before an upgrade)"
+  if ! pending=$(pending_migrations "$active"); then
+    echo "flh-daily: note: $active/app.db has no readable migration ledger; no pre-upgrade backup was taken" >&2
+    return 0
+  fi
+  note_newer_database "$active"
+  [ -n "$pending" ] || return 0
+  echo "flh-daily: this version applies $(wc -l <<< "$pending") pending migration(s) to $active/app.db when it starts: $(tr '\n' ' ' <<< "$pending")"
+  echo "flh-daily: taking a verified backup before the upgrade (DAILY_USE.md section 6)"
+  # R6-REL-059 (workbooks' R6-WB-005 note): stop the old service first and leave it stopped, so
+  # nothing writes between the verified copy and the new server's start; a write there would make
+  # the migration-gate marker stale. `up` starts the new image right after.
+  if running; then
+    echo "flh-daily: stopping the running service for the upgrade; up starts the new version after the backup"
+    compose stop
+  fi
+  bash "$SELF" backup || die "pre-upgrade backup FAILED; nothing was built, started or migrated. Fix the cause, then run up again"
+  local latest
+  latest=$(ls -1d "$active.backups"/flh-*Z 2> /dev/null | LC_ALL=C sort | tail -n 1)
+  if [ -n "$latest" ] && write_migrate_marker "$active" "$latest"; then
+    echo "flh-daily: recorded backup $(basename "$latest") for the server's migration gate"
+  else
+    echo "flh-daily: note: could not record the backup for the migration gate (the data changed after the copy?); the server will refuse to migrate and say what to run" >&2
+  fi
+}
+
 case "$CMD" in
   check)
     validate summary
     ;;
   up)
     validate summary
-    compose up -d --build
+    preupgrade_backup
+    compose up -d --build || die "the build or start failed; if a pre-upgrade backup was taken, the old service is stopped and its data is unchanged. Fix the cause, then run up again"
     wait_healthy
     port=$(validate port)
     echo "flh-daily: ready at http://127.0.0.1:$port/ — from another machine: ssh -N -L $port:127.0.0.1:$port <NAS_SSH_HOST>"

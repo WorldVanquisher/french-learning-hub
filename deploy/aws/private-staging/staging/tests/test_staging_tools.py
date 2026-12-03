@@ -547,6 +547,51 @@ class EvidenceIndex(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
 
 
+class EvidenceIndexCheckpoints(unittest.TestCase):
+    """R6-REL-038: sealed lane checkpoints are indexed read-only; a changed file is named, a missing lane listed."""
+    TOOL = os.path.join(STAGING, "tools", "evidence_index.py")
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        cp = os.path.join(self.td, "release", "checkpoints", "cp-001")
+        os.makedirs(cp)
+        wr(os.path.join(cp, "CHECKPOINT.md"), "# cp\n\nTotals: done 3, prototype 0, blocked 0, owner-only 1, todo 5\n")
+        wr(os.path.join(cp, "changed-paths.txt"), "M\ta\nA\tb\n")
+        wr(os.path.join(cp, "cumulative.patch"), "--- a/a\n+++ b/a\n")
+        sums = "".join(f"{hashlib.sha256(open(os.path.join(cp, f), 'rb').read()).hexdigest()}  {f}\n"
+                       for f in ("CHECKPOINT.md", "changed-paths.txt", "cumulative.patch"))
+        wr(os.path.join(cp, "SHA256SUMS"), sums)
+        self.cp = cp
+
+    def tearDown(self):
+        shutil.rmtree(self.td)
+
+    def index(self):
+        out = os.path.join(self.td, "index.md")
+        r = run(self.TOOL, "--checkpoints", self.td, "--out", out)
+        return r, rd(out)
+
+    def test_sealed_checkpoint_and_missing_lanes(self):
+        before = {f: rd(os.path.join(self.cp, f)) for f in os.listdir(self.cp)}
+        r, text = self.index()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("| release | cp-001 | SEALED |", text)
+        self.assertIn("| 3 | 2 | done 3, prototype 0, blocked 0, owner-only 1, todo 5 |", text)
+        self.assertIn("| workbooks | — | no handoff directory", text)
+        self.assertEqual(before, {f: rd(os.path.join(self.cp, f)) for f in os.listdir(self.cp)}, "read-only")
+
+    def test_a_changed_file_is_named(self):
+        with open(os.path.join(self.cp, "cumulative.patch"), "a") as fh:
+            fh.write("+tampered\n")
+        r, text = self.index()
+        self.assertIn("CHANGED: cumulative.patch changed since the seal", text)
+        self.assertIn("CHANGED", r.stdout)
+
+    def test_no_sums_is_incomplete(self):
+        os.unlink(os.path.join(self.cp, "SHA256SUMS"))
+        self.assertIn("INCOMPLETE: SHA256SUMS missing", self.index()[1])
+
+
 class BundlePlatform(unittest.TestCase):
     """R4-REL-061/062: a bundle is verified for the host's architecture; a wrong one is refused with the reason."""
 

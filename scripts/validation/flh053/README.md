@@ -115,3 +115,5 @@ The HTTP metadata defect probe is deliberately an unmet acceptance expectation
 in `http_metadata_probe_test.go.txt`. Inject it through a Go overlay at
 `internal/transport/http/flh056_metadata_acceptance_test.go`; no production file
 is written. Exact reproduction and expected failure are in the FLH-056 report.
+
+<!-- doc-facts:allow paths "internal/transport/http/flh056_metadata_acceptance_test.go": a Go overlay path the reader injects; deliberately never written -->

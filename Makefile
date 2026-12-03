@@ -59,6 +59,7 @@ verify:
 		echo "$$files"; \
 		exit 1; \
 	fi
+	python3 -B scripts/ci/doc_facts.py check
 	go test ./...
 	go vet ./...
 	@set -e; verify_dir="$$(mktemp -d)"; \
@@ -66,7 +67,10 @@ verify:
 	go build -o "$$verify_dir/server" ./cmd/server; \
 	go build -o "$$verify_dir/capture" ./cmd/capture; \
 	go build -o "$$verify_dir/semantic-index" ./cmd/semantic-index; \
-	go build -o "$$verify_dir/listening-pull" ./cmd/listening-pull
+	go build -o "$$verify_dir/listening-pull" ./cmd/listening-pull; \
+	go build -o "$$verify_dir/history-export" ./cmd/history-export; \
+	go build -o "$$verify_dir/extraction-render" ./cmd/extraction-render; \
+	go build -o "$$verify_dir/flh-migrate" ./cmd/flh-migrate
 	@test -d web/node_modules || { \
 		echo "web/node_modules is missing; run 'cd web && npm ci' first"; \
 		exit 1; \

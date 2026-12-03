@@ -49,7 +49,9 @@ set -e
 if [ "$RC" != 0 ] && grep -q "refuses live providers" "$WORK/refused-provider.log"; then note "PASS provider-enabled config refused at startup (exit $RC)"; else note "FAIL provider-enabled config (exit $RC)"; FAILED=1; fi
 
 chmod -R a-w "$WORK/artifact"
-DB_SHA_BEFORE=$(shasum -a 256 "$WORK/artifact/demo.db" | cut -d' ' -f1)
+# sha256sum (usual on Linux), else shasum (macOS), as scripts/demo/flh076/package.sh does.
+if command -v sha256sum >/dev/null 2>&1; then sha256() { sha256sum "$@"; }; else sha256() { shasum -a 256 "$@"; }; fi
+DB_SHA_BEFORE=$(sha256 "$WORK/artifact/demo.db" | cut -d' ' -f1)
 # Started without a wrapper function so that $! is the server process itself
 # (the subshell execs env, which execs the server).
 (cd "$WORK" && exec env -i PATH=/usr/bin:/bin HOME="$WORK" LISTEN_HOST=127.0.0.1 PORT="$PORT" \
@@ -121,7 +123,7 @@ curl -fsS "$BASE/knowledge-library/demo/hybrid-search?preset=miss-someone" > "$W
 stop_server
 trap - EXIT
 if kill -0 "$PID" 2>/dev/null; then note "FAIL server still running"; FAILED=1; else note "PASS server stopped"; fi
-DB_SHA_AFTER=$(shasum -a 256 "$WORK/artifact/demo.db" | cut -d' ' -f1)
+DB_SHA_AFTER=$(sha256 "$WORK/artifact/demo.db" | cut -d' ' -f1)
 if [ "$DB_SHA_BEFORE" = "$DB_SHA_AFTER" ] && [ ! -e "$WORK/artifact/demo.db-wal" ]; then note "PASS demo.db unchanged ($DB_SHA_AFTER), no -wal file"; else note "FAIL demo.db changed"; FAILED=1; fi
 "$WORK/bin/prepare" validate -artifact "$WORK/artifact" > "$WORK/validate-after.json" 2>&1 && note "PASS artifact still validates after the run" || { note "FAIL artifact no longer validates"; FAILED=1; }
 note "results: $RESULTS; server log: $WORK/server.log"

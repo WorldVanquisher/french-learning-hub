@@ -18,3 +18,5 @@ repository `.env` is never read. Provider settings are set explicitly:
 - `AI_PROVIDER=rule-based`;
 - `EXTRACTOR_PROVIDER=openai`, pointed at the local stub with a placeholder key;
 - `EMBEDDING_PROVIDER=disabled`.
+
+<!-- doc-facts:allow provider-values "EXTRACTOR_PROVIDER anthropic": the demo points the openai adapter at its local stub -->

@@ -33,7 +33,11 @@ admission authority. Artifacts built before FLH-075 must be rebuilt
   ([below](#release-package-and-deployment-handoff-flh-076));
 - fingerprint v3.
 
-> **Release status: CANDIDATE prepared, not deployed (FLH-078).** A
+> **Newest candidate (2026-12-02): `flh-public-demo-v130-rc3`, not deployed.**
+> Real-model vectors reused from the 2026-11-12 run; accepted on loopback, not in
+> a browser. Go-live proposal: [FLH-155](plans/FLH-155-public-demo-go-live.md).
+>
+> **Earlier status: CANDIDATE prepared, not deployed (FLH-078).** A
 > real-model artifact exists (artifact `d025f217f4d76396`, the pinned E5
 > deployment `…/float16/singleton_v1/5a3e23f28a05baff`), packaged as
 > `flh-public-demo-flh078-rc1`, accepted on Linux and in a real browser.
@@ -443,6 +447,8 @@ Windows, Qdrant, cloud credentials, API key or egress.
 - **rollback:** switch the `current` symlink (outside the release) back and
   restart.
 
+<!-- doc-facts:allow paths "deploy/ctl.sh": a path inside the built demo package -->
+
 **Restart, rollback and recovery, as rehearsed in FLH-078**
 - **Layout:** releases in `releases/<package>/`, made read-only after
   validation; `current` is a symlink beside them; one runtime directory that
@@ -846,6 +852,11 @@ workbench build is unchanged):
   references (`src/demo/catalogScope.ts`):
   `app common demo effective explanationLanguage explanationText inspector
   language library practice status`. That is 443 of 2,144 keys.
+- **Chinese on demand** (R6-I18N-006, 2026-11-23): the demo's 简体中文
+  messages are a separate chunk (`assets/zh-CN-….js`) requested only when
+  Chinese is chosen or stored; the entry script carries English only
+  (321,344 instead of 371,724 bytes, `docs/validation/demo-perf-20261123-zh-on-demand.md`).
+  `DemoBuild.test.ts` checks the split on the build output.
 - **Guards:** `CatalogScope.test.ts` walks the demo's import graph and fails
   when the list misses a namespace the graph uses, or names one it no longer
   uses. It also fails if the pruner meets a catalog format it does not
@@ -1319,7 +1330,8 @@ evidence).
    comparison and the `"compare": "present-en-train-de"` of the `en-train-de`
    example.
 2. In `web/src/demo/comparisons.ts`, delete its `COMPARISON_TEXT` entry.
-3. Delete these keys from both `web/src/i18n/en.ts` and `zh-CN.ts`:
+3. Delete these keys from both `web/src/i18n/en/demo.ts` and `zh-CN/demo.ts`
+   (`en.ts` and `zh-CN.ts` before the R6-WB-032 split):
    `demo.compare.enTrainDe.{title,summary}`,
    `demo.practice.enTrainDe.{alternate,hint}.1`.
 4. In tests: update the comparison list in `DiscoverySpec.test.ts` and delete
@@ -1477,6 +1489,51 @@ HOSTFILE=/abs/private-host.txt        # the owner's private host value, compared
    step 3: such a package carries private provenance.
 8. **Owner decisions:** the stage, DNS and publication (`docs/AWS_DEMO.md`). This checklist
    performs none of them.
+
+## Measured cold start (R6, 2026-11-23)
+
+Lab measurement, not field data:
+- one NAS host, Chromium 156;
+- CPU 4×, DevTools Slow 4G, 390×844 mobile;
+- a new browser per run, medians of 5;
+- each package served by its own server with gzip.
+
+Method and tools: `scripts/validation/demo_perf/`. Record: [demo-perf-20261123.md](validation/demo-perf-20261123.md).
+
+| build | entry script raw / gzip | LCP | usable (search box ready) |
+|---|---|---|---|
+| before #157 (d1118-base) | 547,523 / 148,663 B | 2,136 ms | 2,779 ms |
+| after #157 (d1118-final) | 287,580 / 85,022 B | 1,776 ms | 2,418 ms |
+| integ/v1.1.0 (R6 base) | 371,726 / 106,994 B | 1,920 ms | 2,588 ms |
+
+- **#157's bundle split:** the demo became usable 13.0 % sooner (LCP −16.9 %). R2–R5's features then added 7.0 %.
+- **"About 60 % faster on a slow phone"** (#152's commit message) is not a measurement of either change. It summarised server-side gzip, measured as "render −57 %" in [demo-performance-evidence-20261119.md](validation/demo-performance-evidence-20261119.md). Do not quote it.
+- **Where the 29 % growth since #157 comes from:** the demo screens (+49 KB) and their catalog text in both languages (+36 KB). A proposed split, with the Chinese catalog loaded on demand, is in the record.
+
+## What visitors are told about their data
+
+**On the page** (`web/src/demo/Privacy.tsx`, in "About this demo", English and
+简体中文): one line that is always in view (the site does not log the
+visitor's IP address or search words), and a folded **Privacy** section.
+
+| Statement | What makes it true |
+| --- | --- |
+| No accounts, cookies, analytics or third-party scripts | The build and the server set none. A CDN or tunnel provider must not inject any (analytics beacons, bot cookies, script rewriting) |
+| The browser stores only the interface language, once changed | The demo's only `localStorage` write |
+| Search words are sent to the site, and appear in the address and history | Search requests are `GET …?q=`; the address is `/#q=…` |
+| The request log has no IP address, search words or browser details, kept 14 days | The server logs no requests. The proxy must use a log format without them, write **no** nginx error log (its lines carry the client address and the request line) and rotate the log with 14 days of history |
+| The delivering network service sees addresses and requests | True of any CDN, tunnel or host |
+
+`deploy/nginx-flh-public-demo.conf.example` has that log format and error-log
+setting, and `web/src/demo/Privacy.test.tsx` checks both. Rotation is the
+host's: the template does not install it.
+
+<!-- doc-facts:allow paths "deploy/nginx-flh-public-demo.conf.example": a path inside the built demo package -->
+
+**Not covered:** the AWS host tool (`deploy/aws/host/flh-public-https`) logs
+nginx's `combined` format, which includes the client address, query string and
+browser. Change its logging before publishing a page with this text on that
+host.
 
 ## Limits
 

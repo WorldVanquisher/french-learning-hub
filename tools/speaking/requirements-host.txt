@@ -1,0 +1,15 @@
+# Host virtualenv for the tests that need NumPy and PyAV (R6-EXT-013). No torch,
+# no transformers, no model: the 6 training tests still skip, everything else runs.
+# Same versions as requirements.txt and the image locks; hashes are the x86_64
+# manylinux wheels (cp312 hashes equal requirements-cpu.lock; cp313/cp314 measured
+# 2026-11-22 from PyPI). Linux x86_64, Python 3.12 to 3.14.
+#
+#   python3 -m venv ~/.venvs/flh-speaking
+#   ~/.venvs/flh-speaking/bin/python -m pip install --require-hashes --only-binary=:all: -r tools/speaking/requirements-host.txt
+#   cd tools/speaking && ~/.venvs/flh-speaking/bin/python -B scripts/run_tests.py
+numpy==2.5.4 \
+    --hash=sha256:fbde6962867ee75b48b0ee29b2b9372ec5d617799dbaf38e82dc0596f2f7738a \
+    --hash=sha256:6ffa07666f8da0eef81d149934a626d0d95fbd6838432a33e66245423a9062c0 \
+    --hash=sha256:d549420b8858885cea8838a727842249218b9c1da24dd517e25c9c7a948310a3
+av==19.0.2 \
+    --hash=sha256:9c1da7aad0fa6c13b4a5c1e7985be0d13f8526a96284573acaf3d55ead6d3fe8

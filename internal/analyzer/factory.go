@@ -5,6 +5,7 @@ import (
 
 	"french-learning-app/internal/config"
 	"french-learning-app/internal/domain"
+	"french-learning-app/internal/llm/anthropic"
 )
 
 // New builds the domain.Analyzer selected by configuration. The rule-based
@@ -22,6 +23,8 @@ func New(cfg config.AIConfig) (domain.Analyzer, error) {
 		return NewRuleBased(), nil
 	case config.ProviderOpenAI:
 		return NewOpenAI(cfg.OpenAIAPIKey, cfg.OpenAIModel, cfg.OpenAIBaseURL, cfg.OpenAITimeout), nil
+	case config.ProviderAnthropic:
+		return NewAnthropic(anthropic.FromConfig(cfg.Anthropic)), nil
 	default:
 		return nil, fmt.Errorf("unsupported AI provider %q", string(cfg.Provider))
 	}

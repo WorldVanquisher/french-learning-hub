@@ -1,10 +1,16 @@
 # Public demo first visit: guided path acceptance
 
+All three suites here (`accept_guided.mjs`, `accept_resilience.mjs`,
+`accept_a11y.mjs`) find elements by role, accessible name, visible text, the
+element ids the components set for focus and links, and the address, never by
+a demo style class (RST-002, `docs/plans/DEMO-WORKSPACE-STYLE.md` step 1). Each
+keeps its selectors in `S` at the top.
+
 `accept_guided.mjs` walks the public demo's guided examples in English and
 简体中文 at desktop (1280×900) and phone (390×844) widths:
 
-- the starting screen: one-sentence lead, three example entry points (the
-  first one fully on the first screen at both widths), the *Read-only* /
+- the starting screen: one-sentence lead, one entry point per example in the
+  script's `EXAMPLES` (the first one fully on the first screen at both widths), the *Read-only* /
   *Synthetic data* labels, the synthetic notice and artifact identity, the
   mechanical-build warning (or its absence for a model build) and direct
   search;

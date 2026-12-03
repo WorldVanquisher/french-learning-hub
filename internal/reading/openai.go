@@ -1,9 +1,11 @@
 // Package reading holds the Exam Reading v1 exercise generator. It asks the
-// configured OpenAI model, once per explicit request, for a short exam-style
+// configured model (OpenAI by default when enabled), once per explicit request, for a short exam-style
 // reading exercise over a French passage the learner saved. The output is
 // decoded strictly and validated against that exact passage version (existing
 // paragraph IDs, verbatim excerpts that occur exactly once) before anything
-// stores it. There is no other implementation and no fallback.
+// stores it. READING_PROVIDER=anthropic selects the Anthropic generator
+// (anthropic.go) with the same instruction, schema and validation; there is
+// no fallback between them.
 package reading
 
 import (
@@ -118,7 +120,19 @@ type outputContent struct {
 	Refusal string `json:"refusal"`
 }
 
-// OutputSchema is the strict structured-output schema.
+// Count rules of the exercise, stated in the schema as descriptions (ANT-011).
+// Both providers' strict modes accept descriptions; neither strict mode can
+// enforce these counts (Anthropic rejects minItems above 1 and any maxItems
+// with a 400), so ValidateReadingExercise remains the check.
+const (
+	itemsDescription        = "The whole exercise: 2 to 5 items in this one array, with exactly one main_idea item, at least one detail item and at most one inference item. A single item is not a valid exercise."
+	kindDescription         = "main_idea (exactly one per exercise), detail (at least one) or inference (at most one, only when the passage supports a conclusion it does not state)."
+	evidenceDescription     = "1 to 3 citations. Each excerpt is copied exactly, character for character, from the paragraph named by segment and occurs only once in it."
+	alternativesDescription = "0 to 3 other short French answers that are also correct; an empty list is fine."
+)
+
+// OutputSchema is the strict structured-output schema, the same for both
+// providers.
 func OutputSchema() map[string]any {
 	str := map[string]any{"type": "string"}
 	evidence := map[string]any{
@@ -130,11 +144,12 @@ func OutputSchema() map[string]any {
 	item := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"kind":                  map[string]any{"type": "string", "enum": []string{domain.ListeningMainIdea, domain.ListeningDetail, domain.ListeningInference}},
+			"kind": map[string]any{"type": "string", "enum": []string{domain.ListeningMainIdea, domain.ListeningDetail, domain.ListeningInference},
+				"description": kindDescription},
 			"question":              str,
 			"reference_answer":      str,
-			"accepted_alternatives": map[string]any{"type": "array", "items": str},
-			"evidence":              map[string]any{"type": "array", "items": evidence},
+			"accepted_alternatives": map[string]any{"type": "array", "items": str, "description": alternativesDescription},
+			"evidence":              map[string]any{"type": "array", "items": evidence, "description": evidenceDescription},
 			"explanation_en":        str,
 			"explanation_zh":        str,
 		},
@@ -143,7 +158,7 @@ func OutputSchema() map[string]any {
 	}
 	return map[string]any{
 		"type":                 "object",
-		"properties":           map[string]any{"items": map[string]any{"type": "array", "items": item}},
+		"properties":           map[string]any{"items": map[string]any{"type": "array", "items": item, "description": itemsDescription}},
 		"required":             []string{"items"},
 		"additionalProperties": false,
 	}
@@ -163,11 +178,7 @@ func (o *OpenAI) Generate(ctx context.Context, req domain.ReadingGenerationReque
 		ctx, cancel = context.WithTimeout(ctx, o.client.Timeout)
 		defer cancel()
 	}
-	userPayload, err := json.Marshal(map[string]any{
-		"task":       "Prepare the reading exercise for this passage.",
-		"title":      req.Title,
-		"paragraphs": req.Segments,
-	})
+	payload, err := userPayload(req)
 	if err != nil {
 		return none, fmt.Errorf("%w: encode user payload", domain.ErrProviderUnavailable)
 	}
@@ -175,7 +186,7 @@ func (o *OpenAI) Generate(ctx context.Context, req domain.ReadingGenerationReque
 		Model: o.model,
 		Input: []inputMessage{
 			{Role: "developer", Content: []inputContent{{Type: "input_text", Text: developerInstruction}}},
-			{Role: "user", Content: []inputContent{{Type: "input_text", Text: string(userPayload)}}},
+			{Role: "user", Content: []inputContent{{Type: "input_text", Text: string(payload)}}},
 		},
 		Store:      false,
 		Text:       textConfig{Format: formatConfig{Type: "json_schema", Name: "reading_exercise", Strict: true, Schema: OutputSchema()}},
@@ -241,19 +252,58 @@ func (o *OpenAI) Generate(ctx context.Context, req domain.ReadingGenerationReque
 	if err != nil {
 		return none, err
 	}
+	return decodeExercise(text, req.Segments)
+}
+
+// userPayload is the untrusted user message shared by both providers: the
+// title and the paragraphs with their ids, as data.
+func userPayload(req domain.ReadingGenerationRequest) ([]byte, error) {
+	return json.Marshal(map[string]any{
+		"task":       "Prepare the reading exercise for this passage.",
+		"title":      req.Title,
+		"paragraphs": req.Segments,
+	})
+}
+
+// decodeExercise decodes a reading_exercise object strictly (unknown fields
+// refused, e.g. a "line_number" the schema does not have) and validates it
+// against the exact passage version; shared by both providers.
+func decodeExercise(text string, segments []domain.ReadingSegment) (domain.ReadingExerciseContent, error) {
+	var none domain.ReadingExerciseContent
 	var content domain.ReadingExerciseContent
 	dec := json.NewDecoder(strings.NewReader(text))
-	dec.DisallowUnknownFields() // e.g. a "line_number" the schema does not have
+	dec.DisallowUnknownFields()
 	if err := dec.Decode(&content); err != nil {
 		return none, fmt.Errorf("%w: structured output does not match the exercise schema", domain.ErrValidation)
 	}
 	if dec.More() {
 		return none, fmt.Errorf("%w: structured output has trailing content", domain.ErrValidation)
 	}
-	if err := domain.ValidateReadingExercise(req.Segments, &content, false); err != nil {
+	if emptyExercise(content) {
+		// ANT-017: a schema-valid skeleton (strict decoding cannot require
+		// non-empty strings or lists) is reported as empty, not only by count.
+		return none, fmt.Errorf("%w: the model returned an empty exercise (%d item(s), no question, answer, explanation or evidence)", domain.ErrValidation, len(content.Items))
+	}
+	if err := domain.ValidateReadingExercise(segments, &content, false); err != nil {
 		return none, err
 	}
 	return content, nil
+}
+
+// emptyExercise reports output with no content at all: no items, or items
+// whose question, reference answer, explanations and evidence are all empty.
+func emptyExercise(c domain.ReadingExerciseContent) bool {
+	for _, it := range c.Items {
+		for _, s := range []string{it.Question, it.ReferenceAnswer, it.ExplanationEN, it.ExplanationZH} {
+			if strings.TrimSpace(s) != "" {
+				return false
+			}
+		}
+		if len(it.Evidence) > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func outputText(output []outputItem) (string, error) {

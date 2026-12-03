@@ -43,7 +43,14 @@ func SafeFile(dir, name, ext string) (string, error) {
 	return full, nil
 }
 
-// WriteNew writes data to path, refusing an existing file or link.
+// writeData and closeFile are variables so a test can make a write fail.
+var (
+	writeData = func(f *os.File, data []byte) error { _, err := f.Write(data); return err }
+	closeFile = (*os.File).Close
+)
+
+// WriteNew writes data to path, refusing an existing file or link. If the
+// write or the close fails, the file this call created is removed again.
 func WriteNew(path string, data []byte) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -52,12 +59,40 @@ func WriteNew(path string, data []byte) error {
 		}
 		return err
 	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
+	created, statErr := f.Stat() // identifies the file this call created
+	if err = writeData(f, data); err != nil {
+		closeFile(f)
+	} else {
+		err = closeFile(f)
+	}
+	if err == nil {
+		return nil
+	}
+	if rmErr := removeCreated(path, created, statErr); rmErr != nil {
+		return fmt.Errorf("%w; a partial %s could not be removed: %v", err, filepath.Base(path), rmErr)
+	}
+	return err
+}
+
+// removeCreated removes path if it still names the file described by created;
+// anything else found there is left alone.
+func removeCreated(path string, created os.FileInfo, statErr error) error {
+	if statErr != nil {
+		return statErr
+	}
+	now, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil || !os.SameFile(created, now) {
 		return err
 	}
-	return f.Close()
+	return os.Remove(path)
 }
+
+// maxResponseBytes bounds each of the server's two answers. A variable so a
+// test can lower it.
+var maxResponseBytes int64 = 64 << 20
 
 // File is one written export file and how it opens.
 type File struct {
@@ -66,8 +101,9 @@ type File struct {
 	AppImport string // "preview only" or "none"
 }
 
-// Options are the export's optional texts.
-type Options struct{ Transcripts, Notes bool }
+// Options are the export's optional texts and sections. EntryTexts is sent
+// only with Entries (the server refuses it alone).
+type Options struct{ Transcripts, Notes, Entries, EntryTexts, Vocabulary bool }
 
 func query(opts Options, format string) string {
 	q := url.Values{}
@@ -77,6 +113,15 @@ func query(opts Options, format string) string {
 	if opts.Notes {
 		q.Set("notes", "true")
 	}
+	if opts.Entries {
+		q.Set("entries", "true")
+		if opts.EntryTexts {
+			q.Set("entry_texts", "true")
+		}
+	}
+	if opts.Vocabulary {
+		q.Set("vocabulary", "true")
+	}
 	if format != "" {
 		q.Set("format", format)
 	}
@@ -84,7 +129,8 @@ func query(opts Options, format string) string {
 }
 
 // Run fetches the export (NDJSON and its readable text copy) from base and
-// writes both into dir under name. Paths are checked before any request.
+// writes both into dir under name. Paths are checked before any request, and
+// the NDJSON is verified (see verifyExport) before any file is written.
 func Run(client *http.Client, base, dir, name string, opts Options) ([]File, error) {
 	nd, err := SafeFile(dir, name, ".ndjson")
 	if err != nil {
@@ -105,12 +151,16 @@ func Run(client *http.Client, base, dir, name string, opts Options) ([]File, err
 			return nil, fmt.Errorf("the server did not answer: %w", err)
 		}
 		defer resp.Body.Close()
-		body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+		// One byte past the limit tells a longer answer from one that fits.
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 		if err != nil {
 			return nil, err
 		}
 		if resp.StatusCode != http.StatusOK {
 			return nil, fmt.Errorf("the server answered %d", resp.StatusCode)
+		}
+		if int64(len(body)) > maxResponseBytes {
+			return nil, fmt.Errorf("the server's answer is longer than the %d-byte limit, so nothing was written", maxResponseBytes)
 		}
 		return body, nil
 	}
@@ -122,10 +172,19 @@ func Run(client *http.Client, base, dir, name string, opts Options) ([]File, err
 	if err != nil {
 		return nil, err
 	}
+	// A cut-off answer, or one that is not an export, is never saved.
+	if err := verifyExport(ndjson); err != nil {
+		return nil, fmt.Errorf("the server's answer is not a complete export, so nothing was written: %w", err)
+	}
 	if err := WriteNew(nd, ndjson); err != nil {
 		return nil, err
 	}
 	if err := WriteNew(txt, text); err != nil {
+		// R6-WB-046: never leave half an export. The .ndjson was created by
+		// this run a moment ago (O_EXCL), so removing it removes nothing else.
+		if rmErr := os.Remove(nd); rmErr != nil {
+			return nil, fmt.Errorf("%w; %s could not be removed: %v", err, filepath.Base(nd), rmErr)
+		}
 		return nil, err
 	}
 	return []File{{Path: nd, OpensText: true, AppImport: "preview only"}, {Path: txt, OpensText: true, AppImport: "none"}}, nil

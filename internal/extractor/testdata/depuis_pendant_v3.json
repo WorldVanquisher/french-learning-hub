@@ -1,0 +1,86 @@
+{
+ "schema": "flh_depuis_pendant_fixtures_v1",
+ "about": "R6-EXT-058: synthetic interactions for knowledge_extraction_v3. A unit is 'about depuis/pendant' when its canonical (lowercased) contains depuis or pendant. exactly_one_grammar: exactly one such unit, of kind grammar, whose canonical names every word in mentions. none: no such unit. Used by internal/extractor tests (fake provider) and tools/extraction/scripts/depuis_pendant_check.py (real runs, R6-EXT-059).",
+ "cases": [
+  {
+   "id": "dp-1-contrast-present",
+   "kind": "positive",
+   "original_input": "On dit « J'habite à Lyon depuis trois ans » ou « pendant trois ans » ? J'habite toujours à Lyon.",
+   "original_context": "Message à une collègue.",
+   "effective_category": "grammar",
+   "effective_explanation": "The learner asks whether depuis or pendant expresses a duration that is still going on.",
+   "expect": {
+    "depuis_pendant_units": "exactly_one_grammar",
+    "mentions": [
+     "depuis"
+    ]
+   }
+  },
+  {
+   "id": "dp-2-contrast-finished",
+   "kind": "positive",
+   "original_input": "depuis ou pendant ? « J'ai travaillé chez Renault ___ deux ans, puis j'ai changé de travail. »",
+   "original_context": "Exercice à trous.",
+   "effective_category": "grammar",
+   "effective_explanation": "The learner must choose between depuis and pendant for a finished period.",
+   "expect": {
+    "depuis_pendant_units": "exactly_one_grammar",
+    "mentions": [
+     "pendant"
+    ]
+   }
+  },
+  {
+   "id": "dp-3-depuis-tense",
+   "kind": "positive",
+   "original_input": "Pourquoi on dit « Il pleut depuis ce matin » au présent, et pas « Il a plu depuis ce matin » ?",
+   "original_context": "",
+   "effective_category": "grammar",
+   "effective_explanation": "depuis with an ongoing situation takes the present tense.",
+   "expect": {
+    "depuis_pendant_units": "exactly_one_grammar",
+    "mentions": [
+     "depuis"
+    ]
+   }
+  },
+  {
+   "id": "dp-4-pendant-future",
+   "kind": "positive",
+   "original_input": "« Je resterai à Paris pendant une semaine » : est-ce qu'on peut utiliser pendant avec le futur ?",
+   "original_context": "",
+   "effective_category": "grammar",
+   "effective_explanation": "pendant gives a bounded duration, also for planned periods.",
+   "expect": {
+    "depuis_pendant_units": "exactly_one_grammar",
+    "mentions": [
+     "pendant"
+    ]
+   }
+  },
+  {
+   "id": "dp-5-incidental-vocabulary",
+   "kind": "negative",
+   "original_input": "Que veut dire « flaque » dans « Depuis la pluie, il y a une flaque devant la porte » ?",
+   "original_context": "",
+   "effective_category": "vocabulary",
+   "effective_explanation": "The learner asks for the meaning of flaque (a puddle).",
+   "expect": {
+    "depuis_pendant_units": "none",
+    "mentions": []
+   }
+  },
+  {
+   "id": "dp-6-incidental-conjugation",
+   "kind": "negative",
+   "original_input": "Comment conjuguer « s'asseoir » au passé composé ? Je l'attends depuis dix minutes, d'ailleurs.",
+   "original_context": "",
+   "effective_category": "grammar",
+   "effective_explanation": "The learner asks for the passé composé of s'asseoir (je me suis assis).",
+   "expect": {
+    "depuis_pendant_units": "none",
+    "mentions": []
+   }
+  }
+ ]
+}

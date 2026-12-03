@@ -184,6 +184,8 @@ You can close the SSH session (or the Mac's lid) as soon as `start` returns.
 - **Permissions:** `tailscale serve` may need the user that runs Tailscale on
   Windows, or an administrator. A failure is reported, not worked around.
 
+<!-- doc-facts:allow status "has no authentication": speaks of the Windows embedding service, which has none -->
+
 ## Failure recovery
 
 | Symptom | What to do |

@@ -4,6 +4,7 @@ import { ApiError } from "./api/client";
 import { KnowledgeLibrary } from "./pages/KnowledgeLibrary";
 import type { PublicDemoInfo } from "./types/library";
 import { LanguageSelect, LocaleProvider, useI18n } from "./i18n";
+import { Privacy } from "./demo/Privacy";
 import { useNewerVersion, VersionNotice } from "./freshness";
 import "./demo/demo.css";
 
@@ -88,6 +89,7 @@ function PublicDemo() {
           {mechanical ? <p className="hint">{t("demo.mechanical", { generator: info.data.artifact.vector_generator })}</p> : null}
         </details>
         <p className="hint">{t("demo.about.synthetic")}</p>
+        <Privacy />
         <p className="hint">
           {t("demo.artifact", {
             version: info.data.artifact.version,

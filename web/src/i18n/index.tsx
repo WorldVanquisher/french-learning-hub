@@ -11,9 +11,16 @@
 // choice is kept in localStorage; if storage is unavailable or holds anything but a
 // supported locale, English is used. Switching re-renders in place, so drafts,
 // navigation, selections and pending or unknown operations are kept.
-import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+//
+// The 简体中文 catalog comes from ./zhCatalog: bundled in the workbench, a chunk
+// loaded on first need in the public demo (R6-I18N-006,
+// docs/plans/R6-I18N-CATALOG-ON-DEMAND.md). While it loads after an explicit
+// choice the page stays as it is; a stored choice shows a loading status instead
+// of English until it arrives. A failed load leaves English and says so; only a
+// new explicit choice tries again.
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { en, type MessageKey } from "./en";
-import { zhCN } from "./zh-CN";
+import { zhCatalog } from "./zhCatalog";
 
 export type Locale = "en" | "zh-CN";
 export type { MessageKey };
@@ -26,9 +33,33 @@ export const LOCALES: ReadonlyArray<{ code: Locale; name: string }> = [
 export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_STORAGE_KEY = "flh.ui-locale.v1";
 
-const catalogs: Record<Locale, Record<MessageKey, string>> = { en, "zh-CN": zhCN };
+type Catalog = Record<MessageKey, string>;
+
+// The catalogs in memory. English is always there; 简体中文 is there from the
+// start when bundled, otherwise once loadCatalog has fetched it.
+const catalogs: Partial<Record<Locale, Catalog>> = { en, ...(zhCatalog.ready ? { "zh-CN": zhCatalog.ready } : {}) };
+let zhLoading: Promise<void> | null = null;
 
 export const isLocale = (value: unknown): value is Locale => value === "en" || value === "zh-CN";
+
+export const isCatalogLoaded = (locale: Locale): boolean => catalogs[locale] !== undefined;
+
+// loadCatalog resolves once the locale's catalog is in memory. Concurrent calls
+// share one request; a failed request is forgotten, so the next call (made only
+// on an explicit choice) requests again.
+export function loadCatalog(locale: Locale): Promise<void> {
+  if (isCatalogLoaded(locale)) return Promise.resolve();
+  zhLoading ??= zhCatalog.load().then(
+    (catalog) => {
+      catalogs["zh-CN"] = catalog;
+    },
+    (error: unknown) => {
+      zhLoading = null;
+      throw error;
+    },
+  );
+  return zhLoading;
+}
 
 // readStoredLocale never throws: unavailable storage or an invalid value means English.
 export function readStoredLocale(): Locale {
@@ -69,10 +100,15 @@ export type Msg = MessageRef | ((i18n: I18n) => ReactNode) | ReactNode;
 type PluralBase<K = MessageKey> = K extends `${infer B}.one` ? (`${B}.other` extends MessageKey ? B : never) : never;
 
 export interface I18n {
+  // The locale shown now (its catalog is loaded).
   locale: Locale;
   setLocale: (locale: Locale) => void;
   // False when the last explicit choice could not be saved (it still applies now).
   persisted: boolean;
+  // The locale whose catalog is being fetched after an explicit choice, if any.
+  pending: Locale | null;
+  // The locale whose catalog could not be fetched, until the next choice.
+  failed: Locale | null;
   t: (key: MessageKey, vars?: Vars) => string;
   // Plural selection on `count` (also available as {count} in the message).
   tp: (base: PluralBase, count: number, vars?: Vars) => string;
@@ -87,7 +123,7 @@ export interface I18n {
 const placeholder = /\{(\w+)\}/g;
 
 export function format(locale: Locale, key: MessageKey, vars?: Vars): string {
-  const template = catalogs[locale][key] ?? en[key] ?? key;
+  const template = catalogs[locale]?.[key] ?? en[key] ?? key;
   if (!vars) return template;
   return template.replace(placeholder, (whole, name: string) => {
     const value = vars[name];
@@ -110,12 +146,18 @@ export function statusKey(value: string): MessageKey | null {
   return key in en ? key : null;
 }
 
-function makeI18n(locale: Locale, setLocale: (l: Locale) => void, persisted: boolean): I18n {
+interface LocaleState {
+  persisted: boolean;
+  pending: Locale | null;
+  failed: Locale | null;
+}
+
+function makeI18n(locale: Locale, setLocale: (l: Locale) => void, state: LocaleState): I18n {
   const t = (key: MessageKey, vars?: Vars) => format(locale, key, vars);
   const i18n: I18n = {
     locale,
     setLocale,
-    persisted,
+    ...state,
     t,
     tp: (base, count, vars) => format(locale, pluralKey(locale, base, count), { count, ...vars }),
     tn: (key, nodes) => {
@@ -147,20 +189,93 @@ function makeI18n(locale: Locale, setLocale: (l: Locale) => void, persisted: boo
 }
 
 // Outside a provider (for example a component rendered alone in a test) text is English.
-const EnglishContext = createContext<I18n>(makeI18n(DEFAULT_LOCALE, () => undefined, true));
+const EnglishContext = createContext<I18n>(makeI18n(DEFAULT_LOCALE, () => undefined, { persisted: true, pending: null, failed: null }));
+
+// A stored choice whose catalog is not in the bundle is requested as soon as this
+// module runs, before the first render. A failure here is reported by the
+// provider, which waits on the same request.
+const bootLocale = readStoredLocale();
+if (!isCatalogLoaded(bootLocale)) loadCatalog(bootLocale).catch(() => undefined);
+
+// Shown instead of the application while a stored choice's catalog loads: the
+// same bilingual words and class as index.html's startup placeholder, because no
+// catalog can be assumed yet.
+function CatalogBoot() {
+  return (
+    <div className="flh-boot" role="status">
+      <p>
+        <span lang="en">Loading French Learning Hub…</span> · <span lang="zh-CN">正在加载…</span>
+      </p>
+    </div>
+  );
+}
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale());
+  const [stored] = useState<Locale>(() => readStoredLocale());
+  const [locale, setLocaleState] = useState<Locale>(() => (isCatalogLoaded(stored) ? stored : DEFAULT_LOCALE));
+  const [booting, setBooting] = useState(() => !isCatalogLoaded(stored));
   const [persisted, setPersisted] = useState(true);
+  const [pending, setPending] = useState<Locale | null>(null);
+  const [failed, setFailed] = useState<Locale | null>(null);
+  // The latest explicit choice; a late catalog applies only if it is still wanted.
+  const wanted = useRef<Locale>(stored);
+  const shown = useRef<Locale>(locale);
+  shown.current = locale;
+
+  useEffect(() => {
+    if (!booting) return;
+    let live = true;
+    loadCatalog(stored).then(
+      () => {
+        if (!live) return;
+        if (wanted.current === stored) setLocaleState(stored);
+        setBooting(false);
+      },
+      () => {
+        if (!live) return;
+        if (wanted.current === stored) {
+          wanted.current = DEFAULT_LOCALE;
+          setFailed(stored);
+        }
+        setBooting(false);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [booting, stored]);
+
   const setLocale = useCallback((next: Locale) => {
     if (!isLocale(next)) return;
-    setPersisted(storeLocale(next));
-    setLocaleState(next);
+    wanted.current = next;
+    setFailed(null);
+    const apply = () => {
+      setPersisted(storeLocale(next));
+      setLocaleState(next);
+      setPending(null);
+    };
+    if (isCatalogLoaded(next)) {
+      apply();
+      return;
+    }
+    setPending(next);
+    loadCatalog(next).then(
+      () => {
+        if (wanted.current === next) apply();
+      },
+      () => {
+        if (wanted.current !== next) return;
+        wanted.current = shown.current;
+        setPending(null);
+        setFailed(next);
+      },
+    );
   }, []);
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
-  const value = useMemo(() => makeI18n(locale, setLocale, persisted), [locale, setLocale, persisted]);
+  const value = useMemo(() => makeI18n(locale, setLocale, { persisted, pending, failed }), [locale, setLocale, persisted, pending, failed]);
+  if (booting) return <CatalogBoot />;
   return <EnglishContext.Provider value={value}>{children}</EnglishContext.Provider>;
 }
 
@@ -168,12 +283,13 @@ export const useI18n = (): I18n => useContext(EnglishContext);
 
 // LanguageSelect is the explicit English / 简体中文 choice.
 export function LanguageSelect() {
-  const { locale, setLocale, persisted, t } = useI18n();
+  const { locale, setLocale, persisted, pending, failed, t } = useI18n();
+  const nameOf = (code: Locale) => LOCALES.find((l) => l.code === code)?.name ?? code;
   return (
     <div className="language-select">
       <label>
         {t("language.label")}{" "}
-        <select value={locale} onChange={(event) => setLocale(event.target.value as Locale)}>
+        <select value={pending ?? locale} aria-busy={pending ? true : undefined} onChange={(event) => setLocale(event.target.value as Locale)}>
           {LOCALES.map((l) => (
             <option key={l.code} value={l.code} lang={l.code}>
               {l.name}
@@ -181,6 +297,16 @@ export function LanguageSelect() {
           ))}
         </select>
       </label>
+      {pending ? (
+        <p className="hint" role="status">
+          {t("language.loading", { language: nameOf(pending) })}
+        </p>
+      ) : null}
+      {failed ? (
+        <p className="hint" role="alert">
+          {t("language.loadFailed", { language: nameOf(failed) })}
+        </p>
+      ) : null}
       {!persisted ? (
         <p className="hint" role="status">
           {t("language.notSaved")}

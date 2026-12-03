@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ConceptSuggestions } from "./pages/ConceptSuggestions";
@@ -244,5 +246,45 @@ describe("ConceptSuggestions", () => {
     expect(await screen.findByText(/no longer the unit's CURRENT SAME/)).toBeInTheDocument();
     expect(screen.queryByText(/The unit already has a CURRENT SAME/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Confirm SAME/ })).toBeNull();
+  });
+});
+
+// The queue scrolls (max-height in styles.css). In some states every checkbox in
+// it is disabled and it has no record link, so the list takes focus itself.
+describe("ConceptSuggestions queue keyboard access (FLHX-WEB-007)", () => {
+  const pendingKey = "11111111-2222-4333-8444-555555555555";
+  const states: Array<{ name: string; handlers: Record<string, Handler>; pending?: boolean; open?: boolean; select?: number; ready: RegExp }> = [
+    { name: "idle", handlers: base, ready: /Limits:/ },
+    { name: "idle with record links", handlers: base, open: true, ready: /Limits:/ },
+    { name: "a full selection", handlers: base, select: 2, ready: /Limits:/ },
+    { name: "suggestions disabled", handlers: { ...base, "GET /api/concept-suggestion-runs": overview(false) }, ready: /not enabled/ },
+    { name: "an unresolved request, every checkbox disabled", handlers: base, pending: true, ready: /outcome unknown/ },
+    { name: "the overview failed to load", handlers: { "GET /api/reviewable-units": queue }, ready: /not found/ },
+  ];
+
+  it.each(states)("FLHX-WEB-007: the queue is reachable and named: $name", async ({ handlers, pending, open, select, ready }) => {
+    if (pending) {
+      window.localStorage.setItem("flh.concept-suggestion-requests.v1", JSON.stringify({ version: 1, pending: { operationId: pendingKey, unitIds: [101] } }));
+    }
+    router(handlers);
+    render(<ConceptSuggestions onOpenRecord={open ? () => {} : undefined} />);
+    await screen.findByText("parler langue sans article");
+    await screen.findAllByText(ready);
+    for (let i = 0; i < (select ?? 0); i++) fireEvent.click(screen.getAllByRole("checkbox")[i]);
+    const list = screen.getByRole("list", { name: "Choose units for AI suggestions" });
+    expect(list).toHaveClass("suggest-queue");
+    expect(list).toHaveAttribute("tabindex", "0");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    list.focus();
+    expect(list).toHaveFocus();
+  });
+
+  it("FLHX-WEB-007: an empty queue adds no tab stop, and a filled one shows the focus ring", async () => {
+    router({ ...base, "GET /api/reviewable-units": { reviewable_units: [], next_cursor: null, limit: 50 } });
+    render(<ConceptSuggestions />);
+    await screen.findByText("No reviewable units.");
+    expect(document.querySelector(".suggest-queue")).not.toHaveAttribute("tabindex");
+    const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+    expect(css).toMatch(/\.suggest-queue:focus-visible[^{}]*\{\s*outline:\s*3px solid var\(--text\);/);
   });
 });

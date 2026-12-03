@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { useI18n, type MessageKey } from "../i18n";
-import type { HistoryExportOptions, HistoryExportPreview, HistoryImportPreview } from "../types/history";
+import type { HistoryExportOptions, HistoryExportPreview, HistoryImportPreview, HistoryImportRow } from "../types/history";
 
 // Portable learning history (private workbench): preview an export before
 // downloading it, choose whether transcripts and notes are included (both off
@@ -23,15 +23,17 @@ const integrityKey: Record<HistoryImportPreview["integrity"], MessageKey> = {
   unchecked: "portable.integrity.unchecked",
   unreadable: "portable.integrity.unreadable",
 };
-const resolutionKey: Record<"new" | "same" | "conflict", MessageKey> = {
+const resolutionKey: Record<HistoryImportRow["status"], MessageKey> = {
   new: "portable.resolution.new",
   same: "portable.resolution.same",
   conflict: "portable.resolution.conflict",
+  untrusted: "portable.resolution.untrusted",
 };
-const statusKey: Record<"new" | "same" | "conflict", MessageKey> = {
+const statusKey: Record<HistoryImportRow["status"], MessageKey> = {
   new: "portable.status.new",
   same: "portable.status.same",
   conflict: "portable.status.conflict",
+  untrusted: "portable.status.untrusted",
 };
 
 // readText reads a chosen file as UTF-8 text (FileReader: every browser).
@@ -101,6 +103,7 @@ export function HistoryExport() {
           <input type="checkbox" checked={opts.notes} onChange={() => toggle("notes")} /> {t("portable.option.notes")}
         </label>
         <p className="hint">{t("portable.never")}</p>
+        <p className="hint">{t("portable.scope")}</p>
       </fieldset>
       <div className="actions">
         <button type="button" className="primary" onClick={() => void load(opts)}>
@@ -136,6 +139,11 @@ export function HistoryExport() {
             <dt>{t("portable.audio")}</dt>
             <dd>{t("portable.audioNever")}</dd>
           </dl>
+          {p.check_max_bytes !== undefined && p.bytes > p.check_max_bytes ? (
+            <div className="banner info" role="note">
+              {t("portable.check.tooLarge", { size: p.bytes, max: p.check_max_bytes })}
+            </div>
+          ) : null}
           <h4>{t("portable.files")}</h4>
           <ul className="listening-steps" aria-label={t("portable.files")}>
             {p.files.map((f) => (
@@ -172,7 +180,16 @@ export function HistoryExport() {
             </ul>
           ) : null}
           {check.data.missing_fields.length > 0 ? <p className="hint">{t("portable.check.missing", { fields: check.data.missing_fields.join(", ") })}</p> : null}
-          <p>{t("portable.check.counts", { newCount: check.data.new, same: check.data.same, conflicts: check.data.conflicts })}</p>
+          {check.data.uncompared_kinds?.length ? (
+            <div className="banner info" role="note">
+              {t("portable.check.uncompared", { kinds: check.data.uncompared_kinds.join(", "), revision: check.data.revision ?? "?" })}
+            </div>
+          ) : null}
+          {check.data.untrusted ? (
+            <p>{t("portable.check.untrusted", { count: check.data.untrusted })}</p>
+          ) : (
+            <p>{t("portable.check.counts", { newCount: check.data.new, same: check.data.same, conflicts: check.data.conflicts })}</p>
+          )}
           <ol className="listening-steps" aria-label={t("portable.check.rows")}>
             {check.data.rows.slice(0, 50).map((r) => (
               <li key={`${r.line}-${r.key}`} data-status={r.status}>

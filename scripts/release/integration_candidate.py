@@ -36,8 +36,10 @@ changed or removed must hold in the result: a text merge that drops a key is ref
 when diff3 reports success. Finally every path is re-hashed against the plan, the tree ID is
 computed, and TREE_DIR/../assembly.json records the provenance of every byte.
 
-`catalogs` checks web/src/i18n/en.ts and zh-CN.ts: duplicate keys, missing or extra keys,
-{placeholder} parity; with --base/--lane, that each lane's key changes survive.
+`catalogs` checks web/src/i18n/en.ts and zh-CN.ts (plus web/src/i18n/<locale>/*.ts once the
+catalogs are split by namespace, R6-WB-032): duplicate keys, missing or extra keys, {placeholder}
+parity, and at least one key per catalog (0 keys fails); with --base/--lane, that each lane's
+key changes survive (base, lanes and tree may use either layout).
 `compare` lists what differs between two trees, attributed to lanes when --selected is given.
 `rebuild` recreates a lane that sealed only hash manifests and a patch: START's files by hash
 from sealed sources, the patch applied, every file checked against the FINAL manifest. The
@@ -555,16 +557,46 @@ def parse_catalog(text):
     return pairs, problems
 
 
+def catalog_files(tree, rel):
+    """The files that hold one catalog: rel itself plus, when the catalog is split by namespace
+    (R6-WB-032: web/src/i18n/<locale>/<ns>.ts beside an index <locale>.ts), every module of the
+    split directory in byte order. Either layout works; a missing rel raises FileNotFoundError."""
+    full = os.path.join(tree, rel)
+    files = [full]
+    split = full[: -len(".ts")]
+    if os.path.isdir(split):
+        files += [os.path.join(split, n) for n in sorted(os.listdir(split), key=os.fsencode)
+                  if n.endswith(".ts") and not n.endswith(".test.ts") and os.path.isfile(os.path.join(split, n))]
+    return files
+
+
+def read_catalog(tree, rel):
+    """One catalog's text (all of its files joined; see catalog_files)."""
+    parts = []
+    for f in catalog_files(tree, rel):
+        with open(f, encoding="utf-8") as fh:
+            parts.append(fh.read())
+    return "\n".join(parts)
+
+
 def catalog_report(tree):
-    """Duplicates, key parity between en and zh-CN, and {placeholder} parity."""
+    """Duplicates, key parity between en and zh-CN, and {placeholder} parity. A catalog that parses
+    to no key at all is a problem: after a layout change (the R6-WB-032 split) a reader that finds
+    nothing must fail, never report an empty check as OK."""
     res, cats = {"problems": []}, {}
     for rel in CATALOGS:
-        full = os.path.join(tree, rel)
-        with open(full, encoding="utf-8") as fh:
-            pairs, probs = parse_catalog(fh.read())
+        files = catalog_files(tree, rel)
+        pairs, probs = parse_catalog(read_catalog(tree, rel))
         cats[rel] = dict(pairs)
-        res[rel] = {"keys": len(pairs), "sha256": sha256_file(full)}
+        h = hashlib.sha256()
+        for f in files:
+            h.update(os.path.relpath(f, tree).encode() + b"\0" + sha256_file(f).encode() + b"\n")
+        res[rel] = {"keys": len(pairs), "files": len(files), "layout": "split" if len(files) > 1 else "single",
+                    "sha256": sha256_file(files[0]) if len(files) == 1 else h.hexdigest()}
         res["problems"] += [f"{rel}: {p}" for p in probs]
+        if not pairs:
+            res["problems"].append(f"{rel}: no message keys found in {len(files)} file(s); "
+                                   "is the catalog layout one this reader knows?")
     en, zh = cats[CATALOGS[0]], cats[CATALOGS[1]]
     miss, extra = sorted(set(en) - set(zh)), sorted(set(zh) - set(en))
     if miss:
@@ -1085,12 +1117,12 @@ def main(argv=None):
         elif o.cmd == "catalogs":
             r = catalog_report(o.tree)
             if o.base:
-                merged = {c_: open(os.path.join(o.tree, c_), encoding="utf-8").read() for c_ in CATALOGS}
+                merged = {c_: read_catalog(o.tree, c_) for c_ in CATALOGS}
                 for spec in o.lane:
                     label, d = spec.split("=", 1)
                     for c_ in CATALOGS:
-                        bt = open(os.path.join(o.base, c_), encoding="utf-8").read()
-                        lt = open(os.path.join(d, c_), encoding="utf-8").read()
+                        bt = read_catalog(o.base, c_)
+                        lt = read_catalog(d, c_)
                         kl = lost_keys(bt, lt, merged[c_])
                         n = len(key_changes(bt, lt))
                         r.setdefault("lanes", {}).setdefault(label, {})[c_] = {"changed_keys": n, "lost": kl}

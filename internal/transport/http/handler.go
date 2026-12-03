@@ -98,6 +98,7 @@ type Handler struct {
 	// optional; without it /readyz reports not ready rather than guessing.
 	readiness        func(context.Context) error
 	readinessTimeout time.Duration
+	auth             *authGate // R6-REL-024: set only by WithAuth in session mode (auth.go)
 }
 
 // defaultReadinessTimeout bounds one readiness check so a stuck database
@@ -230,7 +231,7 @@ func (h *Handler) Routes() http.Handler {
 	h.registerHistoryExportRoutes(mux)
 	h.registerExamRoutes(mux)
 	h.registerPublicDemoRoutes(mux)
-	return mux
+	return h.withAuth(mux)
 }
 
 // ---- request / response DTOs ----
@@ -635,20 +636,15 @@ func (h *Handler) handleCreateAnalysis(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "entry not found")
 		return
 	}
+	// Provider failures keep their statuses (504, 502, 422 for output that
+	// breaks the contract) and add a reason code (R6-EXT-046). Messages never
+	// carry the API key, headers, provider body or learning content; the
+	// upstream status is logged by the provider client.
+	if writeProviderError(w, "analysis", err) {
+		return
+	}
 	if errors.Is(err, domain.ErrValidation) {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	// Provider failures map to gateway statuses. The message is generic on
-	// purpose: the underlying error may reference the provider, but never the
-	// API key, Authorization header, full provider response, or original
-	// learning content. Detail stays in the wrapped error for server logs.
-	if errors.Is(err, domain.ErrProviderTimeout) {
-		writeError(w, http.StatusGatewayTimeout, "analysis provider timed out")
-		return
-	}
-	if errors.Is(err, domain.ErrProviderUnavailable) {
-		writeError(w, http.StatusBadGateway, "analysis provider unavailable")
 		return
 	}
 	if err != nil {

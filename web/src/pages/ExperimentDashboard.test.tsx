@@ -97,6 +97,18 @@ function dashboardFetch(
 }
 
 describe("ExperimentDashboard", () => {
+  it("FLHX-WEB-001: keeps the comparison table in a keyboard-reachable region named by its caption", async () => {
+    globalThis.fetch = dashboardFetch().impl;
+
+    render(<ExperimentDashboard />);
+
+    const table = await screen.findByRole("table", { name: /backend-provided experiment order/ });
+    const region = screen.getByRole("region", { name: "Retrieval baselines in backend-provided experiment order" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(region).toHaveClass("comparison-table-scroll");
+    expect(region).toContainElement(table);
+  });
+
   it("shows useful loading states while both reports are pending", () => {
     globalThis.fetch = vi.fn(() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
 

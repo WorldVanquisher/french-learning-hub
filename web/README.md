@@ -1,15 +1,34 @@
 # Annotation Workbench
 
-An internal frontend with four views: the **Learning Records** view for importing
-captures, browsing learner-authored records and their interpretations, and
-explicitly requesting analysis or extraction; the write-capable
-**Concept Review** workflow for `KnowledgeUnit → KnowledgeConcept` annotation,
-the read-only **Annotation Inspector** for viewing M11-A effective annotation
-state over current-extraction units, and the read-only **Experiment Dashboard**
-for M11-D dataset quality and M13-A0 retrieval comparison summaries.
+An internal frontend for one learner: capture and browse learning records, practise
+(listening, reading, writing, speaking, the Mistake Notebook and a mock exam),
+search the Knowledge Library, and curate `KnowledgeUnit → KnowledgeConcept`
+annotation. The business rules and the authority over data stay in the Go backend.
 
-It is **not** the Review Engine, mastery, scheduling, or an ML resolver. There is no
-authentication in this milestone.
+<!-- doc-facts:begin workbench-views -->
+13 views in tab order; the default view is `home`.
+
+| Tab | Address | Navigation group |
+| --- | --- | --- |
+| Home | `#/home` | start |
+| Review Today | `#/today` | start |
+| Learning Records | `#/records` | knowledge |
+| Knowledge Library | `#/library` | knowledge |
+| Listening | `#/listening` | practice |
+| Reading | `#/reading` | practice |
+| Writing | `#/writing` | practice |
+| Speaking | `#/speaking` | practice |
+| Mistake Notebook | `#/notebook` | practice |
+| Mock Exam | `#/exam` | practice |
+| Concept Review | `#/review` | curation |
+| Annotation Inspector | `#/inspector` | curation |
+| Experiment Dashboard | `#/experiments` | curation |
+<!-- doc-facts:end workbench-views -->
+
+It has no scheduling, mastery tracking or ML resolver. Sign-in is optional and
+handled by the server: with `FLH_AUTH_MODE=session` the browser signs in at
+`/api/auth/login` ([docs/RELEASE.md](../docs/RELEASE.md#signing-in-optional));
+the default `off` has no authentication.
 
 Stack: React + Vite + TypeScript, native `fetch`, plain CSS. No state-management
 framework, no component framework.
@@ -30,14 +49,14 @@ go run ./cmd/server
 **Terminal 2 — web frontend** (from `web/`):
 
 ```sh
-npm install      # first time only
+npm ci           # first time only; installs the locked dependencies
 npm run dev
 # Vite dev server on http://localhost:5173, proxying /api → http://localhost:8080
 ```
 
-Open the printed Vite URL and use the local view switch to move between
-**Learning Records**, **Concept Review**, **Annotation Inspector**, and
-**Experiment Dashboard**. Concept Review remains the view shown on load.
+Open the printed Vite URL and use the view switch to move between the views
+listed above. The default view opens on load; each view also has an address
+(`#/<view>`), so a reload reopens it.
 In the release image the same workbench is served at `http://127.0.0.1:8080`
 without Vite (see `docs/RELEASE.md`). If the backend
 is not on `:8080`, point the proxy at it:
@@ -60,6 +79,7 @@ sufficient for reviewability.
 | `npm run build` | typecheck (`tsc -b`) then production build (`vite build`) |
 | `npm run typecheck` | typecheck only |
 | `npm test` | run the Vitest unit tests once (Node 25+: `NODE_OPTIONS=--no-experimental-webstorage npm test`, so jsdom supplies `localStorage`; CI's Node 22 needs no flag) |
+| `npm run test:watch` | Vitest in watch mode |
 | `npm run preview` | serve the built `dist/` locally |
 
 ## What the reviewer can do
@@ -723,7 +743,7 @@ A private **Reading** view (never in the public demo). Contract:
     `<mark>`. Inference items read "Inference — not stated directly in the
     text".
   - Self-checks are session-only.
-- **Prepare exercise** (own passages, `READING_PROVIDER=openai`) follows the
+- **Prepare exercise** (own passages, `READING_PROVIDER=anthropic` or `openai`) follows the
   Listening flow: a fresh key; a lost response is looked up at
   `GET /reading/preparations/{key}` before **Send the same request again**; an
   unknown outcome needs **Retry preparation (may be billed again)**.
@@ -842,8 +862,11 @@ A private **Mistake Notebook** view (never in the public demo). Contract:
 
 ### Learning home and source honesty (sections v1)
 
-- `LearningHome.tsx` (tab **Home**) lists the seven sections; Grammar and
-  Vocabulary open `MistakeNotebook` with `modeRequest`. It makes no request.
+- `LearningHome.tsx` (tab **Home**) lists the seven learning sections, then the
+  Mock Exam; Grammar and Vocabulary open `MistakeNotebook` with `modeRequest`.
+  The list itself makes no request. Above it, `ContinueLearning.tsx`
+  (**Continue where you left off**) reads the Listening, Reading, Writing and
+  Speaking list endpoints and shows the latest item started in each.
 - Notebook items: **What I got wrong** groups the learner's words or included
   answer and record; the reference heading comes from `reference_origin`
   (authored / generated with `generator`). `latest_version` adds a note;
@@ -981,6 +1004,18 @@ This view does not load detailed per-sample evaluations, run or select retriever
 configure providers, create annotations, or change Concept resolution. It is a
 compact presentation of backend-owned experiment state.
 
+## Views described elsewhere
+
+- **Review Today** (`pages/ReviewToday.tsx`): the day's practice queues, the
+  week summary and the history export. Contract:
+  [ARCHITECTURE.md §4.8.1](../docs/ARCHITECTURE.md#481-review-today-private-workbench).
+- **Saved vocabulary** (`pages/Vocabulary.tsx`, shown inside the Mistake
+  Notebook). Contract:
+  [ARCHITECTURE.md §4.8.2](../docs/ARCHITECTURE.md#482-saved-vocabulary-private-workbench-migration-022).
+- **Knowledge Library** (`pages/KnowledgeLibrary.tsx`): search, Concept detail,
+  unit sources and recall practice. Contract:
+  [ARCHITECTURE.md §9](../docs/ARCHITECTURE.md#9-knowledge-library).
+
 ## Interface language (FLH-083)
 
 The header of the workbench and of the public demo has an **English / 简体中文**
@@ -1006,11 +1041,14 @@ selector.
   INVALID, RESTORE, CURRENT SAME) and raw server error details, which appear
   verbatim inside the translated message.
 - **Mechanism:** `src/i18n/` — a typed English catalog (`en.ts`, the
-  reference), `zh-CN.ts` typed to exactly the same keys, `{name}`
+  reference), `zh-CN.ts` typed to exactly the same keys, each gathering one
+  module per namespace (`en/<ns>.ts`, `zh-CN/<ns>.ts`; R6-WB-032), `{name}`
   interpolation, `.one`/`.other` plural pairs, and whole-sentence templates
   whose placeholders take React nodes (no markup inside messages). No
-  translation service, model call or network request is involved;
-  `i18n.test.tsx` checks key and placeholder parity.
+  translation service or model call is involved; the workbench bundles both
+  catalogs, and the public demo fetches its Chinese catalog chunk from its own
+  server on first need (`zhCatalog.onDemand.ts`, R6-I18N-006).
+  `catalogKeys.test.ts` and `i18n.test.tsx` check key and placeholder parity.
 
 ## Theme (Endfield preview)
 
@@ -1026,22 +1064,14 @@ the public demo and the stylesheet's scoping.
 
 ## Layout
 
-```
-web/src/
-  api/         fetch client (client.ts) — all request logic lives here
-  components/  UnitCard, CandidateConceptCard, IdentityEditor,
-               MembershipPanel, HistoryPanel, ResolutionActions,
-               RecordDetail, CaptureImport, AnalysisRequest,
-               ExtractionPanel, ExplicitAction
-  conceptSearch.ts  deterministic retrieval-only catalog filtering
-  pages/       RecordsBrowser — learning-record list, detail, capture import,
-               explicit analysis and extraction requests
-               ReviewQueue — write-capable annotation workflow
-               AnnotationInspector — read-only effective-state view
-               UnitInspection, UnitCorrections — one unit opened from a
-               record, with explicit corrections of a reviewed current unit
-               ExperimentDashboard — read-only quality/comparison summary
-  i18n/        UI localization: catalogs (en, zh-CN), provider, selector
-  types/       wire types mirroring the Go transport DTOs
-  App.tsx
-```
+| Path | Holds |
+| --- | --- |
+| `web/src/api/` | fetch client (`client.ts`); the request logic lives here |
+| `web/src/components/` | record detail, intake, analysis and extraction controls, and the Concept Review cards and panels |
+| `web/src/pages/` | one module per view and its parts (records, library, skills, notebook, exam, review, inspector, experiments) |
+| `web/src/demo/` | the public demo's screens |
+| `web/src/prototype/` | the practice prototype used from Review Today |
+| `web/src/i18n/` | UI localization: catalogs (en, zh-CN), provider, selector |
+| `web/src/types/` | wire types mirroring the Go transport DTOs |
+| `web/src/test/` | test setup and fixtures |
+| `web/src/App.tsx`, `web/src/main.tsx` | the workbench shell and the entry point (`PublicDemoApp.tsx` in demo builds) |

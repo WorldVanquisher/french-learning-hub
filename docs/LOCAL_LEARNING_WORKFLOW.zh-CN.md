@@ -403,7 +403,7 @@ Chromium 中逐一点击下面列出的按钮。服务是一次性的本地实�
   **简体中文**，选择保存在当前浏览器里。界面文字会翻译；学习内容、法语例句、ID、Provider
   名称、服务器原始错误信息，以及 SAME、NEW CONCEPT 等决定词不翻译。
 - **说明语言**（Explanation language）只决定显示哪种语言的解释，与界面语言无关。
-- 打开工作台时默认显示 **概念审阅**（Concept Review），不是主页。顶部视图依次为：
+- 打开工作台时默认显示 **主页**（Home）；概念审阅（Concept Review）的地址是 `#/review`。顶部视图依次为：
   **主页**、**学习记录**、**知识库**、**听力**、**阅读**、**写作**、**口语**、**错题本**、
   **模拟考试**、**概念审阅**、**标注检查器**、**实验面板**。
 - **主页**（Home）显示“你想练习什么？”和八个入口：听力、阅读、写作、口语、语法、词汇、
@@ -416,9 +416,9 @@ Chromium 中逐一点击下面列出的按钮。服务是一次性的本地实�
 | 1 | **学习记录** → **添加学习问题** | Learning Records → Add a learning question | 打开问题录入，默认模式“问题” |
 | 2 | 填写 **您的问题**、可选的 **问题来源（可选）** → **保存问题** | Your question, Where it came from (optional) → Save question | 本地保存，`POST /captures` 201，不调用模型 |
 | 3 | **打开已保存的记录 #N** | Open saved record #N | 顶部 **这条记录进行到哪一步** 显示“下一步： 在下方请求分析。保存问题时没有向任何模型发送内容。” |
-| 4 | **请求分析…** → **创建新的分析版本** | Request analysis… → Create a new analysis version | 默认 `AI_PROVIDER=rule-based` 时在本地生成，提示“已使用 `rule-based:v2:fr_l2_taxonomy_v1` 创建分析 v1”；规则分析只有英文解释，中文栏显示未存储。`AI_PROVIDER=openai` 时这一步是一次 Provider 调用（本次未实测） |
+| 4 | **请求分析…** → **创建新的分析版本** | Request analysis… → Create a new analysis version | 默认 `AI_PROVIDER=rule-based` 时在本地生成，提示“已使用 `rule-based:v2:fr_l2_taxonomy_v1` 创建分析 v1”；规则分析只有英文解释，中文栏显示未存储。`AI_PROVIDER=anthropic` 或 `AI_PROVIDER=openai` 时这一步是一次 Provider 调用（本次未实测） |
 | 5 | 在 **分析 v1 的决定** 中选 **接受**、**更正** 或 **拒绝** → **为分析 v1 记录“已接受”** | Accept / Correct / Reject → Record "accepted" for analysis v1 | 未选择时按钮显示“请选择要记录的决定”。记录反馈在本地完成（201），下一步变为“在下方请求提取，以生成知识陈述。” |
-| 6 | **请求提取…** → **发送给提取服务** | Request extraction… → Send to the extraction provider | 默认 `EXTRACTOR_PROVIDER=disabled`：返回 503，显示“此服务器未启用提取 (503) knowledge extraction is not enabled。服务器在调用任何提取服务之前就会拒绝；未存储任何内容。”需要 `EXTRACTOR_PROVIDER=openai` 和密钥 |
+| 6 | **请求提取…** → **发送给提取服务** | Request extraction… → Send to the extraction provider | 默认 `EXTRACTOR_PROVIDER=disabled`：返回 503，显示“此服务器未启用提取 (503) knowledge extraction is not enabled。服务器在调用任何提取服务之前就会拒绝；未存储任何内容。”需要 `EXTRACTOR_PROVIDER=anthropic` 或 `EXTRACTOR_PROVIDER=openai`，以及对应的密钥 |
 | 7 | **概念审阅** → **单元队列** | Concept Review → Unit queue | 没有提取出的单元时显示“没有等待审阅的单元。”；有单元后按第 7 节作 SAME、NEW CONCEPT 等决定 |
 | 8 | **概念审阅** → **AI 建议** | AI suggestions | 默认显示“此服务器未启用 AI 建议（SUGGESTION_PROVIDER 为 disabled）。已存储的建议仍可打开。” |
 
@@ -431,8 +431,8 @@ Chromium 中逐一点击下面列出的按钮。服务是一次性的本地实�
 | --- | --- | --- |
 | 听力：练习册脚本 | **练习册听力脚本** → **导入 〈标题〉** → **显示答案和依据** → **保存为学习问题…** → 填写“你没掌握什么，或想问什么？” → **保存学习记录** → “已保存为学习记录 #N。” | 本地。导入不调用模型（201）；错题保存为带来源链接的记录 |
 | 听力：自己的视频 | **← 全部听力材料** → **添加视频**：**YouTube 视频链接**、**标题**、**法语文字稿（可选）** → **保存材料** | 保存在本地，链接不会被访问。之后 **准备练习** 需要 `LISTENING_PROVIDER=openai`；默认显示“练习准备功能已关闭（LISTENING_PROVIDER=disabled）。你的材料和文字稿已保存。” |
-| 阅读 | **使用这个示例** → **显示答案和依据** → **保存为学习问题…** → **保存学习记录** | 本地。为自己粘贴的文章点 **准备练习** 需要 `READING_PROVIDER=openai`（本次未实测） |
-| 写作 | **开始这个任务** → **使用示例草稿（故意含有错误）** → **保存为版本 1** | 本地。页面显示“此服务器未配置反馈（WRITING_PROVIDER=disabled）。写草稿、修改和比较仍然可用。” **请求版本 N 的反馈** 需要 `WRITING_PROVIDER=openai` |
+| 阅读 | **使用这个示例** → **显示答案和依据** → **保存为学习问题…** → **保存学习记录** | 本地。为自己粘贴的文章点 **准备练习** 需要 `READING_PROVIDER=anthropic` 或 `READING_PROVIDER=openai`（本次未实测） |
+| 写作 | **开始这个任务** → **使用示例草稿（故意含有错误）** → **保存为版本 1** | 本地。页面显示“此服务器未配置反馈（WRITING_PROVIDER=disabled）。写草稿、修改和比较仍然可用。” **请求版本 N 的反馈** 需要 `WRITING_PROVIDER=anthropic` 或 `WRITING_PROVIDER=openai` |
 | 口语 | 题目列表每题有 **开始** | 页面说明：录音和回放不发送任何内容，只有“发送音频转写”（`SPEAKING_TRANSCRIPTION_PROVIDER`）和“请求反馈”（`SPEAKING_PROVIDER`）会调用 Provider。实测没有麦克风，录音未实测 |
 | 错题本 | 已保存的错题显示 **标记为重练** → 变为 **已标记为重练：移除** → **重练** → **开始重练** | 本地。标记是追加记录；重练中的作答只留在页面里 |
 | 模拟考试 | **开始“〈试卷标题〉”** → 选择答案（立即保存）→ **提交我的答案** → **立即提交** → 显示答案、解析和依据 | 本地，没有 Provider，也没有官方分数 |
@@ -459,7 +459,7 @@ Chromium 中逐一点击下面列出的按钮。服务是一次性的本地实�
 | 操作 | 需要的设置（默认值） | 未配置时 |
 | --- | --- | --- |
 | 保存问题、导入 Capture、记录反馈、概念决定、阅读示例、写作草稿、错题本、模拟考试、练习册脚本 | 不需要 | 在本地完成（已实测，概念决定除外） |
-| 请求分析 | `AI_PROVIDER`（`rule-based`） | 默认在本地生成规则分析（已实测）；设为 `openai` 才调用模型 |
+| 请求分析 | `AI_PROVIDER`（`rule-based`） | 默认在本地生成规则分析（已实测）；设为 `anthropic` 或 `openai` 才调用模型 |
 | 请求提取 | `EXTRACTOR_PROVIDER`（`disabled`） | 503，未存储任何内容（已实测） |
 | AI 建议 | `SUGGESTION_PROVIDER`（`disabled`） | 显示未启用提示（已实测） |
 | 听力 **准备练习** | `LISTENING_PROVIDER`（`disabled`） | 显示已关闭提示（已实测） |

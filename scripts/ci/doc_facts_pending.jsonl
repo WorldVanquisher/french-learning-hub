@@ -1,0 +1,18 @@
+# Findings in AGENTS.md and docs/contracts/ that wait for an owner decision (decision D1, DOC1-20261130).
+# One JSON object per line. Each proposal patch removes its own lines; `doc_facts.py check` fails on an
+# entry whose finding no longer appears.
+
+# ---- migration-numbers ----
+# ---- end migration-numbers ----
+
+
+
+
+# ---- provider-values ----
+# ---- end provider-values ----
+
+
+
+
+# ---- hybrid-search ----
+# ---- end hybrid-search ----

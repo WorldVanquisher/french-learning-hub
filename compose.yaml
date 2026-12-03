@@ -1,6 +1,8 @@
 # Personal-use release of French Learning Hub. See docs/RELEASE.md.
 #
-# One service, bound to 127.0.0.1 only: the service has no authentication.
+# One service, bound to 127.0.0.1 only. It has no sign-in unless FLH_AUTH_MODE=session
+# (docs/RELEASE.md "Signing in"); then also layer compose.auth.yaml, which mounts
+# the password file (flh-daily.sh does this itself).
 # Configuration is passed explicitly. PORT and DB_PATH are fixed for the
 # container; only the boundary and provider variables listed below are forwarded
 # with the server's existing defaults. No .env file is copied or mounted into the image
@@ -27,6 +29,8 @@ services:
       HTTP_TRUSTED_ORIGINS: ${HTTP_TRUSTED_ORIGINS:-}
       AI_PROVIDER: ${AI_PROVIDER:-rule-based}
       EXTRACTOR_PROVIDER: ${EXTRACTOR_PROVIDER:-disabled}
+      # R6-EXT-056 (extraction lane): knowledge_extraction_v2 (server default when empty) or _v3.
+      EXTRACTOR_CONTRACT: ${EXTRACTOR_CONTRACT:-}
       SUGGESTION_PROVIDER: ${SUGGESTION_PROVIDER:-disabled}
       LISTENING_PROVIDER: ${LISTENING_PROVIDER:-disabled}
       READING_PROVIDER: ${READING_PROVIDER:-disabled}
@@ -34,12 +38,22 @@ services:
       SPEAKING_PROVIDER: ${SPEAKING_PROVIDER:-disabled}
       SPEAKING_TRANSCRIPTION_PROVIDER: ${SPEAKING_TRANSCRIPTION_PROVIDER:-disabled}
       SPEAKING_TRANSCRIPTION_MODEL: ${SPEAKING_TRANSCRIPTION_MODEL:-}
+      # local only: the transcription service's URL as seen from this container
+      # (not 127.0.0.1, which is the container itself) and its timeout.
+      SPEAKING_TRANSCRIPTION_BASE_URL: ${SPEAKING_TRANSCRIPTION_BASE_URL:-}
+      SPEAKING_TRANSCRIPTION_TIMEOUT: ${SPEAKING_TRANSCRIPTION_TIMEOUT:-}
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-disabled}
       # Empty means unset: the server applies its own defaults.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
       OPENAI_TIMEOUT: ${OPENAI_TIMEOUT:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      ANTHROPIC_TIMEOUT: ${ANTHROPIC_TIMEOUT:-}
+      ANTHROPIC_WORKSPACE_ID: ${ANTHROPIC_WORKSPACE_ID:-}
+      ANTHROPIC_EFFORT: ${ANTHROPIC_EFFORT:-}
       EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
@@ -71,6 +85,15 @@ services:
       EMBEDDING_MODEL_ID: ${EMBEDDING_MODEL_ID:-}
       EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-}
       SEMANTIC_BATCH_SIZE: ${SEMANTIC_BATCH_SIZE:-}
+      # Sign-in (R6-REL-052/053): off unless FLH_AUTH_MODE=session. The two file
+      # paths are paths INSIDE the container, under /run/flh-auth (compose.auth.yaml
+      # mounts FLH_AUTH_SECRETS_DIR there read-only). Never put a password here.
+      FLH_AUTH_MODE: ${FLH_AUTH_MODE:-off}
+      FLH_AUTH_PASSWORD_FILE: ${FLH_AUTH_PASSWORD_FILE:-}
+      FLH_AUTH_TOKEN_FILE: ${FLH_AUTH_TOKEN_FILE:-}
+      FLH_AUTH_SESSION_TTL: ${FLH_AUTH_SESSION_TTL:-}
+      FLH_AUTH_COOKIE_SECURE: ${FLH_AUTH_COOKIE_SECURE:-}
+      FLH_AUTH_TRUSTED_PROXIES: ${FLH_AUTH_TRUSTED_PROXIES:-}
     volumes:
       # Persistent SQLite directory. It must already exist and be writable by
       # FLH_UID; it is never created automatically (Docker would create it as

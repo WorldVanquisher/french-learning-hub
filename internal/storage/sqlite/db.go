@@ -4,8 +4,11 @@ package sqlite
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"io/fs"
+	"log"
+	"os"
 	"sort"
 	"strings"
 
@@ -15,8 +18,28 @@ import (
 )
 
 // Open opens (creating if needed) the SQLite database at path and applies all
-// pending migrations. Foreign keys and WAL are enabled for sane defaults.
+// pending migrations under the migration gate (FLH_MIGRATE, migrate_gate.go):
+// a database holding learner data is migrated only with FLH_MIGRATE=apply or
+// a matching backup marker; otherwise Open returns *MigrationRefusedError and
+// migrates nothing. A ledger naming migrations this program does not ship is
+// logged once and not refused. Foreign keys and WAL are enabled for sane
+// defaults.
 func Open(path string) (*sql.DB, error) {
+	policy, err := MigratePolicyFromEnv(os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	return OpenWithOptions(path, OpenOptions{Migrate: policy, Logf: log.Printf})
+}
+
+// OpenWithOptions is Open with an explicit migration policy instead of the
+// environment.
+func OpenWithOptions(path string, opts OpenOptions) (*sql.DB, error) {
+	// The backup marker is compared with the files before SQLite touches them.
+	marker := MarkerCheck{Reason: "no backup marker"}
+	if _, err := os.Stat(MarkerPath(path)); err == nil {
+		marker = CheckBackupMarker(path)
+	}
 	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -29,11 +52,42 @@ func Open(path string) (*sql.DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("ping sqlite: %w", err)
 	}
+	warnUnknownMigrations(db, opts.Logf)
+	if err := gateMigrations(db, path, opts, marker); err != nil {
+		db.Close()
+		var refused *MigrationRefusedError
+		if errors.As(err, &refused) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("check pending migrations: %w", err)
+	}
 	if err := migrate(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("apply migrations: %w", err)
 	}
 	return db, nil
+}
+
+// warnUnknownMigrations logs one line when the ledger records migrations this
+// program does not ship: a newer version migrated the database. It reports
+// only and never refuses. A ledger it cannot read is left to the gate and
+// migrate, which return the error.
+func warnUnknownMigrations(db *sql.DB, logf func(format string, args ...any)) {
+	if logf == nil {
+		return
+	}
+	shipped, err := shippedMigrations()
+	if err != nil {
+		return
+	}
+	ledger, err := readLedger(db)
+	if err != nil {
+		return
+	}
+	if unknown := unknownMigrations(shipped, ledger); len(unknown) > 0 {
+		logf("migrations: warning: the database records %d migration(s) unknown to this program (%s); a newer version migrated it, and running an older one on it is not supported (see the rollback notes in the release guide)",
+			len(unknown), PrintableMigrationNames(unknown, ", "))
+	}
 }
 
 // migrate applies each embedded *.sql file in lexical order EXACTLY ONCE,

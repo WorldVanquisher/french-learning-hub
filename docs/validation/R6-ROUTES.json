@@ -1,0 +1,1215 @@
+{
+ "format": "flh-route-inventory/v1",
+ "generator": "go run ./scripts/release/routeinventory",
+ "counts": {
+  "total": 132,
+  "by_method": {
+   "DELETE": 2,
+   "GET": 82,
+   "POST": 43,
+   "PUT": 5
+  },
+  "by_registered_when": {
+   "always": 125,
+   "auth_session_mode": 4,
+   "public_demo_mode": 3
+  },
+  "public_get": 3,
+  "private_get": 79,
+  "private_get_normal_mode": 75,
+  "public_demo_allowed": 8,
+  "write": 50,
+  "private_get_note": "GET routes that are not public, in any mode (the demo-only routes included): the set the 2026-11-22 count of 79 used",
+  "private_get_normal_mode_note": "private GET routes a normal (non-demo) server registers with authentication off"
+ },
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/analyses/{id}/effective",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/analyses/{id}/feedback",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/analyses/{id}/feedback",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/annotation-dataset/v1",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/annotation-dataset/v1/export",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/annotation-dataset/v1/quality",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/annotation-operations/{id}",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/auth/login",
+   "file": "internal/transport/http/auth.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "auth_session_mode",
+   "public": true
+  },
+  {
+   "method": "POST",
+   "path": "/auth/login",
+   "file": "internal/transport/http/auth.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "auth_session_mode",
+   "public": true
+  },
+  {
+   "method": "POST",
+   "path": "/auth/logout",
+   "file": "internal/transport/http/auth.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "auth_session_mode",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/auth/session",
+   "file": "internal/transport/http/auth.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "auth_session_mode",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/captures",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/captures/{capture_id}",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/concept-suggestion-items/{id}/confirm",
+   "file": "internal/transport/http/concept_suggestion.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/concept-suggestion-runs",
+   "file": "internal/transport/http/concept_suggestion.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/concept-suggestion-runs",
+   "file": "internal/transport/http/concept_suggestion.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/concept-suggestion-runs/operations/{operation_id}",
+   "file": "internal/transport/http/concept_suggestion.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/concept-suggestion-runs/{id}",
+   "file": "internal/transport/http/concept_suggestion.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/concepts",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/concepts",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/concepts/{id}",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/concepts/{id}/preferred-unit",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/effective-annotations",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/entries",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/entries",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/entries/{id}",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/entries/{id}/analyses",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/entries/{id}/analysis",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "DELETE",
+   "path": "/entries/{id}/current-extraction",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/entries/{id}/current-extraction",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "PUT",
+   "path": "/entries/{id}/current-extraction",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/entries/{id}/extractions",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/entries/{id}/extractions",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/entries/{id}/source",
+   "file": "internal/transport/http/notebook.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/exam/forms",
+   "file": "internal/transport/http/exam.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/exam/sessions",
+   "file": "internal/transport/http/exam.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/exam/sessions",
+   "file": "internal/transport/http/exam.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/exam/sessions/{id}",
+   "file": "internal/transport/http/exam.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "PUT",
+   "path": "/exam/sessions/{id}/answers/{position}",
+   "file": "internal/transport/http/exam.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/exam/sessions/{id}/retries",
+   "file": "internal/transport/http/exam.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/exam/sessions/{id}/submit",
+   "file": "internal/transport/http/exam.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/extractions/{id}",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/healthz",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": true,
+   "registered_when": "always",
+   "public": true
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-library/concepts",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": true,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-library/concepts/{id}",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": true,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-library/demo",
+   "file": "internal/transport/http/public_demo.go",
+   "write": false,
+   "public_demo_allowed": true,
+   "registered_when": "public_demo_mode",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-library/demo/hybrid-search",
+   "file": "internal/transport/http/public_demo.go",
+   "write": false,
+   "public_demo_allowed": true,
+   "registered_when": "public_demo_mode",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-library/demo/semantic-search",
+   "file": "internal/transport/http/public_demo.go",
+   "write": false,
+   "public_demo_allowed": true,
+   "registered_when": "public_demo_mode",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-library/hybrid-search",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-library/semantic-search",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-library/units/{id}/source",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": true,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-units/{id}/admission",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-units/{id}/admission-overrides",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/knowledge-units/{id}/admission-overrides",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-units/{id}/concept-distinctions",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/knowledge-units/{id}/concept-distinctions",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/knowledge-units/{id}/concept-links/relation",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/knowledge-units/{id}/concept-links/same",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-units/{id}/concept-membership",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "PUT",
+   "path": "/knowledge-units/{id}/concept-membership",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/knowledge-units/{id}/concept-membership/reject",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-units/{id}/concept-resolution",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-units/{id}/effective-annotation",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/knowledge-units/{id}/invalid",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/knowledge-units/{id}/invalid",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/knowledge-units/{id}/invalid/restore",
+   "file": "internal/transport/http/handler.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/learning-history/export",
+   "file": "internal/transport/http/history_export.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/learning-history/export-preview",
+   "file": "internal/transport/http/history_export.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/learning-history/import-preview",
+   "file": "internal/transport/http/history_export.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/learning-records",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/learning-records/export",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/learning-records/summary",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/learning-week",
+   "file": "internal/transport/http/learning_week.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/daily",
+   "file": "internal/transport/http/listening_daily.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/listening/exercises/{id}/notifications",
+   "file": "internal/transport/http/listening_daily.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/materials",
+   "file": "internal/transport/http/listening.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/listening/materials",
+   "file": "internal/transport/http/listening.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/materials/{id}",
+   "file": "internal/transport/http/listening.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/listening/materials/{id}/exercises",
+   "file": "internal/transport/http/listening.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/materials/{id}/restore",
+   "file": "internal/transport/http/listening_revision_studio.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/listening/materials/{id}/restore",
+   "file": "internal/transport/http/listening_revision_studio.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/materials/{id}/revision-compare",
+   "file": "internal/transport/http/listening_revision_studio.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/materials/{id}/revisions",
+   "file": "internal/transport/http/listening_revision_studio.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/materials/{id}/revisions/{revision}",
+   "file": "internal/transport/http/listening.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/materials/{id}/script-update",
+   "file": "internal/transport/http/listening.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/listening/materials/{id}/script-update",
+   "file": "internal/transport/http/listening.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/listening/materials/{id}/transcripts",
+   "file": "internal/transport/http/listening.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/notifications/{operation_id}",
+   "file": "internal/transport/http/listening_daily.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/preparations/{operation_id}",
+   "file": "internal/transport/http/listening.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/listening/pull",
+   "file": "internal/transport/http/listening_daily.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/pull-runs/{operation_id}",
+   "file": "internal/transport/http/listening_daily.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/listening/scripts",
+   "file": "internal/transport/http/listening.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/listening/scripts/{script_id}",
+   "file": "internal/transport/http/listening.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/mistake-notebook/concepts",
+   "file": "internal/transport/http/notebook.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/mistake-notebook/items",
+   "file": "internal/transport/http/notebook.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "PUT",
+   "path": "/mistake-notebook/items/{id}/retry",
+   "file": "internal/transport/http/notebook.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/reading/examples",
+   "file": "internal/transport/http/reading.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/reading/examples/{passage_id}",
+   "file": "internal/transport/http/reading.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/reading/lessons",
+   "file": "internal/transport/http/reading.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/reading/lessons",
+   "file": "internal/transport/http/reading.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/reading/lessons/{id}",
+   "file": "internal/transport/http/reading.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/reading/lessons/{id}/exercises",
+   "file": "internal/transport/http/reading.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/reading/lessons/{id}/passages",
+   "file": "internal/transport/http/reading.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/reading/preparations/{operation_id}",
+   "file": "internal/transport/http/reading.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/readyz",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": true,
+   "registered_when": "always",
+   "public": true
+  },
+  {
+   "method": "GET",
+   "path": "/retrieval-comparison/v1",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/retrieval-evaluation/v1",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/review-today",
+   "file": "internal/transport/http/review_today.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/reviewable-units",
+   "file": "internal/transport/http/handler.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/speaking/exercises",
+   "file": "internal/transport/http/speaking.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/speaking/exercises/{id}",
+   "file": "internal/transport/http/speaking.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/speaking/exercises/{id}/takes",
+   "file": "internal/transport/http/speaking.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/speaking/export",
+   "file": "internal/transport/http/speaking.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/speaking/feedback-requests/{operation_id}",
+   "file": "internal/transport/http/speaking.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/speaking/practice",
+   "file": "internal/transport/http/speaking.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/speaking/prompts",
+   "file": "internal/transport/http/speaking.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/speaking/prompts/{prompt_id}",
+   "file": "internal/transport/http/speaking.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/speaking/takes/{id}/transcriptions",
+   "file": "internal/transport/http/speaking.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/speaking/takes/{id}/transcripts",
+   "file": "internal/transport/http/speaking.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/speaking/transcription-requests/{operation_id}",
+   "file": "internal/transport/http/speaking.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/speaking/transcripts/{id}/feedback",
+   "file": "internal/transport/http/speaking.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/vocabulary",
+   "file": "internal/transport/http/vocabulary.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "DELETE",
+   "path": "/vocabulary/{concept_id}",
+   "file": "internal/transport/http/vocabulary.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "PUT",
+   "path": "/vocabulary/{concept_id}",
+   "file": "internal/transport/http/vocabulary.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/writing/drafts/{id}/feedback",
+   "file": "internal/transport/http/writing.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/writing/feedback-requests/{operation_id}",
+   "file": "internal/transport/http/writing.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/writing/prompts",
+   "file": "internal/transport/http/writing.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/writing/prompts/{prompt_id}",
+   "file": "internal/transport/http/writing.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/writing/tasks",
+   "file": "internal/transport/http/writing.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/writing/tasks",
+   "file": "internal/transport/http/writing.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/writing/tasks/{id}",
+   "file": "internal/transport/http/writing.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/writing/tasks/{id}/drafts",
+   "file": "internal/transport/http/writing.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  }
+ ]
+}

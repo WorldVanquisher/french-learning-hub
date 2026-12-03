@@ -19,7 +19,7 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 ```text
 学习者的问题（直接输入，或导入事先准备好的 capture 文档）
   -> Entry                    学习者的原始输入与上下文，永不改写
-  -> Analysis（版本化）       默认本地规则分析器，可选 OpenAI
+  -> Analysis（版本化）       默认本地规则分析器，可选 Anthropic 或 OpenAI
   -> Feedback（只追加）       接受 / 更正 / 拒绝；有效解释由此推导
   -> 知识抽取                 显式触发、依赖外部提供方；产生不可变的单元
   -> Concept Review          由人工把单元归入长期稳定的 Concept
@@ -39,11 +39,11 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 ## 当前功能
 
 - 保存学习 **Entry**，并追加版本化的 **Analysis**：默认使用本地确定性规则分析器（无需 API key），也可选用
-  OpenAI 分析器。
+  Anthropic 或 OpenAI 分析器。
 - 记录不可变的人工 **Feedback**，读取推导出的有效解释，以及支持 JSONL 导出的跨条目**学习清单**。
 - 在工作台中把输入的学习问题保存为未分析的记录；或通过 API、工作台或 `cmd/capture` 命令行幂等导入事先准备好的
   `learning_capture_v1` 文档。两者都不调用模型。
-- 显式运行**知识抽取**（OpenAI 适配器，默认关闭），配合固定的准入规则集和只追加的人工覆盖。
+- 显式运行**知识抽取**（Anthropic 或 OpenAI，默认关闭），配合固定的准入规则集和只追加的人工覆盖。
 - 以**英文和简体中文**阅读生成的说明和单元陈述；两种语言由同一次显式提供方请求返回。独立的“说明语言”偏好决定显示哪种语言；
   旧记录仍可阅读，未记录语言时会明确标注。反馈会记录您审阅过的语言，并可分别更正每种语言。
 - 为显式选择的一小批可审阅单元请求 **AI 辅助的概念建议**（可选，`SUGGESTION_PROVIDER`）。模型只会从有限的候选列表中提议
@@ -64,7 +64,7 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 - 用编写好的示例文章或你自己的法语文章进行考试式**阅读**练习：文章始终可见，答案和高亮的依据只有在你点击显示后才出现；一次需主动开启的请求（`READING_PROVIDER`）可为你的文章准备题目；没掌握的点可以保存为普通学习记录。
 - 在编写好的任务或你自己的任务上进行考试式**写作**练习：每份草稿都是一个不会被覆盖的版本；一次需主动开启的请求（`WRITING_PROVIDER`）为你选定的版本给出反馈，先给提示、后给建议，引文都对照该版本的原文核对；可以比较版本，也可以把一个错误保存为普通学习记录。
 - 在编写好的题目上进行**口语**练习：在浏览器里录一段并回放（不发送任何内容，音频也永远不保存），也可以上传音频文件或直接输入你说的话。需主动开启的请求会转写你选定的那一段录音（`SPEAKING_TRANSCRIPTION_PROVIDER`：OpenAI，或 `local`，即你本机上的 Whisper 服务 `tools/speaking`），并针对你确认过的那一个文字稿版本给出反馈（`SPEAKING_PROVIDER`）；反馈只依据文字，从不评判发音。可以比较不同的录音，也可以把一个错误保存为普通学习记录。练习概览只把已确认文字稿有反馈的录音算作完成，为每个练习给出一个下一步建议并说明原因，还可以把全部练习记录（不含音频）导出为 NDJSON。
-- 在**错题本**中集中复习四项技能里保存的错误：每一条都是普通学习记录，并链接到它所来自的确切题目、草稿版本或文字稿版本；可以按技能筛选、标记重练，并以回忆练习的方式重练（不打分）。“语法”和“词汇”视图按支持单元的类型列出 Concept。在“词汇”中可以把已批准的词语连同例子一起保存，搜索已保存的词语（重音可省略），打开每个例子的来源，并用回忆练习复习；从列表中移除词语时，它的例子和记录都会保留。**主页**标签页列出七个学习板块并可直接打开。
+- 在**错题本**中集中复习四项技能里保存的错误：每一条都是普通学习记录，并链接到它所来自的确切题目、草稿版本或文字稿版本；可以按技能筛选、标记重练，并以回忆练习的方式重练（不打分）。“语法”和“词汇”视图按支持单元的类型列出 Concept。在“词汇”中可以把已批准的词语连同例子一起保存，搜索已保存的词语（重音可省略），打开每个例子的来源，并用回忆练习复习；从列表中移除词语时，它的例子和记录都会保留。**主页**标签页列出七个学习板块和模拟考试，并可直接打开。
 - 在**今日复习**中查看现在可以处理的事项：口语步骤和标记为重练的练习册错题，每项都说明原因和所依据的记录。从同一课多个修订版本保存的同一个问题只显示一次；每项都说明完成或没答对后下次什么时候复习（仅供参考，不会自动排程）。可以从错题笔记制作练习草稿，比较并恢复练习册脚本的修订，并在**本周**中按你自己的时区查看练习次数（活动少时只显示次数）。可以把学习记录导出为 NDJSON（文字只在你选择时包括；从不导出音频或凭据），并把导出文件与已存储的内容比较（不会导入任何内容）。
 - 进行限时的阅读理解**模拟考试**，题目只来自编写的阅读材料包。截止时间和答案都保存在服务器上，因此刷新或断网后可以继续；重复提交会返回同一个结果。提交后，每道题都会对照原文给出解析，答错的点可以保存，或用一道相关题目再练习。这只是练习，不是官方分数。
 - 查看有效标注，导出版本化的 Concept Annotation Dataset v1，检查其质量报告，并在同一评估样本上比较
@@ -73,13 +73,16 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 - 工作台和公开演示可以使用**英文**（默认）或**简体中文**，通过语言选择器切换，并记住在浏览器中。只翻译界面文字：
   学习者内容、已存储及 AI 生成的文字、Concept 身份、ID、决定名称以及服务器的原始错误信息都按原样显示。
 - 可以在私有工作台中试用可选的 **Endfield 预览**主题（主题 → Endfield 预览）。默认仍是标准外观；选择会记在浏览器中，且不会改变公开演示。
+- 私有工作台左侧是分组的部分导航（手机上是一行横向条），跟随系统的浅色/深色设置；本地入口预览在 `/?portal`，打开工作区前会先检查服务器。构建时设置 `VITE_FLH_PUBLIC_DEMO_URL=https://…`，入口预览就会链接到公开演示。
 - 工作台的每个部分都有自己的地址（`#/home`、`#/library`、`#/speaking` 等；知识库的搜索也会写入地址，如 `#/library?q=…`），可以收藏或刷新；浏览器的后退和前进会在各部分之间切换。升级时仍开着的页面会提示服务器上已有更新版本，并提供刷新按钮。
 - 可以在学习主页“从上次的地方继续”，它会打开你在每个部分最近开始的一项。知识库会标出匹配的词，并只在此浏览器中记住最近五次搜索。
 
 ## 它不是什么
 
 这是一个单用户的学习数据服务和研究工具，不是聊天机器人、面向消费者的课程、间隔重复调度器或掌握度追踪器，
-也不是自动的机器学习消解器。系统没有身份认证：只在 localhost 或可信网络中运行。知识抽取与语义检索需要你自行
+也不是自动的机器学习消解器。登录默认关闭；打开后（`FLH_AUTH_MODE=session`，见
+[RELEASE.md “Signing in”](docs/RELEASE.md#signing-in-optional)（英文））也只是一位学习者的一个密码，不是账号体系：请在
+localhost 或可信网络中运行。知识抽取与语义检索需要你自行
 配置外部提供方；没有基于规则的抽取器，也不会静默回退。Library 默认使用关键词前缀匹配；可选的语义模式需要嵌入服务和你构建的 Qdrant 索引，
 其相似度分数不是概率，也不是身份判断。
 参见[有意不实现的内容](docs/ARCHITECTURE.md#12-deliberately-not-built)。
@@ -88,15 +91,15 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 
 - Go 1.26.5（以 `go.mod` 为准）。SQLite 通过纯 Go 驱动 `modernc.org/sqlite` 内嵌，不需要 SQLite 服务器或
   CGO 工具链。
-- `web/` 工作台需要 Node.js 与 npm。项目未声明最低版本；CI 使用 Node 22。
-- HTTP 示例需要 `curl`，合成演示需要 Python 3。
+- `web/` 工作台需要 Node.js 22.23.5（`.nvmrc`；`web/package.json` 的 `engines` 为 `>=22.23.0 <23`）与 npm。CI 读取 `.nvmrc`。
+- HTTP 示例需要 `curl`，`make verify` 与合成演示需要 Python 3。
 - 仅在打包发布时需要带 Compose 插件的 Docker。
 
 ## 快速开始
 
 ```bash
 cd web && npm ci && cd ..   # 首次安装锁定版本的前端依赖
-make verify                 # 格式、Go 测试与 vet、构建、前端检查
+make verify                 # 格式、文档事实核对、Go 测试与 vet、构建、前端检查
 make run                    # API 位于 http://localhost:8080，数据库为 data/app.db
 ```
 
@@ -136,6 +139,8 @@ sh scripts/demo/flh034/demo.sh setup "$WORK" "$PWD/web/dist"
 sh scripts/demo/flh034/demo.sh cleanup "$WORK"
 ```
 
+<!-- doc-facts:allow defaults "127.0.0.1:18934": the fixed port of the synthetic demo launcher -->
+
 演示步骤、数据内容、重启行为以及支持的平台（Linux 与 macOS）见 [docs/DEMO.md](docs/DEMO.md)（英文）。
 准备步骤不计入两分钟的演示时间。
 
@@ -151,7 +156,10 @@ docker compose stop
 ```
 
 现有的 `data/app.db` 不会被自动迁移。只在服务停止时备份，通过暂存目录恢复，并在每次升级前备份：迁移只能向前
-执行，旧镜像不得运行在新版本数据库上。完整流程见 [docs/RELEASE.md](docs/RELEASE.md)（英文）。
+执行，旧镜像不得运行在新版本数据库上。对于已有学习数据的数据库，服务在记录一份校验通过的备份之前（`go run
+./cmd/flh-migrate mark-backup`，或日常包装脚本自己的备份）或设置 `FLH_MIGRATE=apply` 之前，不会执行迁移；此时
+`/readyz` 返回 503 `migration_backup_required`，数据库不做任何改动；此时该怎么做见
+[DAILY_USE §6 Upgrade](docs/DAILY_USE.md#upgrade-nas)（英文）。完整流程见 [docs/RELEASE.md](docs/RELEASE.md)（英文）。
 
 如需在私人日常使用中启用真实的分析器与抽取器，请通过 `scripts/daily/flh-daily.sh` 运行同一服务，并使用仓库之外的
 一个私有设置文件（数据目录、提供方、模型、密钥）。脚本检查设置时不会打印密钥，并提供 `up`、`stop`、`backup` 与
@@ -159,25 +167,30 @@ docker compose stop
 
 ## 配置默认值
 
-服务读取进程环境变量，以及其工作目录中可选的、未纳入版本控制的 `.env` 文件；进程环境变量优先。默认配置不需要
-任何凭据：
+服务读取进程环境变量，以及其工作目录中可选的、未纳入版本控制的 `.env` 文件；进程环境变量优先。登录设置
+（`FLH_AUTH_*`）和 `FLH_MIGRATE` 例外：它们只从进程环境变量读取，写在 `.env` 里不起作用（Compose 与
+`flh-daily.sh` 会把它们作为环境变量传入）。默认配置不需要任何凭据：
 
 | 变量 | 默认值 | 含义 |
 | --- | --- | --- |
 | `PORT` | `8080` | HTTP 端口 |
 | `LISTEN_HOST` | 空（所有接口） | 可选的绑定 IP 字面量，例如 `127.0.0.1` |
 | `DB_PATH` | `data/app.db` | SQLite 数据库文件 |
-| `AI_PROVIDER` | `rule-based` | 分析器：`rule-based` 或 `openai` |
-| `EXTRACTOR_PROVIDER` | `disabled` | 知识抽取器：`disabled` 或 `openai` |
-| `SUGGESTION_PROVIDER` | `disabled` | 概念建议：`disabled` 或 `openai` |
+| `AI_PROVIDER` | `rule-based` | 分析器：`rule-based`、`anthropic` 或 `openai`（没有 `disabled`：rule-based 不调用任何服务） |
+| `EXTRACTOR_PROVIDER` | `disabled` | 知识抽取器：`disabled`、`anthropic` 或 `openai` |
+| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | 抽取契约；`knowledge_extraction_v3` 增加 depuis / pendant 规则（日常设置文件中推荐使用，见 [DAILY_USE §1](docs/DAILY_USE.md#1-one-time-setup-nas)） |
+| `SUGGESTION_PROVIDER` | `disabled` | 概念建议：`disabled`、`anthropic` 或 `openai` |
 | `EMBEDDING_PROVIDER` | `disabled` | 嵌入服务：`disabled` 或 `http` |
 | `SEMANTIC_SEARCH` | `disabled` | 持久语义索引：`disabled` 或 `qdrant` |
 | `HTTP_ALLOWED_HOSTS` | 仅回环名称 | 额外允许的精确 Host 名称或 IP |
 | `HTTP_TRUSTED_ORIGINS` | 5173 端口的 Vite 开发源 | 允许发送写请求的浏览器源 |
+| `FLH_AUTH_MODE` | `off` | `session`：任何 API 请求之前先要求输入一个密码（[Signing in](docs/RELEASE.md#signing-in-optional)）；只读进程环境变量 |
+| `FLH_MIGRATE` | 空 | `apply`：在没有备份记录时也迁移含学习数据的数据库；只读进程环境变量，Compose 不转发 |
 
-提供方设置（`OPENAI_*`、`EMBEDDING_*`、`QDRANT_*`）与超时见 [`.env.example`](.env.example)，说明见
-[ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration)。无效配置会阻止启动，不会静默回退。
-不要提交凭据。
+提供方设置（`ANTHROPIC_*`、`OPENAI_*`、`EMBEDDING_*`、`QDRANT_*`）与超时见 [`.env.example`](.env.example)，说明见
+[ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration)。未绑定到单个 workspace 的 Anthropic 组织
+密钥还需要设置 `ANTHROPIC_WORKSPACE_ID`；否则请求会以 `provider_workspace_required` 失败。无效配置会阻止启动，
+不会静默回退。不要提交凭据。
 
 ## 项目状态
 
@@ -195,6 +208,9 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/SEMANTIC_SEARCH.md](docs/SEMANTIC_SEARCH.md) | 可选语义检索：配置、索引操作、故障恢复、Go 代码导读 |
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker 发布、备份、恢复、升级、浏览器边界设置 |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | 使用真实提供方的私人日常使用：设置文件、启动/停止、隧道、哪些步骤调用模型、日常流程、备份/恢复、升级与健康检查 |
+| [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 发布说明：默认打开主页、修复浏览器登录、更严格的历史导出检查、数据库版本较新时告警、滚动区域可用键盘访问 |
+| [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) | v1.2.0 发布说明：维护版本（焦点修复、demo 打包检查、大小写文件名、代理契约） |
+| [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md) | v1.1.0 发布说明：备考练习、Anthropic 服务商、可选登录、有保护的升级 |
 | [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md) | v1.0.0 发布说明，以及[全新安装与健康检查](docs/releases/v1.0.0-install.md)命令 |
 | [docs/AWS_DEMO.md](docs/AWS_DEMO.md) | 只读公开演示的 AWS 运维手册：单台 EC2，通过 Session Manager 私下预览；可选的公开 HTTPS 入口已准备、尚未启用（FLH-088） |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 系统如何工作；附录 A 为 HTTP API 参考 |
@@ -205,6 +221,7 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/blog/](docs/blog/README.md) | 回顾性文章草稿 |
 | [docs/plans/](docs/plans/)、[docs/validation/](docs/validation/) | 原始任务约定与验证报告 |
 | [AGENTS.md](AGENTS.md) | 面向在本仓库工作的编码代理的说明 |
+| [docs/contracts/](docs/contracts/README.md) | 按功能划分的编码代理契约，由 AGENTS.md 索引 |
 
 除 `docs/LOCAL_LEARNING_WORKFLOW.zh-CN.md`、`docs/CAPTURE_PROMPT.zh-CN.md` 与 `docs/LISTENING_WORKBOOK.zh-CN.md` 外，上述文档均为英文。
 
@@ -214,8 +231,13 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 cmd/server, cmd/capture    服务端入口；轻量 capture 命令行
 cmd/semantic-index         可选语义索引的运维命令行
 cmd/history-export         把学习记录导出写入你选择的目录
-internal/                  domain、application、storage/sqlite、transport/http、
-                           analyzer、extractor、embedding、config、captureclient
+cmd/flh-migrate            迁移闸门的状态查看（只读）与备份记录
+cmd/listening-pull         执行一次每日听力拉取（镜像中也有）
+internal/                  domain、application、storage/sqlite、transport/http、config；
+                           提供方：analyzer、extractor、suggester、llm、
+                           embedding、vectorindex；练习：listening、reading、
+                           writing、speaking、exam；captureclient、clientauth、
+                           historyexport、learningunits、publicdemo
 migrations/                内嵌、只向前的 SQL 迁移
 tools/extraction/          知识点提取模型的数据准备与评测工具
                            （合成、未审核；没有训练好的模型；见其 README）
@@ -243,8 +265,12 @@ make fmt            # gofmt -w .
 make build          # bin/server
 make build-capture  # bin/capture
 make build-semantic-index  # bin/semantic-index
+make build-listening-pull  # bin/listening-pull
 make verify         # 不修改文件的发布检查；需要 web/node_modules（npm ci）
 ```
+
+修改某个功能之前，先读 [docs/contracts/](docs/contracts/README.md) 中它的契约（英文）；
+[AGENTS.md](AGENTS.md) 中的表格说明哪个契约管哪些文件。
 
 ## 许可证
 

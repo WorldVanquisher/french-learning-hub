@@ -4,7 +4,9 @@ An optional **Semantic** mode in the Knowledge Library ranks Concepts by
 embedding similarity to a free-text query, using a persistent, rebuildable
 vector index. The contract is in
 [ARCHITECTURE §9.3](ARCHITECTURE.md#93-optional-semantic-search-flh-040). This
-page is the operator guide and a walkthrough of the Go code.
+page is the operator guide and a walkthrough of the Go code. The separate,
+explicit **Hybrid** search over the same index is described in
+[ARCHITECTURE §9.4](ARCHITECTURE.md#94-explicit-hybrid-search-flh-071).
 
 It is off by default. Keyword search, the retrieval-evaluation reports and
 every other feature behave exactly as before whether it is on or off.
@@ -76,8 +78,9 @@ bin/semantic-index sync      # verify; republish only if the publication is not 
 bin/semantic-index rebuild   # always republish; also removes leftover collections
 ```
 
-Add `-json` for machine-readable output and `-batch N` to override the batch
-size. Nothing runs on a schedule: new or changed Concepts appear in semantic
+Flags go before the operation (`bin/semantic-index -json status`): `-json` for
+machine-readable output, `-batch N` to override the batch size, and `-takeover`
+(below). Nothing runs on a schedule: new or changed Concepts appear in semantic
 results only after you run `sync`; until then `status` reports them as stale or
 missing, and search drops stale hits.
 
@@ -86,7 +89,7 @@ missing, and search drops stale hits.
 | `0` | Published a new collection, or `sync` verified the publication healthy and published nothing (it may still have removed recorded leftovers) |
 | `1` | Error (provider, Qdrant, invalid vectors, interruption, sources kept changing); the previous publication is unchanged |
 | `2` | Usage |
-| `3` | Ownership lost: another run took over; this run published nothing |
+| `3` | Ownership lost: another run took over. Normally this run published nothing; if it had already published and only could not record the run, the message says so (run `status`) |
 | `4` | Busy: another run holds an unexpired lease |
 
 ### How runs are serialized and published (FLH-042)

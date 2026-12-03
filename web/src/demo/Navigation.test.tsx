@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PublicDemoApp from "../PublicDemoApp";
 import { KnowledgeLibrary } from "../pages/KnowledgeLibrary";
@@ -7,6 +7,15 @@ import { LocaleProvider } from "../i18n";
 import { hashForScreen, linkFromHash, NO_SEARCH } from "./deepLink";
 import { stepsBack } from "./history";
 import { demoServer, QUESTION } from "./demoTestServer";
+
+// R6-WB-015/016: under load (a busy CI runner, a full suite beside other jobs)
+// this file's steps were slower than testing-library's 1 s wait and vitest's
+// 5 s test budget. Every step already waits for a condition (an element, focus,
+// the address); these budgets only bound how long a condition may take to hold.
+// They are not speed claims: a wrong screen still never satisfies its wait.
+configure({ asyncUtilTimeout: 4000 });
+vi.setConfig({ testTimeout: 30_000 });
+
 
 // The public demo's navigation contract (demo/history.ts): every screen is one
 // history entry, an in-page back is the browser's Back when its screen is
@@ -246,6 +255,8 @@ describe("searches are entries and links keep them", () => {
     await exampleHeading();
     expect(window.history.length).toBe(before);
     window.history.back();
+    // R6-WB-016: the move is a popstate; wait until the address is back at the start, then for its screen.
+    await waitFor(() => expect(window.location.hash).toBe(""), ROUTE_WAIT);
     expect(await startScreen()).toBeInTheDocument();
   });
 

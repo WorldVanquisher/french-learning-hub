@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "./App";
-import { deriveRecordStage, type AnalysisFacts, type ExtractionFacts } from "./components/recordStage";
+import { deriveRecordStage, type AnalysisFacts, type ExtractionFacts } from "./components/recordStageModel";
 
 // Daily workflow v1.0 RC: the record's stage summary and the cross-view links of
 // the daily journey (record → filed unit → Concept → source → record; AI
@@ -276,6 +276,7 @@ describe("AI suggestions in the daily journey", () => {
         return { body: run() };
       },
     });
+    window.history.replaceState(null, "", "/#/review"); // Concept Review's address (Home is the default section)
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: "AI suggestions" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Run #5/ }));

@@ -12,7 +12,11 @@ import (
 	"time"
 
 	"french-learning-app/internal/domain"
+	"french-learning-app/internal/llm"
 )
+
+// openAIProvider is the provenance prefix and log name of the OpenAI analyzer.
+const openAIProvider = "openai"
 
 // promptVersion is a stable identifier for the instruction/schema contract this
 // analyzer uses. It is part of stored provenance. It tracks the domain taxonomy
@@ -81,6 +85,7 @@ type OpenAI struct {
 	model   string
 	baseURL string
 	client  *http.Client
+	logf    llm.Logf
 }
 
 // compile-time check.
@@ -95,6 +100,7 @@ func NewOpenAI(apiKey, model, baseURL string, timeout time.Duration) *OpenAI {
 		model:   model,
 		baseURL: strings.TrimRight(baseURL, "/"),
 		client:  &http.Client{Timeout: timeout},
+		logf:    llm.DefaultLogf,
 	}
 }
 
@@ -107,11 +113,18 @@ func NewOpenAIWithClient(apiKey, model, baseURL string, client *http.Client) *Op
 		model:   model,
 		baseURL: strings.TrimRight(baseURL, "/"),
 		client:  client,
+		logf:    llm.DefaultLogf,
 	}
 }
 
+// WithLogger replaces the usage/failure logger (tests).
+func (o *OpenAI) WithLogger(logf llm.Logf) *OpenAI {
+	o.logf = logf
+	return o
+}
+
 // Name returns stable provenance identifying provider, model, and prompt
-// version, e.g. "openai:gpt-4o-mini:french-analysis-v1".
+// version, e.g. "openai:<model>:fr_l2_taxonomy_v1.explanation_en_zh_v1".
 func (o *OpenAI) Name() string {
 	return fmt.Sprintf("openai:%s:%s", o.model, promptVersion)
 }
@@ -161,6 +174,10 @@ type responsesResponse struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
 	} `json:"error"`
+	Usage *struct {
+		InputTokens  int `json:"input_tokens"`
+		OutputTokens int `json:"output_tokens"`
+	} `json:"usage"`
 }
 
 type outputItem struct {
@@ -207,7 +224,9 @@ func outputSchema() map[string]any {
 // domain.ErrProviderTimeout (deadline) or domain.ErrProviderUnavailable; output
 // that parses but fails domain validation returns a wrapped domain.ErrValidation.
 // It never stores anything and never returns rule-based output as a fallback.
-func (o *OpenAI) Analyze(ctx context.Context, entry *domain.Entry) (domain.AnalysisResult, error) {
+func (o *OpenAI) Analyze(ctx context.Context, entry *domain.Entry) (_ domain.AnalysisResult, err error) {
+	defer func() { llm.LogFailure(o.logf, openAIProvider, o.model, promptVersion, err) }()
+
 	// Bound this request by the client timeout via context, so cancellation is
 	// respected even if a custom client without a Timeout is injected.
 	if o.client.Timeout > 0 {
@@ -270,58 +289,75 @@ func (o *OpenAI) Analyze(ctx context.Context, entry *domain.Entry) (domain.Analy
 		// Distinguish a timeout/deadline from other transport failures. The
 		// error string is not surfaced to API clients, so no secret leaks.
 		if ctxErr := ctx.Err(); errors.Is(ctxErr, context.DeadlineExceeded) {
-			return domain.AnalysisResult{}, fmt.Errorf("%w: request deadline exceeded", domain.ErrProviderTimeout)
+			return domain.AnalysisResult{}, llm.Fail(openAIProvider, llm.ReasonTimeout, 0, "request deadline exceeded")
 		} else if errors.Is(ctxErr, context.Canceled) {
-			return domain.AnalysisResult{}, fmt.Errorf("%w: request canceled", domain.ErrProviderUnavailable)
+			return domain.AnalysisResult{}, llm.Fail(openAIProvider, llm.ReasonUnavailable, 0, "request canceled")
 		}
-		return domain.AnalysisResult{}, fmt.Errorf("%w: request failed", domain.ErrProviderUnavailable)
+		return domain.AnalysisResult{}, llm.Fail(openAIProvider, llm.ReasonUnavailable, 0, "request failed")
 	}
 	defer resp.Body.Close()
 
 	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
 	if readErr != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return domain.AnalysisResult{}, fmt.Errorf("%w: reading response timed out", domain.ErrProviderTimeout)
+			return domain.AnalysisResult{}, llm.Fail(openAIProvider, llm.ReasonTimeout, 0, "reading response timed out")
 		}
-		return domain.AnalysisResult{}, fmt.Errorf("%w: reading response body", domain.ErrProviderUnavailable)
+		return domain.AnalysisResult{}, llm.Fail(openAIProvider, llm.ReasonUnavailable, 0, "reading response body")
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		// Do not include the raw body in the wrapped error surface toward the
-		// client; keep only a bounded, non-secret snippet for logs/tests.
-		return domain.AnalysisResult{}, fmt.Errorf("%w: provider returned HTTP %d", domain.ErrProviderUnavailable, resp.StatusCode)
+		// Never include the raw body; the status code is classified into a
+		// reason (auth, rate limit, model, rejected, unavailable) and logged.
+		return domain.AnalysisResult{}, llm.HTTPFailure(openAIProvider, resp.StatusCode)
 	}
 
 	var parsed responsesResponse
 	if err := json.Unmarshal(body, &parsed); err != nil {
-		return domain.AnalysisResult{}, fmt.Errorf("%w: malformed response JSON", domain.ErrProviderUnavailable)
+		return domain.AnalysisResult{}, llm.InvalidOutput(openAIProvider, "malformed response JSON")
 	}
+	usage := llm.Usage{}
+	if parsed.Usage != nil {
+		usage = llm.Usage{InputTokens: parsed.Usage.InputTokens, OutputTokens: parsed.Usage.OutputTokens, Present: true}
+	}
+	llm.LogUsage(o.logf, openAIProvider, o.model, promptVersion, usage)
+	llm.ReportUsage(ctx, openAIProvider, o.model, usage)
 
 	if parsed.Error != nil {
-		return domain.AnalysisResult{}, fmt.Errorf("%w: provider error (%s)", domain.ErrProviderUnavailable, parsed.Error.Type)
+		return domain.AnalysisResult{}, llm.Fail(openAIProvider, llm.ReasonUnavailable, 0, "provider error object")
 	}
 	if parsed.Status == "incomplete" {
-		reason := "unknown"
-		if parsed.IncompleteDetails != nil {
-			reason = parsed.IncompleteDetails.Reason
-		}
-		return domain.AnalysisResult{}, fmt.Errorf("%w: incomplete response (%s)", domain.ErrProviderUnavailable, reason)
+		return domain.AnalysisResult{}, llm.InvalidOutput(openAIProvider, "incomplete response")
 	}
 
 	text, err := extractOutputText(parsed.Output)
 	if err != nil {
 		return domain.AnalysisResult{}, err
 	}
+	return decodeAnalysis(openAIProvider, []byte(text))
+}
 
+// analysisShape is the exact key set of the structured output. Both providers
+// decode through it, so a missing field (which encoding/json would zero-fill,
+// for example confidence 0) or an extra field is rejected as invalid_output.
+var analysisShape = llm.Shape{Required: []string{"category", "explanation", "explanation_zh", "confidence", "uncertainty"}}
+
+// decodeAnalysis turns one structured-output object into a validated result.
+// It is shared by the OpenAI and Anthropic analyzers so both apply the same
+// contract. Unparseable output maps to a gateway error; parsed output that
+// breaks the contract maps to ErrValidation (422), both as invalid_output.
+func decodeAnalysis(provider string, data []byte) (domain.AnalysisResult, error) {
 	var payload analysisPayload
-	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return domain.AnalysisResult{}, fmt.Errorf("%w: structured output was not valid JSON", domain.ErrProviderUnavailable)
+	if err := llm.DecodeStrict(data, &payload, analysisShape); err != nil {
+		if errors.Is(err, llm.ErrShape) {
+			return domain.AnalysisResult{}, llm.ContractViolation(provider, err.Error(), nil)
+		}
+		return domain.AnalysisResult{}, llm.InvalidOutput(provider, "structured output was not valid JSON")
 	}
 
-	// Both languages are part of this contract: a missing or blank Chinese
-	// explanation is invalid output, never stored as English-only.
+	// Both languages are part of this contract: a blank Chinese explanation is
+	// invalid output, never stored as English-only.
 	if payload.ExplanationZH == nil || strings.TrimSpace(*payload.ExplanationZH) == "" {
-		return domain.AnalysisResult{}, fmt.Errorf("%w: explanation_zh is required", domain.ErrValidation)
+		return domain.AnalysisResult{}, llm.ContractViolation(provider, "explanation_zh is required", nil)
 	}
 	en := strings.TrimSpace(payload.Explanation)
 	result := domain.AnalysisResult{
@@ -335,7 +371,7 @@ func (o *OpenAI) Analyze(ctx context.Context, entry *domain.Entry) (domain.Analy
 	// (422) rather than reaching storage. The service validates again; the
 	// method is idempotent, so double validation is harmless.
 	if err := result.Validate(); err != nil {
-		return domain.AnalysisResult{}, err // wrapped domain.ErrValidation
+		return domain.AnalysisResult{}, llm.ContractViolation(provider, "output failed domain validation", err)
 	}
 	return result, nil
 }
@@ -350,7 +386,7 @@ func extractOutputText(output []outputItem) (string, error) {
 		}
 		for _, c := range item.Content {
 			if c.Type == "refusal" && strings.TrimSpace(c.Refusal) != "" {
-				return "", fmt.Errorf("%w: provider refused the request", domain.ErrProviderUnavailable)
+				return "", llm.Fail(openAIProvider, llm.ReasonRefused, 0, "provider refused the request")
 			}
 		}
 		for _, c := range item.Content {
@@ -359,5 +395,5 @@ func extractOutputText(output []outputItem) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("%w: response contained no structured output", domain.ErrProviderUnavailable)
+	return "", llm.InvalidOutput(openAIProvider, "response contained no structured output")
 }

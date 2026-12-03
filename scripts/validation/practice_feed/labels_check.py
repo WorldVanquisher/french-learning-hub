@@ -29,15 +29,27 @@ def parse(text: str) -> dict:
     return {json.loads(m.group(1)): json.loads(m.group(2)) for m in ENTRY.finditer(text)}
 
 
+def read_tree(root: Path, rel: str) -> str:
+    """A catalog's text: its file, plus every namespace module beside it when the catalog is
+    split by namespace (web/src/i18n/<locale>/<ns>.ts, R6-WB-032). Works for either layout."""
+    parts = [(root / rel).read_text(encoding="utf-8")]
+    split = root / rel[: -len(".ts")]
+    if split.is_dir():
+        parts += [f.read_text(encoding="utf-8") for f in sorted(split.glob("*.ts"))]
+    return "\n".join(parts)
+
+
 def read_approved(src: Path, rel: str) -> str:
     if src.is_dir():
-        return (src / rel).read_text(encoding="utf-8")
+        return read_tree(src, rel)
     with tarfile.open(src) as tf:
-        for name in (rel, "./" + rel):
-            try:
-                return tf.extractfile(name).read().decode("utf-8")
-            except KeyError:
+        names = tf.getnames()
+        for prefix in ("", "./"):
+            if prefix + rel not in names:
                 continue
+            split = prefix + rel[: -len(".ts")] + "/"
+            members = [prefix + rel] + sorted(n for n in names if n.startswith(split) and n.endswith(".ts") and "/" not in n[len(split):])
+            return "\n".join(tf.extractfile(n).read().decode("utf-8") for n in members)
     raise SystemExit(f"{src}: no {rel}")
 
 
@@ -59,7 +71,7 @@ def main():
     now = {}
     for rel in CATALOGS:
         old = parse(read_approved(src, rel))
-        cur = parse((REPO / rel).read_text(encoding="utf-8"))
+        cur = parse(read_tree(REPO, rel))
         now[rel] = cur
         removed = sorted(set(old) - set(cur))
         changed = sorted(k for k in set(old) & set(cur) if old[k] != cur[k])

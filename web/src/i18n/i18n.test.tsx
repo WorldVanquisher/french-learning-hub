@@ -82,6 +82,7 @@ describe("default language and persistence", () => {
   it("starts in English even when the browser prefers Chinese", async () => {
     setBrowserLanguage("zh-CN");
     routeFetch({ "GET /api/reviewable-units": { body: { reviewable_units: [] } }, "GET /api/concepts": { body: { concepts: [] } } });
+    window.history.replaceState(null, "", "/#/review"); // Concept Review's address (Home is the default section)
     render(<StrictMode><App /></StrictMode>);
     expect(screen.getByRole("heading", { level: 1, name: "Concept Review" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Learning Records" })).toBeInTheDocument();
@@ -92,6 +93,7 @@ describe("default language and persistence", () => {
 
   it("switches immediately, sets the document language, and keeps the explicit choice across reloads", async () => {
     routeFetch({ "GET /api/reviewable-units": { body: { reviewable_units: [] } }, "GET /api/concepts": { body: { concepts: [] } } });
+    window.history.replaceState(null, "", "/#/review"); // Concept Review's address (Home is the default section)
     const first = render(<App />);
     await screen.findByText("No units are awaiting review. 🎉");
     chooseLanguage("zh-CN");

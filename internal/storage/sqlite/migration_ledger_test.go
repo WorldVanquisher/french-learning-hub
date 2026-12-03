@@ -211,7 +211,7 @@ func TestMigrationLedger_UpgradeFromMigration006(t *testing.T) {
 
 	// 3. Open through the current migration system: this creates the ledger and
 	//    applies 007 exactly once.
-	db, err := Open(dbPath)
+	db, err := openApplying(t, dbPath)
 	if err != nil {
 		t.Fatalf("open (upgrade to 007): %v", err)
 	}

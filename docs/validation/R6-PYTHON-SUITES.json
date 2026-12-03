@@ -1,0 +1,132 @@
+{
+ "format": "flh-python-suites/v1",
+ "hermetic": true,
+ "interpreter": "/usr/bin/python3",
+ "suites": [
+  {
+   "cpu_seconds": 198.39,
+   "detail": "",
+   "errors": 0,
+   "exit": 0,
+   "expected_failures": 0,
+   "failures": 0,
+   "label": "ci-runner",
+   "max_rss_mb": 67.4,
+   "ran": 177,
+   "seconds": 204.3483588695526,
+   "skip_reasons": {},
+   "skipped": 0,
+   "skipped_other": 0,
+   "started_at": "2026-12-01T06:48:04Z",
+   "status": "PASS",
+   "unexpected_successes": 0,
+   "unittest": "OK"
+  },
+  {
+   "cpu_seconds": 29.6,
+   "detail": "",
+   "errors": 0,
+   "exit": 0,
+   "expected_failures": 0,
+   "failures": 0,
+   "label": "release",
+   "max_rss_mb": 56.9,
+   "ran": 150,
+   "seconds": 35.08725953102112,
+   "skip_reasons": {},
+   "skipped": 0,
+   "skipped_other": 0,
+   "started_at": "2026-12-01T06:51:29Z",
+   "status": "PASS",
+   "unexpected_successes": 0,
+   "unittest": "OK"
+  },
+  {
+   "cpu_seconds": 27.27,
+   "detail": "",
+   "errors": 0,
+   "exit": 0,
+   "expected_failures": 0,
+   "failures": 0,
+   "label": "private-staging",
+   "max_rss_mb": 42.8,
+   "ran": 146,
+   "seconds": 36.011940240859985,
+   "skip_reasons": {
+    "docker compose not available (the check renders config only)": 2
+   },
+   "skipped": 2,
+   "skipped_other": 0,
+   "started_at": "2026-12-01T06:52:04Z",
+   "status": "PASS",
+   "unexpected_successes": 0,
+   "unittest": "OK"
+  },
+  {
+   "cpu_seconds": 41.96,
+   "detail": "",
+   "errors": 0,
+   "exit": 0,
+   "expected_failures": 1,
+   "failures": 0,
+   "label": "extraction",
+   "max_rss_mb": 50.5,
+   "ran": 311,
+   "seconds": 53.65417718887329,
+   "skip_reasons": {
+    "needs torch, transformers and TINY_SFT": 7
+   },
+   "skipped": 7,
+   "skipped_other": 0,
+   "started_at": "2026-12-01T06:52:40Z",
+   "status": "PASS",
+   "unexpected_successes": 0,
+   "unittest": "OK"
+  },
+  {
+   "cpu_seconds": 2.82,
+   "detail": "",
+   "errors": 0,
+   "exit": 0,
+   "expected_failures": 0,
+   "failures": 0,
+   "label": "workbooks",
+   "max_rss_mb": 33.6,
+   "ran": 55,
+   "seconds": 2.859663724899292,
+   "skip_reasons": {
+    "web/src/i18n is already split": 8
+   },
+   "skipped": 8,
+   "skipped_other": 8,
+   "started_at": "2026-12-01T06:53:34Z",
+   "status": "PASS",
+   "unexpected_successes": 0,
+   "unittest": "OK"
+  },
+  {
+   "cpu_seconds": 13.51,
+   "detail": "",
+   "errors": 0,
+   "exit": 0,
+   "expected_failures": 0,
+   "failures": 0,
+   "label": "speaking",
+   "max_rss_mb": 43.3,
+   "ran": 138,
+   "seconds": 14.171971082687378,
+   "skip_reasons": {
+    "needs numpy and av": 18,
+    "needs numpy and av (run in the image)": 5,
+    "needs torch, transformers and FLH_SPEAKING_TOKENIZER_DIR": 6
+   },
+   "skipped": 29,
+   "skipped_other": 0,
+   "started_at": "2026-12-01T06:53:36Z",
+   "status": "PASS",
+   "unexpected_successes": 0,
+   "unittest": "OK"
+  }
+ ],
+ "trapped_calls": []
+}

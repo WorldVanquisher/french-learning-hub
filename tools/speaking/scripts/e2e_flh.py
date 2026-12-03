@@ -52,7 +52,8 @@ def call(url, method="GET", body=None, headers=None, timeout=180):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read() or b"null"), dict(r.headers), time.monotonic() - t0
     except urllib.error.HTTPError as e:
-        raw = e.read()
+        with e:  # closes the response it holds
+            raw = e.read()
         try:
             doc = json.loads(raw)
         except ValueError:

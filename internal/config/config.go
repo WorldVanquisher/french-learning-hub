@@ -21,6 +21,9 @@ const (
 	ProviderRuleBased AIProvider = "rule-based"
 	// ProviderOpenAI selects the OpenAI-backed analyzer (opt-in).
 	ProviderOpenAI AIProvider = "openai"
+	// ProviderAnthropic selects the Anthropic-backed analyzer (opt-in). It reads
+	// the ANTHROPIC_* settings.
+	ProviderAnthropic AIProvider = "anthropic"
 )
 
 // ExtractorProvider selects which knowledge extractor the server wires in. It is
@@ -37,6 +40,9 @@ const (
 	// ExtractorOpenAI selects the OpenAI-backed knowledge extractor (opt-in). It
 	// reuses the OPENAI_* settings below.
 	ExtractorOpenAI ExtractorProvider = "openai"
+	// ExtractorAnthropic selects the Anthropic-backed knowledge extractor
+	// (opt-in). It reads the ANTHROPIC_* settings.
+	ExtractorAnthropic ExtractorProvider = "anthropic"
 )
 
 // SuggestionProvider selects the FLH-097 Concept membership suggester. It is
@@ -49,6 +55,9 @@ const (
 	SuggestionDisabled SuggestionProvider = "disabled"
 	// SuggestionOpenAI selects the OpenAI-backed suggester (opt-in).
 	SuggestionOpenAI SuggestionProvider = "openai"
+	// SuggestionAnthropic selects the Anthropic-backed suggester (opt-in,
+	// R6-EXT-061); it reads ANTHROPIC_*.
+	SuggestionAnthropic SuggestionProvider = "anthropic"
 )
 
 // ListeningProvider selects the Exam Listening Lesson v1 exercise generator. It
@@ -162,6 +171,28 @@ type AIConfig struct {
 	// write timeout so a provider call cannot normally outlive the response
 	// deadline.
 	OpenAITimeout time.Duration
+	// Anthropic holds the ANTHROPIC_* settings, used when Provider is anthropic.
+	Anthropic AnthropicConfig
+}
+
+// AnthropicConfig holds the ANTHROPIC_* settings. Each selection that uses
+// Anthropic (analyzer, extractor) resolves and validates its own copy. APIKey
+// must never be logged or placed in error messages.
+type AnthropicConfig struct {
+	// APIKey authenticates requests (x-api-key). Required; never logged.
+	APIKey string
+	// Model is the model identifier. Required; no application default.
+	Model string
+	// BaseURL is the API root (default https://api.anthropic.com); the client
+	// appends /v1/messages.
+	BaseURL string
+	// WorkspaceID, when set, is sent as the anthropic-workspace-id header
+	// (needed by keys that are not bound to one workspace).
+	WorkspaceID string
+	// Effort, when set, is sent as output_config.effort.
+	Effort string
+	// Timeout bounds one request.
+	Timeout time.Duration
 }
 
 // ExtractorConfig holds knowledge-extractor selection and its OpenAI settings.
@@ -181,7 +212,21 @@ type ExtractorConfig struct {
 	OpenAIBaseURL string
 	// OpenAITimeout bounds a single provider request.
 	OpenAITimeout time.Duration
+	// Anthropic holds the ANTHROPIC_* settings, used when Provider is anthropic.
+	Anthropic AnthropicConfig
+	// Contract is the extraction instruction contract (EXTRACTOR_CONTRACT):
+	// knowledge_extraction_v2 (the default) or knowledge_extraction_v3 (opt-in,
+	// R6-EXT-056). It is part of stored provenance.
+	Contract string
 }
+
+// Extraction contracts selectable with EXTRACTOR_CONTRACT. v2 is the default
+// and unchanged; v3 adds classification rules (depuis/pendant) to the same
+// instruction and output schema.
+const (
+	ExtractorContractV2 = "knowledge_extraction_v2"
+	ExtractorContractV3 = "knowledge_extraction_v3"
+)
 
 // SuggestionConfig holds the Concept suggester selection and its OpenAI
 // settings, resolved and validated independently of the other providers. The
@@ -192,6 +237,8 @@ type SuggestionConfig struct {
 	OpenAIModel   string
 	OpenAIBaseURL string
 	OpenAITimeout time.Duration
+	// Anthropic holds the ANTHROPIC_* settings, used when Provider is anthropic.
+	Anthropic AnthropicConfig
 }
 
 // ListeningConfig holds the listening exercise generator selection and its
@@ -216,8 +263,15 @@ type EmbeddingConfig struct {
 	Timeout  time.Duration
 }
 
+// anthropicEfforts are the accepted ANTHROPIC_EFFORT values.
+var anthropicEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+
 const (
-	defaultOpenAIBaseURL = "https://api.openai.com/v1"
+	defaultOpenAIBaseURL    = "https://api.openai.com/v1"
+	defaultAnthropicBaseURL = "https://api.anthropic.com"
+	// defaultAnthropicTimeout matches the OpenAI default: below the default
+	// HTTP write timeout. Raise both together for models that think longer.
+	defaultAnthropicTimeout = 8 * time.Second
 	// defaultOpenAITimeout is deliberately below the default HTTP write
 	// timeout (10s) so the provider request cannot normally exceed it.
 	defaultOpenAITimeout    = 8 * time.Second
@@ -251,10 +305,18 @@ const (
 //	OPENAI_MODEL     -> AI.OpenAIModel (required for openai)
 //	OPENAI_BASE_URL  -> AI.OpenAIBaseURL, default https://api.openai.com/v1
 //	OPENAI_TIMEOUT   -> AI.OpenAITimeout (seconds), default 8
-//	SUGGESTION_PROVIDER -> Suggestion.Provider, default disabled (reuses OPENAI_*)
+//	EXTRACTOR_PROVIDER -> Extractor.Provider, default disabled (or openai, anthropic)
+//	EXTRACTOR_CONTRACT -> Extractor.Contract, default knowledge_extraction_v2 (or knowledge_extraction_v3)
+//	ANTHROPIC_API_KEY  -> *.Anthropic.APIKey (required for anthropic; never logged)
+//	ANTHROPIC_MODEL    -> *.Anthropic.Model (required for anthropic; no default)
+//	ANTHROPIC_BASE_URL -> *.Anthropic.BaseURL, default https://api.anthropic.com
+//	ANTHROPIC_TIMEOUT  -> *.Anthropic.Timeout (seconds), default 8
+//	ANTHROPIC_WORKSPACE_ID -> *.Anthropic.WorkspaceID (optional header)
+//	ANTHROPIC_EFFORT   -> *.Anthropic.Effort (optional: low, medium, high, xhigh, max)
+//	SUGGESTION_PROVIDER -> Suggestion.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	LISTENING_PROVIDER  -> Listening.Provider, default disabled (reuses OPENAI_*)
-//	READING_PROVIDER    -> Reading.Provider, default disabled (reuses OPENAI_*)
-//	WRITING_PROVIDER    -> Writing.Provider, default disabled (reuses OPENAI_*)
+//	READING_PROVIDER    -> Reading.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
+//	WRITING_PROVIDER    -> Writing.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	SPEAKING_PROVIDER   -> Speaking.Feedback, default disabled (reuses OPENAI_*)
 //	SPEAKING_TRANSCRIPTION_PROVIDER, SPEAKING_TRANSCRIPTION_MODEL ->
 //	Speaking.Transcription, default disabled (openai reuses OPENAI_API_KEY/BASE_URL/TIMEOUT;
@@ -314,6 +376,7 @@ func load(src source) (Config, error) {
 			OpenAIModel:   strings.TrimSpace(src.get("OPENAI_MODEL")),
 			OpenAIBaseURL: getenv("OPENAI_BASE_URL", defaultOpenAIBaseURL),
 			OpenAITimeout: getdur("OPENAI_TIMEOUT", defaultOpenAITimeout),
+			Anthropic:     loadAnthropic(src, getenv, getdur),
 		},
 		Extractor: ExtractorConfig{
 			Provider:      ExtractorProvider(getenv("EXTRACTOR_PROVIDER", string(ExtractorDisabled))),
@@ -321,6 +384,8 @@ func load(src source) (Config, error) {
 			OpenAIModel:   strings.TrimSpace(src.get("OPENAI_MODEL")),
 			OpenAIBaseURL: getenv("OPENAI_BASE_URL", defaultOpenAIBaseURL),
 			OpenAITimeout: getdur("OPENAI_TIMEOUT", defaultOpenAITimeout),
+			Anthropic:     loadAnthropic(src, getenv, getdur),
+			Contract:      strings.TrimSpace(getenv("EXTRACTOR_CONTRACT", ExtractorContractV2)),
 		},
 		Suggestion: SuggestionConfig{
 			Provider:      SuggestionProvider(getenv("SUGGESTION_PROVIDER", string(SuggestionDisabled))),
@@ -328,6 +393,7 @@ func load(src source) (Config, error) {
 			OpenAIModel:   strings.TrimSpace(src.get("OPENAI_MODEL")),
 			OpenAIBaseURL: getenv("OPENAI_BASE_URL", defaultOpenAIBaseURL),
 			OpenAITimeout: getdur("OPENAI_TIMEOUT", defaultOpenAITimeout),
+			Anthropic:     loadAnthropic(src, getenv, getdur),
 		},
 		Listening: ListeningConfig{
 			Provider:      ListeningProvider(getenv("LISTENING_PROVIDER", string(ListeningDisabled))),
@@ -342,6 +408,7 @@ func load(src source) (Config, error) {
 			OpenAIModel:   strings.TrimSpace(src.get("OPENAI_MODEL")),
 			OpenAIBaseURL: getenv("OPENAI_BASE_URL", defaultOpenAIBaseURL),
 			OpenAITimeout: getdur("OPENAI_TIMEOUT", defaultOpenAITimeout),
+			Anthropic:     loadAnthropic(src, getenv, getdur),
 		},
 		Writing: WritingConfig{
 			Provider:      WritingProvider(getenv("WRITING_PROVIDER", string(WritingDisabled))),
@@ -349,6 +416,7 @@ func load(src source) (Config, error) {
 			OpenAIModel:   strings.TrimSpace(src.get("OPENAI_MODEL")),
 			OpenAIBaseURL: getenv("OPENAI_BASE_URL", defaultOpenAIBaseURL),
 			OpenAITimeout: getdur("OPENAI_TIMEOUT", defaultOpenAITimeout),
+			Anthropic:     loadAnthropic(src, getenv, getdur),
 		},
 		Speaking: SpeakingConfig{
 			Feedback:             SpeakingProvider(getenv("SPEAKING_PROVIDER", string(SpeakingDisabled))),
@@ -447,9 +515,59 @@ func (c *AIConfig) validate() error {
 			return fmt.Errorf("OPENAI_BASE_URL must not be empty")
 		}
 		return nil
+	case ProviderAnthropic:
+		return c.Anthropic.validate("AI_PROVIDER=anthropic")
+	case "disabled":
+		// Unlike the other provider switches, analysis has no off state: the
+		// rule-based analyzer is the local, no-cost default and calls nothing.
+		return fmt.Errorf("AI_PROVIDER has no disabled mode; use rule-based (the local, no-cost default that calls no service), openai or anthropic")
 	default:
-		return fmt.Errorf("unknown AI_PROVIDER %q (supported: rule-based, openai)", string(c.Provider))
+		return fmt.Errorf("unknown AI_PROVIDER %q (supported: rule-based, openai, anthropic)", string(c.Provider))
 	}
+}
+
+// loadAnthropic reads the ANTHROPIC_* settings. Empty values behave as unset.
+func loadAnthropic(src source, getenv func(string, string) string, getdur func(string, time.Duration) time.Duration) AnthropicConfig {
+	return AnthropicConfig{
+		APIKey:      src.get("ANTHROPIC_API_KEY"),
+		Model:       strings.TrimSpace(src.get("ANTHROPIC_MODEL")),
+		BaseURL:     strings.TrimSpace(getenv("ANTHROPIC_BASE_URL", defaultAnthropicBaseURL)),
+		WorkspaceID: strings.TrimSpace(src.get("ANTHROPIC_WORKSPACE_ID")),
+		Effort:      strings.TrimSpace(src.get("ANTHROPIC_EFFORT")),
+		Timeout:     getdur("ANTHROPIC_TIMEOUT", defaultAnthropicTimeout),
+	}
+}
+
+// validate checks the settings one selection needs. who names that selection
+// (for example "EXTRACTOR_PROVIDER=anthropic"). Messages never include the key
+// or workspace values.
+func (c *AnthropicConfig) validate(who string) error {
+	if strings.TrimSpace(c.APIKey) == "" {
+		return fmt.Errorf("%s requires ANTHROPIC_API_KEY to be set", who)
+	}
+	if strings.ContainsFunc(c.APIKey, func(r rune) bool { return r < 0x21 || r == 0x7f }) {
+		return fmt.Errorf("ANTHROPIC_API_KEY must not contain spaces or control characters")
+	}
+	if c.Model == "" {
+		return fmt.Errorf("%s requires ANTHROPIC_MODEL to be set", who)
+	}
+	u, err := url.Parse(c.BaseURL)
+	if c.BaseURL == "" || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("ANTHROPIC_BASE_URL must be an absolute http(s) URL")
+	}
+	if strings.ContainsFunc(c.WorkspaceID, func(r rune) bool { return r < 0x21 || r == 0x7f }) {
+		return fmt.Errorf("ANTHROPIC_WORKSPACE_ID must not contain spaces or control characters")
+	}
+	if c.Effort != "" {
+		ok := false
+		for _, e := range anthropicEfforts {
+			ok = ok || c.Effort == e
+		}
+		if !ok {
+			return fmt.Errorf("ANTHROPIC_EFFORT must be one of %s", strings.Join(anthropicEfforts, ", "))
+		}
+	}
+	return nil
 }
 
 // validate checks extractor selection and required OpenAI settings. It is
@@ -458,6 +576,11 @@ func (c *AIConfig) validate() error {
 // value. The default (disabled) requires nothing: the server runs normally and
 // the extraction endpoints report the feature as unavailable.
 func (c *ExtractorConfig) validate() error {
+	switch c.Contract {
+	case "", ExtractorContractV2, ExtractorContractV3:
+	default:
+		return fmt.Errorf("unknown EXTRACTOR_CONTRACT %q (supported: %s, %s)", c.Contract, ExtractorContractV2, ExtractorContractV3)
+	}
 	switch c.Provider {
 	case ExtractorDisabled:
 		return nil
@@ -472,8 +595,10 @@ func (c *ExtractorConfig) validate() error {
 			return fmt.Errorf("OPENAI_BASE_URL must not be empty")
 		}
 		return nil
+	case ExtractorAnthropic:
+		return c.Anthropic.validate("EXTRACTOR_PROVIDER=anthropic")
 	default:
-		return fmt.Errorf("unknown EXTRACTOR_PROVIDER %q (supported: disabled, openai)", string(c.Provider))
+		return fmt.Errorf("unknown EXTRACTOR_PROVIDER %q (supported: disabled, openai, anthropic)", string(c.Provider))
 	}
 }
 
@@ -570,8 +695,10 @@ func (c *SuggestionConfig) validate() error {
 			return fmt.Errorf("OPENAI_BASE_URL must not be empty")
 		}
 		return nil
+	case SuggestionAnthropic:
+		return c.Anthropic.validate("SUGGESTION_PROVIDER=anthropic")
 	default:
-		return fmt.Errorf("unknown SUGGESTION_PROVIDER %q (supported: disabled, openai)", string(c.Provider))
+		return fmt.Errorf("unknown SUGGESTION_PROVIDER %q (supported: disabled, openai, anthropic)", string(c.Provider))
 	}
 }
 

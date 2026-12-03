@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { UnitConceptLink } from "../types/concept";
 import { useI18n } from "../i18n";
 
@@ -20,6 +20,7 @@ export function HistoryPanel({
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const titleId = useId();
   return (
     <div className="panel history">
       <h2 style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -28,7 +29,7 @@ export function HistoryPanel({
           {open ? t("history.hide") : t("history.show")}
         </button>
       </h2>
-      <p className="hint">{title}</p>
+      <p className="hint" id={titleId}>{title}</p>
       {open ? (
         loading ? (
           <p className="hint" role="status">{t("history.loading")}</p>
@@ -37,7 +38,8 @@ export function HistoryPanel({
             <em>{t("history.empty")}</em>
           </p>
         ) : (
-          <ul className="history-list">
+          // The list scrolls and holds nothing focusable, so it takes focus itself.
+          <ul className="history-list" tabIndex={0} aria-labelledby={titleId}>
             {links.map((l) => {
               // Highlight this unit's own events when a unitId is provided.
               const mine = unitId !== undefined && l.unit_id === unitId;

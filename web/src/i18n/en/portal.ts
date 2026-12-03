@@ -1,0 +1,25 @@
+// Namespace "portal" (en): every key starts with "portal.". Split from the single catalog by
+// tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
+export const messages = {
+  "portal.kicker": "Private workspace · entry preview",
+  "portal.title": "Turn your French questions into rules you can practise",
+  "portal.lead": "FLH keeps each question exactly as you wrote it, checks the machine's analysis with you, and files the rules it finds under Concepts, each linked to the question it came from.",
+  "portal.steps.label": "How it works",
+  "portal.step1": "Capture a question you already discussed elsewhere.",
+  "portal.step2": "Check the analysis: accept it, correct it or reject it.",
+  "portal.step3": "File the extracted rules under Concepts, with their source.",
+  "portal.step4": "Practise: retry your mistakes and review today's items.",
+  "portal.entry.heading": "Entering the private workspace",
+  "portal.entry.state": "Not signed in: FLH has no accounts. The private workspace serves one learner and opens only on the machine that runs its server.",
+  "portal.entry.enter": "Open the private workspace",
+  "portal.entry.checking": "Checking that the local FLH server is ready…",
+  "portal.entry.unavailable": "The local FLH server is not ready, so the workspace was not opened. Nothing was sent or stored.",
+  "portal.entry.status": "It answered with status {status}.",
+  "portal.entry.timeout": "It did not answer within 5 seconds.",
+  "portal.entry.noAnswer": "It could not be reached.",
+  "portal.demo.heading": "Try FLH without an account",
+  "portal.demo.body": "The public demo is read-only and uses synthetic examples only: no learner's records, no sign-in, and nothing you do there is saved.",
+  "portal.demo.link": "Open the public demo ({host})",
+  "portal.demo.unset": "This build has no public demo address; it is set when the demo is deployed.",
+  "portal.note": "Preview: this entry page is served only by your private server and shows no learning records.",
+} satisfies Record<string, string>;

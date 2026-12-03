@@ -25,7 +25,7 @@ records. Current state is derived from that history instead of overwriting it.
 ```text
 learner question (typed, or imported from a prepared capture document)
   -> Entry                    the learner's original input and context, never rewritten
-  -> Analysis (versioned)     local rule-based by default, OpenAI optional
+  -> Analysis (versioned)     local rule-based by default, Anthropic or OpenAI optional
   -> Feedback (append-only)   accept / correct / reject; the effective view is derived
   -> Knowledge extraction     explicit, provider-backed; produces immutable units
   -> Concept Review           a human files units under durable Concepts
@@ -48,13 +48,14 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Current capabilities
 
 - Store learning **Entries** and append versioned **Analyses** from a local,
-  deterministic rule-based analyzer (no API key) or an opt-in OpenAI analyzer.
+  deterministic rule-based analyzer (no API key) or an opt-in Anthropic or
+  OpenAI analyzer.
 - Record immutable human **Feedback** and read the derived effective
   interpretation and a cross-entry **learning inventory** with JSONL export.
 - Save a typed learning question in the workbench as an unanalyzed record, or
   import prepared `learning_capture_v1` documents idempotently, through the API,
   the workbench or the `cmd/capture` CLI. Neither calls a model.
-- Run explicit **knowledge extraction** (OpenAI adapter, disabled by default)
+- Run explicit **knowledge extraction** (Anthropic or OpenAI, disabled by default)
   with a fixed admission ruleset and append-only human overrides.
 - Read generated explanations and unit statements in **English and Simplified
   Chinese**, both returned by the same explicit provider request. A separate
@@ -122,8 +123,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   supporting units. In Vocabulary you can save an approved term with its
   examples, search your saved terms (accents optional), open each example's
   source and review a term with Recall Practice. Removing a term from your
-  list keeps its examples and history. A **Home** tab names the seven learning sections and opens
-  each one.
+  list keeps its examples and history. A **Home** tab names the seven learning
+  sections and the Mock Exam and opens each one.
 - See what to act on in **Review Today**: Speaking steps and the workbook
   mistakes marked for retry, each with its reason and the record it is based
   on. A question saved from several lesson revisions appears once, and each
@@ -153,6 +154,11 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Try the opt-in **Endfield preview** theme in the private workbench (Theme →
   Endfield preview). The standard look stays the default; the choice is
   remembered in the browser and never changes the public demo.
+- The private workbench opens with a section rail (a one-row strip on phones),
+  follows the system light/dark preference, and has a local entry preview at
+  `/?portal` that checks the server before opening the workspace. Set
+  `VITE_FLH_PUBLIC_DEMO_URL=https://…` at build time to link the public demo
+  from it.
 - Bookmark or reload a workbench section: each section has its own address
   (`#/home`, `#/library`, `#/speaking`, …; a library search is kept in it as
   `#/library?q=…`), and Back and Forward move between sections. A page left
@@ -166,8 +172,10 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 It is a single-user learning-data service and research instrument. It is not a
 chatbot, a consumer course, a spaced-repetition scheduler or mastery tracker, or
-an automatic ML resolver. There is no authentication: run it on localhost or a
-trusted network only. Knowledge extraction and the semantic retriever need an
+an automatic ML resolver. Sign-in is off by default and, when you turn it on
+(`FLH_AUTH_MODE=session`, [RELEASE.md "Signing in"](docs/RELEASE.md#signing-in-optional)),
+it is one password for one learner, not accounts: run it on localhost or a
+trusted network. Knowledge extraction and the semantic retriever need an
 external provider that you configure; there is no rule-based extractor and no
 silent fallback. Library search is keyword prefix matching by default; the
 optional semantic mode needs an embedding service and a Qdrant index you build,
@@ -178,16 +186,16 @@ See [what is deliberately not built](docs/ARCHITECTURE.md#12-deliberately-not-bu
 
 - Go 1.26.5, as declared by `go.mod`. SQLite is embedded through the pure-Go
   `modernc.org/sqlite` driver, so no SQLite server or CGO toolchain is needed.
-- Node.js and npm for the `web/` workbench. No minimum version is declared; CI
-  uses Node 22.
-- `curl` for the HTTP examples, and Python 3 for the synthetic demo.
+- Node.js 22.23.5 (`.nvmrc`; `web/package.json` `engines` admits `>=22.23.0 <23`)
+  and npm for the `web/` workbench. CI reads `.nvmrc`.
+- `curl` for the HTTP examples, and Python 3 for `make verify` and the synthetic demo.
 - Docker with Compose only for the packaged release.
 
 ## Quick start
 
 ```bash
 cd web && npm ci && cd ..   # install locked frontend dependencies once
-make verify                 # formatting, Go tests and vet, builds, frontend checks
+make verify                 # formatting, document facts, Go tests and vet, builds, frontend checks
 make run                    # API on http://localhost:8080, database data/app.db
 ```
 
@@ -230,6 +238,8 @@ sh scripts/demo/flh034/demo.sh setup "$WORK" "$PWD/web/dist"
 sh scripts/demo/flh034/demo.sh cleanup "$WORK"
 ```
 
+<!-- doc-facts:allow defaults "127.0.0.1:18934": the fixed port of the synthetic demo launcher -->
+
 The walkthrough, fixture contents, restart behaviour and supported platforms
 (Linux and macOS) are in [docs/DEMO.md](docs/DEMO.md). Setup is preparation and
 is not part of the two-minute presentation.
@@ -249,7 +259,12 @@ docker compose stop
 Your existing `data/app.db` is not moved automatically. Back up only while the
 service is stopped, restore through a staging directory, and back up before
 every upgrade: migrations are forward-only and an older image must not run on a
-newer database. The exact procedures are in [docs/RELEASE.md](docs/RELEASE.md).
+newer database. A server refuses to migrate a database that holds learner data
+until a verified backup is recorded (`go run ./cmd/flh-migrate mark-backup`, or the
+daily wrapper's own backup) or `FLH_MIGRATE=apply` is set; until then `/readyz`
+answers 503 `migration_backup_required` and nothing is changed; what to do then
+is in [DAILY_USE §6 Upgrade](docs/DAILY_USE.md#upgrade-nas). The exact
+procedures are in [docs/RELEASE.md](docs/RELEASE.md).
 
 For private daily use with the real analyzer and extractor, run the same
 service through `scripts/daily/flh-daily.sh` with one private settings file
@@ -260,7 +275,10 @@ settings without printing secrets, and provides `up`, `stop`, `backup` and
 ## Configuration defaults
 
 The server reads the process environment and an optional untracked `.env` file
-in its working directory; the process environment wins. The defaults need no
+in its working directory; the process environment wins. The sign-in settings
+(`FLH_AUTH_*`) and `FLH_MIGRATE` are the exception: they are read from the
+process environment only, so a `.env` line for them has no effect (Compose and
+`flh-daily.sh` pass them as environment variables). The defaults need no
 credentials:
 
 | Variable | Default | Meaning |
@@ -268,19 +286,24 @@ credentials:
 | `PORT` | `8080` | HTTP port |
 | `LISTEN_HOST` | empty (all interfaces) | Optional IP literal to bind, e.g. `127.0.0.1` |
 | `DB_PATH` | `data/app.db` | SQLite database file |
-| `AI_PROVIDER` | `rule-based` | Analyzer: `rule-based` or `openai` |
-| `EXTRACTOR_PROVIDER` | `disabled` | Knowledge extractor: `disabled` or `openai` |
-| `SUGGESTION_PROVIDER` | `disabled` | Concept suggestions: `disabled` or `openai` |
+| `AI_PROVIDER` | `rule-based` | Analyzer: `rule-based`, `anthropic` or `openai` (no `disabled`: rule-based calls nothing) |
+| `EXTRACTOR_PROVIDER` | `disabled` | Knowledge extractor: `disabled`, `anthropic` or `openai` |
+| `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | Extraction contract; `knowledge_extraction_v3` adds the depuis / pendant rules (recommended in the daily settings file, [DAILY_USE §1](docs/DAILY_USE.md#1-one-time-setup-nas)) |
+| `SUGGESTION_PROVIDER` | `disabled` | Concept suggestions: `disabled`, `anthropic` or `openai` |
 | `EMBEDDING_PROVIDER` | `disabled` | Embedding service: `disabled` or `http` |
 | `SEMANTIC_SEARCH` | `disabled` | Persistent semantic index: `disabled` or `qdrant` |
 | `HTTP_ALLOWED_HOSTS` | loopback names only | Extra exact Host names or IPs to accept |
 | `HTTP_TRUSTED_ORIGINS` | Vite dev origins on port 5173 | Browser origins allowed to send mutations |
+| `FLH_AUTH_MODE` | `off` | `session` asks for one password before any API request ([Signing in](docs/RELEASE.md#signing-in-optional)); process environment only |
+| `FLH_MIGRATE` | empty | `apply` migrates a database with learner data without a recorded backup; process environment only, not forwarded by Compose |
 
-Provider settings (`OPENAI_*`, `EMBEDDING_*`, `QDRANT_*`) and timeouts are listed in
+Provider settings (`ANTHROPIC_*`, `OPENAI_*`, `EMBEDDING_*`, `QDRANT_*`) and timeouts are listed in
 [`.env.example`](.env.example) and explained in
-[ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration). Invalid
-configuration stops startup; nothing falls back silently. Never commit
-credentials.
+[ARCHITECTURE §10.2](docs/ARCHITECTURE.md#102-configuration). An Anthropic
+organization key that is not bound to one workspace also needs
+`ANTHROPIC_WORKSPACE_ID`; without it requests fail with
+`provider_workspace_required`. Invalid configuration stops startup; nothing
+falls back silently. Never commit credentials.
 
 ## Project status
 
@@ -303,6 +326,9 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/SEMANTIC_SEARCH.md](docs/SEMANTIC_SEARCH.md) | Optional semantic search: setup, index operations, recovery, Go walkthrough |
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker release, backup, restore, upgrades, browser boundary settings |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | Private daily use with real providers: settings file, start/stop, tunnel, what calls a model, the daily journey, backup/restore, upgrade and health checks |
+| [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 release notes: Home by default, browser sign-in fix, stricter history export checks, newer-database warnings, keyboard scroll areas |
+| [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) | v1.2.0 release notes: maintenance (focus fix, demo packaging check, case-only names, agent contracts) |
+| [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md) | v1.1.0 release notes: exam practice, Anthropic provider, optional sign-in, guarded upgrades |
 | [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md) | v1.0.0 release notes, with [clean install and health check](docs/releases/v1.0.0-install.md) commands |
 | [docs/AWS_DEMO.md](docs/AWS_DEMO.md) | AWS runbook for the read-only public demo: one EC2 instance, private preview over Session Manager; optional public HTTPS entry point prepared, not applied (FLH-088) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the system works, with the HTTP API reference in Appendix A |
@@ -313,6 +339,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/blog/](docs/blog/README.md) | Retrospective article drafts |
 | [docs/plans/](docs/plans/), [docs/validation/](docs/validation/) | Original task contracts and validation reports |
 | [AGENTS.md](AGENTS.md) | Instructions for coding agents working in this repository |
+| [docs/contracts/](docs/contracts/README.md) | Per-feature contracts for coding agents, indexed from AGENTS.md |
 
 ## Repository layout
 
@@ -320,8 +347,13 @@ The development history, organized by theme and linked to that evidence, is in
 cmd/server, cmd/capture    server entry point; thin capture CLI
 cmd/semantic-index         operator CLI for the optional semantic index
 cmd/history-export         writes a learning history export into a chosen directory
-internal/                  domain, application, storage/sqlite, transport/http,
-                           analyzer, extractor, embedding, config, captureclient
+cmd/flh-migrate            migration-gate status and backup record (read-only status)
+cmd/listening-pull         one Daily Listening pull (also in the image)
+internal/                  domain, application, storage/sqlite, transport/http, config;
+                           providers: analyzer, extractor, suggester, llm,
+                           embedding, vectorindex; practice: listening, reading,
+                           writing, speaking, exam; captureclient, clientauth,
+                           historyexport, learningunits, publicdemo
 migrations/                embedded, forward-only SQL migrations
 tools/extraction/          extraction-model data preparation and evaluation harness
                            (synthetic, unreviewed; no trained model; see its README)
@@ -349,8 +381,12 @@ make fmt            # gofmt -w .
 make build          # bin/server
 make build-capture  # bin/capture
 make build-semantic-index  # bin/semantic-index
+make build-listening-pull  # bin/listening-pull
 make verify         # non-mutating release check; needs web/node_modules (npm ci)
 ```
+
+Before changing a feature, read its contract in [docs/contracts/](docs/contracts/README.md);
+the table in [AGENTS.md](AGENTS.md) says which contract covers which files.
 
 ## License
 

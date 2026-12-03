@@ -21,6 +21,9 @@
 //	    the CONFIGURED production extractor (EXTRACTOR_PROVIDER, OPENAI_*):
 //	    one request per input, sequential, no retry; a provider error is a
 //	    recorded result. Refused without both flags or above N inputs.
+//	extraction-render budget-run -in inputs.jsonl -out results.jsonl -max-requests N -max-usd X \
+//	    -price-input P -price-output P (-confirm-paid-calls | -dry-run) [-resend-unknown]
+//	    the same, with a hard dollar cap, metered usage and resume (budget.go)
 //
 // Lines are processed one at a time; the tool exits non-zero on a malformed
 // input line (not on an invalid output, which is a result).
@@ -97,7 +100,11 @@ const RenderModel = "offline-render"
 func newTool() *tool {
 	f := &fakeResponses{}
 	srv := httptest.NewServer(f)
-	return &tool{fake: f, srv: srv, ex: extractor.NewOpenAIWithClient("offline-placeholder-key", RenderModel, srv.URL, srv.Client())}
+	// The in-process fake reports no usage and no real failure: a per-row log line
+	// would only be noise (and could be mistaken for paid calls), so the offline
+	// extractor logs nothing. The configured extractor of `run` keeps its logs.
+	ex := extractor.NewOpenAIWithClient("offline-placeholder-key", RenderModel, srv.URL, srv.Client()).WithLogger(nil)
+	return &tool{fake: f, srv: srv, ex: ex}
 }
 
 func (t *tool) close() { t.srv.Close() }
@@ -219,26 +226,7 @@ type line struct {
 // never retries and never stores anything; errors are results.
 func runConfigured(ex domain.Extractor, id string, in Input) Result {
 	res, err := ex.Extract(context.Background(), in.source())
-	out := Result{ID: id, Units: []Unit{}}
-	switch {
-	case err == nil:
-		out.Valid = true
-		for _, u := range res.Units {
-			zh := ""
-			if u.Statements.ZH != nil {
-				zh = *u.Statements.ZH
-			}
-			out.Units = append(out.Units, Unit{Kind: string(u.Kind), Canonical: u.Canonical, Statement: u.Statement,
-				StatementZH: zh, Example: u.Example, Confidence: u.Confidence})
-		}
-	case errors.Is(err, domain.ErrValidation):
-		out.ErrorClass, out.Error = "invalid_output", "the provider output failed production validation"
-	case errors.Is(err, domain.ErrProviderTimeout):
-		out.ErrorClass, out.Error = "provider_timeout", "provider timeout"
-	default:
-		out.ErrorClass, out.Error = "provider_unavailable", "provider unavailable or unparseable output"
-	}
-	return out
+	return toResult(id, res, err)
 }
 
 func run(mode, inPath, outPath string) error {
@@ -315,16 +303,59 @@ func runWith(mode, inPath, outPath string, configured domain.Extractor, maxReque
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: extraction-render render|validate|expected|analyze|run -in FILE -out FILE")
+		fmt.Fprintln(os.Stderr, "usage: extraction-render render|validate|expected|analyze|run|budget-run -in FILE -out FILE")
 		os.Exit(2)
 	}
 	mode := os.Args[1]
 	fs := flag.NewFlagSet(mode, flag.ExitOnError)
 	inPath := fs.String("in", "", "input JSONL")
 	outPath := fs.String("out", "", "output JSONL")
-	maxRequests := fs.Int("max-requests", 0, "run: refuse more inputs than this")
-	confirm := fs.Bool("confirm-paid-calls", false, "run: acknowledge that each input is one provider request")
+	maxRequests := fs.Int("max-requests", 0, "run, budget-run: refuse more inputs (requests) than this")
+	confirm := fs.Bool("confirm-paid-calls", false, "run, budget-run: acknowledge that each input is one provider request")
+	maxUSD := fs.Float64("max-usd", 0, "budget-run: hard spend cap in USD")
+	priceIn := fs.Float64("price-input", 0, "budget-run: USD per 1M input tokens")
+	priceOut := fs.Float64("price-output", 0, "budget-run: USD per 1M output tokens")
+	maxIn := fs.Int("max-input-tokens", 8000, "budget-run: input tokens reserved per request")
+	maxOut := fs.Int("max-output-tokens", 16000, "budget-run: output tokens reserved per request")
+	dryRun := fs.Bool("dry-run", false, "budget-run: plan only, send nothing")
+	resendUnknown := fs.Bool("resend-unknown", false, "budget-run: resend inputs whose earlier request has no recorded result (may bill twice)")
+	var usageLogs []string
+	fs.Func("usage-log", "budget-run -dry-run: file with measured usage (budget-run results or server 'provider usage' log lines); repeatable", func(v string) error {
+		usageLogs = append(usageLogs, v)
+		return nil
+	})
 	_ = fs.Parse(os.Args[2:])
+	if mode == "budget-run" {
+		if *inPath == "" || *outPath == "" || (!*dryRun && !*confirm) {
+			fmt.Fprintln(os.Stderr, "extraction-render: budget-run needs -in, -out, and -confirm-paid-calls (or -dry-run)")
+			os.Exit(2)
+		}
+		cfgB := BudgetConfig{MaxRequests: *maxRequests, MaxUSD: *maxUSD, PriceInput: *priceIn, PriceOutput: *priceOut,
+			MaxInputTokens: *maxIn, MaxOutputTokens: *maxOut, DryRun: *dryRun, ResendUnknown: *resendUnknown,
+			UsageLogs: usageLogs, Notes: os.Stderr}
+		if err := cfgB.validate(); err != nil {
+			fmt.Fprintln(os.Stderr, "extraction-render:", err)
+			os.Exit(2)
+		}
+		var ex domain.Extractor
+		if !*dryRun {
+			cfg, err := config.Load()
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "extraction-render:", err)
+				os.Exit(2)
+			}
+			ex, err = budgetExtractor(cfg.Extractor, *maxOut)
+			if err != nil || ex == nil {
+				fmt.Fprintln(os.Stderr, "extraction-render: EXTRACTOR_PROVIDER is disabled or invalid")
+				os.Exit(2)
+			}
+		}
+		if _, err := budgetRun(ex, *inPath, *outPath, cfgB, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "extraction-render:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if (mode != "render" && mode != "validate" && mode != "expected" && mode != "analyze" && mode != "run") || *inPath == "" || *outPath == "" {
 		fmt.Fprintln(os.Stderr, "usage: extraction-render render|validate|expected|analyze|run -in FILE -out FILE")
 		os.Exit(2)

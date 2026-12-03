@@ -203,7 +203,9 @@ function buffer(blob: Blob): Promise<ArrayBuffer> {
 // sha256Hex is the take's audio digest; the server checks that the audio sent
 // for transcription is this take's.
 export async function sha256Hex(blob: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", await buffer(blob));
+  // A view, not the ArrayBuffer itself: Node 22.12's WebCrypto (the test runtime) rejects an
+  // ArrayBuffer from another realm (jsdom's Blob); browsers accept either.
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(await buffer(blob)));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 

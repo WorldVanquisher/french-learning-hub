@@ -81,7 +81,8 @@ def call(url, method="GET", data=None, headers=None, timeout=120):
             body = r.read()
             return r.status, json.loads(body or b"null"), round(time.monotonic() - t0, 3)
     except urllib.error.HTTPError as e:
-        raw = e.read()
+        with e:  # closes the response it holds
+            raw = e.read()
         try:
             return e.code, json.loads(raw), round(time.monotonic() - t0, 3)
         except ValueError:

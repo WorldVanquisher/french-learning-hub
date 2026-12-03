@@ -4,8 +4,8 @@
     python3 -I scripts/validation/vocabulary/walkthrough.py WORK_DIR
 
 WORK_DIR must be absolute, outside the repository, and new or empty. Builds the server (go build -trimpath)
-and the workbench (vite build) from this tree, then per combination (desktop 1280x900 English; phone 320x640
-English; phone 320x640 Simplified Chinese) starts scripts/demo/vocabulary/stub_extractor.py and the server on
+and the workbench (vite build) from this tree, then per combination (desktop 1280x900 English and Simplified Chinese;
+phone 320x640 English and Simplified Chinese) starts scripts/demo/vocabulary/stub_extractor.py and the server on
 a FRESH database in WORK_DIR (127.0.0.1, free ports, empty environment, the extractor pointed at the stub with
 a placeholder key, every other provider disabled, no .env), seeds it with scripts/demo/vocabulary/seed.py
 (API only) and runs walkthrough.mjs in a disposable node:22-bookworm-slim container (Playwright 1.49.1 from
@@ -49,7 +49,7 @@ def main():
     subprocess.run(["npx", "vite", "build", "--outDir", str(dist), "--emptyOutDir"], cwd=REPO / "web", check=True, stdout=subprocess.DEVNULL)
     procs, combos, rc = [], [], 1
     try:
-        for tag, locale, phone in (("desktop-en", "en", False), ("phone320-en", "en", True), ("phone320-zh", "zh-CN", True)):
+        for tag, locale, phone in (("desktop-en", "en", False), ("desktop-zh", "zh-CN", False), ("phone320-en", "en", True), ("phone320-zh", "zh-CN", True)):
             d = work / tag
             d.mkdir()
             sp, ap = free_port(), free_port()

@@ -43,7 +43,7 @@ def free_port():
 
 
 def start(binary, d, port, side):
-    env = {"PATH": "/usr/bin:/bin", "HOME": d, "DB_PATH": os.path.join(d, "db", "app.db"), "PORT": str(port),
+    env = {"PATH": "/usr/bin:/bin", "HOME": d, "DB_PATH": os.path.join(d, "db", "app.db"), "PORT": str(port), "FLH_MIGRATE": "apply",
            "LISTEN_HOST": "127.0.0.1"}
     log = open(os.path.join(d, side + "-server.log"), "w")
     proc = subprocess.Popen([binary, "-web-dir", web], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT)

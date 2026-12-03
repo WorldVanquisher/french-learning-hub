@@ -386,7 +386,7 @@ describe("Mistake Notebook: the seven sections (FLH sections v1)", () => {
     expect(mine.textContent).not.toContain("Le mardi.");
     fireEvent.click(within(reading).getByRole("button", { name: "Show reference" }));
     const ref = within(reading).getByRole("group", { name: "Reference" });
-    expect(ref.textContent).toContain("Authored reference (written and reviewed by a person)");
+    expect(ref.textContent).toContain("Authored reference (written by its author, not reviewed)");
     expect(ref.textContent).toContain("Le mardi.");
     const writing = within(list).getByRole("group", { name: "Mistake, record #40" });
     expect(within(writing).getByRole("group", { name: "What I got wrong" }).textContent).toContain("Je suis arrivé vers 20 heures");

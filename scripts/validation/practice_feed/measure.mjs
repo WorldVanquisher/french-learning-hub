@@ -5,11 +5,17 @@
 // both). Writes OUT/measure.json. COMBOS as in walkthrough.mjs.
 import { chromium } from "playwright";
 import fs from "node:fs";
+// The catalog's text, as one file or split by namespace (R6-WB-032): the entry plus every
+// module in /i18n/<locale>/ when that directory exists.
+const catalogText = (locale) =>
+  [`/i18n/${locale}.ts`, ...(fs.existsSync(`/i18n/${locale}`) ? fs.readdirSync(`/i18n/${locale}`).filter((f) => f.endsWith(".ts")).sort().map((f) => `/i18n/${locale}/${f}`) : [])]
+    .map((p) => fs.readFileSync(p, "utf8"))
+    .join("\n");
 
 const OUT = process.env.OUT || "/out";
 const combos = JSON.parse(process.env.COMBOS);
 const cat = {};
-for (const m of fs.readFileSync("/i18n/en.ts", "utf8").matchAll(/^\s*("(?:[^"\\\n]|\\.)+"):\s*("(?:[^"\\\n]|\\.)*")/gm)) cat[JSON.parse(m[1])] = JSON.parse(m[2]);
+for (const m of catalogText("en").matchAll(/^\s*("(?:[^"\\\n]|\\.)+"):\s*("(?:[^"\\\n]|\\.)*")/gm)) cat[JSON.parse(m[1])] = JSON.parse(m[2]);
 const out = [];
 const browser = await chromium.launch();
 for (const c of combos) {
