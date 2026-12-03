@@ -559,7 +559,7 @@ describe("Mistake Notebook retry: differences after Reveal", () => {
     type(1, "le mardi");
     press(1, "Reveal reference");
     const diff = within(card(1)).getByRole("group", { name: "Differences from the reference answer" });
-    expect(diff).toHaveTextContent("Same as the reference. Capitals and punctuation are not compared.");
+    expect(diff).toHaveTextContent("Same words as the reference. Capitals, punctuation and symbols (such as € or %) are not compared.");
     expect(diff.querySelector("ins, del, li")).toBeNull();
   });
 
