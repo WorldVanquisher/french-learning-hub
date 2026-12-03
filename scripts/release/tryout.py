@@ -65,11 +65,15 @@ import { pathToFileURL } from "node:url";
 
 const [root, cacheDir, envDir, port] = process.argv.slice(2);
 const { createServer } = await import(pathToFileURL(join(root, "node_modules", "vite", "dist", "node", "index.js")).href);
+let ready = false, stopped = false;  // dying while the config loads would leave Vite's temporary file in web/
+process.on("SIGTERM", () => { if (ready) process.exit(0); stopped = true; });
 const server = await createServer({
   root, configFile: join(root, "vite.config.ts"), cacheDir, envDir, clearScreen: false,
   server: { host: "127.0.0.1", port: Number(port), strictPort: true, open: false },
 });
+if (stopped) process.exit(0);
 await server.listen();
+ready = true;
 console.log("%s");
 """ % VITE_READY
 
@@ -99,7 +103,7 @@ class Signals:
         self.held, self.pending, self.done = 0, False, False
 
     def install(self):
-        for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):
+        for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGBREAK"):
             if not hasattr(signal, name) or (name == "SIGHUP" and signal.getsignal(signal.SIGHUP) == signal.SIG_IGN):
                 continue  # under nohup the caller asked for hang-ups to be ignored
             signal.signal(getattr(signal, name), self.handle)
@@ -273,11 +277,14 @@ class Instance:
     def build(self):
         say("building the server (go build)…")
         binary = os.path.join(self.dir, "flh-tryout-server" + (".exe" if WINDOWS else ""))
-        env = dict(os.environ, GOPROXY="off", GOFLAGS="-mod=readonly", GOWORK="off")
+        scratch = os.path.join(self.dir, "tmp")  # an interrupted build leaves its work files behind: keep them here
+        env = dict(os.environ, GOPROXY="off", GOFLAGS="-mod=readonly", GOWORK="off", GOTMPDIR=scratch, TMPDIR=scratch)
         if go_version():
             env["GOTOOLCHAIN"] = go_version()
         child = self.start("build", [self.go, "build", "-buildvcs=false", "-o", binary, "./cmd/server"], REPO, env)
-        if child.proc.wait() != 0:
+        while child.proc.poll() is None:  # a plain wait() cannot be interrupted by Ctrl-C on Windows
+            time.sleep(0.1)
+        if child.proc.returncode != 0:
             raise Failed(f"go build failed:\n{child.tail()}")
         self.drop(child)
         return binary
@@ -369,7 +376,9 @@ def main(argv=None):
     try:
         if a.port and (not 0 < a.port < 65536 or a.port in RESERVED_PORTS):
             raise Failed(f"--port {a.port} is not allowed (1-65535, not {', '.join(map(str, sorted(RESERVED_PORTS)))})")
-        keep = keep_directory(a.keep) if a.keep else None
+        if a.keep == "":
+            raise Failed("--keep needs a directory name")
+        keep = keep_directory(a.keep) if a.keep is not None else None
     except Failed as e:
         say(f"refused: {e}", error=True)
         return 2

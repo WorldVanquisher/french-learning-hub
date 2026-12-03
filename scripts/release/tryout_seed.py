@@ -5,7 +5,7 @@
 
 tryout.py calls this after starting its server. It talks to 127.0.0.1 and nothing else (no proxy, no
 redirect) and writes only into a server that holds nothing: no entry, Concept, listening material,
-reading lesson, writing task, notebook item or speaking record. No route that could ask a provider is
+reading lesson, writing task, exam session, notebook item or speaking record. No route that could ask a provider is
 called. All French and Chinese text below was written for this script.
 
 Samples: scripts/demo/review_today/seed.py (listening script ls-wb1-u05 with two saved mistakes, one
@@ -26,7 +26,8 @@ REVIEW_SEED = os.path.join(HERE, "..", "demo", "review_today", "seed.py")
 
 # route -> the list in its answer that must be empty.
 EMPTY_LISTS = (("/entries", "entries"), ("/concepts", "concepts"), ("/listening/materials", "materials"),
-               ("/reading/lessons", "lessons"), ("/writing/tasks", "tasks"))
+               ("/reading/lessons", "lessons"), ("/writing/tasks", "tasks"),
+               ("/exam/sessions", "sessions"))
 EMPTY_HISTORY = ("notebook_items", "speaking_exercises", "speaking_takes")
 
 # (input, context, category, explanation) — the explanation is stored as an imported analysis; None
@@ -76,6 +77,19 @@ def opener():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
 
+# Runs review_today/seed.py unchanged, but its urlopen goes through an opener with no proxy and no redirect.
+RUN_REVIEW_SEED = """import runpy, sys, urllib.request
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+urllib.request.install_opener(urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()))
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
 class Refused(Exception):
     pass
 
@@ -120,7 +134,7 @@ def require_empty(base):
 def review_today_samples(base):
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
     env["no_proxy"] = env["NO_PROXY"] = "*"
-    done = subprocess.run([sys.executable, "-I", "-B", REVIEW_SEED, base], env=env, capture_output=True, text=True,
+    done = subprocess.run([sys.executable, "-I", "-B", "-c", RUN_REVIEW_SEED, REVIEW_SEED, base], env=env, capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=120)
     if done.returncode != 0:
         raise SystemExit(f"review_today/seed.py exited {done.returncode}: {(done.stderr or done.stdout).strip()[-800:]}")

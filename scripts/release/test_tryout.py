@@ -45,7 +45,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LISTS = {"/entries": "entries", "/concepts": "concepts", "/listening/materials": "materials",
-         "/reading/lessons": "lessons", "/writing/tasks": "tasks"}
+         "/reading/lessons": "lessons", "/writing/tasks": "tasks", "/exam/sessions": "sessions"}
 
 
 def new_state():
@@ -182,6 +182,9 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
 
+import subprocess
+helper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", os.path.join(probe, "helper")])
+open(os.path.join(probe, "helper.pid"), "w").write(str(helper.pid))
 srv = ThreadingHTTPServer(("127.0.0.1", int(port)), H)
 signal.signal(signal.SIGTERM, lambda *a: os._exit(0))
 print("FLH_TRYOUT_VITE_READY", flush=True)
@@ -273,7 +276,7 @@ class SeedBoundary(unittest.TestCase):
 
     def test_a_server_that_holds_anything_is_refused_before_any_write(self):
         cases = [("data", "/entries"), ("data", "/concepts"), ("data", "/listening/materials"), ("data", "/reading/lessons"),
-                 ("data", "/writing/tasks"), ("history", "notebook_items"), ("history", "speaking_takes")]
+                 ("data", "/writing/tasks"), ("data", "/exam/sessions"), ("history", "notebook_items"), ("history", "speaking_takes")]
         for where, key in cases:
             with self.subTest(key=key), fake_api() as (url, state):
                 if where == "data":
@@ -335,6 +338,36 @@ class SeedBoundary(unittest.TestCase):
             srv.server_close()
         self.assertNotEqual(code, 0)
         self.assertIn("302", out + err)
+
+
+class ReusedSeed(unittest.TestCase):
+    def test_a_redirect_met_by_the_reused_seed_is_not_followed(self):
+        seed = load("tryout_seed")
+        with fake_api() as (other, elsewhere):
+            ns = {}
+            exec(FAKE_API, ns)
+            state = ns["new_state"]()
+
+            class H(ns["handler"](state)):
+                def go(self):
+                    if self.command == "POST" and self.path == "/listening/scripts/ls-wb1-u05":
+                        self.send_response(302)
+                        self.send_header("Location", other + "/elsewhere")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return None
+                    return super().go()
+                do_GET = do_POST = do_PUT = go
+
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                code, _, _ = run_seed(seed, f"http://127.0.0.1:{srv.server_address[1]}")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+            self.assertEqual(elsewhere["log"], [], "the redirect was followed")
+            self.assertEqual(code, 1)
 
 
 class Ports(unittest.TestCase):
@@ -451,7 +484,7 @@ class Command(unittest.TestCase):
         self.reader.join(timeout=10)
 
     def assert_nothing_left(self):
-        for name in ("server.pid", "web.pid"):
+        for name in ("server.pid", "web.pid", "helper.pid"):
             pid = self.pid(name)
             if pid:
                 wait_for(f"{name} to exit", lambda: not alive(pid), 10)
@@ -468,7 +501,7 @@ class Command(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.repo, "web", "node_modules")), "it must not install anything")
 
     def test_ctrl_c_stops_both_processes_and_deletes_the_directory(self):
-        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
             with self.subTest(signal=sig.name):
                 p = self.start()
                 self.ready(p)
