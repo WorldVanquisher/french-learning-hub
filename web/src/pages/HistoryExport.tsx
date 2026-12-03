@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { useI18n, type MessageKey } from "../i18n";
@@ -60,13 +60,19 @@ export function HistoryExport() {
   const [opts, setOpts] = useState<HistoryExportOptions>({ transcripts: false, notes: false });
   const [preview, setPreview] = useState<Load<HistoryExportPreview>>({ status: "idle" });
   const [check, setCheck] = useState<Load<HistoryImportPreview & { name: string }>>({ status: "idle" });
+  // Only the latest request's answer is shown: the download links follow the
+  // boxes, so a slow earlier preview must not describe older choices.
+  const latest = useRef(0);
   const load = async (o: HistoryExportOptions) => {
+    const asked = ++latest.current;
     setPreview({ status: "loading" });
+    let next: Load<HistoryExportPreview>;
     try {
-      setPreview({ status: "ready", data: await api.getHistoryExportPreview(o) });
+      next = { status: "ready", data: await api.getHistoryExportPreview(o) };
     } catch (e) {
-      setPreview({ status: "error", message: describe(e) });
+      next = { status: "error", message: describe(e) };
     }
+    if (asked === latest.current) setPreview(next);
   };
   const toggle = (k: keyof HistoryExportOptions) => {
     const next = { ...opts, [k]: !opts[k] };

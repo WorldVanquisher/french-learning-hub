@@ -2,7 +2,7 @@
 // the import preview: texts off by default, omitted told from absent, audio
 // never offered, the two files named with how each opens, and a file check
 // that reports integrity and conflicts and writes nothing.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
 import type { HistoryExportPreview, HistoryImportPreview } from "../types/history";
@@ -397,5 +397,50 @@ describe("History export: everyday questions, their original text and saved voca
     expect(write).not.toHaveBeenCalled();
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
+  });
+});
+
+// A slow earlier preview must not replace a later one: the download links
+// follow the boxes, so the preview has to describe the same choices.
+describe("History export: previews that answer out of order", () => {
+  function held() {
+    const waiting: { url: URL; answer: (r: Response) => void }[] = [];
+    globalThis.fetch = vi.fn(
+      (input: string | URL | Request) =>
+        new Promise<Response>((answer) => waiting.push({ url: new URL(String(input), "http://localhost"), answer })),
+    ) as unknown as typeof fetch;
+    const reply = async (i: number, status = 200) => {
+      const on = (k: string) => waiting[i].url.searchParams.get(k) === "true";
+      const base = preview(on("transcripts"), on("notes"));
+      const body = status === 200 ? { ...base, header: { ...base.header, included: { ...base.header.included, entries: on("entries"), entry_texts: on("entry_texts") } } } : { error: "late failure" };
+      await act(async () => {
+        waiting[i].answer(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    };
+    return { waiting, reply };
+  }
+  const start = () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Export or check your learning history…" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Everyday questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview the export" }));
+    // On, with the original text, before the first answer arrives.
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Original text of those questions/ }));
+  };
+
+  it.each([
+    ["answer", 200],
+    ["failure", 500],
+  ])("keeps the latest choices' preview when an earlier %s arrives last", async (_name, status) => {
+    const { waiting, reply } = held();
+    start();
+    expect(waiting.map((w) => w.url.search)).toEqual(["?entries=true", "?entries=true&entry_texts=true"]);
+    await reply(1);
+    await reply(0, status);
+    expect(screen.queryByRole("alert")).toBeNull();
+    const region = screen.getByRole("group", { name: "Export preview" });
+    expect(region.querySelector('[data-text="entry_texts"]')?.textContent).toBe("included");
+    expect(within(region).getByRole("link", { name: "Download .ndjson" })).toHaveAttribute("href", "/api/learning-history/export?entries=true&entry_texts=true");
   });
 });
