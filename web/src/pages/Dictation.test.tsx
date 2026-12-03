@@ -716,3 +716,321 @@ describe("the French accent bar in dictation", () => {
     expect(answer().value).not.toContain("é");
   });
 });
+
+const answerBox = () => within(dictation()).getByLabelText("Type what you hear") as HTMLTextAreaElement;
+const chosen = () => (within(dictation()).getByLabelText("Sentence") as HTMLSelectElement).value;
+const listed = () => Array.from((within(dictation()).getByLabelText("Sentence") as HTMLSelectElement).options, (o) => Number(o.value));
+const result = () => within(dictation()).queryByRole("region", { name: "Dictation result" });
+// false: the page took the key (preventDefault).
+const keyOn = (el: Element, key: string, init: KeyboardEventInit & { keyCode?: number } = {}) => fireEvent.keyDown(el, { key, ...init });
+const ctrlEnter = (init: KeyboardEventInit & { keyCode?: number } = {}) => keyOn(answerBox(), "Enter", { ctrlKey: true, ...init });
+const alt = (key: "ArrowUp" | "ArrowDown", el: Element = answerBox()) => keyOn(el, key, { altKey: true });
+const button = (name: string) => within(dictation()).getByRole("button", { name });
+const onlyDiffering = () => within(dictation()).getByRole("checkbox", { name: "Only sentences that showed differences" }) as HTMLInputElement;
+
+describe("dictation keys", () => {
+  it("Ctrl+Enter or ⌘+Enter in the answer checks, exactly as the button does", async () => {
+    const { server } = await openWith([thomas]);
+    const fetches = server.calls.length;
+    openDictation();
+    typeAnswer("bonjour");
+    answerBox().focus();
+    expect(keyOn(answerBox(), "Enter")).toBe(true); // a new line, as before
+    expect(keyOn(answerBox(), "Enter", { shiftKey: true })).toBe(true);
+    keyOn(answerBox(), "Enter", { ctrlKey: true, altKey: true });
+    keyOn(answerBox(), "Enter", { ctrlKey: true, repeat: true });
+    expect(result()).toBeNull();
+    expectNoScriptText();
+    expect(ctrlEnter()).toBe(false);
+    expect(result()).toHaveTextContent(sentences[0]);
+    expect(answerBox()).toHaveAttribute("readonly");
+    expect(document.activeElement).toBe(within(result()!).getByRole("heading", { name: "Compare" }));
+    // Pressing it again neither erases the answer nor starts over.
+    ctrlEnter();
+    expect(answerBox()).toHaveValue("bonjour");
+    expect(result()).not.toBeNull();
+    expect(onlyDiffering()).toBeEnabled();
+    fireEvent.click(button("Try this sentence again"));
+    expect(keyOn(answerBox(), "Enter", { metaKey: true })).toBe(false);
+    expect(result()).not.toBeNull();
+    expect(server.calls.length).toBe(fetches);
+  });
+
+  it("Alt+↓ and Alt+↑ go to the next and previous sentence, and so do the buttons", async () => {
+    const { synth } = await openWith([thomas]);
+    openDictation();
+    expect(button("Previous sentence")).toBeDisabled();
+    answerBox().focus();
+    expect(alt("ArrowUp")).toBe(false);
+    expect(chosen()).toBe("0");
+    fireEvent.click(button("Play sentence"));
+    const before = synth.cancelCalls;
+    expect(alt("ArrowDown")).toBe(false);
+    expect(chosen()).toBe("1");
+    expect(synth.cancelCalls).toBeGreaterThan(before);
+    expect(document.activeElement).toBe(answerBox());
+    typeAnswer("bonjour");
+    check();
+    alt("ArrowDown", within(result()!).getByRole("heading", { name: "Compare" })); // after a check
+    expect(chosen()).toBe("2");
+    expect(document.activeElement).toBe(answerBox());
+    expectNoScriptText();
+    alt("ArrowUp");
+    expect(chosen()).toBe("1");
+    expect(answerBox()).toHaveValue("bonjour");
+    fireEvent.click(button("Next sentence"));
+    fireEvent.click(button("Next sentence"));
+    expect(chosen()).toBe("3");
+    expect(button("Next sentence")).toBeDisabled();
+    alt("ArrowDown");
+    expect(chosen()).toBe("3");
+    fireEvent.click(button("Previous sentence"));
+    expect(chosen()).toBe("2");
+    for (const init of [{}, { ctrlKey: true }, { metaKey: true }, { altKey: true, shiftKey: true }, { altKey: true, ctrlKey: true }])
+      expect(keyOn(answerBox(), "ArrowDown", init)).toBe(true);
+    expect(chosen()).toBe("2");
+  });
+
+  it("leaves the sentence list and the record being written their own keys", async () => {
+    await openWith([thomas]);
+    openDictation();
+    pick(1);
+    typeAnswer("salut");
+    check();
+    fireEvent.click(button("Save a learning record about this sentence…"));
+    const note = within(within(dictation()).getByRole("form", { name: "Save a dictation sentence" })).getByRole("textbox");
+    for (const el of [note, within(dictation()).getByLabelText("Sentence")]) {
+      expect(alt("ArrowDown", el)).toBe(true);
+      expect(keyOn(el, "Enter", { ctrlKey: true, shiftKey: true })).toBe(true);
+    }
+    expect(chosen()).toBe("1");
+    expect(onlyDiffering().checked).toBe(false);
+  });
+
+  it("Esc stops the sentence being played, and nothing else", async () => {
+    const { synth } = await openWith([thomas]);
+    openDictation();
+    answerBox().focus();
+    let before = synth.cancelCalls;
+    expect(keyOn(answerBox(), "Escape")).toBe(true);
+    expect(synth.cancelCalls).toBe(before);
+    // The whole-text reading is not dictation's to stop.
+    fireEvent.click(within(reading()).getByRole("button", { name: "Read the whole text aloud" }));
+    before = synth.cancelCalls;
+    keyOn(answerBox(), "Escape");
+    expect(synth.cancelCalls).toBe(before);
+    fireEvent.click(button("Play sentence"));
+    expect(dictation()).toHaveTextContent("Playing the local voice");
+    before = synth.cancelCalls;
+    expect(keyOn(answerBox(), "Escape", { isComposing: true })).toBe(true); // the input method's Esc
+    expect(synth.cancelCalls).toBe(before);
+    expect(keyOn(answerBox(), "Escape")).toBe(false);
+    expect(synth.cancelCalls).toBeGreaterThan(before);
+    expect(dictation()).not.toHaveTextContent("Playing the local voice");
+  });
+
+  it("does nothing while an input method is composing", async () => {
+    await openWith([thomas]);
+    openDictation();
+    answerBox().focus();
+    typeAnswer("ni");
+    const nothing = () => {
+      expect(result()).toBeNull();
+      expect(chosen()).toBe("0");
+    };
+    fireEvent.compositionStart(answerBox());
+    expect(ctrlEnter()).toBe(true);
+    alt("ArrowDown");
+    nothing();
+    fireEvent.compositionEnd(answerBox());
+    expect(ctrlEnter({ isComposing: true })).toBe(true);
+    ctrlEnter({ keyCode: 229 }); // how some browsers report the composing key
+    keyOn(answerBox(), "ArrowDown", { altKey: true, isComposing: true });
+    nothing();
+    ctrlEnter();
+    expect(result()).not.toBeNull();
+  });
+
+  const KEYS = ["Enter", " ", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageDown", "MediaPlayPause", "F8", "p", "r", "."];
+  const HELD: KeyboardEventInit[] = [{}, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { metaKey: true }, { ctrlKey: true, shiftKey: true }, { altKey: true, shiftKey: true }];
+  const pressEverything = (targets: () => Element[]) => {
+    for (const key of KEYS) {
+      const now = targets(); // looked up per key: a key may change the page
+      for (const held of HELD)
+        for (const el of now) {
+          if (!el.isConnected) continue;
+          fireEvent.keyDown(el, { key, ...held });
+          fireEvent.keyUp(el, { key, ...held });
+        }
+    }
+  };
+  // The two panels stay mounted; their controls are looked up per key.
+  const everywhere = () => {
+    const panels = [reading(), dictation()];
+    // Every field, list, heading and action button of dictation (the play
+    // buttons among them), and one key of the accent bar.
+    return () =>
+      [document.body, ...panels, ...panels[1].querySelectorAll("textarea, select, h4, input, .actions button, .accent-bar button:first-child")];
+  };
+
+  it("no key, with any modifier, starts the voice", async () => {
+    const { synth } = await openWith([thomas]);
+    openDictation();
+    typeAnswer("bonjour");
+    const targets = everywhere();
+    ctrlEnter(); // the state after a check, then whatever the keys lead to
+    pressEverything(targets);
+    expect(onlyDiffering()).toBeEnabled(); // the keys did work
+    expect(synth.speakCalls).toBe(0);
+  }, 60_000); // thousands of events; slow on a loaded machine
+
+  it("no key speaks without a local French voice (A1)", async () => {
+    const { synth } = await openWith([remote, english]);
+    pressEverything(everywhere());
+    expect(synth.speakCalls).toBe(0);
+  });
+
+  it("no key gives text to a voice that stopped being local (A1)", async () => {
+    const turning = voice("Thomas", "fr-FR", true);
+    const { synth } = await openWith([turning]);
+    openDictation();
+    turning.localService = false;
+    pressEverything(everywhere());
+    expect(synth.speakCalls).toBe(0);
+  });
+
+  it("lists the keys on the page and on the controls they work", async () => {
+    await openWith([thomas]);
+    openDictation();
+    for (const text of ["Ctrl+Enter", "Alt+↓", "Alt+↑", "Esc", "Ctrl+Shift+Enter", "No key starts playback"]) expect(dictation()).toHaveTextContent(text);
+    expect(answerBox()).toHaveAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter Control+Shift+Enter Meta+Shift+Enter Alt+ArrowUp Alt+ArrowDown Escape");
+    expect(button("Check")).toHaveAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter");
+    expect(button("Previous sentence")).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowUp");
+    expect(button("Next sentence")).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowDown");
+    expect(button("Stop playing")).toHaveAttribute("aria-keyshortcuts", "Escape");
+    expect(onlyDiffering()).toHaveAttribute("aria-keyshortcuts", "Control+Shift+Enter Meta+Shift+Enter");
+    for (const name of ["Play sentence", "Play slowly"]) expect(button(name)).not.toHaveAttribute("aria-keyshortcuts");
+  });
+});
+
+describe("only sentences that showed differences", () => {
+  const attempt = (n: number, text: string) => {
+    pick(n);
+    typeAnswer(text);
+    check();
+  };
+  // Sentences 1 and 4 differ; sentence 3 matches; sentence 2 is untried.
+  const practise = () => {
+    openDictation();
+    attempt(0, "bonjour");
+    attempt(3, "oui la semaine derniere");
+    attempt(2, "vous avez déjà passé le test de niveau");
+  };
+
+  it("is unavailable until a check has shown a difference", async () => {
+    await openWith([thomas]);
+    openDictation();
+    expect(onlyDiffering()).toBeDisabled();
+    expect(onlyDiffering().checked).toBe(false);
+    expect(keyOn(answerBox(), "Enter", { ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(onlyDiffering().checked).toBe(false);
+    attempt(3, "oui la semaine dernière");
+    expect(onlyDiffering()).toBeDisabled();
+    attempt(0, "bonjour");
+    expect(onlyDiffering()).toBeEnabled();
+  });
+
+  it("lists and steps through only those, without a count, a request or anything stored", async () => {
+    const { synth, server } = await openWith([thomas]);
+    const fetches = server.calls.length;
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    practise();
+    fireEvent.click(onlyDiffering());
+    expect(chosen()).toBe("0"); // the one shown matched, so the first that differed
+    expect(listed()).toEqual([0, 3]);
+    expect(dictation().textContent!.replace(/Sentence \d+ of \d+ \(line \d+\)/g, "")).not.toMatch(/%|\bscores?\b|\d+\s*(\/|of)\s*\d+/i);
+    expect(button("Previous sentence")).toBeDisabled();
+    alt("ArrowDown");
+    expect(chosen()).toBe("3");
+    expect(button("Next sentence")).toBeDisabled();
+    fireEvent.click(button("Previous sentence"));
+    expect(chosen()).toBe("0");
+
+    // Trying a sentence again keeps it in the list until a check matches, and
+    // the one on screen stays until it is left.
+    fireEvent.click(button("Try this sentence again"));
+    expectNoScriptText();
+    expect(listed()).toEqual([0, 3]);
+    alt("ArrowDown"); // left unchecked, it is still there to come back to
+    expect(listed()).toEqual([0, 3]);
+    alt("ArrowUp");
+    expect(chosen()).toBe("0");
+    typeAnswer(sentences[0]);
+    check();
+    expect(listed()).toEqual([0, 3]);
+    expect(chosen()).toBe("0");
+    alt("ArrowDown");
+    expect(listed()).toEqual([3]);
+    expect(button("Previous sentence")).toBeDisabled();
+
+    fireEvent.click(onlyDiffering());
+    expect(listed()).toEqual([0, 1, 2, 3]);
+    expect(chosen()).toBe("3");
+    expect(server.calls.length).toBe(fetches);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(synth.speakCalls).toBe(0);
+  });
+
+  it("says when none is left, and can still be turned off", async () => {
+    await openWith([thomas]);
+    openDictation();
+    attempt(3, "oui");
+    fireEvent.click(onlyDiffering());
+    expect(dictation()).not.toHaveTextContent("No sentence with differences is left");
+    fireEvent.click(button("Try this sentence again"));
+    typeAnswer("oui la semaine dernière");
+    check();
+    expect(dictation()).toHaveTextContent("No sentence with differences is left");
+    expect(listed()).toEqual([3]);
+    expect(button("Next sentence")).toBeDisabled();
+    expect(onlyDiffering()).toBeEnabled();
+    fireEvent.click(onlyDiffering());
+    expect(listed()).toEqual([0, 1, 2, 3]);
+    expect(onlyDiffering()).toBeDisabled();
+  });
+
+  it("Ctrl+Shift+Enter turns it on and off without checking the answer", async () => {
+    await openWith([thomas]);
+    openDictation();
+    attempt(0, "bonjour");
+    pick(1);
+    answerBox().focus();
+    expect(keyOn(answerBox(), "Enter", { ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(onlyDiffering().checked).toBe(true);
+    expect(chosen()).toBe("0");
+    expect(document.activeElement).toBe(answerBox());
+    keyOn(answerBox(), "Enter", { metaKey: true, shiftKey: true });
+    expect(onlyDiffering().checked).toBe(false);
+    pick(1);
+    expect(result()).toBeNull();
+  });
+
+  it("survives reading the lesson again and is gone with the lesson", async () => {
+    const { server } = await openWith([thomas], { variant: "preparing" });
+    openDictation();
+    attempt(0, "bonjour");
+    fireEvent.click(onlyDiffering());
+    server.holdReads = true;
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByText("Loading the lesson…")).toBeInTheDocument();
+    await release(server);
+    await screen.findByRole("region", { name: "Dictation" });
+    expect(onlyDiffering().checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "← All listening material" }));
+    fireEvent.click(await screen.findByRole("button", { name: SECOND }));
+    await screen.findByRole("heading", { name: SECOND });
+    openDictation();
+    expect(onlyDiffering().checked).toBe(false);
+    expect(onlyDiffering()).toBeDisabled();
+  });
+});

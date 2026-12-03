@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { AccentBar } from "../components/AccentBar";
@@ -16,6 +16,9 @@ import "./Dictation.css";
 //   machine-synthesised reading, not a recording.
 // - Reading the whole transcript shows none of it. In dictation a sentence is
 //   shown only after "Check".
+// - Keys inside dictation check, move between sentences, stop playing and turn
+//   the "only sentences that showed differences" list on or off. No key starts
+//   playback: that takes a press on a play button.
 // - What the learner types stays in component state: never sent, logged or put
 //   in browser storage, and there is no score. The lesson screen holds that
 //   state and the two speakers (usePracticeMemory), so reading the lesson again
@@ -147,8 +150,19 @@ interface Work {
   index: number;
   attempts: Record<number, Attempt>;
   drafts: Record<number, Draft>;
+  // The sentences whose last check showed a difference (kept through "Try this
+  // sentence again", until a check matches), and whether only those are listed.
+  differed: Record<number, boolean>;
+  onlyDiffering: boolean;
 }
-const NO_WORK: Work = { open: false, index: 0, attempts: {}, drafts: {} };
+const NO_WORK: Work = { open: false, index: 0, attempts: {}, drafts: {}, differed: {}, onlyDiffering: false };
+
+// aria-keyshortcuts values; dictationKeys below handles exactly these.
+const CHECK_KEYS = "Control+Enter Meta+Enter";
+const ONLY_KEYS = "Control+Shift+Enter Meta+Shift+Enter";
+const PREVIOUS_KEYS = "Alt+ArrowUp";
+const NEXT_KEYS = "Alt+ArrowDown";
+const STOP_KEYS = "Escape";
 
 export interface PracticeMemory {
   reader: Speaker;
@@ -216,7 +230,7 @@ function DictationPanel({
   onOpenRecord?: (entryId: number) => void;
 }) {
   const { t } = useI18n();
-  const { open, index, attempts, drafts } = work;
+  const { open, index, attempts, drafts, differed, onlyDiffering } = work;
   const sentence = sentences[index];
   const attempt = attempts[index] ?? { typed: "", checked: false };
   const draft = drafts[index];
@@ -233,6 +247,56 @@ function DictationPanel({
     if (moved) (moved.to === "result" ? resultRef : answerRef).current?.focus();
   }, [moved]);
   const move = (to: "result" | "answer") => setMoved((m) => ({ to, n: (m?.n ?? 0) + 1 }));
+
+  const choose = (to: number) => {
+    if (speaker.playing) speaker.stop();
+    setWork((w) => ({ ...w, index: to }));
+  };
+  // With the short list on, the others are skipped; the sentence on screen
+  // stays listed until it is left.
+  const reachable = (i: number) => !onlyDiffering || !!differed[i];
+  const nextAt = sentences.findIndex((_, i) => i > index && reachable(i));
+  const previousAt = sentences.reduce((found, _, i) => (i < index && reachable(i) ? i : found), -1);
+  const anyDiffered = Object.values(differed).some(Boolean);
+  const step = (to: number) => {
+    if (to < 0) return;
+    choose(to);
+    move("answer");
+  };
+  const toggleOnly = () => {
+    if (!onlyDiffering && !anyDiffered) return;
+    if (!onlyDiffering && !differed[index]) choose(sentences.findIndex((_, i) => differed[i]));
+    setWork((w) => ({ ...w, onlyDiffering: !w.onlyDiffering }));
+  };
+  const check = () => {
+    const differs = compareDictation(sentence.text, attempt.typed).some((d) => d.category !== null);
+    setWork((w) => ({ ...w, attempts: { ...w.attempts, [index]: { typed: attempt.typed, checked: true } }, differed: { ...w.differed, [index]: differs } }));
+    move("result");
+  };
+
+  const composing = useRef(false);
+  const dictationKeys = (event: KeyboardEvent) => {
+    // An input method's keys are its own (229: how some browsers report them).
+    if (event.nativeEvent.isComposing || event.keyCode === 229 || composing.current || event.repeat) return;
+    const target = event.target as HTMLElement;
+    // The sentence list and the record being written keep their own keys.
+    if (target.tagName === "SELECT" || target.closest(".listening-save")) return;
+    const command = event.ctrlKey || event.metaKey;
+    const { key, altKey, shiftKey } = event;
+    let act: (() => void) | null = null;
+    if (key === "Enter" && command && !altKey) {
+      if (shiftKey)
+        act = () => {
+          toggleOnly();
+          move("answer");
+        };
+      else if (target === answerRef.current) act = attempt.checked ? () => {} : check;
+    } else if (altKey && !command && !shiftKey && (key === "ArrowUp" || key === "ArrowDown")) act = () => step(key === "ArrowUp" ? previousAt : nextAt);
+    else if (key === "Escape" && !altKey && !command && !shiftKey && speaker.playing) act = speaker.stop;
+    if (!act) return;
+    event.preventDefault();
+    act();
+  };
 
   const setAttempt = (next: Attempt) => setWork((w) => ({ ...w, attempts: { ...w.attempts, [index]: next } }));
   const setDraft = (at: number, change: (d: Draft) => Draft) =>
@@ -303,24 +367,38 @@ function DictationPanel({
         </>
       )}
       {available && open ? (
-        <div className="dictation-body">
+        <div className="dictation-body" onKeyDown={dictationKeys}>
           <p className="hint">{t("dictation.hint")}</p>
+          <p className="hint">{t("dictation.keys")}</p>
+          <label className="dictation-only">
+            <input type="checkbox" checked={onlyDiffering} disabled={!onlyDiffering && !anyDiffered} aria-keyshortcuts={ONLY_KEYS} onChange={toggleOnly} />{" "}
+            {t("dictation.only")}
+          </label>
+          <p className="hint" role="status">
+            {onlyDiffering && !anyDiffered ? t("dictation.only.none") : ""}
+          </p>
           <label htmlFor={`dictation-sentence-${transcript.id}`}>{t("dictation.sentence")}</label>
           <select
             id={`dictation-sentence-${transcript.id}`}
             value={index}
-            onChange={(e) => {
-              if (speaker.playing) speaker.stop();
-              const next = Number(e.target.value);
-              setWork((w) => ({ ...w, index: next }));
-            }}
+            onChange={(e) => choose(Number(e.target.value))}
           >
-            {sentences.map((s, i) => (
-              <option key={i} value={i}>
-                {t("dictation.sentenceOption", { n: i + 1, total: sentences.length, line: s.line })}
-              </option>
-            ))}
+            {sentences.map((s, i) =>
+              reachable(i) || i === index ? (
+                <option key={i} value={i}>
+                  {t("dictation.sentenceOption", { n: i + 1, total: sentences.length, line: s.line })}
+                </option>
+              ) : null,
+            )}
           </select>
+          <div className="actions">
+            <button type="button" className="ghost" disabled={previousAt < 0} aria-keyshortcuts={PREVIOUS_KEYS} onClick={() => step(previousAt)}>
+              {t("dictation.previous")}
+            </button>
+            <button type="button" className="ghost" disabled={nextAt < 0} aria-keyshortcuts={NEXT_KEYS} onClick={() => step(nextAt)}>
+              {t("dictation.next")}
+            </button>
+          </div>
           <div className="actions">
             <button type="button" className="ghost" onClick={() => play(NORMAL_RATE)}>
               {t("dictation.play")}
@@ -328,7 +406,7 @@ function DictationPanel({
             <button type="button" className="ghost" onClick={() => play(SLOW_RATE)}>
               {t("dictation.playSlow")}
             </button>
-            <button type="button" className="ghost" onClick={speaker.stop}>
+            <button type="button" className="ghost" aria-keyshortcuts={STOP_KEYS} onClick={speaker.stop}>
               {t("dictation.stop")}
             </button>
           </div>
@@ -348,6 +426,9 @@ function DictationPanel({
             autoCapitalize="off"
             value={attempt.typed}
             readOnly={attempt.checked}
+            aria-keyshortcuts={`${CHECK_KEYS} ${ONLY_KEYS} ${PREVIOUS_KEYS} ${NEXT_KEYS} ${STOP_KEYS}`}
+            onCompositionStart={() => void (composing.current = true)}
+            onCompositionEnd={() => void (composing.current = false)}
             onChange={(e) => setAttempt({ typed: e.target.value, checked: false })}
           />
           <AccentBar fieldRef={answerRef} value={attempt.typed} disabled={attempt.checked} onChange={(typed) => setAttempt({ typed, checked: false })} />
@@ -357,14 +438,7 @@ function DictationPanel({
                 {t("dictation.again")}
               </button>
             ) : (
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  setAttempt({ typed: attempt.typed, checked: true });
-                  move("result");
-                }}
-              >
+              <button type="button" className="primary" aria-keyshortcuts={CHECK_KEYS} onClick={check}>
                 {t("dictation.check")}
               </button>
             )}
