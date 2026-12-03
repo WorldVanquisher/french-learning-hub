@@ -23,15 +23,20 @@ const (
 	// Transcription only; it needs no API key and has its own base URL and
 	// timeout, so it can run beside OpenAI feedback.
 	SpeakingLocal SpeakingProvider = "local"
+	// SpeakingAnthropic selects the Anthropic-backed feedback generator
+	// (opt-in); it reads ANTHROPIC_*. Feedback only: there is no Anthropic
+	// transcription.
+	SpeakingAnthropic SpeakingProvider = "anthropic"
 )
 
 // defaultSpeakingTranscriptionTimeout bounds one local transcription request.
 const defaultSpeakingTranscriptionTimeout = 60 * time.Second
 
-// SpeakingConfig holds the Speaking v1 provider selections and the OpenAI
-// settings they reuse (OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_TIMEOUT).
-// Feedback uses OPENAI_MODEL; transcription needs its own explicit
-// SPEAKING_TRANSCRIPTION_MODEL. The key must never be logged or placed in errors.
+// SpeakingConfig holds the Speaking v1 provider selections and the settings
+// they reuse: OpenAI (OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_TIMEOUT) or, for
+// feedback only, Anthropic (ANTHROPIC_*). OpenAI feedback uses OPENAI_MODEL;
+// transcription needs its own explicit SPEAKING_TRANSCRIPTION_MODEL. Keys must
+// never be logged or placed in errors.
 type SpeakingConfig struct {
 	Feedback           SpeakingProvider // SPEAKING_PROVIDER
 	Transcription      SpeakingProvider // SPEAKING_TRANSCRIPTION_PROVIDER
@@ -44,6 +49,22 @@ type SpeakingConfig struct {
 	OpenAIModel          string
 	OpenAIBaseURL        string
 	OpenAITimeout        time.Duration
+	// Anthropic holds the ANTHROPIC_* settings, used when Feedback is anthropic.
+	Anthropic AnthropicConfig
+}
+
+// SlowestProviderTimeout is the longest per-request timeout among the settings
+// the selected providers use; the server derives the request deadline from it.
+// OPENAI_TIMEOUT is the floor, so selecting another provider never shortens it.
+func (c SpeakingConfig) SlowestProviderTimeout() time.Duration {
+	d := c.OpenAITimeout
+	if c.Feedback == SpeakingAnthropic && c.Anthropic.Timeout > d {
+		d = c.Anthropic.Timeout
+	}
+	if c.Transcription == SpeakingLocal && c.TranscriptionTimeout > d {
+		d = c.TranscriptionTimeout
+	}
+	return d
 }
 
 func (c *SpeakingConfig) validate() error {
@@ -55,8 +76,12 @@ func (c *SpeakingConfig) validate() error {
 		if c.OpenAIModel == "" {
 			return fmt.Errorf("SPEAKING_PROVIDER=openai requires OPENAI_MODEL to be set")
 		}
+	case SpeakingAnthropic:
+		if err := c.Anthropic.validate("SPEAKING_PROVIDER=anthropic"); err != nil {
+			return err
+		}
 	default:
-		return fmt.Errorf("unknown SPEAKING_PROVIDER %q (supported: disabled, openai)", string(c.Feedback))
+		return fmt.Errorf("unknown SPEAKING_PROVIDER %q (supported: disabled, openai, anthropic)", string(c.Feedback))
 	}
 	switch c.Transcription {
 	case SpeakingDisabled:

@@ -354,11 +354,8 @@ func serve(cfg config.Config, routes http.Handler, label string) error {
 }
 
 // speakingDeadline bounds a Speaking request row: the slowest configured
-// provider call plus 30 s. A local transcription service has its own timeout.
+// provider call plus 30 s. Anthropic feedback and a local transcription
+// service have their own timeouts.
 func speakingDeadline(c config.SpeakingConfig) time.Duration {
-	d := c.OpenAITimeout
-	if c.Transcription == config.SpeakingLocal && c.TranscriptionTimeout > d {
-		d = c.TranscriptionTimeout
-	}
-	return d + 30*time.Second
+	return c.SlowestProviderTimeout() + 30*time.Second
 }
