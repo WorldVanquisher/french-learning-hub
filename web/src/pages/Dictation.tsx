@@ -17,8 +17,8 @@ import "./Dictation.css";
 // - Reading the whole transcript shows none of it. In dictation a sentence is
 //   shown only after "Check".
 // - Keys inside dictation check, move between sentences, stop playing and turn
-//   the "only sentences that showed differences" list on or off. No key starts
-//   playback: that takes a press on a play button.
+//   the "only sentences that showed differences" list on or off. No shortcut starts
+//   playback: that takes activating a play button (click, Enter or Space).
 // - What the learner types stays in component state: never sent, logged or put
 //   in browser storage, and there is no score. The lesson screen holds that
 //   state and the two speakers (usePracticeMemory), so reading the lesson again

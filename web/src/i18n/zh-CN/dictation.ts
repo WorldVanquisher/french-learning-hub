@@ -18,7 +18,7 @@ export const messages = {
   "dictation.open": "打开听写",
   "dictation.close": "收起听写",
   "dictation.hint": "用机器合成的本机语音播放一句，打出你听到的内容，然后核对。你输入的内容只留在本页面，不打分；只有当你勾选把它附入并保存学习记录时才会发送。",
-  "dictation.keys": "焦点在听写区内时的按键：在答题框里按 Ctrl+Enter（⌘+Enter）核对；Alt+↓、Alt+↑ 下一句、上一句；Esc 停止正在播放的句子；Ctrl+Shift+Enter（⌘+Shift+Enter）开关“只看有差异的句子”。任何按键都不会开始播放。",
+  "dictation.keys": "焦点在听写区内时的按键：在答题框里按 Ctrl+Enter（⌘+Enter）核对；Alt+↓、Alt+↑ 下一句、上一句；Esc 停止正在播放的句子；Ctrl+Shift+Enter（⌘+Shift+Enter）开关“只看有差异的句子”。没有开始播放的快捷键：播放要用播放按钮（用键盘时，在获得焦点的播放按钮上按 Enter 或空格）。",
   "dictation.only": "只看有差异的句子",
   "dictation.only.none": "没有还有差异的句子了。关掉此项可查看全部句子。",
   "dictation.previous": "上一句",

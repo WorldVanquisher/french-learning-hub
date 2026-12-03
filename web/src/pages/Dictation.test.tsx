@@ -902,7 +902,7 @@ describe("dictation keys", () => {
   it("lists the keys on the page and on the controls they work", async () => {
     await openWith([thomas]);
     openDictation();
-    for (const text of ["Ctrl+Enter", "Alt+↓", "Alt+↑", "Esc", "Ctrl+Shift+Enter", "No key starts playback"]) expect(dictation()).toHaveTextContent(text);
+    for (const text of ["Ctrl+Enter", "Alt+↓", "Alt+↑", "Esc", "Ctrl+Shift+Enter", "No shortcut starts playback"]) expect(dictation()).toHaveTextContent(text);
     expect(answerBox()).toHaveAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter Control+Shift+Enter Meta+Shift+Enter Alt+ArrowUp Alt+ArrowDown Escape");
     expect(button("Check")).toHaveAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter");
     expect(button("Previous sentence")).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowUp");

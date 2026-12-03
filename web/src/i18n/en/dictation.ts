@@ -18,7 +18,7 @@ export const messages = {
   "dictation.open": "Open dictation",
   "dictation.close": "Close dictation",
   "dictation.hint": "Play a sentence with the machine-synthesised local voice, type what you hear, then check. What you type stays on this page, unscored; it is sent only if you tick it into a learning record you save.",
-  "dictation.keys": "Keys, while dictation has focus: Ctrl+Enter (⌘+Enter) in the answer checks it; Alt+↓ and Alt+↑ go to the next and previous sentence; Esc stops the sentence being played; Ctrl+Shift+Enter (⌘+Shift+Enter) turns the list of sentences that showed differences on or off. No key starts playback.",
+  "dictation.keys": "Keys, while dictation has focus: Ctrl+Enter (⌘+Enter) in the answer checks it; Alt+↓ and Alt+↑ go to the next and previous sentence; Esc stops the sentence being played; Ctrl+Shift+Enter (⌘+Shift+Enter) turns the list of sentences that showed differences on or off. No shortcut starts playback: use a play button (with the keyboard, Enter or Space on a focused play button).",
   "dictation.only": "Only sentences that showed differences",
   "dictation.only.none": "No sentence with differences is left. Turn this off to see all of them.",
   "dictation.previous": "Previous sentence",
