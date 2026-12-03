@@ -219,6 +219,23 @@ func TestBudgetDryRunLeavesTornLinesAndTakesNoLock(t *testing.T) {
 	}
 }
 
+// A link to a locked -out is the same -out.
+func TestBudgetLockFollowsASymlinkedOut(t *testing.T) {
+	f := &fakeAPI{}
+	ex, in, out := newBudgetFixture(t, 1, f)
+	writeLines(t, out)
+	if err := os.Symlink(out, out+".alias"); err != nil {
+		t.Fatal(err)
+	}
+	writeLines(t, out+".lock", "pid 1 started 2026-12-03T00:00:00Z")
+	if _, err := budgetRun(ex, in, out+".alias", cfgFor(5, 10), nil); err == nil || !strings.Contains(err.Error(), "pid 1 started") {
+		t.Fatalf("run through a link: %v", err)
+	}
+	if f.calls.Load() != 0 {
+		t.Fatalf("calls = %d", f.calls.Load())
+	}
+}
+
 // A run that fails after taking the lock releases it.
 func TestBudgetLockReleasedOnError(t *testing.T) {
 	f := &fakeAPI{}

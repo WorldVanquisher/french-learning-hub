@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -13,7 +14,15 @@ import (
 // exclusively before anything is read or repaired, admits one at a time. It is
 // never taken over: a killed run leaves it, and the operator deletes it.
 
-func lockPath(outPath string) string { return outPath + ".lock" }
+// A -out that is itself a symlink shares its target's lock.
+func lockPath(outPath string) string {
+	if fi, err := os.Lstat(outPath); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		if real, err := filepath.EvalSymlinks(outPath); err == nil {
+			outPath = real
+		}
+	}
+	return outPath + ".lock"
+}
 
 // acquireLock creates OUT.lock and returns the function that removes it.
 func acquireLock(outPath string, now time.Time) (func(), error) {
