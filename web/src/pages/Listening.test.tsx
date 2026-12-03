@@ -536,3 +536,130 @@ describe("Listening (private workbench)", () => {
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull(); // nothing left to retry
   });
 });
+
+describe("Transcript from a subtitle file or a pasted transcript panel", () => {
+  const box = () => screen.getByLabelText("French transcript (optional)") as HTMLTextAreaElement;
+  const pick = (content: string | ArrayBuffer, name = "entretien.vtt") => {
+    const input = screen.getByLabelText("Load a subtitle file (.srt, .vtt, .txt)") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([content], name)] } });
+  };
+  const vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n<v Anne>Bonjour &amp; bienvenue\n\n00:01:04.000 --> 00:01:06.000\nà la radio\n";
+  const manyCues = (n: number) =>
+    Array.from({ length: n }, (_, i) => `${Math.floor(i / 60)}:${String(i % 60).padStart(2, "0")}\nmot${i}`).join("\n");
+
+  async function open() {
+    const server: Server = { lessons: [], prepare: "ok", calls: [] };
+    serve(server);
+    await openListening();
+    return server;
+  }
+
+  it("fills the transcript box from a file, keeps nothing, and saves only on the button", async () => {
+    const server = await open();
+    const stored = vi.spyOn(Storage.prototype, "setItem");
+    const before = server.calls.length;
+    pick(vtt);
+    await waitFor(() => expect(box().value).toBe("[00:01] Bonjour & bienvenue\n[01:04] à la radio"));
+    expect(screen.getByText("Loaded entretien.vtt: 2 timed lines. Read them before saving.")).toBeInTheDocument();
+    expect(server.calls.length).toBe(before); // converted in the browser: no request at all
+    expect(stored).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("YouTube video link"), { target: { value: "https://youtu.be/FLHlisten01" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Radio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save material" }));
+    expect(await screen.findByRole("heading", { name: "Radio" })).toBeInTheDocument();
+    expect(writes(server).map((c) => c.path)).toEqual(["/api/listening/materials"]);
+    expect(JSON.parse(writes(server)[0].body)).toEqual({
+      source_url: "https://youtu.be/FLHlisten01",
+      title: "Radio",
+      transcript: "[00:01] Bonjour & bienvenue\n[01:04] à la radio",
+    });
+  });
+
+  it("converts pasted panel text in the box, can put it back, and says what is wrong without changing anything", async () => {
+    const server = await open();
+    const convert = screen.getByRole("button", { name: "Convert the pasted text" });
+    expect(convert).toBeDisabled();
+    fireEvent.change(box(), { target: { value: "0:01\nbonjour\n0:04\nsalut" } });
+    fireEvent.click(convert);
+    expect(box().value).toBe("[00:01] bonjour\n[00:04] salut");
+    expect(screen.getByText("Converted the pasted text: 2 timed lines. Read them before saving.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value).toBe("0:01\nbonjour\n0:04\nsalut");
+
+    fireEvent.change(box(), { target: { value: "0:09\nb\n0:04\na" } });
+    fireEvent.click(convert);
+    expect(screen.getByRole("alert")).toHaveTextContent("Nothing was changed. The time goes backwards at line 3.");
+    expect(box().value).toBe("0:09\nb\n0:04\na");
+
+    // Putting text back loses nothing: what it replaced can be put back too.
+    fireEvent.click(convert);
+    fireEvent.change(box(), { target: { value: "[00:01] bonjour, corrigé" } });
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value).toBe("[00:01] bonjour, corrigé");
+    fireEvent.change(box(), { target: { value: "0:09\nb\n0:04\na" } });
+
+    pick("Bonjour à tous.", "notes.txt");
+    expect(await screen.findByText(/No timed lines were found/)).toBeInTheDocument();
+    expect(box().value).toBe("0:09\nb\n0:04\na");
+    expect(writes(server)).toEqual([]);
+  });
+
+  it("keeps the earlier text at hand when converting again changes nothing", async () => {
+    await open();
+    fireEvent.change(box(), { target: { value: "0:01\nbonjour" } });
+    fireEvent.click(screen.getByRole("button", { name: "Convert the pasted text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Convert the pasted text" }));
+    expect(box().value).toBe("[00:01] bonjour");
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value).toBe("0:01\nbonjour");
+  });
+
+  it("does not read a file larger than 1 MB", async () => {
+    await open();
+    const read = vi.spyOn(FileReader.prototype, "readAsText");
+    pick(new ArrayBuffer(1024 * 1024 + 1), "gros.srt");
+    expect(await screen.findByRole("alert")).toHaveTextContent("gros.srt is larger than 1 MB, so it was not read.");
+    expect(read).not.toHaveBeenCalled();
+    expect(box().value).toBe("");
+  });
+
+  it("states how far over the limits a transcript is, cuts nothing, and merges only on request", async () => {
+    const server = await open();
+    pick(manyCues(450), "long.txt");
+    await waitFor(() => expect(box().value.split("\n")).toHaveLength(450));
+    expect(screen.getByText("450 lines: 250 over the limit of 200. Nothing was cut.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Merge neighbouring lines to fit 200" }));
+    expect(box().value.split("\n").length).toBeLessThanOrEqual(200);
+    expect(box().value).toContain("mot449");
+    expect(screen.getByText("Merged into 150 lines; no words were removed.")).toBeInTheDocument();
+    expect(screen.queryByText(/over the limit/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value.split("\n")).toHaveLength(450);
+    expect(writes(server)).toEqual([]);
+  });
+
+  it("asks for a shorter extract when the bytes stay over, and names a segment that is too long", async () => {
+    await open();
+    const long = "é".repeat(300);
+    fireEvent.change(box(), { target: { value: Array.from({ length: 30 }, (_, i) => `0:${String(i).padStart(2, "0")} ${long}`).join("\n") } });
+    fireEvent.click(screen.getByRole("button", { name: "Convert the pasted text" }));
+    expect(screen.getByText(/^18,269 bytes: 6,269 over the limit of 12,000\. Nothing was cut\./)).toBeInTheDocument();
+    expect(screen.getByText(/Choose a shorter extract\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Merge neighbouring lines to fit 200" })).toBeNull();
+    // The note follows the box as it is edited.
+    fireEvent.change(box(), { target: { value: `[00:01] ${"a".repeat(501)}` } });
+    expect(screen.queryByText(/bytes:/)).toBeNull();
+    expect(screen.getByText("Segment 1 has 501 characters; the limit is 500. Split it.")).toBeInTheDocument();
+  });
+
+  it("is offered where a waiting lesson takes its transcript", async () => {
+    const server: Server = { lessons: [lesson({ transcript: null })], prepare: "ok", calls: [] };
+    serve(server);
+    await openLesson();
+    pick(vtt);
+    await waitFor(() => expect(box().value).toBe("[00:01] Bonjour & bienvenue\n[01:04] à la radio"));
+    expect(writes(server)).toEqual([]);
+  });
+});
