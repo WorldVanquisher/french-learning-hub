@@ -22,8 +22,9 @@ import (
 //     decoded with unknown fields refused (the model cannot claim grounding or
 //     a score), then domain.ValidateSpeakingFeedback, which refuses comments
 //     about pronunciation or scores; the server grounds every quote;
-//   - the same error classes: timeout → ErrProviderTimeout; sent without a
-//     usable answer → ErrProviderUnavailable + ErrOutcomeUnknown; output that
+//   - the Writing adapter's error classes (unlike the OpenAI generator, a
+//     truncated or non-JSON answer is ErrValidation): timeout →
+//     ErrProviderTimeout; sent without a usable answer → ErrProviderUnavailable + ErrOutcomeUnknown; output that
 //     is not usable feedback (no tool call, truncated, schema) → ErrValidation;
 //     other failures → ErrProviderUnavailable;
 //   - provenance anthropic:<model>:speaking_feedback_v1 (the prompt version).

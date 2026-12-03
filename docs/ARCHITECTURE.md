@@ -1527,7 +1527,9 @@ through §4.1. Migration `018`.
   `SPEAKING_PROVIDER=openai` (reuses `OPENAI_*`) or `SPEAKING_PROVIDER=anthropic`
   (reuses `ANTHROPIC_*`; one strict tool, `record_speaking_feedback`; provenance
   `anthropic:<model>:speaking_feedback_v1`; same instruction, user payload,
-  decoding, validation, grounding, error classes and unknown-outcome rule). One
+  decoding, validation, grounding and unknown-outcome rule; failure codes follow
+  the Writing Anthropic adapter, so a truncated answer or a 200 body that is not
+  JSON is `invalid_output`, where OpenAI stores `provider_unavailable`). One
   explicit `POST /speaking/transcripts/{id}/feedback` per click, with Writing's
   discipline (§4.6). The Anthropic adapter has been tested against local fake
   servers only.

@@ -125,8 +125,9 @@ SPEAKING_TRANSCRIPTION_TIMEOUT=60                           # seconds (default 6
 - Timeouts nest: the service's `inference_timeout_s` (50 s, counted from
   arrival) < `SPEAKING_TRANSCRIPTION_TIMEOUT` (60 s) < `HTTP_WRITE_TIMEOUT`
   (the daily template's 75 s). FLH then always gets a definite answer, and the
-  browser always gets FLH's. The request deadline is the longer of
-  `OPENAI_TIMEOUT` and `SPEAKING_TRANSCRIPTION_TIMEOUT`, plus 30 s.
+  browser always gets FLH's. The request deadline is the longest of
+  `OPENAI_TIMEOUT`, `SPEAKING_TRANSCRIPTION_TIMEOUT` and, with Anthropic
+  feedback, `ANTHROPIC_TIMEOUT`, plus 30 s.
 - Stored provenance: `local:<deployment_id>:speaking_transcription_v1`, also
   shown in `GET /speaking/prompts` (`providers.transcription.name`) and logged
   at startup with the timeout and the request deadline. Every answer must name
