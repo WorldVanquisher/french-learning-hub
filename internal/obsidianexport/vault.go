@@ -63,8 +63,12 @@ func inspect(content string) (ownership, string) {
 
 type vault struct{ root *os.Root }
 
-// testHook lets a test act in the middle of a write; it does nothing otherwise.
+// testHook lets a test act in the middle of a run; it does nothing otherwise.
 var testHook = func(stage, file string) {}
+
+// link publishes a new note; a test replaces it to stand in for a file system
+// without hard links.
+var link = (*os.Root).Link
 
 func unsafePath(format string, args ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrUnsafePath}, args...)...)
@@ -157,6 +161,7 @@ func openChild(parent *os.Root, name, rel string, create bool) (*os.Root, error)
 	case !info.IsDir(): // a symbolic link is not a directory to Lstat
 		return nil, unsafePath("%s is not a directory (a symbolic link is refused)", rel)
 	}
+	testHook("open", rel)
 	child, err := parent.OpenRoot(name)
 	if err != nil {
 		return nil, unsafePath("cannot open %s: %w", rel, err)
@@ -360,6 +365,7 @@ func (v *vault) write(file, old, content string, existed bool) error {
 	if err != nil {
 		return err
 	}
+	testHook("published", file)
 	moved := v.stillAt(d, rel)
 	if moved == nil {
 		return nil
@@ -425,7 +431,7 @@ func create(d *os.Root, name, content string, check func() error) error {
 	if err := check(); err != nil {
 		return err
 	}
-	if err := d.Link(tmp, name); err != nil {
+	if err := link(d, tmp, name); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("a file appeared there during the export: %w", err)
 		}

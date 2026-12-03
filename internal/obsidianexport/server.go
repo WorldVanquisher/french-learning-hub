@@ -120,14 +120,17 @@ func checkInviteRoot(root, host string, port int, loopback bool) error {
 	return nil
 }
 
+// dial opens the client's connections; a test replaces it to stand in for
+// addresses that are not on this machine.
+var dial = (&net.Dialer{Timeout: 10 * time.Second}).DialContext
+
 // client follows no redirect and uses no proxy, so the data and the token go to
 // the checked address only. A connection ends on this machine exactly when the
 // address was checked as loopback: another spelling of it (0.0.0.0, 127.1, a
 // hosts-file alias) would skip the instance port check.
 func (t target) client(token string) *http.Client {
-	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	transport := &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-		conn, err := dialer.DialContext(ctx, network, addr)
+		conn, err := dial(ctx, network, addr)
 		if err != nil {
 			return nil, err
 		}
