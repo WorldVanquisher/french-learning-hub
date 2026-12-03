@@ -358,3 +358,105 @@ describe("Reading opened from the Mistake Notebook (FLH sections v1)", () => {
     expect(document.querySelector(".notebook-target")).toBeNull();
   });
 });
+
+describe("A passage from a .txt or .md file", () => {
+  const box = () => screen.getByLabelText("French passage") as HTMLTextAreaElement;
+  const title = () => screen.getByLabelText("Title") as HTMLInputElement;
+  const pick = (content: string | ArrayBuffer, name = "abeilles.md") => {
+    const input = screen.getByLabelText("Load a .txt or .md file") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([content], name)] } });
+  };
+  const note = "﻿---\r\ntitle: Les abeilles\r\ntags: [nature]\r\n---\r\nLes [[abeille|abeilles]] vivent en [[ruche]].\r\n\r\nElles volent.\r\n";
+
+  async function open() {
+    const server = newServer([]);
+    serve(server);
+    await openReading();
+    return server;
+  }
+
+  it("fills the title and the passage, keeps nothing, and saves only on the button", async () => {
+    const server = await open();
+    const stored = vi.spyOn(Storage.prototype, "setItem");
+    const before = server.calls.length;
+    pick(note);
+    await waitFor(() => expect(box().value).toBe("Les abeilles vivent en ruche.\n\nElles volent."));
+    expect(title().value).toBe("Les abeilles");
+    expect(screen.getByText("Loaded abeilles.md. Read the text before saving.")).toBeInTheDocument();
+    expect(server.calls.length).toBe(before);
+    expect(stored).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save passage" }));
+    expect(await screen.findByText("Passage version 1: 2 paragraphs.")).toBeInTheDocument();
+    expect(writes(server).map((c) => c.path)).toEqual(["/api/reading/lessons"]);
+    expect(JSON.parse(writes(server)[0].body)).toEqual({ title: "Les abeilles", source_url: "", text: "Les abeilles vivent en ruche.\n\nElles volent." });
+  });
+
+  it("keeps a typed title, replaces one it filled itself, and can put the previous text back", async () => {
+    await open();
+    pick("# Premier\n\nUn.", "a.md");
+    await waitFor(() => expect(title().value).toBe("Premier"));
+    pick("# Second\n\nDeux.", "b.md");
+    await waitFor(() => expect(title().value).toBe("Second"));
+    pick("Trois, sans titre.", "c.txt");
+    await waitFor(() => expect(box().value).toBe("Trois, sans titre."));
+    expect(title().value).toBe(""); // the title it had filled belonged to the previous file
+    fireEvent.change(title(), { target: { value: "Le mien" } });
+    pick("# Quatrième\n\nQuatre.", "d.md");
+    await waitFor(() => expect(box().value).toBe("# Quatrième\n\nQuatre."));
+    expect(title().value).toBe("Le mien");
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value).toBe("Trois, sans titre.");
+    expect(title().value).toBe("Le mien");
+    // Putting text back loses nothing: what it replaced can be put back too.
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value).toBe("# Quatrième\n\nQuatre.");
+    // A title a file filled in is still the file's after being put back.
+    fireEvent.change(title(), { target: { value: "" } });
+    pick("# Cinq\n\nCinq.", "e.md");
+    await waitFor(() => expect(title().value).toBe("Cinq"));
+    pick("# Six\n\nSix.", "f.md");
+    await waitFor(() => expect(title().value).toBe("Six"));
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    pick("# Sept\n\nSept.", "g.md");
+    await waitFor(() => expect(title().value).toBe("Sept"));
+  });
+
+  it("keeps the earlier text at hand when the same file is loaded again", async () => {
+    await open();
+    fireEvent.change(box(), { target: { value: "Mon brouillon." } });
+    pick("# Un\n\nUn.", "a.md");
+    await waitFor(() => expect(title().value).toBe("Un"));
+    pick("# Un\n\nUn.", "a.md");
+    await new Promise((done) => setTimeout(done, 50)); // the second read has nothing new to wait for
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value).toBe("Mon brouillon.");
+    expect(title().value).toBe("");
+  });
+
+  it("names every limit that is exceeded, cuts nothing and follows the box", async () => {
+    await open();
+    const text = [...Array.from({ length: 31 }, (_, i) => `Paragraphe ${i}.`), "é".repeat(5800)].join("\n\n");
+    pick(text, "long.txt");
+    await waitFor(() => expect(box().value).toBe(text));
+    expect(screen.getByText(/^6,\d{3} characters: \d+ over the limit of 6,000\.$/)).toBeInTheDocument();
+    expect(screen.getByText("32 paragraphs: 2 over the limit of 30.")).toBeInTheDocument();
+    expect(screen.getByText("Paragraph p32 has 5,800 characters; the limit is 1,500. Split it with a blank line.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing was cut. Shorten the text before saving.")).toBeInTheDocument();
+    fireEvent.change(box(), { target: { value: "Court." } });
+    expect(screen.queryByText(/over the limit|the limit is/)).toBeNull();
+  });
+
+  it("changes nothing for a file it cannot use, and does not read one over 1 MB", async () => {
+    const server = await open();
+    fireEvent.change(box(), { target: { value: "Mon texte." } });
+    pick(new Uint8Array([0xe9, 0x74, 0xe9]).buffer, "latin1.txt");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was changed. This is not readable UTF-8 text");
+    const read = vi.spyOn(FileReader.prototype, "readAsText");
+    pick(new ArrayBuffer(1024 * 1024 + 1), "gros.md");
+    expect(await screen.findByText(/gros\.md is larger than 1 MB, so it was not read\./)).toBeInTheDocument();
+    expect(read).not.toHaveBeenCalled();
+    expect(box().value).toBe("Mon texte.");
+    expect(title().value).toBe("");
+    expect(writes(server)).toEqual([]);
+  });
+});
