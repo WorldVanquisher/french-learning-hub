@@ -26,7 +26,13 @@ package main
 // resent unless -resend-unknown is given (FLH: no automatic retry). A torn last
 // line (interrupted write) is cut off and reported.
 //
-// -dry-run sends nothing: it prints the plan (inputs left, unknown, the
+// One run at a time per -out (budget_lock.go): OUT.lock is created exclusively
+// before anything is read or cut, and removed when the run ends, also on an
+// error. If it exists the run stops before sending. A killed run leaves it:
+// delete it after confirming that no run is still using it.
+//
+// -dry-run sends nothing, takes no lock and changes no file (it mentions an
+// existing lock, and a torn last line it leaves for the next run): it prints the plan (inputs left, unknown, the
 // reservation and how many requests fit under -max-usd). Two plan lines go to
 // stderr, each labelled (R6-EXT-053): the worst case, which is what the cap
 // enforces and so a lower bound on what a run sends; and an estimate from
@@ -207,6 +213,28 @@ func repairTail(path string) (bool, error) {
 	return true, os.Truncate(path, int64(cut))
 }
 
+// hasTornTail reports whether path ends in a line without a newline.
+func hasTornTail(path string) bool {
+	data, err := os.ReadFile(path)
+	return err == nil && len(data) > 0 && data[len(data)-1] != '\n'
+}
+
+// noteLockAndTails tells a dry run's reader what it did not touch.
+func noteLockAndTails(w io.Writer, outPath, ledgerPath string) {
+	if w == nil {
+		return
+	}
+	if _, err := os.Lstat(lockPath(outPath)); err == nil {
+		fmt.Fprintf(w, "note: lock file %s exists (%s): a run may be using these files, so this plan may be out of date, and a real run will refuse until the lock is gone\n",
+			lockPath(outPath), lockHolder(lockPath(outPath)))
+	}
+	for _, p := range []string{outPath, ledgerPath} {
+		if hasTornTail(p) {
+			fmt.Fprintf(w, "note: %s has an incomplete last line; this plan ignores it, and the next real run cuts it off\n", p)
+		}
+	}
+}
+
 func readJSONLines(path string, each func([]byte) error) error {
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -216,7 +244,25 @@ func readJSONLines(path string, each func([]byte) error) error {
 		return err
 	}
 	defer f.Close()
-	sc := bufio.NewScanner(f)
+	return scanLines(f, each)
+}
+
+// readCompleteLines is readJSONLines for OUT and OUT.ledger: a last line without
+// a newline is skipped. A real run has cut it off already (repairTail); a dry
+// run leaves it in place.
+func readCompleteLines(path string, each func([]byte) error) error {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return scanLines(bytes.NewReader(data[:bytes.LastIndexByte(data, '\n')+1]), each)
+}
+
+func scanLines(r io.Reader, each func([]byte) error) error {
+	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 1<<20), 8<<20)
 	for sc.Scan() {
 		if len(bytes.TrimSpace(sc.Bytes())) == 0 {
@@ -250,17 +296,27 @@ func budgetRun(ex domain.Extractor, inPath, outPath string, cfg BudgetConfig, re
 		return sum, err
 	}
 	ledgerPath := outPath + ".ledger"
-	for _, p := range []string{outPath, ledgerPath} {
-		cut, err := repairTail(p)
+	if cfg.DryRun {
+		noteLockAndTails(cfg.Notes, outPath, ledgerPath)
+	} else {
+		// Before repairTail: a "torn" line may be another run's write in progress.
+		release, err := acquireLock(outPath, cfg.Now())
 		if err != nil {
 			return sum, err
 		}
-		if cut {
-			sum.Repaired = append(sum.Repaired, p)
+		defer release()
+		for _, p := range []string{outPath, ledgerPath} {
+			cut, err := repairTail(p)
+			if err != nil {
+				return sum, err
+			}
+			if cut {
+				sum.Repaired = append(sum.Repaired, p)
+			}
 		}
 	}
 	done := map[string]bool{}
-	if err := readJSONLines(outPath, func(b []byte) error {
+	if err := readCompleteLines(outPath, func(b []byte) error {
 		var r BudgetResult
 		if err := json.Unmarshal(b, &r); err != nil || r.ID == "" {
 			return fmt.Errorf("%s: a line is not a budget-run result", outPath)
@@ -273,7 +329,7 @@ func budgetRun(ex domain.Extractor, inPath, outPath string, cfg BudgetConfig, re
 	}
 	// Every ledger start is one request that was sent (and possibly billed).
 	started := map[string]bool{}
-	if err := readJSONLines(ledgerPath, func(b []byte) error {
+	if err := readCompleteLines(ledgerPath, func(b []byte) error {
 		var l ledgerLine
 		if err := json.Unmarshal(b, &l); err != nil || l.Event != "start" || l.ID == "" {
 			return fmt.Errorf("%s: a line is not a ledger start", ledgerPath)
