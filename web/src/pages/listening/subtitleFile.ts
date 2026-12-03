@@ -50,7 +50,11 @@ const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
 
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
-    if (name[0] !== "#") return entities[name.toLowerCase()] ?? whole;
+    if (name[0] !== "#") {
+      const key = name.toLowerCase();
+      // Own entries only: "&constructor;" is not an entity.
+      return Object.prototype.hasOwnProperty.call(entities, key) ? entities[key] : whole;
+    }
     const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
     if (code > 0x10ffff) return whole;
     const char = String.fromCodePoint(code);
