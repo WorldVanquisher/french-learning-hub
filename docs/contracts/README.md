@@ -35,6 +35,7 @@ changing what. `scripts/ci/agents_split_check.py` proves the move against the pr
 | [`mistake-notebook.md`](mistake-notebook.md) — Mistake Notebook v1 and sections | capture `source_ref`, retry marks, Grammar/Vocabulary views, Home sections | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 | 757–778 |
 | [`invite.md`](invite.md) — Invite-only instances | one private instance per invited person, proxy templates, privacy drafts | `scripts/invite/`, `docs/INVITE.md`, `docs/invite/` | added after the split |
 | [`mock-exam.md`](mock-exam.md) — Mock Exam v1 | timed mock exam sessions over authored reading questions | `/exam/*`, `internal/exam`, `internal/transport/http/exam*.go`, `web/src/pages/MockExam*`; migration 020 | 782–794 |
+| [`prior-questions.md`](prior-questions.md) — Earlier-question lookup | read-only "have I asked this before?" keyword lookup over the learner's records | `/prior-questions`; `internal/application/prior_questions*.go`, `internal/transport/http/prior_questions*.go`, `web/src/components/PriorQuestions*` | added after the split |
 
 ## Features without a contract file yet
 
