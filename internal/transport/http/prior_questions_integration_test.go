@@ -473,3 +473,33 @@ func BenchmarkPriorQuestions(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkPriorQuestionsChinese is the same size of store with Chinese records
+// and a Chinese question, which is looked up as pairs of characters.
+func BenchmarkPriorQuestionsChinese(b *testing.B) {
+	ctx := context.Background()
+	db, err := sqlite.Open(filepath.Join(b.TempDir(), "bench-zh.db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer db.Close()
+	entryRepo := sqlite.NewEntryRepository(db)
+	filler := strings.Repeat("昨天晚上有人帮我改了这个句子，我不明白其中的规则。", 4)
+	const question = "为什么depuis后面要用现在时而不是过去时？"
+	for i := 0; i < 2000; i++ {
+		if _, err := entryRepo.Create(ctx, domain.NewEntryInput{OriginalInput: fmt.Sprintf("%s 例子 %d", question, i), OriginalContext: filler}); err != nil {
+			b.Fatal(err)
+		}
+	}
+	service := application.NewPriorQuestionService(entryRepo, sqlite.NewAnalysisRepository(db), sqlite.NewFeedbackRepository(db), sqlite.NewKnowledgeRepository(db), sqlite.NewConceptRepository(db))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := service.Find(ctx, question)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if report.TotalMatches != 2000 || len(report.Results) != 10 {
+			b.Fatalf("total %d results %d", report.TotalMatches, len(report.Results))
+		}
+	}
+}

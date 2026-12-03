@@ -226,10 +226,12 @@ Without `FLH_AUTH_MODE` nothing changes. `/healthz` and `/readyz` stay open.
 on this server only. It reads the question and context you wrote in earlier
 records, not explanations or Concept names, ignores case and accents, and
 matches the start of a word. Common French and English words such as
-« pourquoi » or « the » do not list a record by themselves unless the text has no
-other word. Chinese is matched as an unbroken phrase and has no such list, so
-« 为什么 » followed by a French word also lists every record containing 为什么;
-look up a French word or a short Chinese term. It does not understand meaning:
+« pourquoi » or « the » do not list a record by themselves unless the text has no other word. Chinese is
+compared by pairs of adjacent characters, so « 为什么用现在时 » also finds
+« 这里为什么要用现在时 »; pairs from question phrases such as 为什么, 怎么 or 区别
+likewise do not list a record by themselves unless there is nothing else. There
+is no Chinese word segmentation: a record can show up, usually low in the list,
+for one shared pair that means nothing. It does not understand meaning:
 synonyms, other conjugated forms that do not share the beginning, and typos are
 missed.
 

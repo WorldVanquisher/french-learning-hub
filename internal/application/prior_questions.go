@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	"french-learning-app/internal/domain"
 )
@@ -132,15 +135,118 @@ var priorWeakWords = func() map[string]bool {
 	return out
 }()
 
+// priorWeakChinese are Chinese question and function phrases and particles.
+// Chinese is compared by pairs of adjacent characters, and a pair that shares a
+// character with one of these, where it stands in the question, is weak: in
+// "为什么用现在时" the pairs 为什, 什么 and 么用 say how it is asked, 用现, 现在
+// and 在时 what about. docs/ARCHITECTURE.md §3.10 holds the same list.
+var priorWeakChinese = strings.Fields(`
+	为什么 为啥 为何 什么 什么是 是什么 怎么 怎样 如何 是否 是不是 有没有 能不能
+	可不可以 可以 应该 需要 要用 区别 不同 意思 用法 时候 后面 前面 还是 或者
+	这里 这个 这句 这样 那里 那个 那样 哪里 哪个 哪些 一个 一下 句子 句话 单词
+	法语 中文 请问 问一下 解释 说明 表示 正确 对不对 帮我 我想 想问 不懂
+	的 吗 呢 啊 吧 呀`)
+
+// priorWeakPairs marks, for each pair of adjacent characters of a run, whether
+// it shares a character with an occurrence of a listed phrase.
+func priorWeakPairs(run []rune) []bool {
+	covered := make([]bool, len(run))
+	for _, phrase := range priorWeakChinese {
+		p := []rune(phrase)
+		for i := 0; i+len(p) <= len(run); i++ {
+			if string(run[i:i+len(p)]) == phrase {
+				for k := i; k < i+len(p); k++ {
+					covered[k] = true
+				}
+			}
+		}
+	}
+	weak := make([]bool, len(run)-1)
+	for i := range weak {
+		weak[i] = covered[i] || covered[i+1]
+	}
+	return weak
+}
+
+// priorTerm is a French or English word, or a pair of Chinese characters.
 type priorTerm struct {
 	text string
 	han  bool
 	weak bool
+	// group is the word or the unbroken Chinese run the term was taken from.
+	group int
 }
 
-// priorTokens is the Knowledge Library tokenizer, with Chinese text first split
-// from adjacent text: "为什么depuis" holds the French word "depuis".
-func priorTokens(value string) []string {
+// priorQuery is what one lookup searches for.
+type priorQuery struct {
+	terms     []priorTerm // distinct, in the order of the question
+	truncated bool
+	runs      []string // distinct Chinese runs longer than one pair
+	tokens    []string // every token of the question
+	plain     string   // the whole question, as priorPlain writes it
+}
+
+func parsePriorQuery(text string) priorQuery {
+	q := priorQuery{tokens: priorTokens(text), plain: priorPlain(text)}
+	var all []priorTerm
+	at := map[string]int{}
+	add := func(t priorTerm) {
+		i, ok := at[t.text]
+		switch {
+		case !ok:
+			at[t.text] = len(all)
+			all = append(all, t)
+		case all[i].weak && !t.weak:
+			all[i] = t
+		}
+	}
+	seenRun := map[string]bool{}
+	for group, token := range q.tokens {
+		if !isHanToken(token) {
+			add(priorTerm{text: token, weak: priorWeakWords[token], group: group})
+			continue
+		}
+		run := []rune(token)
+		for i, weak := range priorWeakPairs(run) {
+			add(priorTerm{text: string(run[i : i+2]), han: true, weak: weak, group: group})
+		}
+		if len(run) > 2 && !seenRun[token] {
+			seenRun[token] = true
+			q.runs = append(q.runs, token)
+		}
+	}
+	if len(all) <= PriorQuestionsMaxTerms {
+		q.terms = all
+		return q
+	}
+	// A Chinese sentence makes many pairs: they must not crowd out the French
+	// words. Words are taken first, then other pairs, then weak pairs.
+	q.truncated = true
+	keep := make([]bool, len(all))
+	room := PriorQuestionsMaxTerms
+	for _, wanted := range []func(priorTerm) bool{
+		func(t priorTerm) bool { return !t.han },
+		func(t priorTerm) bool { return !t.weak },
+		func(priorTerm) bool { return true },
+	} {
+		for i, t := range all {
+			if room > 0 && !keep[i] && wanted(t) {
+				keep[i] = true
+				room--
+			}
+		}
+	}
+	for i, t := range all {
+		if keep[i] {
+			q.terms = append(q.terms, t)
+		}
+	}
+	return q
+}
+
+// priorSplit separates Chinese text from adjacent text: "为什么depuis" holds the
+// French word "depuis". The Knowledge Library tokenizer does not.
+func priorSplit(value string) string {
 	var b strings.Builder
 	previousHan := false
 	for _, r := range value {
@@ -154,7 +260,34 @@ func priorTokens(value string) []string {
 		}
 		b.WriteRune(r)
 	}
-	return NormalizeConceptLexicalTokens(b.String())
+	return b.String()
+}
+
+// priorTokens is the Knowledge Library tokenizer over priorSplit's text.
+func priorTokens(value string) []string {
+	return NormalizeConceptLexicalTokens(priorSplit(value))
+}
+
+// priorPlain writes a text so that two askings of the same question are equal:
+// letters and digits only, one-character words kept, case, accents, punctuation
+// and spacing ignored.
+func priorPlain(value string) string {
+	var b strings.Builder
+	space := false
+	for _, r := range norm.NFD.String(strings.ToLower(priorSplit(value))) {
+		switch {
+		case unicode.IsMark(r):
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			if space && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			space = false
+			b.WriteRune(r)
+		default:
+			space = true
+		}
+	}
+	return b.String()
 }
 
 func isHanToken(token string) bool {
@@ -183,45 +316,72 @@ func priorMatch(term priorTerm, tokens []string) (matched, whole bool) {
 type priorCandidate struct {
 	entry   *domain.Entry
 	matched []int // term indexes, ascending
-	strong  int
-	inInput int // strong terms found in the question itself
+	same    bool  // the question of the record is the question asked
+	strong  []int // strong term indexes found
+	inInput []int // those found in the question itself
+	score   int
+	inScore int
+	runs    int // Chinese runs found unbroken
 	whole   int // strong terms equal to a word
 	rarity  float64
 	weak    int
+}
+
+// priorScore counts what the found terms cover: a word counts as one, and so
+// does an unbroken Chinese run with all of its pairs, however long, so that a
+// Chinese sentence does not outvote the French word it asks about. In
+// millionths, to keep the order exact.
+func priorScore(found []int, terms []priorTerm, groupSize map[int]int) int {
+	count := map[int]int{}
+	for _, i := range found {
+		count[terms[i].group]++
+	}
+	score := 0
+	for group, n := range count {
+		score += n * 1_000_000 / groupSize[group]
+	}
+	return score
+}
+
+func priorHolds(tokens []string, run string) bool {
+	for _, t := range tokens {
+		if strings.Contains(t, run) {
+			return true
+		}
+	}
+	return false
 }
 
 // Find returns the earlier records closest to text.
 //
 // A record is listed when it holds at least one strong term (any term when the
 // query has only weak ones). Order, each key breaking ties of the one before:
-// more strong terms; more of them in the original input; more of them as whole
-// words; rarer terms (sum of 1 / records holding the term); more weak terms;
-// higher entry ID (newer).
+// the same question; a higher score (priorScore) over the strong terms; a
+// higher score in the original input; more Chinese runs found unbroken; more
+// strong terms as whole words; rarer terms (sum of 1 / records holding the
+// term); more weak terms; higher entry ID (newer).
 func (s *PriorQuestionService) Find(ctx context.Context, text string) (*PriorQuestionReport, error) {
 	text = strings.TrimSpace(text)
 	if !utf8.ValidString(text) || text == "" || utf8.RuneCountInString(text) > PriorQuestionsMaxQueryRunes {
 		return nil, fmt.Errorf("%w: q must be non-blank UTF-8 text of at most %d characters", ErrPriorQuestionQuery, PriorQuestionsMaxQueryRunes)
 	}
-	report := &PriorQuestionReport{Query: text, Terms: []string{}, Results: []PriorQuestion{}}
-	seen := map[string]bool{}
-	var terms []priorTerm
+	query := parsePriorQuery(text)
+	terms := query.terms
+	report := &PriorQuestionReport{Query: text, Terms: []string{}, TermsTruncated: query.truncated, Results: []PriorQuestion{}}
 	allWeak := true
-	for _, token := range priorTokens(text) {
-		if seen[token] {
-			continue
-		}
-		seen[token] = true
-		if len(terms) == PriorQuestionsMaxTerms {
-			report.TermsTruncated = true
-			break
-		}
-		term := priorTerm{text: token, han: isHanToken(token), weak: priorWeakWords[token]}
+	for _, term := range terms {
 		allWeak = allWeak && term.weak
-		terms = append(terms, term)
-		report.Terms = append(report.Terms, token)
+		report.Terms = append(report.Terms, term.text)
 	}
 	if len(terms) == 0 {
 		return report, nil
+	}
+	counts := func(i int) bool { return !terms[i].weak || allWeak }
+	groupSize := map[int]int{}
+	for i := range terms {
+		if counts(i) {
+			groupSize[terms[i].group]++
+		}
 	}
 
 	entries, err := s.entries.List(ctx, math.MaxInt32)
@@ -245,25 +405,35 @@ func (s *PriorQuestionService) Find(ctx context.Context, text string) (*PriorQue
 			}
 			holders[i]++
 			c.matched = append(c.matched, i)
-			if term.weak && !allWeak {
+			if !counts(i) {
 				c.weak++
 				continue
 			}
-			c.strong++
+			c.strong = append(c.strong, i)
 			if inInput {
-				c.inInput++
+				c.inInput = append(c.inInput, i)
 			}
 			if wholeInput || wholeContext {
 				c.whole++
 			}
 		}
-		if c.strong > 0 {
-			candidates = append(candidates, c)
+		if len(c.strong) == 0 {
+			continue
 		}
+		c.score = priorScore(c.strong, terms, groupSize)
+		c.inScore = priorScore(c.inInput, terms, groupSize)
+		for _, run := range query.runs {
+			if priorHolds(input, run) || priorHolds(surrounding, run) {
+				c.runs++
+			}
+		}
+		// The tokens drop one-character words, so equal ones are checked again.
+		c.same = slices.Equal(input, query.tokens) && priorPlain(e.OriginalInput) == query.plain
+		candidates = append(candidates, c)
 	}
 	for _, c := range candidates {
 		for _, i := range c.matched {
-			if !terms[i].weak || allWeak {
+			if counts(i) {
 				c.rarity += 1 / float64(holders[i])
 			}
 		}
@@ -271,10 +441,14 @@ func (s *PriorQuestionService) Find(ctx context.Context, text string) (*PriorQue
 	sort.Slice(candidates, func(i, j int) bool {
 		a, b := candidates[i], candidates[j]
 		switch {
-		case a.strong != b.strong:
-			return a.strong > b.strong
-		case a.inInput != b.inInput:
-			return a.inInput > b.inInput
+		case a.same != b.same:
+			return a.same
+		case a.score != b.score:
+			return a.score > b.score
+		case a.inScore != b.inScore:
+			return a.inScore > b.inScore
+		case a.runs != b.runs:
+			return a.runs > b.runs
 		case a.whole != b.whole:
 			return a.whole > b.whole
 		case a.rarity != b.rarity:

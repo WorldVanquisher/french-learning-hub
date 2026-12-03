@@ -646,15 +646,38 @@ nothing, the query included; it calls no provider.
   substring filter ([§3.7](#37-learning-inventory)) and from the Knowledge
   Library ([§9.1](#91-search-contract-and-limitations)).
 - **Terms:** the library tokenizer (accents and case ignored, one-character
-  tokens dropped), after splitting Chinese text from adjacent Latin text; at
-  most 32 distinct terms of a query of at most 500 characters.
-- **Matching:** a term matches the start of a word; a two-character term must
-  equal one; a Chinese term matches inside a run of Chinese text. A fixed list
-  of French and English function and question words never lists a record by
-  itself, and matches whole words only, unless the query has no other term.
-- **Order:** more distinct other terms; more of them in the question itself; more
-  of them as whole words; rarer terms (sum of 1 / records holding each); more of
-  the listed common words; newer record. At most 10 results, with the total.
+  tokens dropped), after splitting Chinese text from adjacent Latin text (this
+  lookup only; the library tokenizer is unchanged). An unbroken run of Chinese
+  characters becomes its pairs of adjacent characters (a two-character run is itself): there is no word
+  segmentation. At most 32 distinct terms of a query of at most 500 characters;
+  when there are more, French and English words are taken first, then Chinese
+  pairs that are not weak, then weak ones.
+- **Weak terms** never list a record by themselves, unless the query has no
+  other term. In French and English they are a fixed list of function and
+  question words, which also match whole words only. In Chinese a pair of the query is weak when it shares a character
+  with one of these phrases where it stands in the query (in « 为什么用现在时 »:
+  为什, 什么 and 么用):
+
+  ```text prior-questions-weak-chinese
+  为什么 为啥 为何 什么 什么是 是什么 怎么 怎样 如何 是否 是不是 有没有 能不能
+  可不可以 可以 应该 需要 要用 区别 不同 意思 用法 时候 后面 前面 还是 或者
+  这里 这个 这句 这样 那里 那个 那样 哪里 哪个 哪些 一个 一下 句子 句话 单词
+  法语 中文 请问 问一下 解释 说明 表示 正确 对不对 帮我 我想 想问 不懂
+  的 吗 呢 啊 吧 呀
+  ```
+
+- **Matching:** a French or English term matches the start of a word; a
+  two-character one must equal a word; a Chinese pair matches inside a run of
+  Chinese text.
+- **Order**, each key breaking ties of the one before: the same question (the
+  record's question equals the query once case, accents, punctuation and spacing
+  are ignored); a higher score over the other (not weak) terms,
+  where a word counts as one and so does a Chinese run with all of its pairs (a
+  run found in part counts in proportion), so a long Chinese sentence does not
+  outvote the French word it asks about; a higher score in the question itself;
+  more Chinese runs found unbroken; more terms found as whole words; rarer terms
+  (sum of 1 / records holding each); more weak terms; newer record. At most 10
+  results, with the total.
 - **Each result** carries the stored words, the latest analysis resolved with its
   latest feedback by `domain.ResolveEffective` (as the inventory does), and the
   Concepts in which units of the entry's CURRENT extraction hold CURRENT SAME
@@ -663,9 +686,13 @@ nothing, the query included; it calls no provider.
   which is intended for a personal store.
 
 Limitations: no stemming, synonyms, typo tolerance, Chinese word segmentation or
-semantic matching; « œ » is not matched by "oe". An explanation corrected on an
-older analysis version is not shown once a newer version exists, as everywhere
-else.
+semantic matching; « œ » is not matched by "oe". A Chinese pair can straddle two words, so a record can be
+listed for one shared pair that means nothing (it ranks low), and a rewording
+that shares no pair is missed. The weak phrases are simplified Chinese, and a
+real word holding one is weak too (« 目的 » holds 的). A question whose subject
+is itself made of weak French words, « pour ou par », is outranked or left out
+when the question also holds another word. An explanation corrected on an older
+analysis version is not shown once a newer version exists, as everywhere else.
 
 ## 4. Capture import and the capture CLI
 

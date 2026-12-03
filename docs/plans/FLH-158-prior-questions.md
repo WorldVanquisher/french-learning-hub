@@ -36,18 +36,12 @@ allowlist; behind the sign-in gate like every private read).
 - **Terms:** the Knowledge Library tokenizer
   (`NormalizeConceptLexicalTokens`: decomposed, accents and case ignored, split
   at anything that is not a letter or digit, one-character tokens dropped).
-  Chinese text is additionally split from adjacent Latin text. At most the
-  first 32 distinct terms are used (`terms_truncated`).
-- **Matching:** a term matches the start of a word, as in the library; a
-  two-character term must equal a word. A Chinese term matches anywhere inside
-  a run of Chinese text. Common French and English function and question words
-  are *weak*: they match whole words only and never list a record by themselves,
-  unless the query has no other term.
-- **Order**, each key breaking ties of the one before: more distinct strong
-  terms; more of them in the question itself (not only the context); more of
-  them equal to a whole word; rarer terms (sum of 1 / records containing the
-  term); more weak terms; newer record (higher ID). At most 10 results, with
-  `total_matches` and `truncated`.
+  Before it, this lookup splits Chinese text from adjacent Latin text. A run of Chinese characters becomes its
+  pairs of adjacent characters. At most 32 distinct terms are used
+  (`terms_truncated`).
+- **Matching, weak terms and order:** as in `docs/ARCHITECTURE.md` §3.10, the
+  current description (changed after the first version of this item, which
+  matched a Chinese run only as a whole).
 - **Each result:** record ID, creation time, original input and context
   unchanged; `interpretation` = the latest analysis with its latest feedback
   through `domain.ResolveEffective` (null when unanalyzed; `effective` null when
@@ -72,6 +66,12 @@ Semantic mode (it would send the query to the configured embedding service),
 migrations or indexes, the public demo, storing queries, searching explanations,
 stemming, synonyms or typo tolerance, Chinese word segmentation, opening a
 Concept from a result.
+
+## Follow-up (after review)
+
+- A reworded Chinese question was not found, and Chinese question phrases listed
+  unrelated records: Chinese is now compared by pairs of characters with a fixed
+  weak list.
 
 ## Acceptance checklist
 
