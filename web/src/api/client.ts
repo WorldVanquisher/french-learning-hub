@@ -1078,9 +1078,11 @@ export function getReviewToday(zone = learnerZone(), fetchImpl: typeof fetch = f
   return request<ReviewToday>("GET", `/review-today${zone ? `?zone=${encodeURIComponent(zone)}` : ""}`, undefined, fetchImpl);
 }
 
-// getLearningWeek reads the seven-day summary in the learner's zone (read-only).
-export function getLearningWeek(zone = learnerZone(), fetchImpl: typeof fetch = fetch): Promise<LearningWeek> {
-  return request<LearningWeek>("GET", `/learning-week${zone ? `?zone=${encodeURIComponent(zone)}` : ""}`, undefined, fetchImpl);
+// getLearningWeek reads the seven-day summary in the learner's zone (read-only):
+// the week ending today, or weeksAgo (up to 52) weeks earlier.
+export function getLearningWeek(zone = learnerZone(), fetchImpl: typeof fetch = fetch, weeksAgo = 0): Promise<LearningWeek> {
+  const query = [zone ? `zone=${encodeURIComponent(zone)}` : "", weeksAgo > 0 ? `weeks_ago=${weeksAgo}` : ""].filter(Boolean).join("&");
+  return request<LearningWeek>("GET", `/learning-week${query ? `?${query}` : ""}`, undefined, fetchImpl);
 }
 
 // learnerZone is the browser's IANA zone, used for Review Today and the

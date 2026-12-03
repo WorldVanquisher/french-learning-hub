@@ -2,7 +2,9 @@ package http
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"french-learning-app/internal/application"
@@ -10,7 +12,7 @@ import (
 
 // LearningWeekService is the learning_week_v1 capability (private workbench).
 type LearningWeekService interface {
-	Week(ctx context.Context, loc *time.Location) (application.LearningWeek, error)
+	Week(ctx context.Context, loc *time.Location, weeksAgo int) (application.LearningWeek, error)
 	Sources() map[string]bool
 	Now() time.Time
 }
@@ -40,7 +42,23 @@ func learnerZone(w http.ResponseWriter, r *http.Request) (*time.Location, bool) 
 	return loc, true
 }
 
-// handleLearningWeek is the seven-day summary in the learner's zone. Read-only.
+// learnerWeeksAgo reads ?weeks_ago=. Absent means 0, the week ending today; the
+// refusal never repeats what was sent.
+func learnerWeeksAgo(w http.ResponseWriter, r *http.Request) (int, bool) {
+	query := r.URL.Query()
+	if !query.Has("weeks_ago") {
+		return 0, true
+	}
+	n, err := strconv.ParseUint(query.Get("weeks_ago"), 10, 8)
+	if err != nil || n > application.LearningWeekMaxWeeksAgo {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("weeks_ago must be a whole number from 0 to %d", application.LearningWeekMaxWeeksAgo))
+		return 0, false
+	}
+	return int(n), true
+}
+
+// handleLearningWeek is the seven-day summary in the learner's zone, ending
+// today or weeks_ago weeks earlier. Read-only.
 func (h *Handler) handleLearningWeek(w http.ResponseWriter, r *http.Request) {
 	if h.week == nil {
 		writeError(w, http.StatusServiceUnavailable, "the learning week is not available on this server")
@@ -50,7 +68,11 @@ func (h *Handler) handleLearningWeek(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	week, err := h.week.Week(r.Context(), loc)
+	weeksAgo, ok := learnerWeeksAgo(w, r)
+	if !ok {
+		return
+	}
+	week, err := h.week.Week(r.Context(), loc, weeksAgo)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the learning week")
 		return
