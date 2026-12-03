@@ -55,6 +55,24 @@ const renderWeek = () =>
   );
 const button = (name: string) => screen.getByRole("button", { name });
 const totals = () => document.querySelector('[data-week="totals"]')?.textContent ?? "";
+// A paging button at its end stays focusable (no disabled attribute, so a
+// keyboard user keeps their place), says it is off, and ignores clicks.
+function expectOff(name: string, calls: string[]) {
+  const el = button(name);
+  expect(el).toHaveAttribute("aria-disabled", "true");
+  expect(el).not.toHaveAttribute("disabled");
+  el.focus();
+  const before = calls.length;
+  const shown = totals();
+  fireEvent.click(el);
+  expect(calls).toHaveLength(before);
+  expect(totals()).toBe(shown);
+  expect(el).toHaveFocus();
+}
+function expectOn(name: string) {
+  expect(button(name)).toBeEnabled();
+  expect(button(name)).not.toHaveAttribute("aria-disabled", "true");
+}
 
 describe("Earlier weeks", () => {
   it("steps back and forth one week at a time and stops at the current week", async () => {
@@ -62,8 +80,9 @@ describe("Earlier weeks", () => {
     renderWeek();
     await screen.findByRole("region", { name: "This week" });
     expect(calls).toEqual([base]);
-    expect(button("Next week")).toBeDisabled();
-    expect(button("Previous week")).toBeEnabled();
+    await waitFor(() => expect(totals()).toContain("production practice 100"));
+    expectOff("Next week", calls);
+    expectOn("Previous week");
 
     fireEvent.click(button("Previous week"));
     await waitFor(() => expect(totals()).toContain("production practice 101"));
@@ -80,10 +99,13 @@ describe("Earlier weeks", () => {
     expect(calls.at(-1)).toBe(`${base}&weeks_ago=2`);
     fireEvent.click(button("Next week"));
     await waitFor(() => expect(totals()).toContain("production practice 101"));
+    button("Next week").focus();
     fireEvent.click(button("Next week"));
     await waitFor(() => expect(totals()).toContain("production practice 100"));
     expect(calls.at(-1)).toBe(base);
-    expect(button("Next week")).toBeDisabled();
+    // Reaching the end by keyboard leaves the focus on the button just used.
+    expect(button("Next week")).toHaveFocus();
+    expectOff("Next week", calls);
     expect(screen.getByRole("region", { name: "This week" })).not.toHaveTextContent("marked again since");
     expect(calls).toHaveLength(5);
   });
@@ -95,8 +117,9 @@ describe("Earlier weeks", () => {
     for (let i = 0; i < 52; i++) fireEvent.click(button("Previous week"));
     await waitFor(() => expect(totals()).toContain("production practice 152"));
     expect(calls.at(-1)).toBe(`${base}&weeks_ago=52`);
-    expect(button("Previous week")).toBeDisabled();
-    expect(button("Next week")).toBeEnabled();
+    expectOff("Previous week", calls);
+    expect(calls).toHaveLength(53);
+    expectOn("Next week");
   });
 
   it("never shows one week's counts for another: late answers are dropped and a failure keeps the way back", async () => {
@@ -131,7 +154,8 @@ describe("Earlier weeks", () => {
     renderWeek();
     fireEvent.click(await screen.findByRole("button", { name: "上一周" }));
     expect(await screen.findByRole("heading", { name: /^更早的一周：/ })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "下一周" })).toBeEnabled();
+    await screen.findByRole("button", { name: "下一周" });
+    expectOn("下一周");
     expect(totals()).toMatch(/^那一周：/);
   });
 

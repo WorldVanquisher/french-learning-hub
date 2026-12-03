@@ -138,10 +138,12 @@ export function LearningWeek({ onOpenSource, epoch = 0 }: { onOpenSource: (open:
   return (
     <section className="today-week" aria-label={t(past ? "week.past.region" : "week.region")}>
       <div className="actions">
-        <button type="button" onClick={() => step(1)} disabled={weeksAgo >= MAX_WEEKS_AGO}>
+        {/* aria-disabled, not disabled: reaching an end by keyboard keeps the
+            focus on the button. step() clamps, so a click there does nothing. */}
+        <button type="button" onClick={() => step(1)} aria-disabled={weeksAgo >= MAX_WEEKS_AGO}>
           {t("week.previous")}
         </button>
-        <button type="button" onClick={() => step(-1)} disabled={!past}>
+        <button type="button" onClick={() => step(-1)} aria-disabled={!past}>
           {t("week.next")}
         </button>
       </div>
