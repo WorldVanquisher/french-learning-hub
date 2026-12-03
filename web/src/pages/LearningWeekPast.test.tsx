@@ -117,6 +117,8 @@ describe("Earlier weeks", () => {
     release(ok(week(1)));
     await new Promise((r) => setTimeout(r, 0));
     expect(totals()).toBe("");
+    // The dropped answer must not push week 2's message back to "loading".
+    expect(screen.getByText("That week's summary is not available: (500) could not read the learning week")).toBeInTheDocument();
     fireEvent.click(button("Next week"));
     release(ok(week(1)));
     fireEvent.click(button("Next week"));
