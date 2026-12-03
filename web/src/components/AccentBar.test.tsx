@@ -85,6 +85,20 @@ describe("inserting a character", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it("replacing a character by itself moves the cursor after it, and no later render moves it back", () => {
+    const view = render(<Field initial="abc" />);
+    select(1);
+    fireEvent.click(key("é"));
+    field().setSelectionRange(1, 2);
+    fireEvent.click(key("é"));
+    expect(field().value).toBe("aébc");
+    expect(caret()).toEqual([2, 2]);
+    field().setSelectionRange(4, 4);
+    fireEvent.click(shift()); // any re-render of the bar
+    expect(caret()).toEqual([4, 4]);
+    view.unmount();
+  });
+
   it("goes through onChange: a field whose owner ignores the change keeps its value", () => {
     const onChange = vi.fn();
     function Frozen() {

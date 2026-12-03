@@ -68,7 +68,14 @@ export function AccentBar({
     // The field's own limit holds for typing only; keep it here too.
     if (field.maxLength >= 0 && next.length > field.maxLength && next.length > value.length) return;
     field.focus();
-    caret.current = { value: next, at: from + character.length };
+    const at = from + character.length;
+    if (next === value) {
+      // A selection replaced by itself: nothing for the owner to change (and
+      // possibly no re-render), so only the cursor moves.
+      field.setSelectionRange(at, at);
+      return;
+    }
+    caret.current = { value: next, at };
     onChange(next);
   };
 
