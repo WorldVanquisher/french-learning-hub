@@ -104,6 +104,29 @@ func TestPriorQuestionsChineseWeakListIsDocumented(t *testing.T) {
 	}
 }
 
+func TestPriorQuestionsMatchesLigaturesWrittenAsTwoLetters(t *testing.T) {
+	texts := []string{"le cœur", "ma soeur", "ex æquo", "le coeur", "ma SŒUR", "ex aequo"}
+	for _, c := range []struct {
+		query string
+		want  []int64
+	}{
+		{"coeur", []int64{4, 1}}, {"cœur", []int64{4, 1}}, {"Cœur", []int64{4, 1}},
+		{"soeur", []int64{5, 2}}, {"sœur", []int64{5, 2}},
+		{"aequo", []int64{6, 3}}, {"æquo", []int64{6, 3}}, {"ÆQUO", []int64{6, 3}},
+	} {
+		wantPriorIDs(t, priorFind(t, c.query, texts...), c.want...)
+	}
+}
+
+// Asking for an explanation says nothing about what is to be explained.
+func TestPriorQuestionsExplainIsAWeakWord(t *testing.T) {
+	texts := []string{"depuis", "Peux-tu m'expliquer le subjonctif ?"}
+	wantPriorIDs(t, priorFind(t, "peux-tu m'expliquer depuis", texts...), 1)
+	for _, w := range []string{"explique", "expliques", "expliquez", "explain", "explains", "解释"} {
+		wantPriorIDs(t, priorFind(t, w+" depuis", "depuis", w+" ceci"), 1)
+	}
+}
+
 // "Same question" counts the one-character words the tokens drop.
 func TestPriorQuestionsSameQuestionCountsOneCharacterWords(t *testing.T) {
 	// 1 is the question asked; 2 differs by one character and is newer.

@@ -16,9 +16,9 @@ One implementation owner, in an isolated working copy.
 - Changed: `internal/transport/http/handler.go` (field and registration),
   `cmd/server/main.go` (wiring), `web/src/api/client.ts`,
   `web/src/components/QuestionIntake.tsx`,
-  `web/src/i18n/{en,zh-CN}/intake.ts`, `web/src/styles.css`,
+  `web/src/i18n/{en,zh-CN}/intake.ts`,
   `web/src/demo/DemoBuild.test.ts` (one added, stricter check), user
-  documentation, `docs/validation/R6-ROUTES.json` and generated counts.
+  documentation and `docs/validation/R6-ROUTES.json`. No style rule was added.
 - No migration, setting, dependency or provider. Contract and `AGENTS.md`
   changes are handed over as patches.
 
@@ -36,7 +36,8 @@ allowlist; behind the sign-in gate like every private read).
 - **Terms:** the Knowledge Library tokenizer
   (`NormalizeConceptLexicalTokens`: decomposed, accents and case ignored, split
   at anything that is not a letter or digit, one-character tokens dropped).
-  Before it, this lookup splits Chinese text from adjacent Latin text. A run of Chinese characters becomes its
+  Before it, this lookup splits Chinese text from adjacent Latin text and
+  writes « œ » / « æ » as "oe" / "ae". A run of Chinese characters becomes its
   pairs of adjacent characters. At most 32 distinct terms are used
   (`terms_truncated`).
 - **Matching, weak terms and order:** as in `docs/ARCHITECTURE.md` §3.10, the
@@ -72,6 +73,14 @@ Concept from a result.
 - A reworded Chinese question was not found, and Chinese question phrases listed
   unrelated records: Chinese is now compared by pairs of characters with a fixed
   weak list.
+- « œ » / "oe" and « æ » / "ae" match each other; "expliquer" and "explain" are
+  weak words.
+- While a lookup is out the button is `aria-disabled` instead of disabled, and
+  only a one-line status is in the live region. Not checked in a real browser or
+  with a screen reader.
+- Still true: when a question's subject is itself made of weak words (« pour ou
+  par ») and it holds another word, records about the subject are outranked or
+  not listed.
 
 ## Acceptance checklist
 

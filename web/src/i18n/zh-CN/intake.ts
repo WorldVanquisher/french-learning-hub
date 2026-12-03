@@ -31,6 +31,7 @@ export const messages: Record<keyof typeof en, string> = {
   "intake.prior.asking": "正在查找…",
   "intake.prior.hint": "查找与上面问题有相同词语的以往记录。只把问题发送到本服务器；不保存任何内容。",
   "intake.prior.title": "以前的问题",
+  "intake.prior.found": "找到 {count} 条匹配记录。",
   "intake.prior.failed": "无法查找以前的问题：{error}",
   "intake.prior.none": "没有找到以前相近的问题。这里只比较相同的词（中文按相邻两个字比较），不理解意思；可以换个说法，或改查法语词。",
   "intake.prior.noTerms": "这段文字中没有可查找的词（一个词至少需要两个字母或数字）。",

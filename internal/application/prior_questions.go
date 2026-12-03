@@ -129,7 +129,8 @@ var priorWeakWords = func() map[string]bool {
 		and or but if for with from about
 		how why what when which who where does do did can could should would
 		is it my me you your we they
-		mean means meaning use used using difference between word sentence correct right`) {
+		mean means meaning use used using difference between word sentence correct right
+		expliquer explique expliques expliquez explain explains`) {
 		out[w] = true
 	}
 	return out
@@ -244,8 +245,9 @@ func parsePriorQuery(text string) priorQuery {
 	return q
 }
 
-// priorSplit separates Chinese text from adjacent text: "为什么depuis" holds the
-// French word "depuis". The Knowledge Library tokenizer does not.
+// priorSplit separates Chinese text from adjacent text, "为什么depuis" holds the
+// French word "depuis", and writes the ligatures as their two letters, which is
+// what most keyboards type. The Knowledge Library tokenizer does neither.
 func priorSplit(value string) string {
 	var b strings.Builder
 	previousHan := false
@@ -258,7 +260,14 @@ func priorSplit(value string) string {
 			}
 			previousHan = han
 		}
-		b.WriteRune(r)
+		switch r {
+		case 'œ', 'Œ':
+			b.WriteString("oe")
+		case 'æ', 'Æ':
+			b.WriteString("ae")
+		default:
+			b.WriteRune(r)
+		}
 	}
 	return b.String()
 }
@@ -269,8 +278,8 @@ func priorTokens(value string) []string {
 }
 
 // priorPlain writes a text so that two askings of the same question are equal:
-// letters and digits only, one-character words kept, case, accents, punctuation
-// and spacing ignored.
+// letters and digits only, one-character words kept, case, accents, ligatures,
+// punctuation and spacing ignored.
 func priorPlain(value string) string {
 	var b strings.Builder
 	space := false

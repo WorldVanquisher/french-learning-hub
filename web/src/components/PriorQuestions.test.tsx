@@ -131,6 +131,47 @@ describe("Have I asked this before?", () => {
     expect(onOpenRecord).toHaveBeenCalledWith(7);
   });
 
+  it("announces one status line, not the list of records", async () => {
+    let reply: Reply = found([record(), record({ entry_id: 6, original_input: "second" })]);
+    backend(() => reply);
+    renderIntake();
+    type("depuis");
+    const live = () => {
+      const regions = screen.getByRole("button", { name: NAME }).closest(".prior-questions")!.querySelectorAll("[aria-live]");
+      expect(regions).toHaveLength(1);
+      expect(regions[0]).toHaveAttribute("aria-live", "polite");
+      return regions[0];
+    };
+    // The region is there before there is anything to announce.
+    expect(live().textContent).toBe("");
+    ask();
+    await screen.findAllByRole("article");
+    expect(live().textContent).toBe("Matching records found: 2.");
+    expect(live().querySelector("article")).toBeNull();
+    reply = found([record()], { total_matches: 12, truncated: true });
+    ask();
+    await screen.findByText("Showing the 1 closest of 12 matching records.");
+    expect(live().textContent).toBe("Showing the 1 closest of 12 matching records.");
+    reply = found([]);
+    ask();
+    await screen.findByText(/No earlier question close/);
+    expect(live().textContent).toMatch(/^No earlier question close/);
+    reply = { status: 500, body: { error: "boom" } };
+    ask();
+    await screen.findByText(/Could not look/);
+    expect(live().textContent).toMatch(/^Could not look for earlier questions.*boom/);
+  });
+
+  it("can look the same text up again once the answer is in", async () => {
+    const calls = backend(() => found([]));
+    renderIntake();
+    type("depuis");
+    ask();
+    await screen.findByText(/No earlier question close/);
+    ask();
+    await waitFor(() => expect(calls).toHaveLength(2));
+  });
+
   it("says when a correction changed only the category", async () => {
     backend(() => found([record({ interpretation: interpretation("corrected", "generated text") })]));
     renderIntake();
@@ -153,12 +194,19 @@ describe("Have I asked this before?", () => {
   it("reports a failed lookup and shows only the latest lookup's answer", async () => {
     let release!: (r: Reply) => void;
     const held = new Promise<Reply>((r) => (release = r));
-    backend((url) => (url.endsWith("q=slow") ? held : url.endsWith("q=bad") ? { status: 500, body: { error: "boom" } } : found([])));
+    const calls = backend((url) => (url.endsWith("q=slow") ? held : url.endsWith("q=bad") ? { status: 500, body: { error: "boom" } } : found([])));
     renderIntake();
     type("slow");
     ask();
-    expect(screen.getByRole("button", { name: "Looking…" })).toHaveProperty("disabled", true);
+    const waiting = screen.getByRole("button", { name: "Looking…" });
+    // Not disabled, which would drop the keyboard focus: marked, and a further press does nothing.
+    expect(waiting).toHaveProperty("disabled", false);
+    expect(waiting).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(waiting);
+    fireEvent.click(waiting);
+    expect(calls).toHaveLength(1);
     type("bad");
+    expect(screen.getByRole("button", { name: NAME })).not.toHaveAttribute("aria-disabled");
     // The earlier lookup is still out; the changed text can be looked up at once.
     ask();
     await screen.findByText(/Could not look for earlier questions.*boom/);

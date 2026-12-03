@@ -29,6 +29,7 @@ export const messages = {
   "intake.prior.asking": "Looking…",
   "intake.prior.hint": "Looks for your earlier records that share words with the question above. Only the question is sent, to this server; nothing is saved.",
   "intake.prior.title": "Earlier questions",
+  "intake.prior.found": "Matching records found: {count}.",
   "intake.prior.failed": "Could not look for earlier questions: {error}",
   "intake.prior.none": "No earlier question close to this one was found. Only shared words are compared (Chinese by pairs of adjacent characters), not meaning, so try other wording or a French word.",
   "intake.prior.noTerms": "This text has no word that can be looked up (a word needs at least two letters or digits).",

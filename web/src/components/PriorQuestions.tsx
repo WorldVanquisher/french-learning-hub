@@ -19,64 +19,77 @@ export function PriorQuestions({ question, onOpenRecord }: { question: string; o
   const [lookup, setLookup] = useState<Lookup | null>(null);
   // Only the latest lookup's answer is shown.
   const latest = useRef(0);
+  // The text of the lookup that is still out; a ref, so that two presses before
+  // the next render send one request.
+  const out = useRef<string | null>(null);
 
   const blank = question.trim() === "";
   const waiting = lookup?.status === "loading" && lookup.asked === question;
 
   async function ask() {
-    const run = ++latest.current;
     const asked = question;
+    if (out.current === asked) return;
+    out.current = asked;
+    const run = ++latest.current;
     // By code points, so a character is never cut in half.
     const characters = Array.from(asked.trim());
     const cut = characters.length > PRIOR_QUESTION_MAX;
     setLookup({ status: "loading", asked });
     try {
       const answer = await api.findPriorQuestions(characters.slice(0, PRIOR_QUESTION_MAX).join(""));
-      if (latest.current === run) setLookup({ status: "ready", asked, cut, answer });
+      if (latest.current !== run) return;
+      out.current = null;
+      setLookup({ status: "ready", asked, cut, answer });
     } catch (error) {
-      if (latest.current === run) {
-        setLookup({ status: "failed", asked, error: error instanceof Error ? error.message : String(error) });
-      }
+      if (latest.current !== run) return;
+      out.current = null;
+      setLookup({ status: "failed", asked, error: error instanceof Error ? error.message : String(error) });
     }
   }
+
+  const answer = lookup?.status === "ready" ? lookup.answer : null;
 
   return (
     <div className="prior-questions">
       <div className="actions">
-        <button type="button" className="ghost" disabled={blank || waiting} onClick={() => void ask()}>
+        {/* While waiting the button is not disabled: that would drop the keyboard focus. */}
+        <button type="button" className="ghost" disabled={blank} aria-disabled={waiting || undefined} onClick={() => void ask()}>
           {waiting ? t("intake.prior.asking") : t("intake.prior.ask")}
         </button>
       </div>
       <p className="hint">{t("intake.prior.hint")}</p>
+      {lookup && lookup.status !== "loading" && lookup.asked !== question ? (
+        <p className="hint">{t("intake.prior.stale")}</p>
+      ) : null}
+      {/* One line is announced: what came of the lookup. The records are not read out. */}
       <div aria-live="polite">
-        {lookup && lookup.status !== "loading" && lookup.asked !== question ? (
-          <p className="hint">{t("intake.prior.stale")}</p>
-        ) : null}
         {lookup?.status === "failed" ? <div className="banner error">{t("intake.prior.failed", { error: lookup.error })}</div> : null}
-        {lookup?.status === "ready" ? (
-          <>
-            {lookup.cut ? <p className="hint">{t("intake.prior.cut", { max: PRIOR_QUESTION_MAX })}</p> : null}
-            {lookup.answer.terms_truncated ? (
-              <p className="hint">{t("intake.prior.termsCut", { count: lookup.answer.terms.length })}</p>
-            ) : null}
-            {lookup.answer.results.length === 0 ? (
-              <p>{lookup.answer.terms.length === 0 ? t("intake.prior.noTerms") : t("intake.prior.none")}</p>
-            ) : (
-              <>
-                <h3>{t("intake.prior.title")}</h3>
-                {lookup.answer.truncated ? (
-                  <p className="hint">
-                    {t("intake.prior.more", { shown: lookup.answer.results.length, total: lookup.answer.total_matches })}
-                  </p>
-                ) : null}
-                {lookup.answer.results.map((record) => (
-                  <Earlier key={record.entry_id} record={record} locale={locale} onOpenRecord={onOpenRecord} />
-                ))}
-              </>
-            )}
-          </>
+        {answer ? (
+          <p>
+            {answer.results.length === 0
+              ? t(answer.terms.length === 0 ? "intake.prior.noTerms" : "intake.prior.none")
+              : answer.truncated
+                ? t("intake.prior.more", { shown: answer.results.length, total: answer.total_matches })
+                : t("intake.prior.found", { count: answer.results.length })}
+          </p>
         ) : null}
       </div>
+      {lookup?.status === "ready" ? (
+        <>
+          {lookup.cut ? <p className="hint">{t("intake.prior.cut", { max: PRIOR_QUESTION_MAX })}</p> : null}
+          {lookup.answer.terms_truncated ? (
+            <p className="hint">{t("intake.prior.termsCut", { count: lookup.answer.terms.length })}</p>
+          ) : null}
+          {lookup.answer.results.length > 0 ? (
+            <>
+              <h3>{t("intake.prior.title")}</h3>
+              {lookup.answer.results.map((record) => (
+                <Earlier key={record.entry_id} record={record} locale={locale} onOpenRecord={onOpenRecord} />
+              ))}
+            </>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
