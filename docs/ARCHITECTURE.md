@@ -689,8 +689,9 @@ nothing, the query included; it calls no provider.
 
 Limitations: no stemming, synonyms, typo tolerance, Chinese word segmentation or
 semantic matching. A Chinese pair can straddle two words, so a record can be
-listed for one shared pair that means nothing (it ranks low), and a rewording
-that shares no pair is missed. The weak phrases are simplified Chinese, and a
+listed for one shared pair that means nothing (it counts only for its share of
+the run, but it can still come first when nothing better is found or on a tie),
+and a rewording that shares no pair is missed. The weak phrases are simplified Chinese, and a
 real word holding one is weak too (« 目的 » holds 的). A question whose subject
 is itself made of weak French words, « pour ou par », is outranked or left out
 when the question also holds another word. An explanation corrected on an older

@@ -90,7 +90,7 @@ Concept from a result.
 | A2 | No match → empty list; the page says so | same; `web/src/components/PriorQuestions.test.tsx` |
 | A3 | A lookup calls no provider (counting fakes: 0 calls) and the page requests only the new route | both |
 | A4 | A corrected explanation is returned and shown as corrected; a rejected one is not shown | both |
-| A5 | At most 10 results; the order above is stable; row counts of every table are unchanged | Go tests |
+| A5 | At most 10 results; the order in `docs/ARCHITECTURE.md` §3.10 is stable; row counts of every table are unchanged | Go tests |
 | A6 | The public demo refuses the route and its build contains neither the button nor the path | `prior_questions_integration_test.go`, `web/src/demo/DemoBuild.test.ts` |
 | A7 | Behind `FLH_AUTH_MODE=session` the route needs a session | Go test |
 | A8 | Time of one lookup over 2000 records is measured and recorded | evidence |
