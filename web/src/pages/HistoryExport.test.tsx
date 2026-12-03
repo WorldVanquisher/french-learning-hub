@@ -111,7 +111,7 @@ describe("Portable learning history", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Export or check your learning history…" }));
     expect(
-      screen.getByText("Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Only when you tick them: your everyday questions (their original text is a further box) and your saved vocabulary (each term with its Concept's identity). Not exported: analyses and the Concept catalogue."),
+      screen.getByText("Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Only when you tick them: your everyday questions (every learning entry, Mistake Notebook records included; their original text is a further box) and your saved vocabulary (each term with its Concept's identity). Not exported: analyses and the Concept catalogue."),
     ).toBeInTheDocument();
   });
 
@@ -373,8 +373,8 @@ describe("History export: everyday questions, their original text and saved voca
   });
 
   it.each([
-    ["en", "Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Only when you tick them: your everyday questions (their original text is a further box) and your saved vocabulary (each term with its Concept's identity). Not exported: analyses and the Concept catalogue.", ["Everyday questions", "Original text of those questions (what you typed and its context)", "Saved vocabulary"], "Tick Everyday questions first."],
-    ["zh-CN", "导出内容：听力课、口语录音、写作稿和错题本记录。勾选后才导出：日常问题（问题原文另勾）和收藏的词汇（每个词带其 Concept 的身份信息）。不导出：分析和 Concept 目录。", ["日常问题", "问题原文（你输入的内容及其上下文）", "收藏的词汇"], "请先勾选“日常问题”。"],
+    ["en", "Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Only when you tick them: your everyday questions (every learning entry, Mistake Notebook records included; their original text is a further box) and your saved vocabulary (each term with its Concept's identity). Not exported: analyses and the Concept catalogue.", ["Everyday questions", "Original text of those questions (what you typed and its context; includes your Mistake Notebook words, even when the notes box is unticked)", "Saved vocabulary"], "Tick Everyday questions first."],
+    ["zh-CN", "导出内容：听力课、口语录音、写作稿和错题本记录。勾选后才导出：日常问题（即全部学习条目，含错题记录；问题原文另勾）和收藏的词汇（每个词带其 Concept 的身份信息）。不导出：分析和 Concept 目录。", ["日常问题", "问题原文（你输入的内容及其上下文；包括你的错题本文字，即使没勾“笔记和草稿”）", "收藏的词汇"], "请先勾选“日常问题”。"],
   ])("says what is exported on request and what never is (%s)", (locale, scope, labels, first) => {
     window.localStorage.setItem("flh.ui-locale.v1", locale);
     serveSections();

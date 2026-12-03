@@ -12,7 +12,7 @@ export const messages: Record<keyof typeof en, string> = {
   "portable.option.transcripts": "口语转写稿",
   "portable.option.notes": "笔记和草稿（你的错题本文字和写作草稿）",
   "portable.option.entries": "日常问题",
-  "portable.option.entryTexts": "问题原文（你输入的内容及其上下文）",
+  "portable.option.entryTexts": "问题原文（你输入的内容及其上下文；包括你的错题本文字，即使没勾“笔记和草稿”）",
   "portable.option.entryTextsNeed": "请先勾选“日常问题”。",
   "portable.option.vocabulary": "收藏的词汇",
   "portable.never": "从不导出：音频（从不存储）以及凭据或设置（从不读取）。",
@@ -59,7 +59,7 @@ export const messages: Record<keyof typeof en, string> = {
   "portable.resolution.same": "已存储；无需操作。",
   "portable.resolution.conflict": "保留已存储的记录（记录从不被覆盖）；会跳过文件中的版本。",
   // R6 Workbooks: portable history scope and failed-integrity rows (R6-WB-039, R6-WB-045).
-  "portable.scope": "导出内容：听力课、口语录音、写作稿和错题本记录。勾选后才导出：日常问题（问题原文另勾）和收藏的词汇（每个词带其 Concept 的身份信息）。不导出：分析和 Concept 目录。",
+  "portable.scope": "导出内容：听力课、口语录音、写作稿和错题本记录。勾选后才导出：日常问题（即全部学习条目，含错题记录；问题原文另勾）和收藏的词汇（每个词带其 Concept 的身份信息）。不导出：分析和 Concept 目录。",
   "portable.check.untrusted": "未比较：文件没有通过完整性检查，其中 {count} 行都不可信。请从来源重新导出。",
   "portable.status.untrusted": "未比较",
   "portable.resolution.untrusted": "文件没有通过完整性检查；这一行没有比较。",

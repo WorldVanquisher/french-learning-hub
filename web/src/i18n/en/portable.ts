@@ -10,7 +10,7 @@ export const messages = {
   "portable.option.transcripts": "Speaking transcripts",
   "portable.option.notes": "Notes and drafts (your Mistake Notebook words and Writing drafts)",
   "portable.option.entries": "Everyday questions",
-  "portable.option.entryTexts": "Original text of those questions (what you typed and its context)",
+  "portable.option.entryTexts": "Original text of those questions (what you typed and its context; includes your Mistake Notebook words, even when the notes box is unticked)",
   "portable.option.entryTextsNeed": "Tick Everyday questions first.",
   "portable.option.vocabulary": "Saved vocabulary",
   "portable.never": "Never exported: audio (it is never stored) and credentials or settings (never read).",
@@ -57,7 +57,7 @@ export const messages = {
   "portable.resolution.same": "already stored; nothing to do.",
   "portable.resolution.conflict": "keep the stored record (records are never overwritten); the file's version would be skipped.",
   // R6 Workbooks: portable history scope and failed-integrity rows (R6-WB-039, R6-WB-045).
-  "portable.scope": "Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Only when you tick them: your everyday questions (their original text is a further box) and your saved vocabulary (each term with its Concept's identity). Not exported: analyses and the Concept catalogue.",
+  "portable.scope": "Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Only when you tick them: your everyday questions (every learning entry, Mistake Notebook records included; their original text is a further box) and your saved vocabulary (each term with its Concept's identity). Not exported: analyses and the Concept catalogue.",
   "portable.check.untrusted": "Not compared: the file failed its integrity check, so none of its {count} lines can be trusted. Export again from the source.",
   "portable.status.untrusted": "not compared",
   "portable.resolution.untrusted": "the file failed its integrity check; this line was not compared.",
