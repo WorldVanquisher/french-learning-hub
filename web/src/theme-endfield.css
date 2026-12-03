@@ -139,7 +139,9 @@
 :root[data-theme="endfield"] button:disabled,
 :root[data-theme="endfield"] button.primary:disabled,
 :root[data-theme="endfield"] button.same:disabled,
-:root[data-theme="endfield"] button.invalid:disabled {
+:root[data-theme="endfield"] button.invalid:disabled,
+:root[data-theme="endfield"] button[aria-disabled="true"],
+:root[data-theme="endfield"] button[aria-disabled="true"]:hover:not(:disabled) {
   background: repeating-linear-gradient(-45deg, #ecece8 0 4px, #e0e0dc 4px 6px);
   border: 1px dashed var(--border-strong);
   color: #4a4a4a;

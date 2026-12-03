@@ -219,6 +219,18 @@ button.invalid:disabled {
   cursor: not-allowed;
 }
 
+/* A button that waits for an answer keeps focus, so it says aria-disabled
+   instead of disabled; it looks the same, and hovering changes nothing. The
+   public demo's practice choices use the attribute for "answered" and keep
+   their own look. */
+button[aria-disabled="true"]:not(.demo-practice-choice),
+button[aria-disabled="true"]:not(.demo-practice-choice):hover:not(:disabled) {
+  background: #f2f4f7;
+  border: 1px dashed var(--border-strong);
+  color: #475467;
+  cursor: not-allowed;
+}
+
 /* Keyboard focus is an explicit dark ring with a gap, visible next to white,
    blue, green, and red buttons alike. */
 button:focus-visible {
