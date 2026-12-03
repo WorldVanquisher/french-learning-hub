@@ -247,7 +247,11 @@ export function Reference({ item }: { item: NotebookItem }) {
       <p>
         <span className="label">
           {t(
-            item.quote ? "notebook.item.suggestion" : "notebook.item.reference",
+            item.quote
+              ? "notebook.item.suggestion"
+              : item.reference_origin === "authored"
+                ? "notebook.item.reference"
+                : "notebook.item.suggestedAnswer",
           )}
         </span>{" "}
         <span lang="fr" className="french">

@@ -36,6 +36,7 @@ export const messages: Record<keyof typeof en, string> = {
   "notebook.item.referenceRegion": "参考",
   "notebook.item.reference": "参考答案",
   "notebook.item.suggestion": "建议说法",
+  "notebook.item.suggestedAnswer": "建议答案",
   "notebook.item.why": "原因",
   "notebook.item.hint": "提示",
   "notebook.item.openSource": "打开来源",

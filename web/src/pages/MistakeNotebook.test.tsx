@@ -547,6 +547,13 @@ describe("Mistake Notebook retry: differences after Reveal", () => {
     expect(within(card(1)).queryByRole("group", { name: "Differences from the reference answer" })).toBeNull();
   });
 
+  it("does not label a generated answer without a quote a reference answer", async () => {
+    await startRetry([ITEMS[3]]);
+    press(1, "Reveal reference");
+    expect(card(1)).toHaveTextContent("Suggested answer");
+    expect(card(1)).not.toHaveTextContent("Reference answer");
+  });
+
   it("says when the words are the same as the reference", async () => {
     await startRetry([reading]);
     type(1, "le mardi");

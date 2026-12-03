@@ -34,6 +34,7 @@ export const messages = {
   "notebook.item.referenceRegion": "Reference",
   "notebook.item.reference": "Reference answer",
   "notebook.item.suggestion": "Suggested wording",
+  "notebook.item.suggestedAnswer": "Suggested answer",
   "notebook.item.why": "Why",
   "notebook.item.hint": "Hint",
   "notebook.item.openSource": "Open source",
