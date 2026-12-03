@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -28,9 +29,16 @@ func (h *Handler) registerLearningWeekRoutes(mux *http.ServeMux) {
 }
 
 // learnerZone reads ?zone= (an IANA name, e.g. Europe/Paris). Empty means
-// UTC, and the response says so; an unknown name is a 400, never a guess.
+// UTC, and the response says so; an unknown name is a 400, never a guess. So is
+// a query string that cannot be parsed: r.URL.Query() would drop the pair it
+// cannot read and answer as if it had not been sent.
 func learnerZone(w http.ResponseWriter, r *http.Request) (*time.Location, bool) {
-	name := r.URL.Query().Get("zone")
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "the query string cannot be read; check its percent escapes and separators")
+		return nil, false
+	}
+	name := query.Get("zone")
 	if name == "" {
 		return time.UTC, true
 	}
