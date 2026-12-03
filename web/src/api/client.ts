@@ -769,6 +769,10 @@ const historyQuery = (o: HistoryExportOptions, format?: "text") => {
   const q = new URLSearchParams();
   if (o.transcripts) q.set("transcripts", "true");
   if (o.notes) q.set("notes", "true");
+  if (o.entries) q.set("entries", "true");
+  // The server refuses entry_texts without entries (400).
+  if (o.entries && o.entryTexts) q.set("entry_texts", "true");
+  if (o.vocabulary) q.set("vocabulary", "true");
   if (format) q.set("format", format);
   const s = q.toString();
   return s ? `?${s}` : "";

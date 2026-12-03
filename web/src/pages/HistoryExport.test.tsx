@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
 import type { HistoryExportPreview, HistoryImportPreview } from "../types/history";
+import * as api from "../api/client";
 import { HistoryExport } from "./HistoryExport";
 
 afterEach(() => {
@@ -110,7 +111,7 @@ describe("Portable learning history", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Export or check your learning history…" }));
     expect(
-      screen.getByText("Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Not exported: your everyday questions, their analyses, Concepts and saved vocabulary."),
+      screen.getByText("Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Only when you tick them: your everyday questions (their original text is a further box) and your saved vocabulary (each term with its Concept's identity). Not exported: analyses and the Concept catalogue."),
     ).toBeInTheDocument();
   });
 
@@ -228,5 +229,173 @@ describe("HIST-D2: the message for a changed file", () => {
     expect(within(result).getByText(problem)).toBeInTheDocument();
     expect(result).toHaveTextContent(action);
     expect(result).not.toHaveTextContent(/checksum does not match|校验和不一致/);
+  });
+});
+
+// The three revision-2 options the server already reads (entries, entry_texts,
+// vocabulary). The fake echoes the choices the way the server's header does.
+describe("History export: everyday questions, their original text and saved vocabulary", () => {
+  afterEach(() => window.localStorage.clear());
+
+  function serveSections() {
+    const calls: string[] = [];
+    globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input), "http://localhost");
+      calls.push(url.pathname + url.search);
+      const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      if (url.pathname !== "/api/learning-history/export-preview") return json(404, { error: "not found" });
+      const on = (k: string) => url.searchParams.get(k) === "true";
+      if (on("entry_texts") && !on("entries")) return json(400, { error: "entry_texts needs entries=true" });
+      const base = preview(on("transcripts"), on("notes"));
+      return json(200, {
+        ...base,
+        header: {
+          ...base.header,
+          included: { ...base.header.included, entries: on("entries"), entry_texts: on("entry_texts"), vocabulary: on("vocabulary") },
+          counts: { ...base.header.counts, ...(on("entries") ? { entry: 7 } : {}), ...(on("vocabulary") ? { vocabulary_term: 4 } : {}) },
+          // 7 questions, 2 of them with a context too: 7 records have omitted text.
+          omitted_texts: { ...base.header.omitted_texts, ...(on("entries") && !on("entry_texts") ? { entry_original_input: 7, entry_original_context: 2 } : {}) },
+        },
+      });
+    }) as unknown as typeof fetch;
+    return calls;
+  }
+
+  const PREVIEW = "/api/learning-history/export-preview";
+  const DOWNLOAD = "/api/learning-history/export";
+  const open = () => fireEvent.click(screen.getByRole("button", { name: /Export or check your learning history…|导出或检查你的学习记录…/ }));
+  const box = (name: RegExp) => screen.getByRole("checkbox", { name });
+  const questions = () => box(/^Everyday questions$/);
+  const originals = () => box(/^Original text of those questions/);
+  const vocabulary = () => box(/^Saved vocabulary$/);
+  const region = () => screen.getByRole("group", { name: "Export preview" });
+  const hrefs = () => within(region()).getAllByRole("link").map((a) => a.getAttribute("href"));
+  const run = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Preview the export" }));
+    await screen.findByRole("group", { name: "Export preview" });
+  };
+
+  // Golden URLs recorded from 7fbad5e: with no new box ticked, nothing changes.
+  it.each([
+    [false, false, "", "?format=text"],
+    [true, false, "?transcripts=true", "?transcripts=true&format=text"],
+    [false, true, "?notes=true", "?notes=true&format=text"],
+    [true, true, "?transcripts=true&notes=true", "?transcripts=true&notes=true&format=text"],
+  ])("keeps the three URLs byte for byte with no new option (transcripts %s, notes %s)", async (transcripts, notes, query, textQuery) => {
+    const calls = serveSections();
+    renderPanel();
+    open();
+    if (transcripts) fireEvent.click(box(/^Speaking transcripts$/));
+    if (notes) fireEvent.click(box(/^Notes and drafts/));
+    await run();
+    expect(calls).toEqual([PREVIEW + query]);
+    expect(hrefs()).toEqual([DOWNLOAD + query, DOWNLOAD + textQuery]);
+  });
+
+  it("offers the three options unticked, and asks for the questions with entries=true", async () => {
+    const calls = serveSections();
+    renderPanel();
+    open();
+    for (const b of [questions(), originals(), vocabulary()]) expect(b).not.toBeChecked();
+    fireEvent.click(questions());
+    await run();
+    expect(calls).toEqual([`${PREVIEW}?entries=true`]);
+    expect(hrefs()).toEqual([`${DOWNLOAD}?entries=true`, `${DOWNLOAD}?entries=true&format=text`]);
+  });
+
+  it("does not let the original text be chosen without the questions", async () => {
+    const calls = serveSections();
+    renderPanel();
+    open();
+    await run();
+    expect(originals()).toHaveAttribute("aria-disabled", "true");
+    expect(originals()).toHaveAccessibleDescription("Tick Everyday questions first.");
+    fireEvent.click(originals());
+    expect(originals()).not.toBeChecked();
+    expect(calls).toEqual([PREVIEW]);
+    fireEvent.click(questions());
+    expect(originals()).not.toHaveAttribute("aria-disabled", "true");
+    expect(originals()).not.toBeChecked();
+    expect(originals()).not.toHaveAccessibleDescription();
+  });
+
+  it("adds entry_texts=true only on request, and clears it with the questions", async () => {
+    const calls = serveSections();
+    renderPanel();
+    open();
+    await run();
+    fireEvent.click(questions());
+    await waitFor(() => expect(region().querySelector('[data-text="entry_texts"]')).toHaveTextContent("omitted: 7 records have this text, not selected"));
+    fireEvent.click(originals());
+    expect(originals()).toBeChecked();
+    await waitFor(() => expect(region().querySelector('[data-text="entry_texts"]')?.textContent).toBe("included"));
+    expect(hrefs()).toEqual([`${DOWNLOAD}?entries=true&entry_texts=true`, `${DOWNLOAD}?entries=true&entry_texts=true&format=text`]);
+    fireEvent.click(questions());
+    expect(originals()).not.toBeChecked();
+    await waitFor(() => expect(hrefs()).toEqual([DOWNLOAD, `${DOWNLOAD}?format=text`]));
+    // Ticking the questions again does not bring the original text back.
+    fireEvent.click(questions());
+    expect(originals()).not.toBeChecked();
+    await waitFor(() => expect(calls).toHaveLength(5));
+    expect(calls).toEqual([PREVIEW, `${PREVIEW}?entries=true`, `${PREVIEW}?entries=true&entry_texts=true`, PREVIEW, `${PREVIEW}?entries=true`]);
+  });
+
+  it("never sends entry_texts without entries, whatever the options object says", () => {
+    const odd = { transcripts: false, notes: false, entries: false, entryTexts: true };
+    expect(api.historyExportUrl(odd)).toBe(DOWNLOAD);
+    expect(api.historyExportUrl(odd, "text")).toBe(`${DOWNLOAD}?format=text`);
+  });
+
+  it("asks for saved vocabulary with vocabulary=true", async () => {
+    const calls = serveSections();
+    renderPanel();
+    open();
+    fireEvent.click(vocabulary());
+    await run();
+    expect(calls).toEqual([`${PREVIEW}?vocabulary=true`]);
+    expect(hrefs()).toEqual([`${DOWNLOAD}?vocabulary=true`, `${DOWNLOAD}?vocabulary=true&format=text`]);
+  });
+
+  it("lists the two new kinds only when asked for", async () => {
+    serveSections();
+    renderPanel();
+    open();
+    await run();
+    const kinds = () => [...region().querySelectorAll("[data-kind]")].map((e) => e.getAttribute("data-kind"));
+    expect(kinds()).toEqual(["listening_material", "speaking_take", "writing_draft", "notebook_record"]);
+    expect(region().querySelector('[data-text="entry_texts"]')).toBeNull();
+    fireEvent.click(questions());
+    fireEvent.click(vocabulary());
+    await waitFor(() => expect(region().querySelector('[data-kind="vocabulary_term"]')).toHaveTextContent("Saved vocabulary terms: 4"));
+    expect(region().querySelector('[data-kind="entry"]')).toHaveTextContent("Everyday questions: 7");
+    // The notes line still counts only the notes' own texts.
+    expect(region().querySelector('[data-text="notes"]')).toHaveTextContent("omitted: 3 records have this text, not selected");
+  });
+
+  it.each([
+    ["en", "Exported: Listening lessons, Speaking takes, Writing drafts and Mistake Notebook records. Only when you tick them: your everyday questions (their original text is a further box) and your saved vocabulary (each term with its Concept's identity). Not exported: analyses and the Concept catalogue.", ["Everyday questions", "Original text of those questions (what you typed and its context)", "Saved vocabulary"], "Tick Everyday questions first."],
+    ["zh-CN", "导出内容：听力课、口语录音、写作稿和错题本记录。勾选后才导出：日常问题（问题原文另勾）和收藏的词汇（每个词带其 Concept 的身份信息）。不导出：分析和 Concept 目录。", ["日常问题", "问题原文（你输入的内容及其上下文）", "收藏的词汇"], "请先勾选“日常问题”。"],
+  ])("says what is exported on request and what never is (%s)", (locale, scope, labels, first) => {
+    window.localStorage.setItem("flh.ui-locale.v1", locale);
+    serveSections();
+    renderPanel();
+    open();
+    expect(screen.getByText(scope)).toBeInTheDocument();
+    for (const l of labels) expect(screen.getByRole("checkbox", { name: l })).not.toBeChecked();
+    expect(screen.getByText(first)).toBeInTheDocument();
+  });
+
+  it("keeps the choices out of browser storage", async () => {
+    serveSections();
+    renderPanel();
+    open();
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    fireEvent.click(questions());
+    fireEvent.click(originals());
+    fireEvent.click(vocabulary());
+    await run();
+    expect(write).not.toHaveBeenCalled();
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
   });
 });
