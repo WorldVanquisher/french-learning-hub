@@ -310,6 +310,8 @@ describe("History export: everyday questions, their original text and saved voca
     await run();
     expect(originals()).toHaveAttribute("aria-disabled", "true");
     expect(originals()).toHaveAccessibleDescription("Tick Everyday questions first.");
+    // It must also look unavailable, not only say so to a screen reader.
+    expect(originals().closest("label")).toHaveStyle({ opacity: "0.55", cursor: "not-allowed" });
     fireEvent.click(originals());
     expect(originals()).not.toBeChecked();
     expect(calls).toEqual([PREVIEW]);
@@ -317,6 +319,7 @@ describe("History export: everyday questions, their original text and saved voca
     expect(originals()).not.toHaveAttribute("aria-disabled", "true");
     expect(originals()).not.toBeChecked();
     expect(originals()).not.toHaveAccessibleDescription();
+    expect(originals().closest("label")).not.toHaveStyle({ opacity: "0.55" });
   });
 
   it("adds entry_texts=true only on request, and clears it with the questions", async () => {

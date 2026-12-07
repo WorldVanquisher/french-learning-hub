@@ -121,8 +121,9 @@ export function HistoryExport() {
         <label>
           <input type="checkbox" checked={!!opts.entries} onChange={() => toggle("entries")} /> {t("portable.option.entries")}
         </label>
-        <label>
-          {/* aria-disabled, not disabled: it stays reachable by keyboard, and its description says why. */}
+        <label style={opts.entries ? undefined : { opacity: 0.55, cursor: "not-allowed" }}>
+          {/* aria-disabled, not disabled: it stays reachable by keyboard, and its description says why.
+              The label looks unavailable too (no stylesheet rule can see aria-disabled here). */}
           <input
             type="checkbox"
             checked={!!opts.entryTexts}
