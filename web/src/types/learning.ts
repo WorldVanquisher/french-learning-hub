@@ -242,3 +242,11 @@ export const FR_L2_TAXONOMY_V1: readonly string[] = [
   "mixed",
   "other",
 ];
+
+// GET /learning-records/summary: counts over every entry, whatever the page's filters.
+export interface LearningRecordsSummary {
+  total_entries: number;
+  analyzed_entries: number;
+  unanalyzed_entries: number;
+  by_state: Partial<Record<LearningRecordState, number>>;
+}

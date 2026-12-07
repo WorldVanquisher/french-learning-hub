@@ -49,4 +49,10 @@ export const messages = {
   "records.changed": "Changed since this list loaded: now \"{state}\", which no longer matches the \"{filter}\" filter.",
   "records.openLabel": "Open record #{id}",
   "records.open": "Open",
+  "records.totals.label": "Totals",
+  "records.totals.total.one": "{count} learning record in total.",
+  "records.totals.total.other": "{count} learning records in total.",
+  "records.totals.failed": "The totals could not be read; the list below is not affected.",
+  "records.export.link": "Download these records (.jsonl)",
+  "records.export.hint": "The records that match the state, category and search applied above (newest first, at most {max}), one JSON object per line. Nothing is analyzed.",
 } satisfies Record<string, string>;

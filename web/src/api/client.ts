@@ -53,6 +53,7 @@ import type {
   Extraction,
   Feedback,
   LearningRecordPage,
+  LearningRecordsSummary,
   NewFeedback,
   LearningRecordState,
 } from "../types/learning";
@@ -194,6 +195,27 @@ export async function listLearningRecords(
     fetchImpl,
   );
   return { records: data.records ?? [], next_before_entry_id: data.next_before_entry_id ?? null };
+}
+
+// getLearningRecordsSummary reads the totals over every entry (GET
+// /learning-records/summary); the page's filters do not apply to it.
+export function getLearningRecordsSummary(fetchImpl: typeof fetch = fetch): Promise<LearningRecordsSummary> {
+  return request<LearningRecordsSummary>("GET", "/learning-records/summary", undefined, fetchImpl);
+}
+
+// The most records one GET /learning-records/export answers (the backend's bound).
+export const RECORDS_EXPORT_LIMIT = 5000;
+
+// learningRecordsExportUrl is the download link for the JSONL export of the
+// records that match a list query's filters. Newest first, up to the bound; the
+// cursor is not part of it.
+export function learningRecordsExportUrl(query: Pick<LearningRecordQuery, "state" | "category" | "q"> = {}): string {
+  const params = new URLSearchParams();
+  if (query.state) params.set("state", query.state);
+  if (query.category) params.set("category", query.category);
+  if (query.q) params.set("q", query.q);
+  params.set("limit", String(RECORDS_EXPORT_LIMIT));
+  return `${BASE}/learning-records/export?${params}`;
 }
 
 // PRIOR_QUESTION_MAX is the longest text GET /prior-questions accepts, in
