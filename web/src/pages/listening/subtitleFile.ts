@@ -147,6 +147,9 @@ function repeated(previous: string[], next: string[]): number {
   return 0;
 }
 
+// A cue this short only repeats what is on screen: rolling captions use them.
+const MOMENT = 0.5;
+
 export function convertSubtitles(raw: string): SubtitleResult {
   const normal = raw.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
   if (isUnreadableText(normal)) return { ok: false, error: { code: "notText" } };
@@ -167,8 +170,11 @@ export function convertSubtitles(raw: string): SubtitleResult {
       last = start;
       const text = cue.text.map(cleanLine).filter((line) => line !== "");
       // Only a caption that touches or overlaps the one before can be rolling;
-      // the same words said again after a pause stay.
-      const carried: number = previous?.end != null && cue.start <= previous.end ? repeated(previous.text, text) : 0;
+      // the same words said again after a pause stay. A whole cue repeated in
+      // a subtitle file is two people saying the same thing unless it lasts
+      // a moment; WebVTT is where rolling captions repeat whole cues.
+      let carried: number = previous?.end != null && cue.start <= previous.end ? repeated(previous.text, text) : 0;
+      if (carried === text.length && !vtt && cue.end !== null && cue.end - cue.start > MOMENT) carried = 0;
       previous = { end: cue.end, text };
       repeatedLines += carried;
       if (text.length === 0) emptyCues++;

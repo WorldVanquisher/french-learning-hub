@@ -111,6 +111,23 @@ describe("convertSubtitles", () => {
     expect(r).toMatchObject({ text: "[00:03] [Musique]", emptyCues: 1, repeatedLines: 1 });
   });
 
+  // Rolling captions are told apart from two people saying the same words: only
+  // WebVTT repeats a whole cue, and a subtitle file repeats one only in a cue
+  // that lasts a moment or that adds a line of its own.
+  it("keeps identical single-line cues that touch in a subtitle file", () => {
+    const r = converted(lines("1", "00:00:01,000 --> 00:00:02,000", "Non.", "", "2", "00:00:02,000 --> 00:00:03,000", "Non."));
+    expect(r).toMatchObject({ format: "srt", text: lines("[00:01] Non.", "[00:02] Non."), repeatedLines: 0 });
+  });
+
+  it("still drops what a rolling subtitle file carries over: a cue of a moment, or a cue that adds a line", () => {
+    const moment = converted(
+      lines("1", "00:00:01,000 --> 00:00:03,000", "bonjour", "", "2", "00:00:03,000 --> 00:00:03,010", "bonjour", "", "3", "00:00:03,010 --> 00:00:05,000", "bonjour", "et bienvenue"),
+    );
+    expect(moment).toMatchObject({ text: lines("[00:01] bonjour", "[00:03] et bienvenue"), repeatedLines: 2 });
+    const adds = converted(lines("1", "00:00:01,000 --> 00:00:02,000", "Non.", "", "2", "00:00:02,000 --> 00:00:03,000", "Non.", "Oui."));
+    expect(adds).toMatchObject({ text: lines("[00:01] Non.", "[00:02] Oui."), repeatedLines: 1 });
+  });
+
   const refused: [string, string, object][] = [
     ["time going backwards", lines("1", "00:00:05,000 --> 00:00:06,000", "a", "", "2", "00:00:04,000 --> 00:00:05,000", "b"), { code: "backwards", line: 6 }],
     ["time going backwards in a paste", lines("0:05", "a", "0:04", "b"), { code: "backwards", line: 3 }],
