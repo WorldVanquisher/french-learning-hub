@@ -128,6 +128,17 @@ describe("convertSubtitles", () => {
     expect(adds).toMatchObject({ text: lines("[00:01] Non.", "[00:02] Oui."), repeatedLines: 1 });
   });
 
+  // The edge of a "moment" is exactly half a second: a cue of 0.5 s still
+  // counts as one (dropped), anything longer is somebody speaking (kept).
+  it.each([
+    ["exactly 0.5 s", "00:00:03,500", "[00:01] Non.", 1],
+    ["just under 0.5 s", "00:00:03,499", "[00:01] Non.", 1],
+    ["just over 0.5 s", "00:00:03,501", lines("[00:01] Non.", "[00:03] Non."), 0],
+  ])("repeats a cue of %s only if it is a moment", (_name, end, text, repeatedLines) => {
+    const r = converted(lines("1", "00:00:01,000 --> 00:00:03,000", "Non.", "", "2", `00:00:03,000 --> ${end}`, "Non."));
+    expect(r).toMatchObject({ format: "srt", text, repeatedLines });
+  });
+
   const refused: [string, string, object][] = [
     ["time going backwards", lines("1", "00:00:05,000 --> 00:00:06,000", "a", "", "2", "00:00:04,000 --> 00:00:05,000", "b"), { code: "backwards", line: 6 }],
     ["time going backwards in a paste", lines("0:05", "a", "0:04", "b"), { code: "backwards", line: 3 }],
