@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -70,9 +71,12 @@ func TestQdrant_RequestShapesAndAPIKey(t *testing.T) {
 }
 
 func TestQdrant_MissingCollectionAndErrorCategories(t *testing.T) {
-	mode := "404"
+	// The handler runs on the server's goroutines while the test switches the
+	// mode, so the mode is atomic (a plain string is a data race under -race).
+	var mode atomic.Value
+	mode.Store("404")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch mode {
+		switch mode.Load().(string) {
 		case "404":
 			w.WriteHeader(http.StatusNotFound)
 			io.WriteString(w, `{"status":{"error":"Not found"}}`)
@@ -80,14 +84,21 @@ func TestQdrant_MissingCollectionAndErrorCategories(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 			io.WriteString(w, `{"status":{"error":"secret detail"}}`)
 		case "slow":
-			time.Sleep(200 * time.Millisecond)
+			// Never answers: the client's timeout, whatever its length, is the
+			// only way out. The server side ends when the client gives up.
+			<-r.Context().Done()
 		case "garbage":
 			io.WriteString(w, `not json`)
 		}
 	}))
 	defer srv.Close()
 	ctx := context.Background()
-	q := NewQdrant(srv.URL, "", 50*time.Millisecond)
+	// The status-mapping phases use a client timeout that a loaded machine
+	// cannot exceed; a short one made them fail with a timeout instead of the
+	// status under test. Only the timeout phase uses a short client, and its
+	// handler never replies, so its result does not depend on the length.
+	q := NewQdrant(srv.URL, "", 10*time.Second)
+	slowClient := NewQdrant(srv.URL, "", 50*time.Millisecond)
 
 	info, err := q.CollectionInfo(ctx, "absent")
 	if err != nil || info.Exists {
@@ -100,16 +111,16 @@ func TestQdrant_MissingCollectionAndErrorCategories(t *testing.T) {
 		t.Fatalf("query on absent collection: %v", err)
 	}
 
-	mode = "500"
+	mode.Store("500")
 	_, err = q.CollectionInfo(ctx, "c")
 	if !errors.Is(err, application.ErrVectorIndexUnavailable) || strings.Contains(err.Error(), "secret detail") {
 		t.Fatalf("500: %v", err)
 	}
-	mode = "slow"
-	if _, err := q.CollectionInfo(ctx, "c"); !errors.Is(err, application.ErrVectorIndexTimeout) {
+	mode.Store("slow")
+	if _, err := slowClient.CollectionInfo(ctx, "c"); !errors.Is(err, application.ErrVectorIndexTimeout) {
 		t.Fatalf("timeout: %v", err)
 	}
-	mode = "garbage"
+	mode.Store("garbage")
 	if _, err := q.CollectionInfo(ctx, "c"); !errors.Is(err, application.ErrVectorIndexUnavailable) {
 		t.Fatalf("garbage: %v", err)
 	}
