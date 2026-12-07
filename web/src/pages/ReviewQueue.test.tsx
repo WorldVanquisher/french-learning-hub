@@ -664,11 +664,14 @@ describe("ReviewQueue discovery with a large catalog", () => {
     fireEvent.change(search, { target: { value: "concept" } });
     const cards = () => document.querySelectorAll(".discovery-results > *").length;
 
-    await screen.findByText("Showing 50 of 120 matching concepts. Narrow the search, or show more.");
+    const hint = await screen.findByText("Showing 50 of 120 matching concepts. Narrow the search, or show more.");
     expect(cards()).toBe(50);
-    fireEvent.click(screen.getByRole("button", { name: "Show 50 more" }));
+    // The button is looked up inside its own paragraph: a role query walks the whole
+    // document's accessibility tree, which with 100+ rendered cards took several
+    // seconds on a busy machine and made this test the one that hit the time limit.
+    fireEvent.click(within(hint).getByRole("button", { name: "Show 50 more" }));
     expect(cards()).toBe(100);
-    fireEvent.click(screen.getByRole("button", { name: "Show 20 more" }));
+    fireEvent.click(within(screen.getByText(/^Showing 100 of 120 matching concepts/)).getByRole("button", { name: "Show 20 more" }));
     expect(cards()).toBe(120);
     expect(screen.queryByText(/matching concepts\. Narrow/)).not.toBeInTheDocument();
     expect(screen.getByText("concept 120")).toBeInTheDocument();
@@ -723,7 +726,13 @@ describe("ReviewQueue paged loading after a decision", () => {
   const toLastLoaded = async () => {
     render(<ReviewQueue />);
     await screen.findByText("statement 1");
-    for (let i = 0; i < 49; i++) fireEvent.click(screen.getByRole("button", { name: "skip →" }));
+    // One role lookup, then the same button is clicked: the document's accessibility
+    // tree is walked per lookup, which 49 times over was the cost of this helper.
+    const skip = screen.getByRole("button", { name: "skip →" });
+    for (let i = 0; i < 49; i++) {
+      expect(skip.isConnected).toBe(true);
+      fireEvent.click(skip);
+    }
     await screen.findByText("statement 50");
   };
   const posts = (calls: Array<{ method: string; url: string }>) => calls.filter((c) => c.method !== "GET");
@@ -880,6 +889,8 @@ describe("ReviewQueue discovery results keyboard access (FLHX-WEB-007)", () => {
     ) as unknown as typeof fetch;
     render(<ReviewQueue />);
     const search = await screen.findByRole("searchbox");
+    // Looked up before 50 result cards exist: a role query over them is slow.
+    const same = screen.getByRole("button", { name: /^SAME/ });
     const check = () => {
       const results = document.querySelector(".candidate-list.discovery-results")!;
       expect(results.children.length).toBeGreaterThan(0);
@@ -888,17 +899,19 @@ describe("ReviewQueue discovery results keyboard access (FLHX-WEB-007)", () => {
       for (const card of results.children) expect(card.querySelector("button:not(:disabled)")).not.toBeNull();
     };
     fireEvent.change(search, { target: { value: "concept" } });
-    await screen.findByText(/Showing 50 of 60/);
+    const hint = await screen.findByText(/Showing 50 of 60/);
     check();
-    const results = () => within(document.querySelector<HTMLElement>(".candidate-list.discovery-results")!);
-    fireEvent.click(results().getAllByRole("button", { name: "select this concept" })[0]);
+    // The first card's buttons: a role query over every card is the slow part.
+    const firstCard = () => within(document.querySelector<HTMLElement>(".candidate-list.discovery-results")!.children[0] as HTMLElement);
+    fireEvent.click(firstCard().getByRole("button", { name: "select this concept" }));
     check();
-    fireEvent.click(results().getAllByRole("button", { name: /Show what concept/ })[0]);
+    fireEvent.click(firstCard().getByRole("button", { name: /Show what concept/ }));
     check();
-    fireEvent.click(screen.getByRole("button", { name: "Show 10 more" }));
+    fireEvent.click(within(hint).getByRole("button", { name: "Show 10 more" }));
     check();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /^SAME/ }));
+      expect(same.isConnected).toBe(true);
+      fireEvent.click(same);
     });
     check();
     // Without matches there is no results list to scroll.
