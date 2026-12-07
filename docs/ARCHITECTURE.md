@@ -1938,6 +1938,13 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 - The edited wording, the second versions, the answers and the self-checks stay in the page.
   Storing an edited prompt needs a table the owner has not allocated: the proposal and its forward
   and rollback effects are in `docs/validation/NOTEBOOK-PRACTICE.md`.
+- Practising (**Practise these drafts now**) behaves like the notebook's retry: nothing about the
+  reference is on the page before **Reveal reference**; after it, a typed answer gets the same
+  word-level differences as the retry (`RetryDifferences`, hints worded "may be", no score or
+  count; an empty answer gets none). The finish page offers **Practise only the N not yet right**
+  (the cards self-marked Not yet, same order, answers and self-checks cleared; cards with no
+  self-check are counted as not yet and named). The answer and draft-question boxes have the
+  French characters bar. No request is made and nothing is stored.
 
 ### 4.8.2 Saved vocabulary (private workbench, migration 022)
 
@@ -4258,6 +4265,12 @@ environment values, or other internal data, and performs no AI call.
 {"entry_id":42,"original_input":"Je mange une pomme","state":"accepted", ...}
 {"entry_id":41,"original_input":"Bonjour","state":"unreviewed", ...}
 ```
+
+The Learning Records page (workbench) uses both routes without adding any: it shows the summary's
+`total_entries` and per-state counts (over every entry, whatever the filters; a failed read says
+so and leaves the list alone), and a plain download link to this export for the state, category
+and search currently applied (not the jump position), with `limit=5000`, the bound. The page
+makes no request for the download itself.
 
 ### A.7 Capture import
 

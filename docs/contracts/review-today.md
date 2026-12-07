@@ -24,6 +24,8 @@ The rules in `AGENTS.md` apply as well.
   source revision. Approval is the existing retry save, one mark per record.
   Do not persist edited prompts without the owner's migration
   (`docs/validation/NOTEBOOK-PRACTICE.md`).
+  Practising shows the retry's word-level differences after Reveal and can repeat only the
+  cards marked Not yet; answers and self-checks stay in the page.
 - `GET /learning-week` and `?zone=` on Review Today: derived counts in the
   learner's IANA zone (one item per kind and day; no share below 20 actions).
   `?weeks_ago=` (0–52) moves the seven calendar days back; without it the
