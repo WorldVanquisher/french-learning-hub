@@ -297,6 +297,17 @@ func TestReadingStartPreparationRefusesWhileInProgressAndAfterAnUnknownOutcomeUn
 	if n := len(mustPreps(t, r, l.ID)); n != 2 {
 		t.Errorf("%d attempts, want 2 (refusals write nothing)", n)
 	}
+	// Only the newest attempt decides: once the confirmed retry has finished,
+	// the older unknown one no longer blocks a plain start.
+	content := readingContent("Où ?")
+	p0, _ := r.LatestPassage(ctx, l.ID)
+	if _, _, err := r.FinishPreparation(ctx, second.ID, domain.ListeningOutcomeCompleted,
+		domain.ReadingExercise{LessonID: l.ID, PassageID: p0.ID, Status: domain.ListeningExerciseCompleted, Generator: "g", Content: &content}, after.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := r.StartPreparation(ctx, prep("op-4", l.ID, after.Add(time.Hour), false)); err != nil {
+		t.Errorf("start after the retry finished = %v; the older unknown attempt must not count", err)
+	}
 }
 
 func mustPreps(t *testing.T, r *ReadingRepository, lesson int64) []domain.ReadingPreparation {
