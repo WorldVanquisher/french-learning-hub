@@ -1,0 +1,333 @@
+package application_test
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"french-learning-app/internal/application"
+	"french-learning-app/internal/domain"
+	"french-learning-app/internal/exam"
+	"french-learning-app/internal/reading"
+	"french-learning-app/internal/storage/sqlite"
+)
+
+// Mock Exam v1 service rules, over a real SQLite repository and a controllable
+// server clock. The HTTP tests reach the same code through the handler; these
+// pin the rules where they are decided.
+
+const (
+	examForm   = "ce-entrainement-express" // 3 questions, 90 s
+	examKey1   = "6f1d2c3b-0000-4000-8000-0000000000b1"
+	examKey2   = "6f1d2c3b-0000-4000-8000-0000000000b2"
+	examKey3   = "6f1d2c3b-0000-4000-8000-0000000000b3"
+	examFormSz = 3
+)
+
+type svcClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *svcClock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.now }
+func (c *svcClock) Add(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
+
+func newExamService(t *testing.T) (*application.ExamService, *svcClock) {
+	t.Helper()
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "exam.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	clock := &svcClock{now: time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)}
+	svc, err := application.NewExamService(sqlite.NewExamRepository(db), exam.Forms(), reading.ExamplePack(), application.WithExamClock(clock.Now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc, clock
+}
+
+func ip(n int) *int { return &n }
+
+func TestExamServiceRefusesInvalidFormsOrPackAtStartup(t *testing.T) {
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "exam.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	repo := sqlite.NewExamRepository(db)
+	if _, err := application.NewExamService(repo, exam.Forms(), []byte(`{"not":"a pack"}`)); err == nil {
+		t.Error("an invalid reading pack was accepted")
+	}
+	if _, err := application.NewExamService(repo, []byte(`not json`), reading.ExamplePack()); err == nil {
+		t.Error("unparseable forms were accepted")
+	}
+	// Forms that name a question the pack does not have.
+	broken := strings.Replace(string(exam.Forms()), "rd-annonce-ligne-b:q3", "rd-annonce-ligne-b:q99", 1)
+	if broken == string(exam.Forms()) {
+		t.Fatal("the test's edit of the forms did not apply")
+	}
+	if _, err := application.NewExamService(repo, []byte(broken), reading.ExamplePack()); err == nil {
+		t.Error("forms naming an unknown question were accepted")
+	}
+}
+
+func TestExamStartValidatesKeyAndFormBeforeWritingAnything(t *testing.T) {
+	svc, _ := newExamService(t)
+	ctx := context.Background()
+	for _, key := range []string{"", "not-a-uuid", "12345"} {
+		if _, _, err := svc.Start(ctx, examForm, key); !errors.Is(err, domain.ErrValidation) {
+			t.Errorf("Start with key %q = %v, want ErrValidation", key, err)
+		}
+	}
+	if _, _, err := svc.Start(ctx, "no-such-form", examKey1); !errors.Is(err, domain.ErrValidation) {
+		t.Errorf("unknown form = %v, want ErrValidation", err)
+	}
+	if list, err := svc.List(ctx); err != nil || len(list) != 0 {
+		t.Errorf("sessions after refused starts = %d, %v", len(list), err)
+	}
+}
+
+func TestExamStartIsIdempotentAndServerOwnsTheDeadline(t *testing.T) {
+	svc, clock := newExamService(t)
+	ctx := context.Background()
+	v, replay, err := svc.Start(ctx, examForm, examKey1)
+	if err != nil || replay {
+		t.Fatalf("Start = %v replay=%v", err, replay)
+	}
+	if v.State != domain.ExamInProgress || len(v.Session.Items) != examFormSz || v.Session.Kind != domain.ExamKindExam {
+		t.Errorf("view = %+v", v)
+	}
+	if !v.Session.StartedAt.Equal(clock.Now()) || !v.Session.DeadlineAt.Equal(clock.Now().Add(90*time.Second)) {
+		t.Errorf("deadline = %v from %v, want start+90s", v.Session.DeadlineAt, v.Session.StartedAt)
+	}
+	if v.Final != nil || v.Correct != 0 {
+		t.Errorf("an open exam exposes a result: %+v", v)
+	}
+	clock.Add(30 * time.Second)
+	again, replay, err := svc.Start(ctx, examForm, examKey1)
+	if err != nil || !replay || again.Session.ID != v.Session.ID {
+		t.Fatalf("repeat Start = %+v replay=%v err=%v", again, replay, err)
+	}
+	if !again.Session.DeadlineAt.Equal(v.Session.DeadlineAt) {
+		t.Errorf("a replay moved the deadline: %v -> %v", v.Session.DeadlineAt, again.Session.DeadlineAt)
+	}
+	if list, _ := svc.List(ctx); len(list) != 1 {
+		t.Errorf("%d sessions after a replay, want 1", len(list))
+	}
+}
+
+func TestExamStartKeyReusedForAnotherFormIsAConflict(t *testing.T) {
+	svc, _ := newExamService(t)
+	ctx := context.Background()
+	if _, _, err := svc.Start(ctx, examForm, examKey1); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := svc.Start(ctx, "ce-examen-blanc-1", examKey1); !errors.Is(err, domain.ErrExamOperationConflict) {
+		t.Errorf("same key, other form = %v, want ErrExamOperationConflict", err)
+	}
+}
+
+func TestExamSaveAnswerValidatesPositionAndChoice(t *testing.T) {
+	svc, _ := newExamService(t)
+	ctx := context.Background()
+	v, _, err := svc.Start(ctx, examForm, examKey1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Session.ID
+	choices := len(v.Session.Items[0].Choices)
+	for _, bad := range []struct {
+		pos    int
+		choice *int
+	}{{0, ip(0)}, {examFormSz + 1, ip(0)}, {1, ip(-1)}, {1, ip(choices)}} {
+		if _, _, err := svc.SaveAnswer(ctx, id, bad.pos, bad.choice); !errors.Is(err, domain.ErrValidation) {
+			t.Errorf("SaveAnswer(%d, %v) = %v, want ErrValidation", bad.pos, bad.choice, err)
+		}
+	}
+	if _, _, err := svc.SaveAnswer(ctx, 99999, 1, ip(0)); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("unknown session = %v, want ErrNotFound", err)
+	}
+	a, view, err := svc.SaveAnswer(ctx, id, 1, ip(1))
+	if err != nil || a.Choice == nil || *a.Choice != 1 || view.Answers[1].Choice == nil {
+		t.Fatalf("SaveAnswer = %+v %v", a, err)
+	}
+	// A change is appended; the current answer is the latest. A blank clears it.
+	if _, view, err = svc.SaveAnswer(ctx, id, 1, ip(0)); err != nil || *view.Answers[1].Choice != 0 {
+		t.Errorf("changed answer = %+v, %v", view, err)
+	}
+	if _, view, err = svc.SaveAnswer(ctx, id, 1, nil); err != nil || view.Answers[1].Choice != nil {
+		t.Errorf("cleared answer = %+v, %v", view, err)
+	}
+}
+
+func TestExamAnswersAreRefusedAfterTheDeadlineAndTheExpiredResultKeepsOnlyTimelyAnswers(t *testing.T) {
+	svc, clock := newExamService(t)
+	ctx := context.Background()
+	v, _, err := svc.Start(ctx, examForm, examKey1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Session.ID
+	if _, _, err := svc.SaveAnswer(ctx, id, 1, ip(0)); err != nil {
+		t.Fatal(err)
+	}
+	clock.Add(91 * time.Second)
+	_, view, err := svc.SaveAnswer(ctx, id, 2, ip(0))
+	if !errors.Is(err, domain.ErrExamExpired) {
+		t.Fatalf("answer after the deadline = %v, want ErrExamExpired", err)
+	}
+	if view == nil || view.State != domain.ExamExpired || view.Final == nil {
+		t.Fatalf("expired view = %+v", view)
+	}
+	if _, saved := view.Final[2]; saved {
+		t.Error("an answer given after the deadline is part of the result")
+	}
+	if c := view.Final[1]; c == nil || *c != 0 {
+		t.Errorf("the timely answer is missing from the result: %v", view.Final)
+	}
+	if view.Total != examFormSz {
+		t.Errorf("total = %d, want %d", view.Total, examFormSz)
+	}
+	// A late submission returns the expired result with ErrExamExpired.
+	late, _, err := svc.Submit(ctx, id, map[int]*int{2: ip(0)})
+	if !errors.Is(err, domain.ErrExamExpired) || late == nil || late.State != domain.ExamExpired {
+		t.Errorf("late Submit = %+v, %v", late, err)
+	}
+	if _, saved := late.Final[2]; saved {
+		t.Error("a late submission changed the result")
+	}
+}
+
+func TestExamSubmitScoresReplaysAndRefusesDifferentAnswers(t *testing.T) {
+	svc, _ := newExamService(t)
+	ctx := context.Background()
+	v, _, err := svc.Start(ctx, examForm, examKey1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Session.ID
+	answers := map[int]*int{}
+	for pos, it := range v.Session.Items {
+		answers[pos+1] = ip(it.Key) // all correct
+	}
+	// The one position left unanswered is wrong by definition.
+	delete(answers, 3)
+	done, replay, err := svc.Submit(ctx, id, answers)
+	if err != nil || replay {
+		t.Fatalf("Submit = %v replay=%v", err, replay)
+	}
+	if done.State != domain.ExamSubmitted || done.Submission == nil || done.Correct != 2 || done.Total != examFormSz {
+		t.Errorf("submitted view = state %s correct %d/%d", done.State, done.Correct, done.Total)
+	}
+	again, replay, err := svc.Submit(ctx, id, answers)
+	if err != nil || !replay || again.Correct != 2 {
+		t.Errorf("repeat Submit = replay=%v err=%v correct=%d", replay, err, again.Correct)
+	}
+	other := map[int]*int{1: ip((v.Session.Items[0].Key + 1) % len(v.Session.Items[0].Choices))}
+	if _, _, err := svc.Submit(ctx, id, other); !errors.Is(err, domain.ErrExamAlreadySubmitted) {
+		t.Errorf("Submit with other answers = %v, want ErrExamAlreadySubmitted", err)
+	}
+	if _, _, err := svc.SaveAnswer(ctx, id, 1, ip(0)); !errors.Is(err, domain.ErrExamClosed) {
+		t.Errorf("SaveAnswer after submit = %v, want ErrExamClosed", err)
+	}
+	if _, _, err := svc.Submit(ctx, id, map[int]*int{9: ip(0)}); !errors.Is(err, domain.ErrValidation) {
+		t.Errorf("Submit with a bad position = %v, want ErrValidation", err)
+	}
+	if _, _, err := svc.Submit(ctx, 424242, answers); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("Submit of an unknown session = %v, want ErrNotFound", err)
+	}
+}
+
+func TestExamRetryNeedsAClosedExamAndAValidPosition(t *testing.T) {
+	svc, clock := newExamService(t)
+	ctx := context.Background()
+	v, _, err := svc.Start(ctx, examForm, examKey1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Session.ID
+	if _, _, err := svc.StartRetry(ctx, id, 1, examKey2); !errors.Is(err, domain.ErrExamNotClosed) {
+		t.Errorf("retry of an open exam = %v, want ErrExamNotClosed", err)
+	}
+	for _, pos := range []int{0, examFormSz + 1, -1} {
+		if _, _, err := svc.StartRetry(ctx, id, pos, examKey2); !errors.Is(err, domain.ErrValidation) {
+			t.Errorf("retry position %d = %v, want ErrValidation", pos, err)
+		}
+	}
+	if _, _, err := svc.StartRetry(ctx, id, 1, "bad-key"); !errors.Is(err, domain.ErrValidation) {
+		t.Errorf("retry with a bad key = %v, want ErrValidation", err)
+	}
+	if _, _, err := svc.StartRetry(ctx, 31337, 1, examKey2); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("retry of an unknown session = %v, want ErrNotFound", err)
+	}
+	clock.Add(2 * time.Minute) // expired is closed
+	r, replay, err := svc.StartRetry(ctx, id, 1, examKey2)
+	if err != nil || replay {
+		t.Fatalf("StartRetry = %v replay=%v", err, replay)
+	}
+	if r.Session.Kind != domain.ExamKindRetry || r.Session.RetryOf == nil || *r.Session.RetryOf != id || r.Session.RetryOfPosition != 1 || len(r.Session.Items) != 1 {
+		t.Errorf("retry session = %+v", r.Session)
+	}
+	if r.Session.DurationSeconds != 120 || !r.Session.DeadlineAt.Equal(clock.Now().Add(2*time.Minute)) {
+		t.Errorf("retry duration = %d s, deadline %v; want the forms' 120 s from now", r.Session.DurationSeconds, r.Session.DeadlineAt)
+	}
+	orig := v.Session.Items[0]
+	if r.Session.Items[0].QuestionID == orig.QuestionID {
+		t.Error("the retry repeats the same question")
+	}
+	again, replay, err := svc.StartRetry(ctx, id, 1, examKey2)
+	if err != nil || !replay || again.Session.ID != r.Session.ID {
+		t.Errorf("repeat retry start = %+v replay=%v err=%v", again, replay, err)
+	}
+	// A second retry of the same position never repeats an earlier retry question.
+	next, _, err := svc.StartRetry(ctx, id, 1, examKey3)
+	if err == nil && next.Session.Items[0].QuestionID == r.Session.Items[0].QuestionID {
+		t.Error("a second retry repeated the first retry's question")
+	}
+	if err != nil && !errors.Is(err, domain.ErrExamNoRelated) {
+		t.Errorf("second retry = %v", err)
+	}
+}
+
+func TestExamListAndGetReportStateAndResultNewestFirst(t *testing.T) {
+	svc, clock := newExamService(t)
+	ctx := context.Background()
+	first, _, err := svc.Start(ctx, examForm, examKey1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock.Add(5 * time.Minute) // the first expires
+	second, _, err := svc.Start(ctx, examForm, examKey2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := svc.List(ctx)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("List = %d, %v", len(list), err)
+	}
+	if list[0].Session.ID != second.Session.ID || list[0].State != domain.ExamInProgress || list[0].Closed {
+		t.Errorf("newest = %+v", list[0])
+	}
+	if list[1].Session.ID != first.Session.ID || list[1].State != domain.ExamExpired || !list[1].Closed || list[1].Total != examFormSz {
+		t.Errorf("older = %+v", list[1])
+	}
+	got, err := svc.Get(ctx, first.Session.ID)
+	if err != nil || got.State != domain.ExamExpired || got.Final == nil {
+		t.Errorf("Get = %+v, %v", got, err)
+	}
+	if _, err := svc.Get(ctx, 5150); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("Get unknown = %v", err)
+	}
+	if len(svc.Forms().Forms) != 2 {
+		t.Errorf("forms exposed = %d, want the 2 authored forms", len(svc.Forms().Forms))
+	}
+}
