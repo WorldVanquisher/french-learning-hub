@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { LocaleProvider } from "../i18n";
@@ -366,6 +366,30 @@ describe("A passage from a .txt or .md file", () => {
     const input = screen.getByLabelText("Load a .txt or .md file") as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([content], name)] } });
   };
+  // Holds every file read until the test lets it finish, in any order.
+  const holdReads = () => {
+    const held: { reader: FileReader; content: string }[] = [];
+    vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(function (this: FileReader) {
+      held.push({ reader: this, content: "" });
+    });
+    return {
+      count: () => held.length,
+      fail: async (index: number) => {
+        const { reader } = held[index];
+        Object.defineProperty(reader, "error", { value: new Error("disk gone"), configurable: true });
+        await act(async () => {
+          reader.onerror?.call(reader, new ProgressEvent("error") as ProgressEvent<FileReader>);
+        });
+      },
+      finish: async (index: number, content: string) => {
+        const { reader } = held[index];
+        Object.defineProperty(reader, "result", { value: content, configurable: true });
+        await act(async () => {
+          reader.onload?.call(reader, new ProgressEvent("load") as ProgressEvent<FileReader>);
+        });
+      },
+    };
+  };
   const note = "﻿---\r\ntitle: Les abeilles\r\ntags: [nature]\r\n---\r\nLes [[abeille|abeilles]] vivent en [[ruche]].\r\n\r\nElles volent.\r\n";
 
   async function open() {
@@ -458,5 +482,31 @@ describe("A passage from a .txt or .md file", () => {
     expect(box().value).toBe("Mon texte.");
     expect(title().value).toBe("");
     expect(writes(server)).toEqual([]);
+  });
+
+  it("lets a file that finishes reading late change nothing once a newer file was chosen", async () => {
+    await open();
+    const reads = holdReads();
+    pick("# Vieux\n\nVieux.", "vieux.md");
+    pick("# Nouveau\n\nNouveau.", "nouveau.md");
+    expect(reads.count()).toBe(2);
+    await reads.finish(1, "# Nouveau\n\nNouveau.");
+    await waitFor(() => expect(title().value).toBe("Nouveau"));
+    await reads.finish(0, "# Vieux\n\nVieux.");
+    expect(title().value).toBe("Nouveau");
+    expect(box().value).toBe("# Nouveau\n\nNouveau.");
+    expect(screen.queryByText(/vieux\.md/)).toBeNull();
+  });
+
+  it("lets a file that fails to read late say nothing once a newer file was chosen", async () => {
+    await open();
+    const reads = holdReads();
+    pick("# Vieux\n\nVieux.", "vieux.md");
+    pick("# Nouveau\n\nNouveau.", "nouveau.md");
+    await reads.finish(1, "# Nouveau\n\nNouveau.");
+    await waitFor(() => expect(title().value).toBe("Nouveau"));
+    await reads.fail(0);
+    expect(title().value).toBe("Nouveau");
+    expect(screen.queryByText(/vieux\.md/)).toBeNull();
   });
 });

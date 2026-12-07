@@ -2,7 +2,7 @@
 // a stateful fake server built from the authored French fixture
 // (test/listeningFixture).
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import PublicDemoApp from "../PublicDemoApp";
@@ -543,6 +543,30 @@ describe("Transcript from a subtitle file or a pasted transcript panel", () => {
     const input = screen.getByLabelText("Load a subtitle file (.srt, .vtt, .txt)") as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([content], name)] } });
   };
+  // Holds every file read until the test lets it finish, in any order.
+  const holdReads = () => {
+    const held: { reader: FileReader; content: string }[] = [];
+    vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(function (this: FileReader) {
+      held.push({ reader: this, content: "" });
+    });
+    return {
+      count: () => held.length,
+      fail: async (index: number) => {
+        const { reader } = held[index];
+        Object.defineProperty(reader, "error", { value: new Error("disk gone"), configurable: true });
+        await act(async () => {
+          reader.onerror?.call(reader, new ProgressEvent("error") as ProgressEvent<FileReader>);
+        });
+      },
+      finish: async (index: number, content: string) => {
+        const { reader } = held[index];
+        Object.defineProperty(reader, "result", { value: content, configurable: true });
+        await act(async () => {
+          reader.onload?.call(reader, new ProgressEvent("load") as ProgressEvent<FileReader>);
+        });
+      },
+    };
+  };
   const vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n<v Anne>Bonjour &amp; bienvenue\n\n00:01:04.000 --> 00:01:06.000\nà la radio\n";
   const manyCues = (n: number) =>
     Array.from({ length: n }, (_, i) => `${Math.floor(i / 60)}:${String(i % 60).padStart(2, "0")}\nmot${i}`).join("\n");
@@ -661,5 +685,42 @@ describe("Transcript from a subtitle file or a pasted transcript panel", () => {
     pick(vtt);
     await waitFor(() => expect(box().value).toBe("[00:01] Bonjour & bienvenue\n[01:04] à la radio"));
     expect(writes(server)).toEqual([]);
+  });
+
+  it("lets a file that finishes reading late change nothing once a newer file was chosen", async () => {
+    await open();
+    const reads = holdReads();
+    pick("0:01\nvieux", "vieux.txt");
+    pick("0:02\nnouveau", "nouveau.txt");
+    expect(reads.count()).toBe(2);
+    await reads.finish(1, "0:02\nnouveau");
+    await waitFor(() => expect(box().value).toBe("[00:02] nouveau"));
+    await reads.finish(0, "0:01\nvieux");
+    expect(box().value).toBe("[00:02] nouveau");
+    expect(screen.queryByText(/vieux\.txt/)).toBeNull();
+  });
+
+  it("lets a file that finishes reading late change nothing once Convert was pressed", async () => {
+    await open();
+    const reads = holdReads();
+    fireEvent.change(box(), { target: { value: "0:05\nmon texte" } });
+    pick("0:01\nfichier", "fichier.txt");
+    fireEvent.click(screen.getByRole("button", { name: "Convert the pasted text" }));
+    expect(box().value).toBe("[00:05] mon texte");
+    await reads.finish(0, "0:01\nfichier");
+    expect(box().value).toBe("[00:05] mon texte");
+    expect(screen.queryByText(/fichier\.txt/)).toBeNull();
+  });
+
+  it("lets a file that fails to read late say nothing once a newer file was chosen", async () => {
+    await open();
+    const reads = holdReads();
+    pick("0:01\nvieux", "vieux.txt");
+    pick("0:02\nnouveau", "nouveau.txt");
+    await reads.finish(1, "0:02\nnouveau");
+    await waitFor(() => expect(box().value).toBe("[00:02] nouveau"));
+    await reads.fail(0);
+    expect(box().value).toBe("[00:02] nouveau");
+    expect(screen.queryByText(/vieux\.txt/)).toBeNull();
   });
 });
