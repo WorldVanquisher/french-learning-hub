@@ -3,6 +3,7 @@ package application_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -329,5 +330,114 @@ func TestExamListAndGetReportStateAndResultNewestFirst(t *testing.T) {
 	}
 	if len(svc.Forms().Forms) != 2 {
 		t.Errorf("forms exposed = %d, want the 2 authored forms", len(svc.Forms().Forms))
+	}
+}
+
+func examUUID(n int) string {
+	return fmt.Sprintf("6f1d2c3b-0000-4000-8000-%012d", n+1000)
+}
+
+// An expired exam is closed, so retries may start.
+func closedExam(t *testing.T, svc *application.ExamService, clock *svcClock, form, key string) *application.ExamView {
+	t.Helper()
+	v, _, err := svc.Start(context.Background(), form, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock.Add(2 * time.Hour)
+	return v
+}
+
+func TestExamRetriesNeverRepeatAnyQuestionOfTheOriginalFormOrAnEarlierRetry(t *testing.T) {
+	for _, form := range []string{examForm, "ce-examen-blanc-1"} {
+		svc, clock := newExamService(t)
+		ctx := context.Background()
+		orig := closedExam(t, svc, clock, form, examKey1)
+		inForm := map[string]bool{}
+		for _, it := range orig.Session.Items {
+			inForm[it.QuestionID] = true
+		}
+		offered := 0
+		for pos := 1; pos <= len(orig.Session.Items); pos++ {
+			seen := map[string]bool{}
+			for n := 0; ; n++ {
+				r, replay, err := svc.StartRetry(ctx, orig.Session.ID, pos, examUUID(pos*100+n))
+				if errors.Is(err, domain.ErrExamNoRelated) {
+					break
+				}
+				if err != nil || replay {
+					t.Fatalf("%s pos %d retry %d = replay %v, %v", form, pos, n, replay, err)
+				}
+				q := r.Session.Items[0].QuestionID
+				if inForm[q] {
+					t.Errorf("%s pos %d retry %d offers %s, a question of the original form", form, pos, n, q)
+				}
+				if seen[q] {
+					t.Errorf("%s pos %d retry %d repeats %s", form, pos, n, q)
+				}
+				seen[q] = true
+				if n > 200 {
+					t.Fatalf("%s pos %d: retries never ran out", form, pos)
+				}
+			}
+			offered += len(seen) // a position may have none left: every related question is in the form
+		}
+		if offered == 0 {
+			t.Errorf("%s: no position could be retried at all", form)
+		}
+	}
+}
+
+func TestExamRetryStartReplaysAfterTheRelatedQuestionsRanOut(t *testing.T) {
+	svc, clock := newExamService(t)
+	ctx := context.Background()
+	orig := closedExam(t, svc, clock, examForm, examKey1)
+	id := orig.Session.ID
+	var first, last *application.ExamView
+	var firstKey, lastKey string
+	for n := 0; ; n++ {
+		key := examUUID(n)
+		r, _, err := svc.StartRetry(ctx, id, 1, key)
+		if errors.Is(err, domain.ErrExamNoRelated) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first == nil {
+			first, firstKey = r, key
+		}
+		last, lastKey = r, key
+		if n > 200 {
+			t.Fatal("retries never ran out")
+		}
+	}
+	if first == nil {
+		t.Fatal("no retry was possible")
+	}
+	// Nothing is left, a new key is refused ...
+	if _, _, err := svc.StartRetry(ctx, id, 1, examUUID(500)); !errors.Is(err, domain.ErrExamNoRelated) {
+		t.Fatalf("new key with nothing left = %v, want ErrExamNoRelated", err)
+	}
+	// ... but a repeat of an earlier start still finds its own session.
+	for _, c := range []struct {
+		key  string
+		want *application.ExamView
+	}{{firstKey, first}, {lastKey, last}} {
+		got, replay, err := svc.StartRetry(ctx, id, 1, c.key)
+		if err != nil || !replay || got.Session.ID != c.want.Session.ID || got.Session.Items[0].QuestionID != c.want.Session.Items[0].QuestionID {
+			t.Errorf("repeat of %s with nothing left = %+v replay=%v err=%v", c.key, got, replay, err)
+		}
+	}
+	// A key used for another position of the same exam is not a replay of this one.
+	if other, _, err := svc.StartRetry(ctx, id, 2, examUUID(600)); err != nil {
+		t.Fatal(err)
+	} else if _, _, err := svc.StartRetry(ctx, id, 1, examUUID(600)); err == nil {
+		t.Errorf("a key used for position 2 (%d) replayed as position 1", other.Session.ID)
+	}
+	// And another exam's retry key is not one either.
+	other2 := closedExam(t, svc, clock, examForm, examKey2)
+	if _, _, err := svc.StartRetry(ctx, other2.Session.ID, 1, firstKey); err == nil {
+		t.Error("a retry key of one exam replayed (or started) under another exam")
 	}
 }
