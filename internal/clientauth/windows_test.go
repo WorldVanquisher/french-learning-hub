@@ -16,7 +16,7 @@ func TestTokenFromEnv_WindowsRefusalSaysToUseWSL(t *testing.T) {
 	if err == nil || got != "" {
 		t.Fatalf("accepted: %q %v", got, err)
 	}
-	for _, want := range []string{EnvTokenFile, "Windows", "permission bits", "only you can read", "inside WSL", "WSL home directory"} {
+	for _, want := range []string{EnvTokenFile, "Windows", "permission bits", "only you can read", "inside WSL", "WSL home directory", "-url", "reach the server from inside WSL"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("windows: %q does not say %q", err, want)
 		}

@@ -43,7 +43,7 @@ func tokenFromEnv(getenv func(string) string, goos string) (string, error) {
 		// Go on Windows derives these bits from the read-only attribute alone, so
 		// every file looks readable by all and chmod cannot help.
 		if goos == "windows" {
-			return "", fmt.Errorf("%s: on Windows the permission bits cannot show that only you can read the file, so it is refused; run the command inside WSL, with the file in your WSL home directory", EnvTokenFile)
+			return "", fmt.Errorf("%s: on Windows the permission bits cannot show that only you can read the file, so it is refused; run the command inside WSL, with the file in your WSL home directory, and give -url an address that can reach the server from inside WSL (a tunnel to it must be started there too)", EnvTokenFile)
 		}
 		return "", fmt.Errorf("%s: the file must not be readable by group or others (chmod 600)", EnvTokenFile)
 	}
