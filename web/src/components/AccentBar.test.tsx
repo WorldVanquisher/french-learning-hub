@@ -170,6 +170,20 @@ describe("inserting a character", () => {
     expect(field().value).toBe("nié");
   });
 
+  it("says so when an input method is mid-word, and clears the note afterwards", () => {
+    render(<Field initial="ni" />);
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.compositionStart(field());
+    fireEvent.click(key("é"));
+    expect(screen.getByRole("status")).toHaveTextContent(/finish the word/i);
+    expect(field().value).toBe("ni");
+    fireEvent.compositionEnd(field());
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(key("é"));
+    expect(field().value).toBe("nié");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("is unavailable with a disabled or read-only field", () => {
     const onChange = vi.fn();
     const { unmount } = render(<Field disabled onChange={onChange} />);

@@ -29,6 +29,7 @@ export function AccentBar({
   const [active, setActive] = useState(0); // the toolbar's one Tab stop
   const bar = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
+  const [held, setHeld] = useState(false); // a press was ignored mid-composition
   const used = useRef<Field | null>(null); // the field, once it has had focus
   const caret = useRef<{ value: string; at: number } | null>(null);
 
@@ -37,7 +38,10 @@ export function AccentBar({
     if (!field) return;
     const focus = () => void (used.current = field);
     const start = () => void (composing.current = true);
-    const end = () => void (composing.current = false);
+    const end = () => {
+      composing.current = false;
+      setHeld(false);
+    };
     if (document.activeElement === field) focus();
     field.addEventListener("focus", focus);
     field.addEventListener("compositionstart", start);
@@ -59,7 +63,13 @@ export function AccentBar({
 
   const insert = (character: string) => {
     const field = fieldRef.current;
-    if (!field || disabled || field.disabled || field.readOnly || composing.current) return;
+    if (!field || disabled || field.disabled || field.readOnly) return;
+    if (composing.current) {
+      // An input method is mid-word; inserting now would corrupt it. Say so,
+      // since some phone keyboards stay in composition for Latin words too.
+      setHeld(true);
+      return;
+    }
     // A field that never had focus has no cursor the learner put there.
     const placed = used.current === field || document.activeElement === field;
     const from = placed ? (field.selectionStart ?? value.length) : value.length;
@@ -136,6 +146,11 @@ export function AccentBar({
           </button>
         );
       })}
+      {held && (
+        <span role="status" className="accent-bar-note">
+          {t("accents.composing")}
+        </span>
+      )}
     </div>
   );
 }

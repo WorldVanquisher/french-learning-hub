@@ -5,4 +5,5 @@ export const messages = {
   "accents.capitals": "大写字母",
   "accents.insert": "插入 {char}",
   "accents.insertCapital": "插入大写 {char}",
+  "accents.composing": "请先完成正在输入的词，再点一次这个字符。",
 };
