@@ -44,6 +44,9 @@ const describe = (e: unknown) =>
     : e instanceof Error
       ? e.message
       : String(e);
+// Each keystroke after reveal re-runs the word diff; the cap keeps a huge paste
+// from stalling it (the dictation box allows 1000).
+const RETRY_ANSWER_MAX = 2000;
 const SKILLS: Skill[] = ["listening", "reading", "writing", "speaking"];
 const skillKey: Record<Skill, MessageKey> = {
   listening: "notebook.skill.listening",
@@ -816,6 +819,7 @@ function RetrySession({
           id={`notebook-retry-${id}`}
           lang="fr"
           rows={2}
+          maxLength={RETRY_ANSWER_MAX}
           value={answers[id] ?? ""}
           onChange={(e) => setAnswers((a) => ({ ...a, [id]: e.target.value }))}
         />

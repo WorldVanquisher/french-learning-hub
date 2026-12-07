@@ -73,7 +73,7 @@ export const messages = {
   "notebook.retry.again": "Back to the start",
   "notebook.retry.onlyNotYet.one": "Practise only the {count} not yet right",
   "notebook.retry.onlyNotYet.other": "Practise only the {count} not yet right",
-  "notebook.retry.unchecked": "Without a self-check: {count}. These are counted as not yet above; only items you marked Not yet can be practised again on their own.",
+  "notebook.retry.unchecked": "Cards without a self-check: {count}. They are counted as not yet above; only items you marked Not yet can be practised again on their own.",
   "notebook.diff.authored": "Differences from the reference answer",
   "notebook.diff.suggestion": "Differences from the suggestion",
   "notebook.diff.same": "Same words as the reference. Capitals, punctuation and symbols (such as € or %) are not compared.",

@@ -641,7 +641,26 @@ describe("Mistake Notebook retry: practise only what is still not right", () => 
     pass(1, false, "I had it");
     pass(2, true);
     expect(within(s.session()).queryByRole("button", { name: /^Practise only/ })).toBeNull();
-    expect(s.session()).toHaveTextContent("Without a self-check: 1. These are counted as not yet above; only items you marked Not yet can be practised again on their own.");
+    expect(s.session()).toHaveTextContent("Cards without a self-check: 1. They are counted as not yet above; only items you marked Not yet can be practised again on their own.");
+  });
+
+  it("words the self-check note the same for one card and for several", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1], ITEMS[2]]);
+    pass(1, false);
+    pass(2, false);
+    pass(3, true, "I had it");
+    expect(s.session()).toHaveTextContent("Cards without a self-check: 2. They are counted as not yet above;");
+    // No "1 ... are" / "2 ... is" mismatch: the sentence never refers back to the count.
+    expect(s.session().textContent).not.toMatch(/These are counted/);
+  });
+
+  it("caps how much can be pasted into the retry box", async () => {
+    await startRetry([ITEMS[0], ITEMS[1]]);
+    const box = within(card(1)).getByLabelText("Try again (not saved)");
+    expect(box).toHaveAttribute("maxlength", "2000");
+    // The box keeps working normally under the cap.
+    type(1, "Je suis arrivé vers midi");
+    expect(box).toHaveValue("Je suis arrivé vers midi");
   });
 
   it("starts over from the whole list with Back to the start", async () => {
