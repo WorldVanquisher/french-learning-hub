@@ -266,8 +266,12 @@ func TestReleasingALeaseTwiceDoesNotFreeASlotInUse(t *testing.T) {
 	}
 	defer second.Release()
 	// The only slot is in use by `second`; it must not be evicted.
-	if _, err := h.registry.Acquire(context.Background(), b.id); !errors.Is(err, tenancy.ErrBusy) {
+	other, err := h.registry.Acquire(context.Background(), b.id)
+	if !errors.Is(err, tenancy.ErrBusy) {
 		t.Errorf("Acquire of another account = %v, want ErrBusy", err)
+	}
+	if err == nil {
+		other.Release() // else the cleanup's Close waits for it forever and a red run hangs
 	}
 }
 
