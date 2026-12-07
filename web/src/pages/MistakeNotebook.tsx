@@ -554,7 +554,7 @@ const diffCategoryKey: Record<DictationCategory, MessageKey> = {
 
 // Rendered only for a revealed card: it shows words of the reference. Each side
 // is named in words, so the meaning does not rest on colour or line style.
-function RetryDifferences({
+export function RetryDifferences({
   item,
   typed,
 }: {

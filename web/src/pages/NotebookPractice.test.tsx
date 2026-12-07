@@ -297,4 +297,108 @@ describe("Notebook to practice", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reveal reference" }));
     expect(screen.getByLabelText("Try again (not saved)")).toHaveValue("Parce qu'elle préfere l'");
   });
+
+  describe("after Reveal: differences, and practising only what is not yet right", () => {
+    const REF = "Parce qu'elle travaille à l'hôpital la journée — « c'est ça » !";
+    async function practise(items: NotebookItem[]) {
+      const puts = serve(items);
+      renderPage();
+      await screen.findByRole("heading", { name: "Make practice from your notes" });
+      items.forEach((it) => fireEvent.click(checkbox(it.entry_id)));
+      fireEvent.click(screen.getByRole("button", { name: `Preview ${items.length} drafts` }));
+      await screen.findByRole("heading", { name: `${items.length} practice drafts` });
+      fireEvent.click(screen.getByRole("button", { name: `Approve and add ${items.length} records to Review Today` }));
+      await screen.findByRole("heading", { name: "Added to Review Today" });
+      fireEvent.click(screen.getByRole("button", { name: "Practise these drafts now" }));
+      return puts;
+    }
+    const answer = (value: string) => fireEvent.change(screen.getByLabelText("Try again (not saved)"), { target: { value } });
+    const storage = () => JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }]);
+    const diffGroup = (name: string) => screen.queryByRole("group", { name });
+
+    it("shows no difference before Reveal, none for an empty answer, and word-level differences after", async () => {
+      await practise([accentItem(1, { title: "T1" }), accentItem(2, { title: "T2" })]);
+      answer("Parce qu'elle travaille a l'hopital la journee");
+      // Before Reveal the reference words are nowhere on the page.
+      expect(document.body.textContent).not.toContain("hôpital");
+      expect(diffGroup("Differences from the reference answer")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Reveal reference" }));
+      const group = screen.getByRole("group", { name: "Differences from the reference answer" });
+      expect(group).toHaveTextContent("You typed:");
+      expect(group).toHaveTextContent("In the reference:");
+      expect(group).toHaveTextContent("May be");
+      expect(group.querySelector("ins")).not.toBeNull();
+      expect(group.querySelector("del")).not.toBeNull();
+      expect(group.textContent).not.toMatch(/%|\d+ (of|out)/); // no score or count
+      // The differences follow what is typed.
+      answer(REF);
+      expect(diffGroup("Differences from the reference answer")).toHaveTextContent("Same words as the reference.");
+      // Next card: nothing typed, nothing compared.
+      fireEvent.click(screen.getByRole("button", { name: "Next item" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reveal reference" }));
+      expect(diffGroup("Differences from the reference answer")).toBeNull();
+      expect(diffGroup("Differences from the suggestion")).toBeNull();
+    });
+
+    it("calls the difference box a suggestion's for a generated reference", async () => {
+      await practise([accentItem(1, { reference_origin: "generated" }), accentItem(2, { reference_origin: "generated" })]);
+      answer("Parce que");
+      fireEvent.click(screen.getByRole("button", { name: "Reveal reference" }));
+      expect(diffGroup("Differences from the suggestion")).not.toBeNull();
+      expect(diffGroup("Differences from the reference answer")).toBeNull();
+    });
+
+    it("practises again only the cards marked Not yet, in order, with empty answers, and sends and stores nothing", async () => {
+      const puts = await practise([accentItem(1, { title: "T1" }), accentItem(2, { title: "T2" }), accentItem(3, { title: "T3" }), accentItem(4, { title: "T4" })]);
+      const fetched = () => (globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+      const calls = fetched();
+      const stored = storage();
+      const finish = (typed: string, check: "I had it" | "Not yet" | null, last = false) => {
+        answer(typed);
+        fireEvent.click(screen.getByRole("button", { name: "Reveal reference" }));
+        if (check) fireEvent.click(screen.getByRole("button", { name: check }));
+        fireEvent.click(screen.getByRole("button", { name: last ? "Finish" : "Next item" }));
+      };
+      finish("un", "Not yet");
+      finish(REF, "I had it");
+      finish("deux", "Not yet");
+      finish("trois", null, true);
+      await screen.findByRole("heading", { name: "Practice finished" });
+      expect(screen.getByRole("status")).toHaveTextContent("4 drafts: 1 got it, 3 not yet.");
+      expect(screen.getByText(/Cards without a self-check: 1\./)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Practise only the 2 not yet right" }));
+      expect(screen.getByRole("heading", { name: "Item 1 of 2" })).toBeInTheDocument();
+      expect(document.body.textContent).toContain("T1");
+      expect(screen.getByLabelText("Try again (not saved)")).toHaveValue("");
+      expect(screen.queryByRole("button", { name: "I had it" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Reveal reference" }));
+      expect(screen.getByRole("button", { name: "Not yet" })).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(screen.getByRole("button", { name: "I had it" }));
+      fireEvent.click(screen.getByRole("button", { name: "Next item" }));
+      expect(document.body.textContent).toContain("T3");
+      answer("x");
+      fireEvent.click(screen.getByRole("button", { name: "Reveal reference" }));
+      fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+      fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+      expect(screen.getByRole("status")).toHaveTextContent("2 drafts: 1 got it, 1 not yet.");
+      fireEvent.click(screen.getByRole("button", { name: "Practise only the 1 not yet right" }));
+      expect(document.body.textContent).toContain("T3");
+      expect(fetched()).toBe(calls);
+      expect(puts).toEqual([1, 2, 3, 4]);
+      expect(storage()).toBe(stored);
+    });
+
+    it("offers nothing to repeat when no card was marked Not yet, and still goes back to the approved drafts", async () => {
+      await practise([accentItem(1), accentItem(2)]);
+      for (const last of [false, true]) {
+        fireEvent.click(screen.getByRole("button", { name: "Reveal reference" }));
+        fireEvent.click(screen.getByRole("button", { name: "I had it" }));
+        fireEvent.click(screen.getByRole("button", { name: last ? "Finish" : "Next item" }));
+      }
+      await screen.findByRole("heading", { name: "Practice finished" });
+      expect(screen.queryByRole("button", { name: /^Practise only/ })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Back to the approved drafts" }));
+      expect(await screen.findByRole("heading", { name: "Added to Review Today" })).toBeInTheDocument();
+    });
+  });
 });
