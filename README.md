@@ -104,7 +104,7 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   recording; a voice the browser reports as online is never used), and offers
   sentence-by-sentence dictation (with keys to check and move, a list of just
   the sentences that showed differences, and a row of French characters, also
-  under the Writing editor and the question field) with hints about what differs (accents,
+  in the Writing, Speaking, Notebook Practice, question and record-search boxes) with hints about what differs (accents,
   sound-alike words, silent endings…). Nothing you type is scored, and it is
   sent only if you tick it into a learning record you save.
   A subtitle file (`.srt`, `.vtt`) or text copied from YouTube's transcript
