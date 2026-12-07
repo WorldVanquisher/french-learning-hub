@@ -515,11 +515,11 @@ class Command(unittest.TestCase):
         e.update(extra)
         return e
 
-    def start(self, *args, hup=signal.SIG_DFL, **extra):
+    def start(self, *args, hup=signal.SIG_DFL, cwd=None, **extra):
         # The child's SIGHUP disposition is set here, never inherited: a test run started under nohup (or from
         # a script that traps HUP) would otherwise hand tryout.py an ignored SIGHUP, which it honours on purpose.
         p = subprocess.Popen([sys.executable, "-B", os.path.join(self.repo, "scripts", "release", "tryout.py"), *args],
-                             cwd=self.d, env=self.env(**extra), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             cwd=cwd or self.d, env=self.env(**extra), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                              encoding="utf-8", errors="replace", start_new_session=True,
                              preexec_fn=lambda: signal.signal(signal.SIGHUP, hup))
         self.procs.append(p)
@@ -699,9 +699,13 @@ class Command(unittest.TestCase):
         self.assertEqual(os.listdir(self.tmp), [])
 
     def test_an_empty_keep_is_refused_and_nothing_is_started(self):
+        # Run from an empty directory outside the repository: "" resolves to the current directory, which
+        # keep_directory() alone would accept. Only the explicit empty-name check refuses it.
+        here = os.path.join(self.d, "empty-cwd")
+        os.makedirs(here)
         for args in (["--keep", ""], ["--keep="]):
             with self.subTest(args=args):
-                p = self.start(*args)
+                p = self.start(*args, cwd=here)
                 self.finish(p, 2)
                 self.assertIn("refused", self.output())
                 self.assertEqual(os.listdir(self.probe), [])
