@@ -440,4 +440,16 @@ func TestExamRetryStartReplaysAfterTheRelatedQuestionsRanOut(t *testing.T) {
 	if _, _, err := svc.StartRetry(ctx, other2.Session.ID, 1, firstKey); err == nil {
 		t.Error("a retry key of one exam replayed (or started) under another exam")
 	}
+	// The same once the other exam has run out of related questions too: that
+	// is the replayOnly path, which must still match the exam, not only the key.
+	for n := 0; ; n++ {
+		if _, _, err := svc.StartRetry(ctx, other2.Session.ID, 1, examUUID(700+n)); errors.Is(err, domain.ErrExamNoRelated) {
+			break
+		} else if err != nil || n > 200 {
+			t.Fatalf("exhausting the second exam: %d, %v", n, err)
+		}
+	}
+	if got, replay, err := svc.StartRetry(ctx, other2.Session.ID, 1, firstKey); err == nil {
+		t.Errorf("with nothing left, a retry key of another exam replayed session %d (replay=%v)", got.Session.ID, replay)
+	}
 }
