@@ -370,6 +370,60 @@ class ReusedSeed(unittest.TestCase):
             self.assertEqual(code, 1)
 
 
+@unittest.skipIf(os.name == "nt", "process groups and signals are POSIX here")
+class Stopping(unittest.TestCase):
+    def setUp(self):
+        self.t = load("tryout")
+        self.d = os.path.realpath(tempfile.mkdtemp(prefix="tryout-stop-"))
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
+
+    def test_a_signal_met_while_held_waits_and_then_stops(self):
+        s = self.t.Signals()
+        inside = []
+        with self.assertRaises(self.t.Stop):
+            with s.hold():
+                s.handle()  # would raise Stop right here if it were not held
+                with s.hold():
+                    pass  # the inner release must not let it through: the outer hold is still open
+                inside.append("held")
+        self.assertEqual(inside, ["held"], "the stop was raised before the hold ended")
+
+    def test_a_signal_met_while_a_process_is_being_started_is_not_lost_before_it_is_recorded(self):
+        signals = self.t.Signals()
+        instance = self.t.Instance(self.d, signals, "go", "node")
+        started = []
+
+        class Starting:  # the signal arrives after the process exists but before start() has recorded it
+            def __init__(self, *args):
+                started.append(self)
+                signals.handle()
+
+        with mock.patch.object(self.t, "Child", Starting):
+            with self.assertRaises(self.t.Stop):
+                instance.start("server", ["x"], self.d, {})
+        self.assertEqual(instance.children, started, "the process was started but is not on the list that cleanup stops")
+
+    def test_a_process_helpers_stop_with_it(self):
+        pidfile = os.path.join(self.d, "helper.pid")
+        code = ("import subprocess, sys, time\n"
+                "h = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+                f"open({pidfile!r}, 'w').write(str(h.pid))\n"
+                "time.sleep(120)\n")
+        child = self.t.Child("fake", [sys.executable, "-c", code], self.d, dict(os.environ), os.path.join(self.d, "log"))
+        def written():
+            with contextlib.suppress(OSError):
+                with open(pidfile) as fh:
+                    return fh.read()
+            return ""
+
+        wait_for("the helper to start", written)
+        helper = int(written())
+        self.assertTrue(alive(helper))
+        child.stop()
+        self.assertIsNotNone(child.proc.poll())
+        wait_for("the helper to stop", lambda: not alive(helper), 10)
+
+
 class Ports(unittest.TestCase):
     def setUp(self):
         self.t = load("tryout")
@@ -461,10 +515,13 @@ class Command(unittest.TestCase):
         e.update(extra)
         return e
 
-    def start(self, *args, **extra):
+    def start(self, *args, hup=signal.SIG_DFL, **extra):
+        # The child's SIGHUP disposition is set here, never inherited: a test run started under nohup (or from
+        # a script that traps HUP) would otherwise hand tryout.py an ignored SIGHUP, which it honours on purpose.
         p = subprocess.Popen([sys.executable, "-B", os.path.join(self.repo, "scripts", "release", "tryout.py"), *args],
                              cwd=self.d, env=self.env(**extra), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                             encoding="utf-8", errors="replace", start_new_session=True)
+                             encoding="utf-8", errors="replace", start_new_session=True,
+                             preexec_fn=lambda: signal.signal(signal.SIGHUP, hup))
         self.procs.append(p)
         self.lines = []
         t = threading.Thread(target=lambda: self.lines.extend(iter(p.stdout.readline, "")), daemon=True)
@@ -513,6 +570,18 @@ class Command(unittest.TestCase):
                 self.assert_nothing_left()
                 for name in os.listdir(self.probe):
                     os.remove(os.path.join(self.probe, name))
+
+    def test_a_hang_up_that_the_caller_ignores_is_ignored_and_the_other_signals_still_stop_it(self):
+        p = self.start(hup=signal.SIG_IGN)  # as under nohup
+        self.ready(p)
+        server, web = self.pid("server.pid"), self.pid("web.pid")
+        p.send_signal(signal.SIGHUP)
+        time.sleep(1)
+        self.assertIsNone(p.poll(), "SIGHUP stopped a run that was started with hang-ups ignored")
+        self.assertTrue(alive(server) and alive(web))
+        p.send_signal(signal.SIGINT)
+        self.finish(p, 0)
+        self.assert_nothing_left()
 
     def test_one_process_dying_stops_the_other_and_deletes_the_directory(self):
         for victim, other in (("server.pid", "web.pid"), ("web.pid", "server.pid")):
@@ -628,6 +697,15 @@ class Command(unittest.TestCase):
             wait_for("a process to exit", lambda: not alive(pid), 10)
         self.assertTrue(os.path.exists(os.path.join(keep, "data", "app.db")))
         self.assertEqual(os.listdir(self.tmp), [])
+
+    def test_an_empty_keep_is_refused_and_nothing_is_started(self):
+        for args in (["--keep", ""], ["--keep="]):
+            with self.subTest(args=args):
+                p = self.start(*args)
+                self.finish(p, 2)
+                self.assertIn("refused", self.output())
+                self.assertEqual(os.listdir(self.probe), [])
+                self.assertEqual(os.listdir(self.tmp), [])
 
     def test_keep_refuses_a_directory_with_content_or_inside_the_repository(self):
         used = os.path.join(self.d, "used")
