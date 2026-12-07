@@ -910,6 +910,26 @@ describe("RecordsBrowser totals and download", () => {
     expect(exportLink()).toBeInTheDocument();
   });
 
+  // A 200 whose body is not the summary shape is a failed read, never a crash
+  // and never "undefined learning records".
+  it.each([
+    ["null", null],
+    ["an empty object", {}],
+    ["total_entries as a string", { ...summary, total_entries: "6" }],
+    ["no by_state", { total_entries: 6 }],
+    ["a null by_state", { ...summary, by_state: null }],
+  ])("treats a summary body that is %s as unreadable totals", async (_name, body) => {
+    routeFetch({
+      [firstPage]: { body: { records: [record(5)], next_before_entry_id: null } },
+      [SUMMARY]: { body },
+    });
+    render(<RecordsBrowser />);
+    expect(await screen.findByText("question 5")).toBeInTheDocument();
+    expect(await screen.findByText(/The totals could not be read/)).toBeInTheDocument();
+    expect(screen.queryByText(/learning records in total/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("downloads the records of the applied filters and search as JSONL through a plain link, with no request of its own", async () => {
     const calls = routeFetch({
       [firstPage]: { body: { records: [record(900)], next_before_entry_id: null } },
