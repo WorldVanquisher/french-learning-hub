@@ -12,10 +12,13 @@ The rules in `AGENTS.md` apply as well.
   and answers `Cache-Control: no-store`. The query is learner text: the server
   never logs it.
 - It searches only `original_input` and `original_context` of
-  `learning_entries`, with the Knowledge Library tokenizer. `q` is at most 500
-  characters, at most 32 distinct terms are used and at most 10 records are
-  returned. Matching, the weak-word list and the deterministic order are in
-  `docs/ARCHITECTURE.md` §3.10; change them with their tests.
+  `learning_entries`, with the Knowledge Library tokenizer after the lookup's
+  own preparation of the text (Chinese split into pairs of adjacent characters,
+  « œ » and « æ » written as two letters); the tokenizer itself, and so Library
+  search, is unchanged. `q` is at most 500 characters, at most 32 distinct terms
+  are used and at most 10 records are returned. Matching, the weak-word lists and
+  the deterministic order are in `docs/ARCHITECTURE.md` §3.10; change them with
+  their tests.
 - Each result keeps the stored words unchanged. The interpretation is the
   latest analysis with its latest feedback through `domain.ResolveEffective`; a
   rejected one has no effective explanation, and a person's correction is shown

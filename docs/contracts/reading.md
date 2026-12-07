@@ -22,3 +22,7 @@ The rules in `AGENTS.md` apply as well.
   explanations and highlights stay hidden until reveal. A missed point is a
   capture (`source: manual`) on explicit confirmation only. Never in the
   public demo.
+- A `.txt` or `.md` file the learner picks fills the passage form in the
+  browser (from Markdown without front matter and wikilink brackets). The file
+  is not uploaded or stored, nothing is cut short, and saving is the same
+  explicit request as typed text.

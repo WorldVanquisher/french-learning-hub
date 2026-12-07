@@ -57,3 +57,15 @@ The rules in `AGENTS.md` apply as well.
 - Every write route has a line in `bodyLimits` (`internal/transport/http/body_limit.go`); a test fails
   without one. A larger body answers 413. A route's own smaller limit stays. The listener bounds request
   headers to 10 s and idle connections to 60 s, independently of the configurable read timeout.
+
+## Try-out instance (`scripts/release/tryout.py`)
+
+- A throwaway instance for looking at the working tree: server and Vite dev server on
+  `127.0.0.1` only (never port 8080, 5173 or 8765), a new database in a temporary
+  directory (`--keep` takes only a new or empty directory outside the repository), every
+  provider disabled, and a fixed child environment, so no setting, key or `.env` reaches
+  the server or the workbench. It uses no Docker, installs and downloads nothing.
+- Samples go in through the HTTP API only, from `tryout_seed.py`, which accepts exactly
+  `http://127.0.0.1:PORT`, follows no proxy or redirect, writes only into an empty server
+  and calls no route that asks a provider.
+- Stopping, or either child exiting, stops both and deletes the temporary directory.

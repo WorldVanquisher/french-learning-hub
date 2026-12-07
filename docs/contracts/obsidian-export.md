@@ -31,6 +31,10 @@ The rules in `AGENTS.md` apply as well.
 - It replaces only a note that still matches the checksum in its own marker
   line, and removes only what the same run created. Kept, stale and leftover
   files are reported, with a remark where original texts are known to be in them.
+- `-dry-run` makes the refusals, requests and per-note decisions of a run through
+  the same code, prints the same report lines, and creates, writes or removes
+  nothing and changes no modification time in the vault (reading may update
+  access times). A new check or decision applies to both.
 - The same server answers give the same bytes: fixed order, no generation time.
 - `[[...]]` links name only notes of the same export; server text stays escaped
   and bare addresses are broken.
