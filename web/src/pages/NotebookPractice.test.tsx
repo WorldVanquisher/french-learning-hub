@@ -252,5 +252,49 @@ describe("Notebook to practice", () => {
     expect(puts).toEqual([]);
     expect(screen.getByText(/was already in Review Today/)).toBeInTheDocument();
   });
-});
 
+  it("the accent bar writes into the draft question through its state: what is practised is what was inserted", async () => {
+    const puts = serve([accentItem(1)]);
+    renderPage();
+    await screen.findByRole("heading", { name: "Make practice from your notes" });
+    fireEvent.click(checkbox(1));
+    fireEvent.click(screen.getByRole("button", { name: "Preview 1 draft" }));
+    await screen.findByRole("heading", { name: "1 practice draft" });
+    const [draft] = drafts();
+    const q = within(draft).getByLabelText("Practice question (you can edit it)") as HTMLTextAreaElement;
+    fireEvent.change(q, { target: { value: "Ou est l" } });
+    q.focus();
+    q.setSelectionRange(1, 2); // the u is replaced
+    const bar = within(draft).getByRole("toolbar", { name: "French characters" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Insert ù" }));
+    expect(q).toHaveValue("Où est l");
+    fireEvent.click(within(bar).getByRole("button", { name: "Insert é" }));
+    expect(q).toHaveValue("Oùé est l"); // at the cursor (after the ù), not at the end
+    expect(puts).toEqual([]);
+    fireEvent.change(q, { target: { value: "Où est l'école ?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Approve and add 1 record to Review Today" }));
+    await screen.findByRole("heading", { name: "Added to Review Today" });
+    fireEvent.click(screen.getByRole("button", { name: "Practise these drafts now" }));
+    expect(document.querySelector(".practice-question")!.textContent).toBe("Où est l'école ?");
+  });
+
+  it("the accent bar writes into the answer box through its state, and the answer survives a reveal", async () => {
+    serve([accentItem(1)]);
+    renderPage();
+    await screen.findByRole("heading", { name: "Make practice from your notes" });
+    fireEvent.click(checkbox(1));
+    fireEvent.click(screen.getByRole("button", { name: "Preview 1 draft" }));
+    await screen.findByRole("heading", { name: "1 practice draft" });
+    fireEvent.click(screen.getByRole("button", { name: "Approve and add 1 record to Review Today" }));
+    await screen.findByRole("heading", { name: "Added to Review Today" });
+    fireEvent.click(screen.getByRole("button", { name: "Practise these drafts now" }));
+    const box = screen.getByLabelText("Try again (not saved)") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Parce qu'elle prefere l'" } });
+    box.focus();
+    box.setSelectionRange(16, 17); // the first e of "prefere"
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "French characters" })).getByRole("button", { name: "Insert é" }));
+    expect(box).toHaveValue("Parce qu'elle préfere l'");
+    fireEvent.click(screen.getByRole("button", { name: "Reveal reference" }));
+    expect(screen.getByLabelText("Try again (not saved)")).toHaveValue("Parce qu'elle préfere l'");
+  });
+});

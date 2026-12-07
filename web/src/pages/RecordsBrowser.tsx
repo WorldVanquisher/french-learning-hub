@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { SourceOpen } from "../types/notebook";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
+import { AccentBar } from "../components/AccentBar";
 import { QuestionIntake } from "../components/QuestionIntake";
 import { RecordDetail } from "../components/RecordDetail";
 import { UnsavedDraftContext } from "../components/unsavedDraft";
@@ -87,6 +88,7 @@ export function RecordsBrowser({
   // The applied text query ("" = none) and the editable draft.
   const [search, setSearch] = useState("");
   const [searchDraft, setSearchDraft] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const searchTooLong = Array.from(searchDraft.trim()).length > RECORD_SEARCH_MAX;
   const [jumpInvalid, setJumpInvalid] = useState(false);
   const [records, setRecords] = useState<LearningRecord[]>([]);
@@ -321,6 +323,7 @@ export function RecordsBrowser({
             <label>
               {t("records.search.label")}
               <input
+                ref={searchRef}
                 type="search"
                 value={searchDraft}
                 aria-invalid={searchTooLong}
@@ -328,6 +331,7 @@ export function RecordsBrowser({
                 onChange={(event) => setSearchDraft(event.target.value)}
               />
             </label>
+            <AccentBar fieldRef={searchRef} value={searchDraft} onChange={setSearchDraft} />
             <button type="submit" className="ghost" disabled={searchTooLong}>
               {t("records.search.go")}
             </button>

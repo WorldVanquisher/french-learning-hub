@@ -1025,3 +1025,75 @@ describe("Speaking practice workspace", () => {
     expect(within(compare).getByText(`Both takes answered the same stored prompt (revision ffffffff) and its ${invitation.requirements.length} requirements.`)).toBeInTheDocument();
   });
 });
+
+// The accent bar (private workbench): the character goes through the box's own
+// React state, so what is counted, shown and sent is what the learner sees.
+describe("Speaking: the accent bar", () => {
+  const typeAt = (box: HTMLElement, value: string) => {
+    fireEvent.change(box, { target: { value } });
+    (box as HTMLInputElement).focus();
+    (box as HTMLInputElement).setSelectionRange(value.length, value.length);
+  };
+  const insert = (scope: HTMLElement, character: string) =>
+    fireEvent.click(within(within(scope).getByRole("toolbar", { name: "French characters" })).getByRole("button", { name: `Insert ${character}` }));
+
+  it("writes into the transcript editor of a typed take: the count follows and the request carries it", async () => {
+    installMedia("grant");
+    const server = newServer({ exercises: [withTypedTake(1, [])] });
+    serve(server);
+    await openExercise(server);
+    const editor = within(screen.getByRole("region", { name: "Take 1" })).getByRole("form", { name: "Transcript of take 1" });
+    const box = within(editor).getByLabelText("Transcript of take 1, version 1") as HTMLTextAreaElement;
+    typeAt(box, "un ");
+    expect(within(editor).getByRole("status")).toHaveTextContent("1 word");
+    insert(editor, "ç");
+    expect(box).toHaveValue("un ç");
+    expect(within(editor).getByRole("status")).toHaveTextContent("2 words");
+    expect(speakingWrites(server)).toEqual([]);
+    fireEvent.click(within(editor).getByRole("button", { name: "Confirm as version 1" }));
+    await waitFor(() => expect(speakingWrites(server)).toHaveLength(1));
+    expect(JSON.parse(speakingWrites(server)[0].body).text).toBe("un ç");
+  });
+
+  it("writes into the editor of a correction, over a selection, and the request carries it", async () => {
+    installMedia("grant");
+    const server = newServer({ exercises: [withTypedTake(1, [transcriptV1])] });
+    serve(server);
+    await openExercise(server);
+    const editor = within(screen.getByRole("region", { name: "Take 1" })).getByRole("form", { name: "Transcript of take 1" });
+    const box = within(editor).getByLabelText("Transcript of take 1, version 2") as HTMLTextAreaElement;
+    typeAt(box, "je suis arriv");
+    insert(editor, "é");
+    expect(box).toHaveValue("je suis arrivé");
+    box.focus();
+    box.setSelectionRange(0, 2); // select "je"
+    insert(editor, "à");
+    expect(box).toHaveValue("à suis arrivé");
+    fireEvent.click(within(editor).getByRole("button", { name: "Confirm as version 2" }));
+    await waitFor(() => expect(speakingWrites(server)).toHaveLength(1));
+    expect(JSON.parse(speakingWrites(server)[0].body).text).toBe("à suis arrivé");
+  });
+
+  it("writes into the better-wording box and saves the record with it, only after the confirmation", async () => {
+    installMedia("grant");
+    const server = newServer({ exercises: [withTypedTake(1, [transcriptV1])] });
+    serve(server);
+    await openExercise(server);
+    const take = screen.getByRole("region", { name: "Take 1" });
+    fireEvent.click(within(take).getByRole("button", { name: "Request feedback on version 1" }));
+    const report = await within(take).findByRole("group", { name: "Feedback report for take 1, version 1" });
+    const item = within(report).getByRole("group", { name: "Improvement 1" });
+    fireEvent.click(within(item).getByRole("button", { name: "Save this mistake…" }));
+    const form = within(item).getByRole("form", { name: "Save improvement 1 as a learning record" });
+    const box = within(form).getByLabelText("How you would say it now") as HTMLInputElement;
+    typeAt(box, "j'arriverai vers midi et dem");
+    insert(form, "é");
+    expect(box).toHaveValue("j'arriverai vers midi et demé");
+    expect(server.calls.some((c) => c.path === "/api/captures")).toBe(false);
+    fireEvent.click(within(form).getByRole("button", { name: "Save learning record" }));
+    expect(await within(item).findByText("Saved as learning record #77.")).toBeInTheDocument();
+    const captures = server.calls.filter((c) => c.path === "/api/captures");
+    expect(captures).toHaveLength(1);
+    expect(JSON.parse(captures[0].body).original_input).toContain("→ « j'arriverai vers midi et demé »");
+  });
+});

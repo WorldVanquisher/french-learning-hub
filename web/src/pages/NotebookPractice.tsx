@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
+import { AccentBar } from "../components/AccentBar";
 import { useI18n, type MessageKey } from "../i18n";
 import { sourceOpen, type NotebookItem, type Skill, type SourceOpen } from "../types/notebook";
 import { Reference, SourceLine } from "./MistakeNotebook";
@@ -63,6 +64,13 @@ export function NotebookPractice({
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const questionRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  // The accent bar reads its box through a ref object; this one looks the
+  // draft's box up in the same map the focus code uses.
+  const questionRef = (key: string) => ({
+    get current() {
+      return questionRefs.current[key] ?? null;
+    },
+  });
   const [pendingFocus, setPendingFocus] = useState<"preview" | "result" | "select" | string | null>(null);
 
   useEffect(() => {
@@ -303,6 +311,7 @@ export function NotebookPractice({
                       aria-describedby={!draftReady(d) ? `${qid}-empty` : undefined}
                       onChange={(e) => edit(d.key, { question: e.target.value })}
                     />
+                    <AccentBar fieldRef={questionRef(d.key)} value={d.question} onChange={(question) => edit(d.key, { question })} />
                     {!draftReady(d) ? (
                       <p id={`${qid}-empty`} className="banner error" role="alert">
                         {t("notePractice.draft.empty")}
@@ -443,6 +452,7 @@ function PractiseNow({
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [checks, setChecks] = useState<Record<string, SelfCheck>>({});
   const heading = useRef<HTMLHeadingElement>(null);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => heading.current?.focus(), [pos]);
   if (pos >= drafts.length) {
     const got = drafts.filter((d) => checks[d.key] === "got").length;
@@ -483,7 +493,8 @@ function PractiseNow({
         </p>
         <p className="hint">{t(actionKey[d.action])}</p>
         <label htmlFor={aid}>{t("notebook.retry.try")}</label>
-        <textarea id={aid} lang="fr" rows={2} value={answers[d.key] ?? ""} onChange={(e) => setAnswers((a) => ({ ...a, [d.key]: e.target.value }))} />
+        <textarea id={aid} ref={answerRef} lang="fr" rows={2} value={answers[d.key] ?? ""} onChange={(e) => setAnswers((a) => ({ ...a, [d.key]: e.target.value }))} />
+        <AccentBar fieldRef={answerRef} value={answers[d.key] ?? ""} onChange={(typed) => setAnswers((a) => ({ ...a, [d.key]: typed }))} />
         {revealed[d.key] && it ? (
           <>
             <Reference item={it} />

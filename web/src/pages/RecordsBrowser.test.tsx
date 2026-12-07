@@ -476,6 +476,48 @@ describe("RecordsBrowser text search (FLH-090)", () => {
     await waitFor(() => expect(calls.map((c) => c.url)).toContain(qs({ q: max, limit: String(RECORDS_PAGE_SIZE) })));
   });
 
+  it("the accent bar writes into the search box through its state: the request carries the precomposed character", async () => {
+    const calls = routeFetch({
+      [firstPage]: { body: { records: [record(900)], next_before_entry_id: null } },
+      [qs({ q: "déjà", limit: String(RECORDS_PAGE_SIZE) })]: { body: { records: [record(41)], next_before_entry_id: null } },
+    });
+    render(<RecordsBrowser />);
+    await screen.findByText("question 900");
+    const box = screen.getByLabelText("Search text") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "d" } });
+    box.focus();
+    box.setSelectionRange(1, 1);
+    const bar = screen.getByRole("toolbar", { name: "French characters" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Insert é" }));
+    expect(box).toHaveValue("dé");
+    fireEvent.change(box, { target: { value: "dé" + "j" } });
+    fireEvent.click(within(bar).getByRole("button", { name: "Insert à" }));
+    expect(box).toHaveValue("déjà");
+    // Inserting alone searches nothing.
+    expect(calls.filter((c) => c.url.includes("q="))).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText("question 41")).toBeInTheDocument();
+    expect(calls.map((c) => c.url)).toContain("/api/learning-records?q=d%C3%A9j%C3%A0&limit=20");
+    // The accent is sent as written; the search is not made accent-blind here.
+    expect(calls.map((c) => c.url).join("\n")).not.toContain("q=deja");
+  });
+
+  it("the accent bar can push a query past 200 characters: it is flagged and not sent", async () => {
+    const calls = routeFetch({ [firstPage]: { body: { records: [record(5)], next_before_entry_id: null } } });
+    render(<RecordsBrowser />);
+    await screen.findByText("question 5");
+    const box = screen.getByLabelText("Search text") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "é".repeat(200) } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    box.focus();
+    box.setSelectionRange(200, 200);
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "French characters" })).getByRole("button", { name: "Insert ç" }));
+    expect(box).toHaveValue("é".repeat(200) + "ç");
+    expect(screen.getByRole("alert")).toHaveTextContent("Search text can be at most 200 characters.");
+    expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
+    expect(calls.filter((c) => c.url.includes("q="))).toEqual([]);
+  });
+
   it("treats a blank query as no search", async () => {
     const calls = routeFetch({ [firstPage]: { body: { records: [record(5)], next_before_entry_id: null } } });
     render(<RecordsBrowser />);
