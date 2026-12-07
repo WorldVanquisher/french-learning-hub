@@ -33,6 +33,12 @@ func TestPriorQuestionsChineseQuestionWordsNeverListARecordAlone(t *testing.T) {
 	wantPriorIDs(t, priorFind(t, "请问这个虚拟式是什么意思", texts...), 4)
 }
 
+// « 不能 » and « 不用 » say how a question is asked, not what about.
+func TestPriorQuestionsNegatedModalsNeverListARecordAlone(t *testing.T) {
+	wantPriorIDs(t, priorFind(t, "为什么不能用 depuis", "晚上不能说 bonjour", "depuis 后面接什么"), 2)
+	wantPriorIDs(t, priorFind(t, "条件句里为什么不用将来时", "为什么 bonjour 不用晚上说", "条件句的写法"), 2)
+}
+
 // The same question comes first, whatever else a newer record also holds.
 func TestPriorQuestionsSameChineseQuestionComesFirst(t *testing.T) {
 	r := priorFind(t, "为什么用现在时？",

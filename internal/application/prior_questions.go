@@ -141,7 +141,7 @@ var priorWeakWords = func() map[string]bool {
 // "为什么用现在时" the pairs 为什, 什么 and 么用 say how it is asked, 用现, 现在
 // and 在时 what about. docs/ARCHITECTURE.md §3.10 holds the same list.
 var priorWeakChinese = strings.Fields(`
-	为什么 为啥 为何 什么 什么是 是什么 怎么 怎样 如何 是否 是不是 有没有 能不能
+	为什么 为啥 为何 什么 什么是 是什么 怎么 怎样 如何 是否 是不是 有没有 能不能 不能 不用
 	可不可以 可以 应该 需要 要用 区别 不同 意思 用法 时候 后面 前面 还是 或者
 	这里 这个 这句 这样 那里 那个 那样 哪里 哪个 哪些 一个 一下 句子 句话 单词
 	法语 中文 请问 问一下 解释 说明 表示 正确 对不对 帮我 我想 想问 不懂
