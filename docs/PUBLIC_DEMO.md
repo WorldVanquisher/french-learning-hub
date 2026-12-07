@@ -240,6 +240,11 @@ batch 8.
   the POST stays charged.
 - **Resume:** rerunning the same command sends **only** positions without a
   valid receipt.
+- **One run per work directory:** `embed` creates `DIR.lock` beside the
+  directory (its pid and start time) and removes it when it ends, also on an
+  error. While the file exists, another `embed` stops before contacting the
+  service. A killed run leaves it: delete it after confirming that no `embed`
+  is still running.
 - **`prepare status -work DIR`** shows progress offline.
 
 **`prepare import -work DIR -out NEW_DIR`:**

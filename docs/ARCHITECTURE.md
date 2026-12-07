@@ -1157,6 +1157,15 @@ the learning workflow only through §4.1.
   question and Cancel are locked: the only action is to resend the identical
   record under the same capture ID, which the server replays (`200`). An
   edited resend would conflict (`409`) although the record exists.
+- **French accent bar** (workbench build only; `web/src/components/AccentBar.tsx`):
+  a toolbar of é è ê ë à â ç î ï ô û ù ü œ æ « » ’ with a capitals key, under
+  the dictation answer, the Writing editor and the question field of **Add a
+  learning question**. It inserts at the cursor or over the selection (at the
+  end of a field that never had focus) through the field owner's change handler,
+  keeps the field's length limit, does nothing for a disabled or read-only field
+  or while an input method is composing, and is one Tab stop with arrow-key
+  movement. It sends and stores nothing. A browser's own Undo may not undo an
+  inserted character (the field's value is set by the page).
 - **Local read-aloud and dictation** (FLH-157, browser only: no route, table,
   setting or provider). A lesson with a transcript hands its lines, cut into
   sentences (`splitSentences`), to the browser's speech synthesis
@@ -1182,6 +1191,19 @@ the learning workflow only through §4.1.
     accent, abbreviation or ordinal writing (a fixed list: *Mme*/*madame*,
     *3e*/*troisième*; an « -ième » value is not checked), -é/-er family, possibly silent ending, close spelling, other,
     missing or extra word. The hints are heuristics; there is no score;
+  - keys, handled only inside the open dictation: Ctrl+Enter or ⌘+Enter in the
+    answer is **Check**; Alt+↓ / Alt+↑ go to the next or previous sentence; Esc
+    stops the dictation sentence being played (never the whole-text reading);
+    Ctrl+Shift+Enter or ⌘+Shift+Enter switches **Only sentences that showed
+    differences**. No shortcut starts playback (a focused play button still
+    takes Enter or Space, as a click). Shortcuts are ignored while an input
+    method is composing, when auto-repeated, in the sentence list and in the
+    record form; the page and `aria-keyshortcuts` name them;
+  - **Only sentences that showed differences** lists the sentences whose last
+    check showed a difference (a sentence stays listed through **Try this
+    sentence again** until a check matches, and the one on screen stays until
+    left). It is part of the lesson's page memory, shows no count and stores
+    nothing;
   - typed text stays in component state: no request and no browser storage. The
     one write is an explicit **Save learning record** after a difference: a
     `learning_capture_v1` with `source: manual`, the learner's note as
@@ -1201,6 +1223,19 @@ the learning workflow only through §4.1.
     part of the workbench build only (`DemoBuild.test.ts`). Pinned by
     `frenchVoice.test.ts`, `diagnose.test.ts` and `Dictation.test.tsx` with a
     fake speech engine; real voices have not been verified by these tests.
+- **Transcript from a subtitle file or a pasted panel** (browser only: no route,
+  table or setting). `web/src/pages/listening/subtitleFile.ts` turns SRT,
+  WebVTT or the text of YouTube's transcript panel into `[mm:ss] text` lines
+  (`[h:mm:ss]` from one hour on) in the transcript box of a new or waiting
+  lesson; the server's `ParseTranscript` stays the authority:
+  - formatting tags are removed and entities decoded; a line repeated by a
+    touching or overlapping caption (rolling captions) is written once;
+  - text that cannot be placed under a time, a time that goes backwards and
+    text that is not readable are refused with nothing changed; a file over
+    1 MB is not read;
+  - over 200 lines, 12,000 bytes or 500 characters in a segment, the page says
+    by how much and cuts nothing; only on request are neighbouring lines joined
+    to fit 200.
 - **Not in the public demo:** the routes are not on its allowlist, the three
   tables must be empty in a demo artifact, and the demo UI has no Listening view.
   Because the demo's migration ledger must equal the embedded migrations, a demo
@@ -1312,6 +1347,11 @@ only through §4.1. Migration `016`.
   - Bounds: 6,000 characters, 30 paragraphs, 1,500 characters per paragraph.
   - A new version never rewrites an earlier one, and an authored passage
     cannot be replaced.
+  - The form can be filled from a `.txt` or `.md` file in the browser
+    (`web/src/pages/reading/articleFile.ts`): byte-order mark and CRLF are
+    normalised; from Markdown, leading YAML front matter and wikilink brackets
+    are removed and an empty title takes the front matter's `title` or the
+    first `# ` heading. Limits that are exceeded are named; nothing is cut.
 - **Exercise** (`reading_exercises`): one exercise over one exact passage
   version: validated content (`items` with `kind`, French `question` and
   `reference_answer`, `accepted_alternatives`, `wrong_answers` with English and
@@ -1686,6 +1726,11 @@ Reading, Writing and Speaking. A notebook item is an ordinary learning record
     reference stays hidden until **Reveal reference**. Typed answers and the
     self-check stay in the page: never sent, scored or scheduled. Taking an
     item off the list is a separate, explicit action.
+    After Reveal, a typed answer is compared with the reference in the page
+    (the dictation comparison, `web/src/pages/retryDiff.ts`) and the differing
+    words are listed as hints, headed "reference answer" only for an authored
+    reference and "suggestion" otherwise. The end of a session can repeat just
+    the cards self-checked "Not yet", without a new request.
   - The four save forms send the `source_ref`, and show "already saved as
     record #N" for a duplicate.
 - **Grammar / Vocabulary / Unclassified**
@@ -1779,6 +1824,8 @@ public demo (not on its allowlist).
   today, each with its rule. A missed attempt restarts the ladder at +1 day, and a stuck step stays
   due today.
 - Inputs are mapped as `ScheduleInputsFromExport` maps the export.
+- Due days are calendar days in the learner's zone, stepped at local noon. Where clocks skip
+  midnight (for example `America/Havana`), the due day starts at the change.
 - Nothing is stored or applied: the queue stays what the learner marked.
 
 **The learner's place.** Review Today unmounts when another section shows. A page-memory module (no
@@ -1823,13 +1870,25 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 **Learner zone and This week.**
 - `GET /review-today?zone=` and `GET /learning-week?zone=` take the browser's IANA zone (empty
   means UTC; unknown is `400`). Review Today adds `zone`, `today` and each item's `since_day`.
-- `learning_week_v1` counts the last seven local days from stored rows: production practice,
+- `learning_week_v1` counts seven local days from stored rows: production practice,
   reviewed material, the learner's own corrections and provider feedback, kept apart. An item
   counts once per kind and day.
+- The week ends today, or `?weeks_ago=N` (0 to 52) times seven calendar days earlier in the same
+  zone; anything else is `400`. Days are calendar days (stepped at local noon), so a
+  daylight-saving change neither adds nor loses one. The response has the same fields; without
+  the parameter it is what it was, except in zones whose clocks skip midnight (the days around
+  that change are now listed correctly). Nothing is stored: an earlier week is derived from today's
+  records, and a notebook "done" mark counts only on the day of its latest change.
 - No share is shown below 20 counted actions. Corrections link back to their take version or
   draft.
 - Each queue row names the record it is based on. "Hide for this visit" on a Speaking step is
   page-only.
+- **Last 8 weeks** (page only) reads `weeks_ago` 0 to 7 one after another, only when opened, and
+  lists each week's four counts. A week that cannot be read says so in its own row; closing the
+  table or leaving the page aborts the reads. The weeks are separate reads, so work saved while
+  they run can appear in some rows only.
+- A query string that cannot be parsed (a bad percent escape, a `;`) is `400` on both routes; the
+  message does not repeat it.
 - Details: `docs/validation/LEARNING-WEEK.md`.
 
 **Portable learning history** (`learning_history_export_v1`, workbench and `cmd/history-export`):
@@ -1839,8 +1898,12 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
   server and `cmd/history-export` add two sections only on request (header `revision` 2,
   `docs/plans/R6-WB-HISTORY-EXPORT-SCOPE.md`): learning entries (`entries=true`, their original
   input and context only with `entry_texts=true`) and saved vocabulary (`vocabulary=true`). The
-  page does not offer them. Analyses and Concepts are **not** exported; extending the scope is an
-  owner decision.
+  page offers all three, unticked: the original text can be ticked only with the entries, and
+  unticking the entries unticks it. The page never sends `entry_texts` without `entries`.
+  The entries include the Mistake Notebook records' own entries, so `entry_texts=true` carries
+  their words even without `notes=true`.
+  Analyses and the Concept catalogue are **not** exported (a saved term carries its own Concept's
+  identity); extending the scope is an owner decision.
 - Texts (transcripts; notes and drafts) are included only on request. Each is `included`,
   `omitted` or `absent`. Audio and credentials are never exported.
 - Each Speaking transcript version carries `transcriber` (the provenance of the machine
@@ -1936,6 +1999,9 @@ only through its CURRENT supporting units.
   only while it matches the checksum in its own marker line; no earlier file is deleted.
 - **Determinism:** fixed order and no generation time. The reads are separate requests, not one
   snapshot.
+- **Dry run:** `-dry-run` takes the same path and leaves out only the call that writes a note, so on
+  the same vault and answers its report lines are those of a run that succeeds. Nothing in the vault
+  is created or changed, and what only writing shows (permissions, hard links, space) is not checked.
 
 ### 4.9 Mock Exam v1
 
@@ -4874,7 +4940,7 @@ Review Today (§4.8.1):
 | Route | Notes |
 |---|---|
 | `GET /review-today?zone=Z` | `review_today_v1`: `zone`, `today` (local day in Z; UTC when no zone; `400` unknown zone or a query string that cannot be parsed), `items` (`key`, `source` `speaking`/`notebook`, `reason` [a `speaking_practice_v1` reason or `retry_marked`], `priority`, `since`, `since_day`, `speaking` [a practice queue item] or `notebook` [a Mistake Notebook item], optional `also_entry_ids` [other marked records of the same workbook question], `schedule` [`class`, `due_day`, `rule`, `if_completed`/`if_missed`: `day`, `interval_days`, `rule`]), `history` (`notebook_items`, `speaking_exercises`, `speaking_takes`), `sources`. `503` when neither Speaking nor the notebook is configured. Read-only, no provider call |
-| `GET /learning-week?zone=Z` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `400` unknown zone or a query string that cannot be parsed; `503` not wired. Read-only, private |
+| `GET /learning-week?zone=Z&weeks_ago=N` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `weeks_ago` (optional, 0–52, default 0) moves the seven days back that many weeks. `400` unknown zone, `weeks_ago` not a whole number in range (the message does not repeat it) or a query string that cannot be parsed; `503` not wired. Read-only, private |
 | `GET /learning-history/export-preview?transcripts=&notes=&entries=&entry_texts=&vocabulary=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials`, a non-boolean, or `entry_texts` without `entries`. Read-only |
 | `GET /learning-history/export?transcripts=&notes=&entries=&entry_texts=&vocabulary=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
 | `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `revision`, `uncompared_kinds`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |

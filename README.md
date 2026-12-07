@@ -102,14 +102,21 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   A lesson with a transcript can be read aloud by a French voice installed on
   your device (the browser's own speech synthesis; machine-synthesised, not a
   recording; a voice the browser reports as online is never used), and offers
-  sentence-by-sentence dictation with hints about what differs (accents,
+  sentence-by-sentence dictation (with keys to check and move, a list of just
+  the sentences that showed differences, and a row of French characters, also
+  under the Writing editor and the question field) with hints about what differs (accents,
   sound-alike words, silent endings…). Nothing you type is scored, and it is
   sent only if you tick it into a learning record you save.
+  A subtitle file (`.srt`, `.vtt`) or text copied from YouTube's transcript
+  panel can be turned into timed transcript lines in the browser; nothing is
+  downloaded from YouTube.
 - Practise exam-style **Reading** with authored example passages or your own
   French article: the passage stays visible, answers and highlighted evidence
   appear only when you reveal them, one opt-in request (`READING_PROVIDER`)
   prepares questions for your own text, and a missed point can be saved as a
   normal learning record.
+  Your article can also be loaded from a `.txt` or `.md` file, read in the
+  browser.
 - Practise exam-style **Writing** on an authored task or your own: every draft
   is a version that is never overwritten, one opt-in request
   (`WRITING_PROVIDER`) gives feedback on the version you choose, with hints
@@ -129,7 +136,9 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   item is a normal learning record linked to the exact exercise item, draft
   version or transcript version it came from. You can filter by skill, mark
   items for retry and practise them in a Recall-style session (nothing is
-  scored). Grammar and Vocabulary views list Concepts by the kinds of their
+  scored): after you reveal the reference, the words where your typed answer
+  differs are listed as hints, and you can go through just the items you
+  marked "Not yet" again. Grammar and Vocabulary views list Concepts by the kinds of their
   supporting units. In Vocabulary you can save an approved term with its
   examples, search your saved terms (accents optional), open each example's
   source and review a term with Recall Practice. Removing a term from your
@@ -141,7 +150,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   item says when to review it next after a completed or a missed attempt
   (advisory; nothing is scheduled). Make practice drafts from notebook notes, compare and restore workbook
   script revisions, and read **This week**, a sparse-safe count of your
-  practice in your own time zone. Export your learning history as NDJSON
+  practice in your own time zone, with up to 52 earlier weeks and the last 8
+  side by side. Export your learning history as NDJSON
   (texts only when you ask; never audio or credentials) and check an export
   file against what is stored (nothing is imported).
 - Take a timed **Mock Exam** in reading comprehension, built only from the
@@ -234,6 +244,24 @@ Start the workbench with `cd web && npm run dev` and open
 `http://localhost:5173`. [docs/QUICKSTART.md](docs/QUICKSTART.md) walks through
 the complete first run, including optional providers and why research reports
 are empty on a fresh database.
+
+## Try it with sample data
+
+```bash
+python3 -B scripts/release/tryout.py            # add --port N or --keep DIR if you want them
+```
+
+This builds the server, starts it on a free `127.0.0.1` port over a new database
+in a temporary directory with every provider off, starts the workbench dev
+server in front of it, saves synthetic samples through the HTTP API (Review
+Today items, Chinese–French questions, two authored listening scripts, a reading
+passage and a writing task) and prints the address and what to try. Ctrl-C stops
+both processes and deletes the directory; `--keep DIR` (new or empty, outside the
+repository) leaves it. It needs `web/node_modules` (`cd web && npm ci`; it
+installs nothing) and Go modules and the pinned Go toolchain (the `go` line of
+`go.mod`) already downloaded (it builds with the Go proxy off). The server and workbench get none of your settings, keys or `.env`; the
+command does not open `data/` or use Docker. The processes and directory stay behind only if the command itself
+is killed outright (`SIGKILL`, Task Manager).
 
 ## Two-minute synthetic demo
 

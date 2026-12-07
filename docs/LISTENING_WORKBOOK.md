@@ -44,6 +44,15 @@ your pasted transcript) has two panels above the exercise.
   in the lesson, also when the lesson is read again, and is gone when you leave
   the lesson or reload the page. Updating or restoring a script also takes it
   off the page; the preview says so first.
+- **Typing and keys.** A row of French characters under the answer inserts at
+  the cursor (**⇧** or a held Shift for capitals). While you are in dictation,
+  **Ctrl+Enter** (**⌘+Enter**) in the answer checks, **Alt+↓ / Alt+↑** or **Next
+  / Previous sentence** move, **Esc** stops the sentence being played. No
+  shortcut starts playback; use a play button.
+- **Only sentences that showed differences** (checkbox, or **Ctrl+Shift+Enter**)
+  lists just those. A sentence stays in the list until a check of it matches.
+  The list is forgotten with the rest of the page's dictation, and counts
+  nothing.
 - To keep something, **Save a learning record about this sentence…**: write your
   note, optionally tick to include what you typed, then **Save learning
   record**. It goes to **Learning Records**, not to the Mistake Notebook. If no
