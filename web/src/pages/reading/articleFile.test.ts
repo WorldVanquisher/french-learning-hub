@@ -29,6 +29,19 @@ describe("convertArticle", () => {
     ["Markdown: later rules stay", "a.md", lines("Un.", "", "---", "key: value", "---"), "Un.\n\n---\nkey: value\n---", null],
     ["Markdown: an empty front matter", "a.md", lines("---", "---", "Un."), "Un.", null],
   ];
+  it.each([
+    ["a # comment in a fenced block", lines("```sh", "# installer", "npm ci", "```", "", "Texte."), null],
+    ["a # comment in a tilde fence, before the real title", lines("~~~", "# faux", "~~~", "# Vrai titre", "", "Texte."), "Vrai titre"],
+    ["a longer fence that a shorter line does not close", lines("````", "```", "# faux", "````", "", "Texte."), null],
+    ["a fence that is never closed", lines("# Avant", "", "```", "# faux"), "Avant"],
+    ["a fence under a front matter without a title", lines("---", "tags: [a]", "---", "```", "# faux", "```", "# Vrai"), "Vrai"],
+  ])("Markdown: %s is not a title", (_name, raw, title) => {
+    const r = converted(raw);
+    expect(r.title).toBe(title);
+    // Only the search for a title skips the block: the text stays as written.
+    expect(r.text).toBe(raw.replace(/^---\ntags: \[a\]\n---\n/, "").trimEnd());
+  });
+
   it.each(cases)("%s", (_name, file, raw, text, title) => {
     expect(converted(raw, file)).toEqual({ ok: true, text, title });
   });

@@ -51,6 +51,25 @@ function frontTitle(front: string[]): string | null {
   return null;
 }
 
+// withoutCode drops fenced code blocks (``` or ~~~, closed by a fence of the
+// same mark at least as long, or by the end of the text), only so that a "# …"
+// comment inside one is not taken for a heading. The text itself is untouched.
+function withoutCode(text: string): string {
+  let open: { mark: string; size: number } | null = null;
+  const kept: string[] = [];
+  for (const line of text.split("\n")) {
+    const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (open) {
+      if (fence && fence[1][0] === open.mark && fence[1].length >= open.size && fence[2].trim() === "") open = null;
+    } else if (fence && !(fence[1][0] === "`" && fence[2].includes("`"))) {
+      open = { mark: fence[1][0], size: fence[1].length };
+    } else {
+      kept.push(line);
+    }
+  }
+  return kept.join("\n");
+}
+
 export function convertArticle(raw: string, fileName: string): ArticleResult {
   const kind = /\.(txt|md|markdown)$/i.exec(fileName)?.[1].toLowerCase();
   if (!kind) return { ok: false, error: "wrongType" };
@@ -61,7 +80,7 @@ export function convertArticle(raw: string, fileName: string): ArticleResult {
   if (kind !== "txt") {
     const split = splitFrontMatter(normal);
     body = wikilinks(split.body);
-    const named = frontTitle(split.front) ?? /^# +(.*\S)/m.exec(body)?.[1].trim();
+    const named = frontTitle(split.front) ?? /^# +(.*\S)/m.exec(withoutCode(body))?.[1].trim();
     title = named ? wikilinks(named).replace(/\t/g, " ") : null;
   }
   // Blank lines around the whole text only; the first line keeps its indent.
