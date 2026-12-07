@@ -1159,11 +1159,15 @@ the learning workflow only through §4.1.
   edited resend would conflict (`409`) although the record exists.
 - **French accent bar** (workbench build only; `web/src/components/AccentBar.tsx`):
   a toolbar of é è ê ë à â ç î ï ô û ù ü œ æ « » ’ with a capitals key, under
-  the dictation answer, the Writing editor and the question field of **Add a
-  learning question**. It inserts at the cursor or over the selection (at the
-  end of a field that never had focus) through the field owner's change handler,
-  keeps the field's length limit, does nothing for a disabled or read-only field
-  or while an input method is composing, and is one Tab stop with arrow-key
+  the dictation answer, the Writing editor, the question field of **Add a
+  learning question**, the Speaking transcript editor and "better wording" box,
+  the two Notebook Practice boxes (draft question and answer) and the
+  learning-record search box. It inserts at the cursor or over the selection (at
+  the end of a field that never had focus) through the field owner's change
+  handler, keeps the field's length limit, and does nothing for a disabled or
+  read-only field. While an input method is composing it inserts nothing either,
+  but shows a status line asking the learner to finish the word first; the line
+  goes when composition ends. It is one Tab stop with arrow-key
   movement. It sends and stores nothing. A browser's own Undo may not undo an
   inserted character (the field's value is set by the page).
 - **Local read-aloud and dictation** (FLH-157, browser only: no route, table,
@@ -1228,8 +1232,14 @@ the learning workflow only through §4.1.
   WebVTT or the text of YouTube's transcript panel into `[mm:ss] text` lines
   (`[h:mm:ss]` from one hour on) in the transcript box of a new or waiting
   lesson; the server's `ParseTranscript` stays the authority:
-  - formatting tags are removed and entities decoded; a line repeated by a
-    touching or overlapping caption (rolling captions) is written once;
+  - formatting tags are removed and entities decoded; leading lines of a
+    caption that repeat the closing lines of the caption before it, when that
+    one touches or overlaps it (rolling captions), are written once. A caption
+    whose lines are all repeats is dropped in WebVTT, but in SRT only when it
+    lasts half a second or less: a longer one is kept (two speakers saying the
+    same word back to back). Pasted panel text has no end times and is not
+    de-duplicated; a caption that starts after the previous one ended is never
+    taken for a repeat;
   - text that cannot be placed under a time, a time that goes backwards and
     text that is not readable are refused with nothing changed; a file over
     1 MB is not read;
@@ -1351,7 +1361,10 @@ only through §4.1. Migration `016`.
     (`web/src/pages/reading/articleFile.ts`): byte-order mark and CRLF are
     normalised; from Markdown, leading YAML front matter and wikilink brackets
     are removed and an empty title takes the front matter's `title` or the
-    first `# ` heading. Limits that are exceeded are named; nothing is cut.
+    first `# ` heading outside a fenced code block (``` or ~~~, running to the
+    end of the text if never closed; a fence indented four or more spaces, or
+    inside a list item or quote, is not recognised). The text itself is not
+    changed. Limits that are exceeded are named; nothing is cut.
 - **Exercise** (`reading_exercises`): one exercise over one exact passage
   version: validated content (`items` with `kind`, French `question` and
   `reference_answer`, `accepted_alternatives`, `wrong_answers` with English and

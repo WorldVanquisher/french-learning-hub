@@ -534,9 +534,11 @@ without a provider, save that transcript with any well-formed link (for
 example `https://youtu.be/FLHlisten01`, which is not a real video) and leave
 `LISTENING_PROVIDER=disabled`: the lesson says preparation is off.
 
-**Typing French.** Under the dictation answer, the Writing editor and the
-question field there is a row of French characters (é è ç œ « » ’ …; **⇧** or a
-held Shift gives capitals). A click inserts at the cursor. It is one Tab stop;
+**Typing French.** Under the dictation answer, the Writing editor, the question
+field, the Speaking transcript and wording boxes, the Notebook Practice boxes
+and the record search box there is a row of French characters (é è ç œ « » ’ …; **⇧** or a
+held Shift gives capitals). A click inserts at the cursor; while a phone or other input method is in the
+middle of a word it inserts nothing and asks you to finish the word first. It is one Tab stop;
 the arrow keys move along it. The browser's Undo may not remove a character
 added this way: delete it as usual.
 

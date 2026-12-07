@@ -74,9 +74,11 @@ Added after the split.
   lists them. No shortcut starts playback (a play button still works from the
   keyboard, as a click), and shortcuts do nothing while an input method is
   composing. That list is page memory only and shows no count or percentage.
-- The French accent bar (dictation answer, Writing editor, question field)
-  writes into its field through the owner's own change handler: no request, no
-  browser storage, nothing while an input method is composing.
+- The French accent bar (dictation answer, Writing editor, question field, and
+  also the Speaking, Notebook Practice and record-search boxes) writes into its
+  field through the owner's own change handler: no request, no browser storage.
+  While an input method is composing it inserts nothing and shows a status line
+  asking the learner to finish the word first (cleared when composition ends).
 - What the learner types stays in component state: no request, no browser
   storage, no score or percentage; difference categories are worded as hints.
   The only write is an explicit `POST /captures` (`source: manual`, no
