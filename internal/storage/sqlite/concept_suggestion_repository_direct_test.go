@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -419,6 +420,54 @@ func TestConfirmSuggestionRefusesWhatIsNotAConfirmableItem(t *testing.T) {
 	}
 	if n := r.count(t, `SELECT COUNT(*) FROM unit_concept_links`) + r.count(t, `SELECT COUNT(*) FROM concept_suggestion_confirmations`); n != 0 {
 		t.Errorf("%d rows written by refused confirmations", n)
+	}
+}
+
+func TestConfirmSuggestionRefusesAnUncertainItemEvenIfItNamesAConcept(t *testing.T) {
+	r := newSuggRig(t)
+	ctx := context.Background()
+	u, c := r.unit(t, "u"), r.concept(t, "c")
+	cid := c.ID
+	uncertain := domain.NewSuggestionRun{OperationID: "bad", RequestUnitIDs: []int64{u.unitID}, Status: domain.SuggestionRunCompleted, Generator: "g",
+		Items: []domain.NewSuggestionItem{{UnitID: u.unitID, EntryID: u.entryID, SourceExtractionID: u.extractionID,
+			Candidates: []domain.SuggestionCandidate{{ConceptID: c.ID, Rank: 1, Source: "exact_signature", Signature: c.Signature, Target: c.Identity().Target}},
+			Outcome:    domain.SuggestionUncertain, SuggestedConceptID: &cid, Reason: "?"}}}
+	// The schema refuses to store it, and the run rolls back with the item.
+	if _, _, err := r.repo.CommitSuggestionRun(ctx, uncertain); err == nil {
+		t.Fatal("an uncertain item naming a concept was stored")
+	}
+	if n := r.count(t, `SELECT COUNT(*) FROM concept_suggestion_runs`) + r.count(t, `SELECT COUNT(*) FROM concept_suggestion_items`); n != 0 {
+		t.Fatalf("%d rows kept by the refused run", n)
+	}
+	// A row that got past the schema (written with CHECK constraints off, as a
+	// damaged or hand-edited database could hold) is still not confirmable.
+	item := r.suggested(t, "op", u, c)
+	conn, err := r.db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`PRAGMA ignore_check_constraints = ON`,
+		`UPDATE concept_suggestion_items SET outcome = 'uncertain' WHERE id = ` + strconv.FormatInt(item.ID, 10),
+		`PRAGMA ignore_check_constraints = OFF`} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	conn.Close()
+	var outcome string
+	var stored sql.NullInt64
+	if err := r.db.QueryRow(`SELECT outcome, suggested_concept_id FROM concept_suggestion_items WHERE id = ?`, item.ID).Scan(&outcome, &stored); err != nil ||
+		outcome != "uncertain" || !stored.Valid || stored.Int64 != c.ID {
+		t.Fatalf("planted row = %q %+v err %v", outcome, stored, err)
+	}
+	if _, _, _, err := r.repo.ConfirmSuggestion(ctx, item.ID, c.ID); !errors.Is(err, domain.ErrValidation) {
+		t.Errorf("uncertain item naming a concept = %v, want ErrValidation", err)
+	}
+	if n := r.count(t, `SELECT COUNT(*) FROM unit_concept_links`) + r.count(t, `SELECT COUNT(*) FROM concept_suggestion_confirmations`); n != 0 {
+		t.Errorf("%d rows written by the refused confirmation", n)
+	}
+	if m, err := r.concepts.GetCurrentMembership(ctx, u.unitID); err != nil || m != nil {
+		t.Errorf("membership = %+v err %v, want none", m, err)
 	}
 }
 
