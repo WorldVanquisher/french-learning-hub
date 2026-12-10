@@ -114,7 +114,13 @@ describe("Earlier weeks", () => {
     const calls = serve();
     renderWeek();
     await screen.findByRole("region", { name: "This week" });
-    for (let i = 0; i < 52; i++) fireEvent.click(button("Previous week"));
+    // One role query for the whole loop: the button stays mounted while it is
+    // clicked, which the per-click presence check confirms.
+    const previous = button("Previous week");
+    for (let i = 0; i < 52; i++) {
+      expect(previous).toBeInTheDocument();
+      fireEvent.click(previous);
+    }
     await waitFor(() => expect(totals()).toContain("production practice 152"));
     expect(calls.at(-1)).toBe(`${base}&weeks_ago=52`);
     expectOff("Previous week", calls);
