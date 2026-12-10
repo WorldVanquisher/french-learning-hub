@@ -13,11 +13,14 @@ import { zhCN } from "./zh-CN";
 import {
   format,
   formatEn,
+  isLocale,
   LanguageSelect,
   LOCALE_STORAGE_KEY,
   LocaleProvider,
   msg,
   readStoredLocale,
+  statusKey,
+  storeLocale,
   useI18n,
 } from ".";
 
@@ -137,7 +140,26 @@ describe("default language and persistence", () => {
     expect(screen.getByTestId("probe")).toHaveTextContent("学习记录");
     expect(screen.getByRole("status")).toHaveTextContent("此浏览器无法保存语言选择");
   });
+
+  it("accepts exactly the two locale codes, and storeLocale reports whether the choice was saved", () => {
+    expect(isLocale("en")).toBe(true);
+    expect(isLocale("zh-CN")).toBe(true);
+    for (const bad of ["zh", "ZH-CN", "zh-cn", "en-US", "fr", "", null, undefined, 0, ["en"]]) expect(isLocale(bad), String(bad)).toBe(false);
+    expect(storeLocale("zh-CN")).toBe(true);
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("zh-CN");
+    expect(readStoredLocale()).toBe("zh-CN");
+    vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    expect(storeLocale("en")).toBe(false);
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("zh-CN");
+  });
 });
+
+function StatusProbe({ values }: { values: string[] }) {
+  const { status } = useI18n();
+  return <p data-testid="status-probe">{values.map(status).join("|")}</p>;
+}
 
 function Probe() {
   const { t } = useI18n();
@@ -170,6 +192,21 @@ describe("catalogs", () => {
 });
 
 describe("formatting", () => {
+  it("translates a known status value and leaves any other value as it is", () => {
+    expect(statusKey("accepted")).toBe("status.accepted");
+    expect(statusKey("unreviewed")).toBe("status.unreviewed");
+    for (const other of ["", "Accepted", "accepted ", "bogus", "status.accepted"]) expect(statusKey(other), other).toBeNull();
+    render(
+      <LocaleProvider>
+        <LanguageSelect />
+        <StatusProbe values={["accepted", "bogus"]} />
+      </LocaleProvider>,
+    );
+    expect(screen.getByTestId("status-probe")).toHaveTextContent("accepted|bogus");
+    chooseLanguage("zh-CN");
+    expect(screen.getByTestId("status-probe")).toHaveTextContent(`${zhCN["status.accepted"]}|bogus`);
+  });
+
   it("interpolates, resolves nested messages, and leaves unknown placeholders visible", () => {
     expect(format("en", "record.heading", { id: 7 })).toBe("Record #7");
     expect(format("zh-CN", "record.heading", { id: 7 })).toBe("记录 #7");

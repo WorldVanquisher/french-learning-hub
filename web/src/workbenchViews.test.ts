@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { en } from "./i18n/en";
 import { zhCN } from "./i18n/zh-CN";
-import { KEPT_VIEWS, ORIGIN_TRAIL, VIEW_COPY, VIEWS, isKeptView, trailVars, type Origin } from "./workbenchViews";
+import { KEPT_VIEWS, ORIGIN_TRAIL, VIEW_COPY, VIEW_GROUPS, VIEWS, groupOf, isKeptView, trailVars, type Origin } from "./workbenchViews";
 
 describe("workbench view tables", () => {
   it("lists every view once, with copy, and keeps only known views mounted", () => {
@@ -30,5 +30,15 @@ describe("workbench view tables", () => {
     const record: Origin = { kind: "record", target: { kind: "review", entryId: 7, unitId: 3, extractionId: 2, extractionVersion: 1 } };
     expect(trailVars(record)).toEqual({ id: 7 });
     expect(trailVars({ kind: "writing" })).toBeUndefined();
+  });
+
+  it("puts every view in exactly one navigation group, in tab order, and finds it there", () => {
+    expect(VIEW_GROUPS.flatMap((g) => g.views)).toEqual([...VIEWS]);
+    for (const v of VIEWS) expect(groupOf(v).views).toContain(v);
+    expect(groupOf("today").key).toBe("start");
+    expect(groupOf("library").key).toBe("knowledge");
+    expect(groupOf("exam").key).toBe("practice");
+    expect(groupOf("experiments").key).toBe("curation");
+    for (const g of VIEW_GROUPS) expect(zhCN[g.label]).toBeTruthy();
   });
 });
