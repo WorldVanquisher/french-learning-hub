@@ -19,6 +19,10 @@ describe("canonical JSON (canon)", () => {
     expect(canon({ b: 1, a: [3, { z: null, y: "é" }], c: { e: true, d: "x y" } })).toBe('{"a":[3,{"y":"é","z":null}],"b":1,"c":{"d":"x y","e":true}}');
     expect(canon([])).toBe("[]");
     expect(canon({})).toBe("{}");
+    // Keys sort by UTF-16 code unit, not by locale: upper case before lower case, non-ASCII last.
+    expect(canon({ a: 1, é: 3, B: 2, Z: 0 })).toBe('{"B":2,"Z":0,"a":1,"é":3}');
+    // Arrays keep their order, whatever their elements.
+    expect(canon([2, 1, "b", "a"])).toBe('[2,1,"b","a"]');
     expect(canon("guillemet \" et \\")).toBe(JSON.stringify("guillemet \" et \\"));
     // Key order in the input never changes the text, so a feed's ID does not either.
     expect(canon({ x: 1, y: { q: 2, p: 3 } })).toBe(canon({ y: { p: 3, q: 2 }, x: 1 }));
