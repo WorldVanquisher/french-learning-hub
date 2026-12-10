@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { EXPLANATION_STORAGE_KEY, ExplanationLanguageProvider, ExplanationLanguageSelect } from "./explanationLanguage";
+import {
+  EXPLANATION_STORAGE_KEY,
+  ExplanationLanguageProvider,
+  ExplanationLanguageSelect,
+  recorded,
+  reviewedLanguages,
+  shownLanguages,
+} from "./explanationLanguage";
 import { EffectiveText, StoredText } from "./components/ExplanationText";
 import { FeedbackPanel } from "./components/FeedbackPanel";
 import { LanguageSelect, LocaleProvider } from "./i18n";
@@ -229,5 +236,32 @@ describe("Concept Review with explanation languages", () => {
     expect(screen.getByLabelText("target")).toHaveValue("ne … plus (habitude)");
     expect(seen.slice(before).filter((c) => !c.startsWith("GET /api/knowledge-library/"))).toEqual([]);
     expect(seen.every((c) => c.startsWith("GET "))).toBe(true);
+  });
+});
+
+describe("explanation language helpers", () => {
+  it("shownLanguages lists English before Chinese for both, and only the chosen one otherwise", () => {
+    expect(shownLanguages("both")).toEqual(["en", "zh"]);
+    expect(shownLanguages("en")).toEqual(["en"]);
+    expect(shownLanguages("zh")).toEqual(["zh"]);
+  });
+
+  it("recorded is false only when no variant is stored", () => {
+    expect(recorded(undefined)).toBe(false);
+    expect(recorded(null)).toBe(false);
+    expect(recorded({ en: null, zh: null })).toBe(false);
+    expect(recorded({ en: "", zh: null })).toBe(true);
+    expect(recorded({ en: null, zh: "解释" })).toBe(true);
+  });
+
+  it("reviewedLanguages keeps only the shown languages that are actually stored", () => {
+    const enOnly = { en: "An explanation", zh: null };
+    const both = { en: "An explanation", zh: "解释" };
+    expect(reviewedLanguages("both", both)).toEqual(["en", "zh"]);
+    expect(reviewedLanguages("both", enOnly)).toEqual(["en"]);
+    expect(reviewedLanguages("zh", enOnly)).toEqual([]);
+    expect(reviewedLanguages("zh", both)).toEqual(["zh"]);
+    expect(reviewedLanguages("en", { en: null, zh: null })).toEqual([]);
+    expect(reviewedLanguages("both", undefined)).toEqual([]);
   });
 });

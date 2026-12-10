@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { DEFAULT_VIEW, sectionHash, viewFromHash } from "./sectionAddress";
+import { DEFAULT_VIEW, NO_LIBRARY_SEARCH, sameLibrarySearch, sectionHash, viewFromHash } from "./sectionAddress";
 import { VIEWS } from "./workbenchViews";
 
 // Workbench section addresses: `#/<view>` keeps the section across a reload,
@@ -171,5 +171,18 @@ describe("workbench section addresses", () => {
     fireEvent.click(screen.getByRole("button", { name: "Speaking" }));
     expect(window.location.hash).toBe("#/speaking");
     expect(setItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("sameLibrarySearch", () => {
+  it("treats a missing library search as the empty one and compares text and status", () => {
+    expect(sameLibrarySearch(undefined, undefined)).toBe(true);
+    expect(sameLibrarySearch(undefined, { q: "", state: "all" })).toBe(true);
+    expect(sameLibrarySearch(NO_LIBRARY_SEARCH, undefined)).toBe(true);
+    expect(sameLibrarySearch(undefined, { q: "il faut", state: "all" })).toBe(false);
+    expect(sameLibrarySearch({ q: "", state: "active" }, undefined)).toBe(false);
+    expect(sameLibrarySearch({ q: "il faut", state: "active" }, { q: "il faut", state: "active" })).toBe(true);
+    expect(sameLibrarySearch({ q: "il faut", state: "active" }, { q: "il faut", state: "retired" })).toBe(false);
+    expect(sameLibrarySearch({ q: "il faut", state: "active" }, { q: "Il faut", state: "active" })).toBe(false);
   });
 });

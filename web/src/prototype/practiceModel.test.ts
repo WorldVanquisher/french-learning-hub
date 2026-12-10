@@ -13,18 +13,24 @@ import {
   byDay,
   checkOp,
   current,
+  currentIndex,
   exportVisit,
   initialVisit,
   lastConfusion,
+  lastOffered,
   localDay,
   nextExercise,
+  nextIndex,
+  originOf,
   reduce,
   resolveExport,
   seenOutcomes,
   summarize,
+  timeline,
   todaySet,
   weekDays,
   type VisitAction,
+  type VisitAttempt,
   type VisitState,
 } from "./practiceSession";
 import { sha256Hex } from "./sha256";
@@ -370,5 +376,68 @@ describe("accessibility helpers (R2-074, R2-078)", () => {
     window.matchMedia = ((q: string) => ({ matches: false, media: q })) as unknown as typeof window.matchMedia;
     expect(scrollOpts().behavior).toBe("smooth");
     window.matchMedia = orig;
+  });
+});
+
+describe("feed position helpers", () => {
+  const states = timeline(catalog, Y).states;
+  const visitAt = (feedIndex: Record<string, number>, waiting: Record<string, number> = {}): VisitState => ({ ...initialVisit(), feedIndex, waiting });
+
+  it("the fixture has more than one revision of y-en and exactly one of savoir-connaître", () => {
+    expect(states.length).toBeGreaterThan(1);
+    expect(timeline(catalog, S).states).toHaveLength(1);
+    expect(() => timeline(catalog, "nope")).toThrow("unknown source nope");
+  });
+
+  it("currentIndex starts at the first revision; nextIndex is the one after the shown or waiting revision, or null at the end", () => {
+    expect(currentIndex(initialVisit(), Y)).toBe(0);
+    expect(currentIndex(visitAt({ [Y]: 1 }), Y)).toBe(1);
+    expect(nextIndex(catalog, initialVisit(), Y)).toBe(1);
+    expect(nextIndex(catalog, initialVisit(), S)).toBeNull();
+    expect(nextIndex(catalog, visitAt({ [Y]: states.length - 1 }), Y)).toBeNull();
+    // a revision already waiting to be applied counts as seen: the next is the one after it
+    expect(nextIndex(catalog, visitAt({}, { [Y]: states.length - 1 }), Y)).toBeNull();
+    if (states.length > 2) expect(nextIndex(catalog, visitAt({}, { [Y]: 1 }), Y)).toBe(2);
+  });
+
+  it("lastOffered reads the latest revision at or before the shown one that listed the item", () => {
+    const first = states[0].data!.items[0];
+    expect(lastOffered(catalog, initialVisit(), Y, first.practice_id)).toEqual({ item: first, data: states[0].data });
+    expect(lastOffered(catalog, initialVisit(), Y, "no-such-practice")).toBeNull();
+    let withdrawn = 0;
+    for (let k = 1; k < states.length; k++) {
+      const listed = (j: number, pid: string) => states[j].data?.items.some((it) => it.practice_id === pid) ?? false;
+      for (const pid of states[k - 1].data?.items.map((it) => it.practice_id) ?? []) {
+        let j = k;
+        while (j >= 0 && !listed(j, pid)) j--;
+        if (j < k) withdrawn++;
+        const got = lastOffered(catalog, visitAt({ [Y]: k }), Y, pid);
+        expect(got?.data).toBe(states[j].data);
+        expect(got?.item.practice_id).toBe(pid);
+      }
+    }
+    // the fixture withdraws at least one item, so the walk back is exercised
+    expect(withdrawn).toBeGreaterThan(0);
+  });
+
+  it("originOf: a reveal is revealed; a self-check or a learner's check is learner judgment; otherwise an exact match", () => {
+    const base: VisitAttempt = {
+      op: "y/p1@abc#v1",
+      at: "2026-11-19T09:00:00.000Z",
+      sourceId: Y,
+      revision: 1,
+      revisionSha: "abc",
+      practiceId: "p1",
+      kind: "explain",
+      action: "attempt",
+      outcome: "correct",
+      afterReveal: false,
+      text: null,
+    };
+    expect(originOf(base, {})).toBe("exact_match");
+    expect(originOf(base, { [base.op]: "notyet" })).toBe("learner_judgment");
+    expect(originOf(base, { "other-op": "got" })).toBe("exact_match");
+    expect(originOf({ ...base, outcome: "self_check" }, {})).toBe("learner_judgment");
+    expect(originOf({ ...base, action: "reveal" }, { [base.op]: "got" })).toBe("revealed");
   });
 });
