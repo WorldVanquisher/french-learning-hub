@@ -92,3 +92,18 @@ func TestLoad_ReadingAnthropic(t *testing.T) {
 		t.Fatalf("default: %v %v", cfg.Reading.Provider, err)
 	}
 }
+
+func TestReadingProviderTimeoutFollowsTheSelectedProvider(t *testing.T) {
+	base := ReadingConfig{OpenAITimeout: 12 * time.Second, Anthropic: AnthropicConfig{Timeout: 45 * time.Second}}
+	for provider, want := range map[ReadingProvider]time.Duration{
+		ReadingAnthropic: 45 * time.Second,
+		ReadingOpenAI:    12 * time.Second,
+		ReadingDisabled:  12 * time.Second,
+	} {
+		c := base
+		c.Provider = provider
+		if got := c.ProviderTimeout(); got != want {
+			t.Errorf("provider %q: ProviderTimeout = %v, want %v", provider, got, want)
+		}
+	}
+}
