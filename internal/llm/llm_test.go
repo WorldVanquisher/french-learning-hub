@@ -143,8 +143,8 @@ func TestSentNoAnswerIsUnavailableWithUnknownOutcome(t *testing.T) {
 	if errors.Is(err, domain.ErrProviderTimeout) {
 		t.Fatalf("SentNoAnswer is not a timeout: %v", err)
 	}
-	if ReasonOf(fmt.Errorf("write feedback: %w", err)) != ReasonUnavailable {
-		t.Fatalf("ReasonOf(wrapped SentNoAnswer) = %s", ReasonOf(err))
+	if wrapped := fmt.Errorf("write feedback: %w", err); ReasonOf(wrapped) != ReasonUnavailable {
+		t.Fatalf("ReasonOf(wrapped SentNoAnswer) = %s", ReasonOf(wrapped))
 	}
 	if got := err.Error(); !strings.HasSuffix(got, ": connection reset after send") || strings.Contains(got, "HTTP") {
 		t.Fatalf("SentNoAnswer message = %q", got)
