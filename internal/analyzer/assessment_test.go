@@ -386,3 +386,22 @@ func containsReason(a LocalAssessment, substr string) bool {
 func contains(s, substr string) bool {
 	return strings.Contains(s, substr)
 }
+
+func TestClampRangeBoundsBothSides(t *testing.T) {
+	for _, tc := range []struct{ v, lo, hi, want float64 }{
+		{-0.5, 0, 1, 0},
+		{0, 0, 1, 0},
+		{0.4, 0, 1, 0.4},
+		{1, 0, 1, 1},
+		{1.7, 0, 1, 1},
+		{0.95, 0.6, 0.9, 0.9},
+		{0.5, 0.6, 0.9, 0.6},
+	} {
+		if got := clampRange(tc.v, tc.lo, tc.hi); got != tc.want {
+			t.Errorf("clampRange(%v, %v, %v) = %v, want %v", tc.v, tc.lo, tc.hi, got, tc.want)
+		}
+	}
+	if got := clamp01(1 + contextReinforcementBoost); got != 1 {
+		t.Errorf("clamp01 of a reinforced full score = %v, want 1", got)
+	}
+}
