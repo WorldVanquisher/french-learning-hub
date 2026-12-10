@@ -699,8 +699,10 @@ describe("fixture catalog loading", () => {
   it("agentReturnOf refuses a session whose agent did not receive the named study packet", async () => {
     const { sessions } = await loadCatalog();
     const { packet, markdown } = sessions[0];
-    // Both checks come before the return is read, so the return itself does not matter here.
+    // Both checks come before the return is read. Each expectation names its own message:
+    // a null return also throws ContractError, so the class alone would not show which check fired.
     expect(() => agentReturnOf(1, { ...packet, mode: "tutor" } as typeof packet, markdown, null, null)).toThrow(ContractError);
+    expect(() => agentReturnOf(1, { ...packet, mode: "tutor" } as typeof packet, markdown, null, null)).toThrow(/session 1: the agent must have received a study packet/);
     expect(() => agentReturnOf(1, { ...packet, rubrics_included: true } as typeof packet, markdown, null, null)).toThrow(/session 1: the agent must have received a study packet/);
     expect(() => agentReturnOf(2, packet, markdown.split(packet.packet_id).join("pk-other"), null, null)).toThrow(`session 2: the packet text does not name ${packet.packet_id}`);
   });
