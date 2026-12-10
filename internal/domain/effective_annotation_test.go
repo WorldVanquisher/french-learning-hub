@@ -315,3 +315,30 @@ func TestResolveEffectiveAnnotation_CorruptMembershipProvenanceFails(t *testing.
 		})
 	}
 }
+
+// Only the two append-only unit judgments exist; the check is exact (no case
+// folding or trimming) and concept relations are not unit judgments.
+func TestValidUnitJudgmentKindAcceptsOnlyInvalidAndRestored(t *testing.T) {
+	tests := []struct {
+		kind UnitJudgmentKind
+		want bool
+	}{
+		{UnitInvalid, true},
+		{UnitRestored, true},
+		{"invalid", true},
+		{"restored", true},
+		{"", false},
+		{"INVALID", false},
+		{"Restored", false},
+		{" invalid", false},
+		{"invalid ", false},
+		{UnitJudgmentKind(RelationSame), false},
+		{"valid", false},
+		{"restore", false},
+	}
+	for _, tt := range tests {
+		if got := ValidUnitJudgmentKind(tt.kind); got != tt.want {
+			t.Errorf("ValidUnitJudgmentKind(%q) = %v, want %v", tt.kind, got, tt.want)
+		}
+	}
+}
