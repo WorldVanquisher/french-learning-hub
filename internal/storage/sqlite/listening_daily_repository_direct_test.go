@@ -495,7 +495,13 @@ func TestStartPreparationPullRulesPlaylistOncePerTranscriptAndDailyCap(t *testin
 	}
 }
 
-func TestStartPreparationPullNeverRepeatsATranscriptThatWasAttemptedOrPrepared(t *testing.T) {
+// A pull refuses a transcript that already has an exercise, whether a hand-made
+// one or the failed exercise a finished attempt stores. StartPreparation also
+// checks for an earlier attempt on the transcript, but that check is not guarded
+// here on its own: FinishPreparation always stores an exercise for the
+// attempt's transcript, and an unfinished attempt is the latest one and is
+// refused as in progress or unknown before the pull rules run.
+func TestStartPreparationPullNeverRepeatsATranscriptThatHasAnExercise(t *testing.T) {
 	r := newDailyRig(t)
 	ctx := context.Background()
 	a, trA, runA := r.playlisted(t, "aaaaaaaaaaa")
@@ -515,7 +521,44 @@ func TestStartPreparationPullNeverRepeatsATranscriptThatWasAttemptedOrPrepared(t
 		t.Fatal(err)
 	}
 	if _, _, _, err := r.repo.StartPreparation(ctx, r.pullPrep("b", b, runA, "2026-12-07", dailyT0.Add(time.Hour))); !errors.Is(err, domain.ErrListeningNotEligible) {
-		t.Errorf("already attempted = %v, want ErrListeningNotEligible", err)
+		t.Errorf("failed attempt's exercise = %v, want ErrListeningNotEligible", err)
+	}
+}
+
+func TestStartPreparationUsesTheLatestTranscriptVersion(t *testing.T) {
+	r := newDailyRig(t)
+	ctx := context.Background()
+	m, v1, run := r.playlisted(t, "aaaaaaaaaaa")
+	if _, err := r.repo.CreateExercise(ctx, completedExercise(m, v1)); err != nil { // version 1 prepared by hand
+		t.Fatal(err)
+	}
+	newer := []domain.TranscriptSegment{{Index: 1, Text: "Bonsoir."}}
+	v2, err := r.repo.AddTranscript(ctx, m.ID, newer, false)
+	if err != nil || v2.Version != 2 || v2.ID == v1.ID {
+		t.Fatalf("AddTranscript = %+v err %v", v2, err)
+	}
+	// A pull is eligible again because the latest version has no exercise, and it prepares that version.
+	p, tr, _, err := r.repo.StartPreparation(ctx, r.pullPrep("pull", m, run, "2026-12-07", dailyT0))
+	if err != nil || tr == nil {
+		t.Fatalf("pull on a new version = %+v err %v", p, err)
+	}
+	if p.TranscriptID != v2.ID || tr.ID != v2.ID || tr.Version != 2 || len(tr.Segments) != 1 || tr.Segments[0].Text != "Bonsoir." {
+		t.Errorf("pull prepared transcript %d (returned %+v), want version 2 (id %d)", p.TranscriptID, tr, v2.ID)
+	}
+	failed := domain.ListeningExercise{MaterialID: m.ID, TranscriptID: v2.ID, Status: domain.ListeningExerciseFailed, FailureCode: domain.ListeningFailureTimeout, Generator: "g"}
+	if _, _, err := r.repo.FinishPreparation(ctx, p.ID, domain.ListeningOutcomeFailed, failed, dailyT0.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	// An explicit start also takes the latest version, not the first.
+	e, tr, _, err := r.repo.StartPreparation(ctx, explicitPrep("explicit", m, dailyT0.Add(time.Hour)))
+	if err != nil || tr == nil {
+		t.Fatalf("explicit = %+v err %v", e, err)
+	}
+	if e.TranscriptID != v2.ID || tr.ID != v2.ID {
+		t.Errorf("explicit prepared transcript %d (returned %d), want version 2 (id %d)", e.TranscriptID, tr.ID, v2.ID)
+	}
+	if n := r.count(t, `SELECT COUNT(*) FROM listening_preparations WHERE transcript_id = ?`, v1.ID); n != 0 {
+		t.Errorf("%d preparations on the superseded version 1", n)
 	}
 }
 
