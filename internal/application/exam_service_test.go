@@ -281,6 +281,11 @@ func TestExamRetryNeedsAClosedExamAndAValidPosition(t *testing.T) {
 	if r.Session.DurationSeconds != 120 || !r.Session.DeadlineAt.Equal(clock.Now().Add(2*time.Minute)) {
 		t.Errorf("retry duration = %d s, deadline %v; want the forms' 120 s from now", r.Session.DurationSeconds, r.Session.DeadlineAt)
 	}
+	// The two "on the original form" checks below are incidental here: this
+	// form's questions all come from one passage, which the related-question
+	// pick already skips while other passages remain, so they stay green even
+	// when StartRetry stops excluding the original form. That exclusion is
+	// guarded by TestExamRetriesNeverRepeatAnyQuestionOfTheOriginalFormOrAnEarlierRetry.
 	inForm := map[string]bool{}
 	for _, it := range v.Session.Items {
 		inForm[it.QuestionID] = true
