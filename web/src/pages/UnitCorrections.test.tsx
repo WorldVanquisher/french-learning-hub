@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConceptCatalog } from "./UnitCorrections";
 import { UnitCorrections } from "./UnitCorrections";
@@ -203,6 +203,76 @@ describe("UnitCorrections writes", () => {
     await screen.findByText(/Nothing was sent: unit #1 changed on the server since it was shown/);
     expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends nothing when the INVALID judgment changed between display and confirmation", async () => {
+    const calls = fakeFetch({
+      "POST /knowledge-units/1/invalid/restore": () => json({ judgment: judgment(803, "restored") }),
+    });
+    // Still INVALID, but by a newer judgment than the one shown (restored and marked again elsewhere).
+    const refresh = vi.fn(async () => inspection({ status: "invalid", judgmentId: 805 }));
+    mount(inspection({ status: "invalid" }), refresh);
+    fireEvent.click(screen.getByRole("button", { name: "Restore unit #1…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm RESTORE for unit #1" }));
+    await screen.findByText(/Nothing was sent: unit #1 changed on the server since it was shown/);
+    expect(calls).toEqual([]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends nothing when only the unit's status changed between display and confirmation", async () => {
+    const calls = fakeFetch({
+      "POST /knowledge-units/1/invalid/restore": () => json({ judgment: judgment(803, "restored") }),
+    });
+    // Same judgment, same (absent) SAME link and same extractions: only the status differs.
+    const fresh = inspection({ status: "invalid" });
+    (fresh.item.snapshot as { status: string }).status = "unresolved";
+    const refresh = vi.fn(async () => fresh);
+    mount(inspection({ status: "invalid" }), refresh);
+    fireEvent.click(screen.getByRole("button", { name: "Restore unit #1…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm RESTORE for unit #1" }));
+    await screen.findByText(/Nothing was sent: unit #1 changed on the server since it was shown/);
+    expect(calls).toEqual([]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends one write when two confirms land before a re-render, and keeps the actions disabled while it hangs", async () => {
+    let release: (r: Response) => void = () => undefined;
+    const hang = () => new Promise<Response>((resolve) => (release = resolve));
+    const calls = fakeFetch({
+      "PUT /knowledge-units/1/concept-membership": hang,
+      "POST /knowledge-units/1/invalid": hang,
+      "GET /concepts/21": () => json({ error: "x" }, 404),
+    });
+    const refresh = vi.fn(async () => inspection({}));
+    mount(inspection({}), refresh);
+    selectTarget(21);
+    fireEvent.click(screen.getByRole("button", { name: "Reassign SAME to concept #21…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark unit #1 INVALID…" }));
+    const confirmReassign = screen.getByRole("button", { name: "Confirm reassignment to concept #21" });
+    const confirmInvalid = screen.getByRole("button", { name: "Confirm INVALID for unit #1" });
+    // Both confirms are handled in one batch, before React re-renders with the
+    // pending state that would disable the other action.
+    act(() => {
+      confirmReassign.click();
+      confirmInvalid.click();
+    });
+    await waitFor(() => expect(calls.filter((c) => c.method !== "GET")).not.toEqual([]));
+    // Give a second write every chance to be sent while the first one hangs.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([
+      { method: "PUT", path: "/knowledge-units/1/concept-membership", body: { concept_id: 21 } },
+    ]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Sending .* for unit #1… Other corrections and leaving this view wait/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reassign SAME to concept #21 — waiting for the server…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mark unit #1 INVALID — waiting for the server…" })).toBeDisabled();
+
+    await act(async () => release(json({ id: 900, unit_id: 1, concept_id: 21 })));
+    await screen.findByText(/Moved unit #1's CURRENT SAME membership from concept #20 to concept #21 \(SAME event #900\)/);
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+    expect(calls.filter((c) => c.method !== "GET")).toHaveLength(1);
   });
 
   it("sends nothing when the first re-read fails, and says so", async () => {
