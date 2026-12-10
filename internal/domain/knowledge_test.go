@@ -120,3 +120,29 @@ func TestNormalizeCanonical(t *testing.T) {
 		}
 	}
 }
+
+func TestKnowledgeKindListsAgreeAndAreDefensiveCopies(t *testing.T) {
+	kinds := KnowledgeKinds()
+	strs := KnowledgeKindStrings()
+	want := []string{"vocabulary", "grammar", "morphology", "orthography", "pronunciation", "usage", "expression"}
+	if len(kinds) != len(want) || len(strs) != len(want) {
+		t.Fatalf("KnowledgeKinds() = %v, KnowledgeKindStrings() = %v, want %v", kinds, strs, want)
+	}
+	for i, w := range want {
+		if string(kinds[i]) != w || strs[i] != w {
+			t.Fatalf("position %d: kinds %q, strings %q, want %q", i, kinds[i], strs[i], w)
+		}
+		if !ValidKnowledgeKind(kinds[i]) {
+			t.Fatalf("listed kind %q is not valid", kinds[i])
+		}
+	}
+	// A caller that edits its copy must not change what later callers see.
+	kinds[0] = "edited"
+	strs[0] = "edited"
+	if got := KnowledgeKinds()[0]; got != KindVocabulary {
+		t.Fatalf("KnowledgeKinds leaked a caller edit: first kind now %q", got)
+	}
+	if got := KnowledgeKindStrings()[0]; got != string(KindVocabulary) {
+		t.Fatalf("KnowledgeKindStrings leaked a caller edit: first kind now %q", got)
+	}
+}
