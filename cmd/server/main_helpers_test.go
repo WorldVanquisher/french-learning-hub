@@ -88,11 +88,33 @@ func freeAddr(t *testing.T) string {
 }
 
 func TestServeMigrationBlockedRejectsAnUnusableBoundaryBeforeListening(t *testing.T) {
-	var logs bytes.Buffer
+	var logs syncBuffer
 	log.SetOutput(&logs)
 	defer log.SetOutput(io.Discard)
 	cfg := config.Config{Addr: freeAddr(t), DBPath: "/data/app.db"} // no allowed hosts
-	err := serveMigrationBlocked(cfg, &sqlite.MigrationRefusedError{DBPath: cfg.DBPath, Pending: []string{"022_x.sql"}, Marker: "no marker"})
+	refused := &sqlite.MigrationRefusedError{DBPath: cfg.DBPath, Pending: []string{"022_x.sql"}, Marker: "no marker"}
+
+	// Run it aside: a regression that ignores the boundary error starts a
+	// real server that only returns on a signal, and must fail fast, not hang.
+	done := make(chan error, 1)
+	go func() { done <- serveMigrationBlocked(cfg, refused) }()
+
+	var err error
+	select {
+	case err = <-done:
+	case <-time.After(2 * time.Second):
+		// serve logs "listening on" only after it has taken SIGTERM over, so
+		// the signal then ends the stray server instead of the test binary.
+		if strings.Contains(logs.String(), "listening on") {
+			if kerr := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); kerr == nil {
+				select {
+				case <-done:
+				case <-time.After(5 * time.Second):
+				}
+			}
+		}
+		t.Fatalf("serveMigrationBlocked did not return within 2s: the server started although the boundary was invalid; log: %q", logs.String())
+	}
 	if err == nil || !strings.Contains(err.Error(), "allowed hosts") {
 		t.Fatalf("err = %v, want the boundary refusal", err)
 	}
