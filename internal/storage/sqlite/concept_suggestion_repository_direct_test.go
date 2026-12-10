@@ -442,18 +442,30 @@ func TestConfirmSuggestionRefusesAnUncertainItemEvenIfItNamesAConcept(t *testing
 	// A row that got past the schema (written with CHECK constraints off, as a
 	// damaged or hand-edited database could hold) is still not confirmable.
 	item := r.suggested(t, "op", u, c)
-	conn, err := r.db.Conn(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range []string{`PRAGMA ignore_check_constraints = ON`,
-		`UPDATE concept_suggestion_items SET outcome = 'uncertain' WHERE id = ` + strconv.FormatInt(item.ID, 10),
-		`PRAGMA ignore_check_constraints = OFF`} {
-		if _, err := conn.ExecContext(ctx, q); err != nil {
-			t.Fatalf("%s: %v", q, err)
+	func() {
+		conn, err := r.db.Conn(ctx)
+		if err != nil {
+			t.Fatal(err)
 		}
+		// Even when a statement below fails, the connection goes back to the
+		// pool (the only one: MaxOpenConns is 1) with its checks on again.
+		defer func() {
+			if _, err := conn.ExecContext(ctx, `PRAGMA ignore_check_constraints = OFF`); err != nil {
+				t.Errorf("turning checks back on: %v", err)
+			}
+			conn.Close()
+		}()
+		for _, q := range []string{`PRAGMA ignore_check_constraints = ON`,
+			`UPDATE concept_suggestion_items SET outcome = 'uncertain' WHERE id = ` + strconv.FormatInt(item.ID, 10)} {
+			if _, err := conn.ExecContext(ctx, q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+	}()
+	var ignoring bool
+	if err := r.db.QueryRow(`PRAGMA ignore_check_constraints`).Scan(&ignoring); err != nil || ignoring {
+		t.Fatalf("pool connection ignores CHECK constraints = %v err %v, want false", ignoring, err)
 	}
-	conn.Close()
 	var outcome string
 	var stored sql.NullInt64
 	if err := r.db.QueryRow(`SELECT outcome, suggested_concept_id FROM concept_suggestion_items WHERE id = ?`, item.ID).Scan(&outcome, &stored); err != nil ||
