@@ -281,21 +281,35 @@ func TestExamRetryNeedsAClosedExamAndAValidPosition(t *testing.T) {
 	if r.Session.DurationSeconds != 120 || !r.Session.DeadlineAt.Equal(clock.Now().Add(2*time.Minute)) {
 		t.Errorf("retry duration = %d s, deadline %v; want the forms' 120 s from now", r.Session.DurationSeconds, r.Session.DeadlineAt)
 	}
-	orig := v.Session.Items[0]
-	if r.Session.Items[0].QuestionID == orig.QuestionID {
-		t.Error("the retry repeats the same question")
+	inForm := map[string]bool{}
+	for _, it := range v.Session.Items {
+		inForm[it.QuestionID] = true
+	}
+	if q := r.Session.Items[0].QuestionID; inForm[q] {
+		t.Errorf("the retry question %s is on the original form", q)
 	}
 	again, replay, err := svc.StartRetry(ctx, id, 1, examKey2)
 	if err != nil || !replay || again.Session.ID != r.Session.ID {
 		t.Errorf("repeat retry start = %+v replay=%v err=%v", again, replay, err)
 	}
-	// A second retry of the same position never repeats an earlier retry question.
-	next, _, err := svc.StartRetry(ctx, id, 1, examKey3)
-	if err == nil && next.Session.Items[0].QuestionID == r.Session.Items[0].QuestionID {
+	// A second retry of the same position never repeats an earlier retry
+	// question. Position 1 of this form is rd-annonce-ligne-b's main-idea
+	// question and five other passages of the example pack have one, so the
+	// second retry is a new session, not ErrExamNoRelated (running out is
+	// TestExamRetryStartReplaysAfterTheRelatedQuestionsRanOut).
+	next, replay, err := svc.StartRetry(ctx, id, 1, examKey3)
+	if err != nil || replay || next.Session.ID == r.Session.ID {
+		t.Fatalf("second retry = %+v replay=%v err=%v, want a new retry session", next, replay, err)
+	}
+	q := next.Session.Items[0]
+	if q.QuestionID == r.Session.Items[0].QuestionID {
 		t.Error("a second retry repeated the first retry's question")
 	}
-	if err != nil && !errors.Is(err, domain.ErrExamNoRelated) {
-		t.Errorf("second retry = %v", err)
+	if inForm[q.QuestionID] {
+		t.Errorf("the second retry question %s is on the original form", q.QuestionID)
+	}
+	if q.Kind != v.Session.Items[0].Kind {
+		t.Errorf("second retry kind = %s, want the retried position's %s", q.Kind, v.Session.Items[0].Kind)
 	}
 }
 
