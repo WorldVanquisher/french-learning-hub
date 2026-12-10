@@ -147,7 +147,12 @@ func TestFailedBuildIsNotCachedOnAcquire(t *testing.T) {
 	lease.Release()
 }
 
-func TestPanickingBuilderLeavesNoSlotOccupied(t *testing.T) {
+// A builder that panics must not leave its entry in the open map: the slot is
+// free (OpenCount 0, and with MaxOpen 1 the next Acquire is not ErrBusy) and
+// the next Acquire opens the account afresh instead of reusing the failed
+// entry. The lease the panicking open gives back is not observable from here:
+// the entry has already left the map, so neither Delete nor Close waits on it.
+func TestPanickingBuilderRemovesItsEntrySoTheAccountOpensAgain(t *testing.T) {
 	var explode atomic.Bool
 	build := func(id string, db *sql.DB) (http.Handler, error) {
 		if explode.Load() {
@@ -186,16 +191,28 @@ func TestPanickingBuilderLeavesNoSlotOccupied(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Acquire after the panic = %v", err)
 	}
+	if lease.Handler == nil {
+		t.Error("the account reopened without a handler: the failed entry was reused")
+	}
+	if n := reg.OpenCount(); n != 1 {
+		t.Errorf("after reopening, %d slot(s) are open, want 1", n)
+	}
 	lease.Release()
+	// The reopened account deletes normally. This does not guard the release
+	// of the panicked open's lease (see above); it guards that the entry
+	// Delete finds is the fresh, released one.
 	done := make(chan error, 1)
 	go func() { done <- reg.Delete(u.id) }()
 	select {
 	case err := <-done:
 		if err != nil {
-			t.Errorf("Delete after the panic = %v", err)
+			t.Errorf("Delete of the reopened account = %v", err)
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("Delete hangs after a panicked open")
+		t.Fatal("Delete of the reopened account hangs")
+	}
+	if n := reg.OpenCount(); n != 0 {
+		t.Errorf("a deleted account still occupies %d slot(s)", n)
 	}
 }
 
@@ -239,6 +256,9 @@ func TestWaiterOnASlowOpenHonoursItsContext(t *testing.T) {
 		t.Errorf("opener = %v", err)
 	}
 	// The abandoned waiter must not keep the account busy: Delete returns.
+	// When this goes red (the cancelled waiter keeps its reference) the 10 s
+	// select reports it, but the test then hangs in the deferred reg.Close,
+	// which waits for that same reference, until go test's -timeout panics.
 	deleted := make(chan error, 1)
 	go func() { deleted <- reg.Delete(u.id) }()
 	select {
