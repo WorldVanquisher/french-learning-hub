@@ -420,6 +420,19 @@ describe("feed position helpers", () => {
     expect(withdrawn).toBeGreaterThan(0);
   });
 
+  it("lastOffered also walks back past a revision whose practice data no longer lists the item", () => {
+    // The fixture's middle revision has no practice data at all, so build one
+    // that has data but drops the first item.
+    const [first, ...rest] = states[0].data!.items;
+    const dropped = { ...states[0].data!, items: rest };
+    const c: FixtureCatalog = {
+      ...catalog,
+      timelines: catalog.timelines.map((t) => (t.sourceId !== Y ? t : { ...t, states: t.states.map((st, i) => (i === 1 ? { ...st, data: dropped } : st)) })),
+    };
+    expect(lastOffered(c, visitAt({ [Y]: 1 }), Y, first.practice_id)).toEqual({ item: first, data: states[0].data });
+    expect(lastOffered(c, visitAt({ [Y]: 1 }), Y, rest[0].practice_id)?.data).toBe(dropped);
+  });
+
   it("originOf: a reveal is revealed; a self-check or a learner's check is learner judgment; otherwise an exact match", () => {
     const base: VisitAttempt = {
       op: "y/p1@abc#v1",
