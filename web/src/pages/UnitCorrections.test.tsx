@@ -273,6 +273,9 @@ describe("UnitCorrections writes", () => {
     await screen.findByText(/Moved unit #1's CURRENT SAME membership from concept #20 to concept #21 \(SAME event #900\)/);
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
     expect(calls.filter((c) => c.method !== "GET")).toHaveLength(1);
+    // Once the write has settled the waiting state is gone and the other action is available again.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Mark unit #1 INVALID…" })).toBeEnabled());
+    expect(screen.queryByText(/Sending .* for unit #1…/)).toBeNull();
   });
 
   it("sends nothing when the first re-read fails, and says so", async () => {

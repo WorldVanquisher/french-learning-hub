@@ -84,8 +84,8 @@ function serve(setup: Setup) {
 }
 
 const focus: UnitTarget = { kind: "inspect", unitId: 7, entryId: 3, extractionId: 10, extractionVersion: 1 };
-const current = (id: number | null, mode = "automatic") =>
-  json({ entry_id: 3, current_extraction_id: id, selection_mode: mode });
+const current = (id: number | null, mode = "automatic", entryId = 3) =>
+  json({ entry_id: entryId, current_extraction_id: id, selection_mode: mode });
 
 function mount(props: Partial<{ onBack: () => void; onReview: () => void; onOpenConcept: (id: number) => void }> = {}) {
   return render(
@@ -279,7 +279,7 @@ describe("UnitInspection", () => {
     });
     const answer = globalThis.fetch;
     globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) =>
-      String(url).includes("/entries/4/current-extraction") ? current(10) : answer(url, init),
+      String(url).includes("/entries/4/current-extraction") ? current(10, "automatic", 4) : answer(url, init),
     ) as unknown as typeof fetch;
     const props = { onBack: () => {}, onReview: () => {} };
     const view = render(<UnitInspection focus={focus} {...props} />);
