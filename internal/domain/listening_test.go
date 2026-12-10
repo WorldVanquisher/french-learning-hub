@@ -143,3 +143,40 @@ func TestListeningFailureCode(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeListeningTitle(t *testing.T) {
+	long := strings.Repeat("é", MaxListeningTitleRunes)
+	for _, tc := range []struct {
+		raw, want string
+		ok        bool
+	}{
+		{"  Les infos du jour \n", "Les infos du jour", true},
+		{long, long, true}, // the bound counts characters, not bytes
+		{"\t " + long + " ", long, true},
+		{"", "", false},
+		{" \t\n ", "", false},
+		{long + "e", "", false},
+		{"Ligne un\nLigne deux", "", false},
+		{"Titre\x00caché", "", false},
+	} {
+		got, err := NormalizeListeningTitle(tc.raw)
+		if tc.ok && (err != nil || got != tc.want) {
+			t.Errorf("NormalizeListeningTitle(%q) = %q, %v; want %q", tc.raw, got, err, tc.want)
+		}
+		if !tc.ok && (!errors.Is(err, ErrValidation) || got != "") {
+			t.Errorf("NormalizeListeningTitle(%q) = %q, %v; want ErrValidation", tc.raw, got, err)
+		}
+	}
+}
+
+func TestListeningMaterialIsAuthoredScriptOnlyForScriptSource(t *testing.T) {
+	for kind, want := range map[string]bool{
+		ListeningSourceAuthoredScript: true,
+		ListeningSourceYouTube:        false,
+		"":                            false,
+	} {
+		if got := (ListeningMaterial{SourceKind: kind}).IsAuthoredScript(); got != want {
+			t.Errorf("IsAuthoredScript(%q) = %v, want %v", kind, got, want)
+		}
+	}
+}

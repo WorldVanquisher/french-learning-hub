@@ -93,3 +93,20 @@ func TestClassifyConceptKindsNeverGuesses(t *testing.T) {
 		}
 	}
 }
+
+func TestReferenceOriginTrustsOnlyAuthoredProvenance(t *testing.T) {
+	for generator, want := range map[string]string{
+		"authored:dele-b1":      ReferenceAuthored,
+		"authored:":             ReferenceAuthored,
+		"openai:gpt-test":       ReferenceGenerated,
+		"anthropic:claude-test": ReferenceGenerated,
+		"Authored:dele-b1":      ReferenceGenerated, // the prefix is exact
+		"authored":              ReferenceGenerated,
+		" authored:dele-b1":     ReferenceGenerated,
+		"":                      ReferenceGenerated,
+	} {
+		if got := ReferenceOrigin(generator); got != want {
+			t.Errorf("ReferenceOrigin(%q) = %q, want %q", generator, got, want)
+		}
+	}
+}
