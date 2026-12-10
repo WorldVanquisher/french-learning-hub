@@ -7,6 +7,8 @@ import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { notebookItemDomId } from "../components/NotebookOrigin";
+import { isUnreadableText, MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
 import { LocaleProvider } from "../i18n";
 import { Reading } from "./Reading";
 import PublicDemoApp from "../PublicDemoApp";
@@ -508,5 +510,45 @@ describe("A passage from a .txt or .md file", () => {
     await reads.fail(0);
     expect(title().value).toBe("Nouveau");
     expect(screen.queryByText(/vieux\.md/)).toBeNull();
+  });
+});
+
+describe("text file helpers", () => {
+  it("notebookItemDomId names one item of one exercise per skill", () => {
+    expect(notebookItemDomId("reading", 1, 2)).toBe("reading-item-1-2");
+    expect(notebookItemDomId("listening", 1, 2)).toBe("listening-item-1-2");
+    expect(notebookItemDomId("reading", 1, 23)).not.toBe(notebookItemDomId("reading", 12, 3));
+  });
+
+  it("readFileText decodes UTF-8, drops a byte-order mark and keeps line endings", async () => {
+    expect(await readFileText(new File(["Où êtes-vous ?\r\nÀ Noël."], "a.txt"))).toBe("Où êtes-vous ?\r\nÀ Noël.");
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode("ça")]);
+    expect(await readFileText(new File([bom], "b.txt"))).toBe("ça");
+    expect(await readFileText(new File([], "empty.txt"))).toBe("");
+    // Bytes that are not UTF-8 come back as U+FFFD, which isUnreadableText refuses.
+    const latin1 = await readFileText(new File([new Uint8Array([0x63, 0xe7, 0x61])], "c.txt"));
+    expect(latin1).toBe("c\ufffda");
+    expect(isUnreadableText(latin1)).toBe(true);
+  });
+
+  it("readFileText rejects with the reader's error", async () => {
+    vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(function (this: FileReader) {
+      Object.defineProperty(this, "error", { value: new DOMException("gone", "NotReadableError"), configurable: true });
+      this.onerror?.call(this, new ProgressEvent("error") as ProgressEvent<FileReader>);
+    });
+    await expect(readFileText(new File(["x"], "x.txt"))).rejects.toThrow("gone");
+  });
+
+  it("isUnreadableText allows tabs and line breaks but refuses other control characters", () => {
+    expect(isUnreadableText("Ligne 1\tA\nLigne 2\r\n« guillemets » — œ")).toBe(false);
+    expect(isUnreadableText("")).toBe(false);
+    for (const bad of ["\u0000", "\u0008", "\u000b", "\u000c", "\u000e", "\u001f", "\u007f", "\u0085", "\u009f", "\ufffd"])
+      expect(isUnreadableText(`a${bad}b`), JSON.stringify(bad)).toBe(true);
+    // Just outside the refused ranges.
+    for (const ok of ["\u00a0", "\u0020", "\ufffc", "\ufeff"]) expect(isUnreadableText(`a${ok}b`), JSON.stringify(ok)).toBe(false);
+  });
+
+  it("caps a text file at one mebibyte", () => {
+    expect(MAX_TEXT_FILE_BYTES).toBe(1048576);
   });
 });

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PublicDemoApp from "../PublicDemoApp";
 import { markMatches } from "../pages/libraryHighlight";
-import { excerpt, locateTokens } from "./EvidenceCard";
+import { evidenceSourceId, evidenceToggleId, excerpt, locateTokens } from "./EvidenceCard";
 import { concept, demoServer, PRONOUNS, QUESTION, source, unit } from "./demoTestServer";
 
 // "Why it matched" under a public-demo keyword result (EvidenceCard.tsx): the
@@ -255,5 +255,16 @@ describe("matching French wording safely", () => {
     expect(r.text).toMatch(/\S…$/);
     expect(r.text).toContain("remplacement");
     expect(excerpt("court", ["court"])).toEqual({ text: "court", cut: false });
+  });
+});
+
+describe("evidence element ids", () => {
+  it("names the toggle per concept and each source per concept and unit", () => {
+    expect(evidenceToggleId(12)).toBe("demo-ev-toggle-12");
+    expect(evidenceSourceId(12, 5)).toBe("demo-ev-src-12-5");
+    // The same unit under two concepts, and swapped numbers, get different ids.
+    expect(evidenceSourceId(12, 5)).not.toBe(evidenceSourceId(13, 5));
+    expect(evidenceSourceId(1, 23)).not.toBe(evidenceSourceId(12, 3));
+    expect(evidenceSourceId(12, 5)).not.toBe(evidenceToggleId(12));
   });
 });
