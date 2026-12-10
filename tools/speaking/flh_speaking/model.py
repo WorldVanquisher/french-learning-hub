@@ -1,4 +1,4 @@
-"""Whisper transcription with explicit abstention (``flh_speaking_transcribe_v1``).
+"""Whisper transcription with explicit abstention (``flh_speaking_transcribe_v2``).
 
 Decoding policy (part of the deployment identity):
 * French is forced (``<|fr|><|transcribe|><|notimestamps|>``), greedy, no
@@ -9,7 +9,8 @@ Decoding policy (part of the deployment identity):
   - ``no_speech``: under ``MIN_SOUND_SECONDS`` of sound above -70 dBFS (the
     model is not run), or every window judged silent by Whisper's own rule
     (P(no-speech) > 0.6 and mean log-probability < -1.0), or only known
-    phantom phrases (subtitle credits and similar) remain;
+    phantom phrases (subtitle credits and similar) or windows without a single
+    word (punctuation only, such as "...") remain;
   - ``not_french``: language identification puts French under 0.2 while
     another language is above 0.6 (forced French would otherwise translate).
 * Loop cut-off: when the last n tokens (1 <= n <= 10) have just occurred four
@@ -18,7 +19,11 @@ Decoding policy (part of the deployment identity):
 * Warnings (the transcript is still returned for the learner to check):
   ``low_confidence`` (mean log-probability < -1.0 in a kept window),
   ``repetitive_output`` (gzip compression ratio > 2.4), ``possibly_not_french``
-  (P(French) < 0.5), ``phantom_phrase_removed``.
+  (P(French) < 0.5), ``phantom_phrase_removed``, ``no_words_removed``.
+
+v2 (NIGHT-20261201) adds the no-word rule to v1: whisper-large-v3-turbo
+answers hum, hiss, clicks and noise with "..." and a no-speech probability of
+0.0, so Whisper's own silence rule never fires for it.
 """
 
 from __future__ import annotations
@@ -33,7 +38,7 @@ import numpy as np
 
 from . import audio, textnorm
 
-DECODING = "flh_speaking_transcribe_v1"
+DECODING = "flh_speaking_transcribe_v2"
 WINDOW_SECONDS = 30.0
 SEARCH_SECONDS = 5.0
 MIN_SOUND_SECONDS = 0.3
@@ -46,6 +51,19 @@ POSSIBLY_NOT_FRENCH = 0.5
 MAX_NEW_TOKENS = 220
 LOOP_REPEATS = 4
 LOOP_MAX_NGRAM = 10
+# Runtimes (device, dtype). CPU float32 is the original policy; CUDA runs in
+# float32 with TF32 disabled, or in float16 (OpenAI's own GPU default). The pair
+# is part of the deployment identity; there is no silent fallback to the CPU.
+RUNTIMES = {("cpu", "float32"): "cpu-fp32", ("cuda", "float32"): "cuda-fp32", ("cuda", "float16"): "cuda-fp16"}
+
+
+def runtime_tag(device: str, dtype: str) -> str:
+    """``cpu-fp32``, ``cuda-fp32`` or ``cuda-fp16``; anything else is refused."""
+    try:
+        return RUNTIMES[(device, dtype)]
+    except KeyError:
+        raise ValueError(f"unsupported device/dtype {device}/{dtype}; use one of "
+                         + ", ".join(f"{d}/{t}" for d, t in RUNTIMES)) from None
 
 # Normalized (flh_fr_asr_norm_v1) phrases Whisper is known to emit on silence or
 # music in French: subtitle credits and channel sign-offs from its training data.
@@ -71,6 +89,11 @@ class Result:
     language: dict = field(default_factory=dict)
     quality: dict = field(default_factory=dict)
     seconds_model: float = 0.0
+
+
+def no_words(text: str) -> bool:
+    """True when the normalized text (flh_fr_asr_norm_v1) has no letter or digit."""
+    return not re.search(r"\w", textnorm.normalize_fr(text))
 
 
 def phantom(text: str) -> bool:
@@ -111,18 +134,26 @@ def windows(samples: np.ndarray) -> list[tuple[int, int]]:
 
 
 class Transcriber:
-    def __init__(self, model_dir: str, *, threads: int = 4):
+    def __init__(self, model_dir: str, *, threads: int = 4, device: str = "cpu", dtype: str = "float32"):
+        runtime_tag(device, dtype)
         import torch
         from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
         os.environ.setdefault("HF_HUB_OFFLINE", "1")
         os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
         torch.set_num_threads(threads)
+        if device == "cuda":
+            if not torch.cuda.is_available():
+                raise RuntimeError("device cuda requested but torch.cuda.is_available() is false")
+            torch.backends.cuda.matmul.allow_tf32 = False
+            torch.backends.cudnn.allow_tf32 = False
         self.torch = torch
+        self.device, self.dtype = torch.device(device), getattr(torch, dtype)
         t0 = time.monotonic()
         self.processor = WhisperProcessor.from_pretrained(model_dir, local_files_only=True)
         self.model = WhisperForConditionalGeneration.from_pretrained(
-            model_dir, local_files_only=True, use_safetensors=True, torch_dtype=torch.float32)
+            model_dir, local_files_only=True, use_safetensors=True, torch_dtype=self.dtype)
+        self.model.to(self.device)
         self.model.eval()
         self.load_seconds = time.monotonic() - t0
         tok = self.processor.tokenizer
@@ -144,7 +175,8 @@ class Transcriber:
             always = set(getattr(gc, "suppress_tokens", None) or [])
             always |= set(range(self.eot + 1, v))  # every special and timestamp token; EOT stays allowed
             begin = set(getattr(gc, "begin_suppress_tokens", None) or []) | {self.eot}
-            self._supp = (torch.tensor(sorted(t for t in always if t < v)), torch.tensor(sorted(t for t in begin if t < v)))
+            self._supp = (torch.tensor(sorted(t for t in always if t < v), device=self.device),
+                          torch.tensor(sorted(t for t in begin if t < v), device=self.device))
         return self._supp
 
     def _batch(self, chunks: list[np.ndarray], deadline: float | None = None) -> list[dict]:
@@ -152,24 +184,26 @@ class Transcriber:
         probabilities are read at the start-of-transcript position (as in OpenAI's
         reference decoder); then the forced French prompt; then greedy tokens."""
         torch = self.torch
+        dev = self.device
         feats = self.processor.feature_extractor(chunks, sampling_rate=audio.SAMPLE_RATE, return_tensors="pt").input_features
+        feats = feats.to(dev, self.dtype)
         n = len(chunks)
         always, begin = self._suppressed()
         names = [k for k, _ in sorted(self.lang_ids.items(), key=lambda kv: kv[1])]
-        lang_idx = torch.tensor([self.lang_ids[k] for k in names])
+        lang_idx = torch.tensor([self.lang_ids[k] for k in names], device=dev)
         with torch.inference_mode():
             enc = (self.model.model.encoder(feats).last_hidden_state,)
-            out = self.model(encoder_outputs=enc, decoder_input_ids=torch.full((n, 1), self.sot), use_cache=True)
+            out = self.model(encoder_outputs=enc, decoder_input_ids=torch.full((n, 1), self.sot, device=dev), use_cache=True)
             first = out.logits[:, -1, :].float()
             p_nospeech = torch.softmax(first, dim=-1)[:, self.nospeech]
             lang_p = torch.softmax(first[:, lang_idx], dim=-1)
-            prompt = torch.tensor([[self.fr, self.transcribe_id, self.notimestamps]] * n)
+            prompt = torch.tensor([[self.fr, self.transcribe_id, self.notimestamps]] * n, device=dev)
             out = self.model(encoder_outputs=enc, decoder_input_ids=prompt, past_key_values=out.past_key_values, use_cache=True)
             past, logits = out.past_key_values, out.logits[:, -1, :].float()
             toks = [[] for _ in range(n)]
             lps = [[] for _ in range(n)]
             looped = [False] * n
-            done = torch.zeros(n, dtype=torch.bool)
+            done = [False] * n
             for step in range(MAX_NEW_TOKENS + 1):
                 if deadline is not None and time.monotonic() > deadline:
                     raise TimeoutError("transcription exceeded its time limit")
@@ -178,24 +212,27 @@ class Transcriber:
                     logits[:, begin] = -float("inf")
                 logp = torch.log_softmax(logits, dim=-1)
                 if step == MAX_NEW_TOKENS:
-                    nxt = torch.full((n,), self.eot)
+                    nxt = torch.full((n,), self.eot, device=dev)
                 else:
                     nxt = torch.argmax(logp, dim=-1)
+                # one device-to-host copy per step; the same values as reading item by item
+                nxt_l = nxt.tolist()
+                lp_l = logp.gather(1, nxt[:, None])[:, 0].tolist()
                 for i in range(n):
                     if not done[i]:
-                        lps[i].append(float(logp[i, nxt[i]]))
-                        if int(nxt[i]) == self.eot:
+                        lps[i].append(float(lp_l[i]))
+                        if nxt_l[i] == self.eot:
                             done[i] = True
                         else:
-                            toks[i].append(int(nxt[i]))
+                            toks[i].append(nxt_l[i])
                             cut = loop_cut(toks[i])
                             if cut:
                                 del toks[i][-cut:]
                                 looped[i] = True
                                 done[i] = True
-                if bool(done.all()):
+                if all(done):
                     break
-                nxt = torch.where(done, torch.full_like(nxt, self.eot), nxt)
+                nxt = torch.where(torch.tensor(done, device=dev), torch.full_like(nxt, self.eot), nxt)
                 out = self.model(encoder_outputs=enc, decoder_input_ids=nxt[:, None], past_key_values=past, use_cache=True)
                 past, logits = out.past_key_values, out.logits[:, -1, :].float()
         fr_i = names.index("fr")
@@ -255,6 +292,9 @@ def decide(outs: list[dict], q: dict, secs: float = 0.0) -> Result:
             continue
         if phantom(o["text"]):
             warnings.append("phantom_phrase_removed")
+            continue
+        if no_words(o["text"]):
+            warnings.append("no_words_removed")
             continue
         if o["avg_logprob"] < LOGPROB_THRESHOLD:
             warnings.append("low_confidence")

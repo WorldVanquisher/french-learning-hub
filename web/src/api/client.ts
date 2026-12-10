@@ -3,6 +3,7 @@
 // in one file. All calls go through the "/api" prefix, which Vite proxies to the Go
 // backend in development (see vite.config.ts).
 
+import type { PriorQuestions } from "../types/priorQuestions";
 import type { VocabularyList, VocabularyRemoveResult, VocabularySaveResult } from "../types/vocabulary";
 import type { LearningWeek, ReviewToday } from "../types/reviewToday";
 import type { HistoryExportOptions, HistoryExportPreview, HistoryImportPreview } from "../types/history";
@@ -52,6 +53,7 @@ import type {
   Extraction,
   Feedback,
   LearningRecordPage,
+  LearningRecordsSummary,
   NewFeedback,
   LearningRecordState,
 } from "../types/learning";
@@ -193,6 +195,37 @@ export async function listLearningRecords(
     fetchImpl,
   );
   return { records: data.records ?? [], next_before_entry_id: data.next_before_entry_id ?? null };
+}
+
+// getLearningRecordsSummary reads the totals over every entry (GET
+// /learning-records/summary); the page's filters do not apply to it.
+export function getLearningRecordsSummary(fetchImpl: typeof fetch = fetch): Promise<LearningRecordsSummary> {
+  return request<LearningRecordsSummary>("GET", "/learning-records/summary", undefined, fetchImpl);
+}
+
+// The most records one GET /learning-records/export answers (the backend's bound).
+export const RECORDS_EXPORT_LIMIT = 5000;
+
+// learningRecordsExportUrl is the download link for the JSONL export of the
+// records that match a list query's filters. Newest first, up to the bound; the
+// cursor is not part of it.
+export function learningRecordsExportUrl(query: Pick<LearningRecordQuery, "state" | "category" | "q"> = {}): string {
+  const params = new URLSearchParams();
+  if (query.state) params.set("state", query.state);
+  if (query.category) params.set("category", query.category);
+  if (query.q) params.set("q", query.q);
+  params.set("limit", String(RECORDS_EXPORT_LIMIT));
+  return `${BASE}/learning-records/export?${params}`;
+}
+
+// PRIOR_QUESTION_MAX is the longest text GET /prior-questions accepts, in
+// characters (code points).
+export const PRIOR_QUESTION_MAX = 500;
+
+// findPriorQuestions reads the earlier records closest to a new question
+// (FLH-158). Read-only; the text is not stored.
+export function findPriorQuestions(text: string, fetchImpl: typeof fetch = fetch): Promise<PriorQuestions> {
+  return request<PriorQuestions>("GET", `/prior-questions?${new URLSearchParams({ q: text })}`, undefined, fetchImpl);
 }
 
 // getEntry reads the learner-authored source record (original input and context).
@@ -758,6 +791,10 @@ const historyQuery = (o: HistoryExportOptions, format?: "text") => {
   const q = new URLSearchParams();
   if (o.transcripts) q.set("transcripts", "true");
   if (o.notes) q.set("notes", "true");
+  if (o.entries) q.set("entries", "true");
+  // The server refuses entry_texts without entries (400).
+  if (o.entries && o.entryTexts) q.set("entry_texts", "true");
+  if (o.vocabulary) q.set("vocabulary", "true");
   if (format) q.set("format", format);
   const s = q.toString();
   return s ? `?${s}` : "";
@@ -1067,9 +1104,11 @@ export function getReviewToday(zone = learnerZone(), fetchImpl: typeof fetch = f
   return request<ReviewToday>("GET", `/review-today${zone ? `?zone=${encodeURIComponent(zone)}` : ""}`, undefined, fetchImpl);
 }
 
-// getLearningWeek reads the seven-day summary in the learner's zone (read-only).
-export function getLearningWeek(zone = learnerZone(), fetchImpl: typeof fetch = fetch): Promise<LearningWeek> {
-  return request<LearningWeek>("GET", `/learning-week${zone ? `?zone=${encodeURIComponent(zone)}` : ""}`, undefined, fetchImpl);
+// getLearningWeek reads the seven-day summary in the learner's zone (read-only):
+// the week ending today, or weeksAgo (up to 52) weeks earlier.
+export function getLearningWeek(zone = learnerZone(), fetchImpl: typeof fetch = fetch, weeksAgo = 0): Promise<LearningWeek> {
+  const query = [zone ? `zone=${encodeURIComponent(zone)}` : "", weeksAgo > 0 ? `weeks_ago=${weeksAgo}` : ""].filter(Boolean).join("&");
+  return request<LearningWeek>("GET", `/learning-week${query ? `?${query}` : ""}`, undefined, fetchImpl);
 }
 
 // learnerZone is the browser's IANA zone, used for Review Today and the

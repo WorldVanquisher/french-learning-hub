@@ -331,7 +331,8 @@ func probe(ctx context.Context, opts EmbedOptions) ProvenanceProbe {
 
 // Embed sends the plan's missing positions, within the budget, and records
 // every received vector. Completed receipts are never resent. It stops at the
-// first failure; nothing is retried automatically.
+// first failure; nothing is retried automatically. One run at a time per work
+// directory (realvectors_lock.go).
 func Embed(ctx context.Context, fixturesPath, workDir string, opts EmbedOptions) (*EmbedReport, error) {
 	if err := normalize(&opts); err != nil {
 		return nil, err
@@ -340,6 +341,11 @@ func Embed(ctx context.Context, fixturesPath, workDir string, opts EmbedOptions)
 	if err != nil {
 		return nil, err
 	}
+	release, err := lockWork(workDir)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	st, err := openWork(workDir, plan, &opts, true)
 	if err != nil {
 		return nil, err

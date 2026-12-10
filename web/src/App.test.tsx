@@ -226,6 +226,16 @@ describe("App Concept Review position across views", () => {
     fireEvent.click(screen.getByRole("button", { name: "Concept Review" }));
   };
   const skip = () => fireEvent.click(screen.getByRole("button", { name: "skip →" }));
+  // 49 skips in a row would repeat the full role and accessibility scan of the
+  // page 49 times, which takes minutes on a busy machine. Ask for the button
+  // once and click that same element; every click must still find it in the page.
+  const skipMany = (times: number) => {
+    const button = screen.getByRole("button", { name: "skip →" });
+    for (let i = 0; i < times; i++) {
+      expect(button).toBeInTheDocument();
+      fireEvent.click(button);
+    }
+  };
 
   it("restores the unit and the catalog search after switching views, re-reading one page from that unit", async () => {
     const calls = serve({ units: [11, 12, 13, 14, 15] });
@@ -306,7 +316,7 @@ describe("App Concept Review position across views", () => {
     expect(await screen.findByText("unit 1 of 50 loaded; more units follow in the queue")).toBeInTheDocument();
     expect(queueReads(calls)).toEqual(["GET /api/reviewable-units?limit=50"]);
 
-    for (let i = 0; i < 49; i++) skip();
+    skipMany(49);
     expect(screen.getByText("unit 50 of 50 loaded; more units follow in the queue")).toBeInTheDocument();
     expect(queueReads(calls)).toHaveLength(1);
 
@@ -324,7 +334,7 @@ describe("App Concept Review position across views", () => {
     serve(state);
     render(<App />);
     await screen.findByText("unit 1 of 50 loaded; more units follow in the queue");
-    for (let i = 0; i < 49; i++) skip();
+    skipMany(49);
     skip(); // requests the next page, which is held
     expect(await screen.findByRole("button", { name: "loading…" })).toBeDisabled();
 

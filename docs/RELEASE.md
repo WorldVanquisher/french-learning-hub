@@ -740,6 +740,7 @@ standard-library suite in its normal working directory:
 | `private-staging` | repository root | `python3 -B -m unittest discover -s deploy/aws/private-staging/staging/tests -p 'test_*.py' -v` |
 | `extraction` | `tools/extraction` | `python3 -B -m unittest discover -s tests -t tests -v` |
 | `workbooks` | `tools/workbooks` | `python3 -B -m unittest discover -s tests -v` |
+| `invite` | repository root | `python3 -B -m unittest discover -s scripts/invite -p 'test_*.py' -v` (the invite instance scripts, with a fake `docker`; needs `sqlite3`) |
 | `speaking` (optional) | `tools/speaking` | `PYTHONPATH=. python3 -B scripts/run_tests.py` (offline; runs only once `scripts/run_tests.py` exists) |
 
 <!-- doc-facts:allow paths "scripts/run_tests.py": relative to tools/speaking, named in the same table row -->

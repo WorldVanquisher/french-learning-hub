@@ -50,15 +50,17 @@ class ServiceError(Exception):
 
 
 class State:
-    def __init__(self, model_dir: str, threads: int, max_waiting: int, limits: dict, loader=None, manifest_fn=None):
+    def __init__(self, model_dir: str, threads: int, max_waiting: int, limits: dict, loader=None, manifest_fn=None,
+                 device: str = "cpu", dtype: str = "float32"):
         self.model_dir, self.threads, self.limits = model_dir, threads, limits
         self.status, self.reason = "starting", ""
         self.manifest: dict = {}
         self.tr = None
         self.lock = threading.Lock()  # one inference at a time
         self.slots = threading.BoundedSemaphore(1 + max_waiting)
-        self.loader = loader or (lambda d, t: model.Transcriber(d, threads=t))
-        self.manifest_fn = manifest_fn or deployment.manifest
+        self.device, self.dtype = device, dtype
+        self.loader = loader or (lambda d, t: model.Transcriber(d, threads=t, device=device, dtype=dtype))
+        self.manifest_fn = manifest_fn or (lambda d: deployment.manifest(d, device=device, dtype=dtype))
         self.counters = {"requests": 0, "transcribed": 0, "abstained": 0, "refused": 0, "busy": 0, "timeouts": 0, "errors": 0}
         self.load_s = self.warm_s = None
 
@@ -272,22 +274,25 @@ def check_host(host: str, container: bool | None = None) -> None:
         raise ValueError("the service binds loopback or a private address only")
 
 
-def make_server(model_dir: str, host: str, port: int, *, threads: int = 4, max_waiting: int = 2, loader=None, limits=None, manifest_fn=None):
+def make_server(model_dir: str, host: str, port: int, *, threads: int = 4, max_waiting: int = 2, loader=None, limits=None, manifest_fn=None,
+                device: str = "cpu", dtype: str = "float32"):
     check_host(host)
-    state = State(model_dir, threads, max_waiting, dict(limits or deployment.LIMITS), loader, manifest_fn)
+    model.runtime_tag(device, dtype)
+    state = State(model_dir, threads, max_waiting, dict(limits or deployment.LIMITS), loader, manifest_fn, device, dtype)
     srv = ThreadingHTTPServer((host, port), Handler)
     srv.daemon_threads = True
     srv.state = state  # type: ignore[attr-defined]
     return srv, state
 
 
-def serve(model_dir: str, host: str, port: int, *, threads: int = 4, max_waiting: int = 2, inference_timeout: float | None = None) -> int:
+def serve(model_dir: str, host: str, port: int, *, threads: int = 4, max_waiting: int = 2, inference_timeout: float | None = None,
+          device: str = "cpu", dtype: str = "float32") -> int:
     limits = dict(deployment.LIMITS)
     if inference_timeout is not None:
         if not 1 <= inference_timeout <= 600:
             raise ValueError("--inference-timeout must be between 1 and 600 seconds")
         limits["inference_timeout_s"] = float(inference_timeout)
-    srv, state = make_server(model_dir, host, port, threads=threads, max_waiting=max_waiting, limits=limits)
+    srv, state = make_server(model_dir, host, port, threads=threads, max_waiting=max_waiting, limits=limits, device=device, dtype=dtype)
     threading.Thread(target=state.load, daemon=True).start()
     print(json.dumps({"event": "listening", "host": host, "port": srv.server_address[1]}), file=sys.stderr, flush=True)
     try:

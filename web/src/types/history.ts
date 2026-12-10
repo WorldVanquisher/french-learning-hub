@@ -3,6 +3,12 @@
 export interface HistoryExportOptions {
   transcripts: boolean;
   notes: boolean;
+  // The revision-2 sections, off when absent: everyday questions (learning
+  // entries), their original input and context (only with entries), and saved
+  // vocabulary.
+  entries?: boolean;
+  entryTexts?: boolean;
+  vocabulary?: boolean;
 }
 
 export interface HistoryExportFile {
@@ -18,7 +24,8 @@ export interface HistoryExportPreview {
   header: {
     format: "learning_history_export_v1";
     exported_at: string;
-    included: { transcripts: boolean; notes: boolean; audio: false; credentials: false };
+    // The last three are absent from servers before revision 2.
+    included: { transcripts: boolean; notes: boolean; audio: false; credentials: false; entries?: boolean; entry_texts?: boolean; vocabulary?: boolean };
     never_exported: string[];
     parts: Record<string, boolean>;
     counts: Record<string, number>;

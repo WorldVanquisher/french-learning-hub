@@ -4,9 +4,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { notebookItemDomId } from "../components/NotebookOrigin";
+import { isUnreadableText, MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
 import { LocaleProvider } from "../i18n";
 import { Reading } from "./Reading";
 import PublicDemoApp from "../PublicDemoApp";
@@ -356,5 +358,197 @@ describe("Reading opened from the Mistake Notebook (FLH sections v1)", () => {
     );
     expect(await screen.findByText(/This lesson now shows version 2, so that question is not shown here/)).toBeTruthy();
     expect(document.querySelector(".notebook-target")).toBeNull();
+  });
+});
+
+describe("A passage from a .txt or .md file", () => {
+  const box = () => screen.getByLabelText("French passage") as HTMLTextAreaElement;
+  const title = () => screen.getByLabelText("Title") as HTMLInputElement;
+  const pick = (content: string | ArrayBuffer, name = "abeilles.md") => {
+    const input = screen.getByLabelText("Load a .txt or .md file") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([content], name)] } });
+  };
+  // Holds every file read until the test lets it finish, in any order.
+  const holdReads = () => {
+    const held: { reader: FileReader; content: string }[] = [];
+    vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(function (this: FileReader) {
+      held.push({ reader: this, content: "" });
+    });
+    return {
+      count: () => held.length,
+      fail: async (index: number) => {
+        const { reader } = held[index];
+        Object.defineProperty(reader, "error", { value: new Error("disk gone"), configurable: true });
+        await act(async () => {
+          reader.onerror?.call(reader, new ProgressEvent("error") as ProgressEvent<FileReader>);
+        });
+      },
+      finish: async (index: number, content: string) => {
+        const { reader } = held[index];
+        Object.defineProperty(reader, "result", { value: content, configurable: true });
+        await act(async () => {
+          reader.onload?.call(reader, new ProgressEvent("load") as ProgressEvent<FileReader>);
+        });
+      },
+    };
+  };
+  const note = "﻿---\r\ntitle: Les abeilles\r\ntags: [nature]\r\n---\r\nLes [[abeille|abeilles]] vivent en [[ruche]].\r\n\r\nElles volent.\r\n";
+
+  async function open() {
+    const server = newServer([]);
+    serve(server);
+    await openReading();
+    return server;
+  }
+
+  it("fills the title and the passage, keeps nothing, and saves only on the button", async () => {
+    const server = await open();
+    const stored = vi.spyOn(Storage.prototype, "setItem");
+    const before = server.calls.length;
+    pick(note);
+    await waitFor(() => expect(box().value).toBe("Les abeilles vivent en ruche.\n\nElles volent."));
+    expect(title().value).toBe("Les abeilles");
+    expect(screen.getByText("Loaded abeilles.md. Read the text before saving.")).toBeInTheDocument();
+    expect(server.calls.length).toBe(before);
+    expect(stored).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save passage" }));
+    expect(await screen.findByText("Passage version 1: 2 paragraphs.")).toBeInTheDocument();
+    expect(writes(server).map((c) => c.path)).toEqual(["/api/reading/lessons"]);
+    expect(JSON.parse(writes(server)[0].body)).toEqual({ title: "Les abeilles", source_url: "", text: "Les abeilles vivent en ruche.\n\nElles volent." });
+  });
+
+  it("keeps a typed title, replaces one it filled itself, and can put the previous text back", async () => {
+    await open();
+    pick("# Premier\n\nUn.", "a.md");
+    await waitFor(() => expect(title().value).toBe("Premier"));
+    pick("# Second\n\nDeux.", "b.md");
+    await waitFor(() => expect(title().value).toBe("Second"));
+    pick("Trois, sans titre.", "c.txt");
+    await waitFor(() => expect(box().value).toBe("Trois, sans titre."));
+    expect(title().value).toBe(""); // the title it had filled belonged to the previous file
+    fireEvent.change(title(), { target: { value: "Le mien" } });
+    pick("# Quatrième\n\nQuatre.", "d.md");
+    await waitFor(() => expect(box().value).toBe("# Quatrième\n\nQuatre."));
+    expect(title().value).toBe("Le mien");
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value).toBe("Trois, sans titre.");
+    expect(title().value).toBe("Le mien");
+    // Putting text back loses nothing: what it replaced can be put back too.
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value).toBe("# Quatrième\n\nQuatre.");
+    // A title a file filled in is still the file's after being put back.
+    fireEvent.change(title(), { target: { value: "" } });
+    pick("# Cinq\n\nCinq.", "e.md");
+    await waitFor(() => expect(title().value).toBe("Cinq"));
+    pick("# Six\n\nSix.", "f.md");
+    await waitFor(() => expect(title().value).toBe("Six"));
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    pick("# Sept\n\nSept.", "g.md");
+    await waitFor(() => expect(title().value).toBe("Sept"));
+  });
+
+  it("keeps the earlier text at hand when the same file is loaded again", async () => {
+    await open();
+    fireEvent.change(box(), { target: { value: "Mon brouillon." } });
+    pick("# Un\n\nUn.", "a.md");
+    await waitFor(() => expect(title().value).toBe("Un"));
+    pick("# Un\n\nUn.", "a.md");
+    await new Promise((done) => setTimeout(done, 50)); // the second read has nothing new to wait for
+    fireEvent.click(screen.getByRole("button", { name: "Put the previous text back" }));
+    expect(box().value).toBe("Mon brouillon.");
+    expect(title().value).toBe("");
+  });
+
+  it("names every limit that is exceeded, cuts nothing and follows the box", async () => {
+    await open();
+    const text = [...Array.from({ length: 31 }, (_, i) => `Paragraphe ${i}.`), "é".repeat(5800)].join("\n\n");
+    pick(text, "long.txt");
+    await waitFor(() => expect(box().value).toBe(text));
+    expect(screen.getByText(/^6,\d{3} characters: \d+ over the limit of 6,000\.$/)).toBeInTheDocument();
+    expect(screen.getByText("32 paragraphs: 2 over the limit of 30.")).toBeInTheDocument();
+    expect(screen.getByText("Paragraph p32 has 5,800 characters; the limit is 1,500. Split it with a blank line.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing was cut. Shorten the text before saving.")).toBeInTheDocument();
+    fireEvent.change(box(), { target: { value: "Court." } });
+    expect(screen.queryByText(/over the limit|the limit is/)).toBeNull();
+  });
+
+  it("changes nothing for a file it cannot use, and does not read one over 1 MB", async () => {
+    const server = await open();
+    fireEvent.change(box(), { target: { value: "Mon texte." } });
+    pick(new Uint8Array([0xe9, 0x74, 0xe9]).buffer, "latin1.txt");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was changed. This is not readable UTF-8 text");
+    const read = vi.spyOn(FileReader.prototype, "readAsText");
+    pick(new ArrayBuffer(1024 * 1024 + 1), "gros.md");
+    expect(await screen.findByText(/gros\.md is larger than 1 MB, so it was not read\./)).toBeInTheDocument();
+    expect(read).not.toHaveBeenCalled();
+    expect(box().value).toBe("Mon texte.");
+    expect(title().value).toBe("");
+    expect(writes(server)).toEqual([]);
+  });
+
+  it("lets a file that finishes reading late change nothing once a newer file was chosen", async () => {
+    await open();
+    const reads = holdReads();
+    pick("# Vieux\n\nVieux.", "vieux.md");
+    pick("# Nouveau\n\nNouveau.", "nouveau.md");
+    expect(reads.count()).toBe(2);
+    await reads.finish(1, "# Nouveau\n\nNouveau.");
+    await waitFor(() => expect(title().value).toBe("Nouveau"));
+    await reads.finish(0, "# Vieux\n\nVieux.");
+    expect(title().value).toBe("Nouveau");
+    expect(box().value).toBe("# Nouveau\n\nNouveau.");
+    expect(screen.queryByText(/vieux\.md/)).toBeNull();
+  });
+
+  it("lets a file that fails to read late say nothing once a newer file was chosen", async () => {
+    await open();
+    const reads = holdReads();
+    pick("# Vieux\n\nVieux.", "vieux.md");
+    pick("# Nouveau\n\nNouveau.", "nouveau.md");
+    await reads.finish(1, "# Nouveau\n\nNouveau.");
+    await waitFor(() => expect(title().value).toBe("Nouveau"));
+    await reads.fail(0);
+    expect(title().value).toBe("Nouveau");
+    expect(screen.queryByText(/vieux\.md/)).toBeNull();
+  });
+});
+
+describe("text file helpers", () => {
+  it("notebookItemDomId names one item of one exercise per skill", () => {
+    expect(notebookItemDomId("reading", 1, 2)).toBe("reading-item-1-2");
+    expect(notebookItemDomId("listening", 1, 2)).toBe("listening-item-1-2");
+    expect(notebookItemDomId("reading", 1, 23)).not.toBe(notebookItemDomId("reading", 12, 3));
+  });
+
+  it("readFileText decodes UTF-8, drops a byte-order mark and keeps line endings", async () => {
+    expect(await readFileText(new File(["Où êtes-vous ?\r\nÀ Noël."], "a.txt"))).toBe("Où êtes-vous ?\r\nÀ Noël.");
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode("ça")]);
+    expect(await readFileText(new File([bom], "b.txt"))).toBe("ça");
+    expect(await readFileText(new File([], "empty.txt"))).toBe("");
+    // Bytes that are not UTF-8 come back as U+FFFD, which isUnreadableText refuses.
+    const latin1 = await readFileText(new File([new Uint8Array([0x63, 0xe7, 0x61])], "c.txt"));
+    expect(latin1).toBe("c\ufffda");
+    expect(isUnreadableText(latin1)).toBe(true);
+  });
+
+  it("readFileText rejects with the reader's error", async () => {
+    vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(function (this: FileReader) {
+      Object.defineProperty(this, "error", { value: new DOMException("gone", "NotReadableError"), configurable: true });
+      this.onerror?.call(this, new ProgressEvent("error") as ProgressEvent<FileReader>);
+    });
+    await expect(readFileText(new File(["x"], "x.txt"))).rejects.toThrow("gone");
+  });
+
+  it("isUnreadableText allows tabs and line breaks but refuses other control characters", () => {
+    expect(isUnreadableText("Ligne 1\tA\nLigne 2\r\n« guillemets » — œ")).toBe(false);
+    expect(isUnreadableText("")).toBe(false);
+    for (const bad of ["\u0000", "\u0008", "\u000b", "\u000c", "\u000e", "\u001f", "\u007f", "\u0085", "\u009f", "\ufffd"])
+      expect(isUnreadableText(`a${bad}b`), JSON.stringify(bad)).toBe(true);
+    // Just outside the refused ranges.
+    for (const ok of ["\u00a0", "\u0020", "\ufffc", "\ufeff"]) expect(isUnreadableText(`a${ok}b`), JSON.stringify(ok)).toBe(false);
+  });
+
+  it("caps a text file at one mebibyte", () => {
+    expect(MAX_TEXT_FILE_BYTES).toBe(1048576);
   });
 });

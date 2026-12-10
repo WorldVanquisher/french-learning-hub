@@ -317,7 +317,7 @@ const (
 //	LISTENING_PROVIDER  -> Listening.Provider, default disabled (reuses OPENAI_*)
 //	READING_PROVIDER    -> Reading.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	WRITING_PROVIDER    -> Writing.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
-//	SPEAKING_PROVIDER   -> Speaking.Feedback, default disabled (reuses OPENAI_*)
+//	SPEAKING_PROVIDER   -> Speaking.Feedback, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	SPEAKING_TRANSCRIPTION_PROVIDER, SPEAKING_TRANSCRIPTION_MODEL ->
 //	Speaking.Transcription, default disabled (openai reuses OPENAI_API_KEY/BASE_URL/TIMEOUT;
 //	local uses SPEAKING_TRANSCRIPTION_BASE_URL and SPEAKING_TRANSCRIPTION_TIMEOUT, default 60 s)
@@ -428,6 +428,7 @@ func load(src source) (Config, error) {
 			OpenAIModel:          strings.TrimSpace(src.get("OPENAI_MODEL")),
 			OpenAIBaseURL:        getenv("OPENAI_BASE_URL", defaultOpenAIBaseURL),
 			OpenAITimeout:        getdur("OPENAI_TIMEOUT", defaultOpenAITimeout),
+			Anthropic:            loadAnthropic(src, getenv, getdur),
 		},
 		Embedding: EmbeddingConfig{
 			Provider: EmbeddingProvider(getenv("EMBEDDING_PROVIDER", string(EmbeddingDisabled))),

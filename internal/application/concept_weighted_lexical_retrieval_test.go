@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"reflect"
+	"sort"
 	"testing"
 
 	"french-learning-app/internal/domain"
@@ -178,5 +179,44 @@ func TestWeightedLexicalConceptRetriever_ControlledFrenchRegression(t *testing.T
 	}
 	if len(weighted) == 0 || weighted[0].ConceptID != 11 || weighted[0].Rank != 1 {
 		t.Fatalf("weighted candidates = %+v", weighted)
+	}
+}
+
+// Knowledge-library browse order puts active concepts first, then orphaned,
+// then everything else (retired, or any unknown state) in one shared bucket.
+func TestLibraryStateRankOrdersActiveThenOrphanedThenRest(t *testing.T) {
+	tests := []struct {
+		state domain.ConceptState
+		want  int
+	}{
+		{domain.ConceptActive, 0},
+		{domain.ConceptOrphaned, 1},
+		{domain.ConceptRetired, 2},
+		{"", 2},
+		{"ACTIVE", 2},
+		{"unknown", 2},
+	}
+	for _, tt := range tests {
+		if got := stateRank(tt.state); got != tt.want {
+			t.Errorf("stateRank(%q) = %d, want %d", tt.state, got, tt.want)
+		}
+	}
+}
+
+// Identity features are searchable by both their keys and their values, each
+// normalized like every other lexical field (lower case, accents stripped,
+// one-rune tokens dropped).
+func TestLibraryFeatureTokensNormalizeKeysAndValues(t *testing.T) {
+	if got := featureTokens(nil); len(got) != 0 {
+		t.Fatalf("featureTokens(nil) = %v", got)
+	}
+	if got := featureTokens(map[string]string{"a": "à"}); len(got) != 0 {
+		t.Fatalf("one-rune key and value must yield no tokens: %v", got)
+	}
+	got := featureTokens(map[string]string{"Verbe": "Être au présent", "mode": "indicatif"})
+	sort.Strings(got)
+	want := []string{"au", "etre", "indicatif", "mode", "present", "verbe"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("featureTokens = %v, want %v", got, want)
 	}
 }

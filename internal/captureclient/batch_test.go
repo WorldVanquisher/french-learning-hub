@@ -355,3 +355,26 @@ func TestBoundAndLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayPathQuotesOnlyPathsThatWouldBreakAOneLineReport(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"notes/a.json", "notes/a.json"},
+		{"with space/été.json", "with space/été.json"},
+		{`back\slash "quoted".json`, `back\slash "quoted".json`},
+		{"", ""},
+		{"line\nbreak.json", `"line\nbreak.json"`},
+		{"car\rriage.json", `"car\rriage.json"`},
+		{"tab\there.json", `"tab\there.json"`},
+		{"bell\a.json", `"bell\a.json"`},
+		{"del\x7f.json", `"del\x7f.json"`},
+		{"esc\x1b[31m.json", `"esc\x1b[31m.json"`},
+	} {
+		got := DisplayPath(tc.in)
+		if got != tc.want {
+			t.Errorf("DisplayPath(%q) = %s, want %s", tc.in, got, tc.want)
+		}
+		if strings.ContainsAny(got, "\n\r") {
+			t.Errorf("DisplayPath(%q) = %q still breaks the line", tc.in, got)
+		}
+	}
+}

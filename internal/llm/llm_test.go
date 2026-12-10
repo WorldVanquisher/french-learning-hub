@@ -128,3 +128,30 @@ func TestLogLinesCarryNumbersOnly(t *testing.T) {
 		t.Errorf("failure line: %s", lines[2])
 	}
 }
+
+// A request that left the process without a usable answer is both a gateway
+// failure and an unknown outcome, so attempt-first features record "unknown"
+// instead of a plain failure; Fail alone never claims an unknown outcome.
+func TestSentNoAnswerIsUnavailableWithUnknownOutcome(t *testing.T) {
+	err := SentNoAnswer("openai", "connection reset after send")
+	if err.Provider != "openai" || err.Reason != ReasonUnavailable || err.Status != 0 || !err.Unknown {
+		t.Fatalf("SentNoAnswer fields: provider=%q reason=%s status=%d unknown=%v", err.Provider, err.Reason, err.Status, err.Unknown)
+	}
+	if !errors.Is(err, domain.ErrProviderUnavailable) || !errors.Is(err, domain.ErrOutcomeUnknown) {
+		t.Fatalf("SentNoAnswer must wrap ErrProviderUnavailable and ErrOutcomeUnknown: %v", err)
+	}
+	if errors.Is(err, domain.ErrProviderTimeout) {
+		t.Fatalf("SentNoAnswer is not a timeout: %v", err)
+	}
+	if wrapped := fmt.Errorf("write feedback: %w", err); ReasonOf(wrapped) != ReasonUnavailable {
+		t.Fatalf("ReasonOf(wrapped SentNoAnswer) = %s", ReasonOf(wrapped))
+	}
+	if got := err.Error(); !strings.HasSuffix(got, ": connection reset after send") || strings.Contains(got, "HTTP") {
+		t.Fatalf("SentNoAnswer message = %q", got)
+	}
+	for _, reason := range []Reason{ReasonUnavailable, ReasonTimeout, ReasonRateLimited} {
+		if plain := Fail("openai", reason, 0, "x"); plain.Unknown || errors.Is(plain, domain.ErrOutcomeUnknown) {
+			t.Fatalf("Fail(%s) must not claim an unknown outcome: %v", reason, plain)
+		}
+	}
+}

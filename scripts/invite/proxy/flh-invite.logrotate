@@ -1,0 +1,13 @@
+# Install as /etc/logrotate.d/flh-invite. At most 14 days of request log (the privacy notice says so).
+/var/log/flh-invite/*.log {
+    daily
+    rotate 13
+    maxage 14
+    missingok
+    compress
+    nocreate
+    sharedscripts
+    postrotate
+        [ -s /run/nginx.pid ] && kill -USR1 "$(cat /run/nginx.pid)" || true
+    endscript
+}

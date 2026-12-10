@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PublicDemoApp from "../PublicDemoApp";
-import { hashForScreen, screenFromHash } from "./deepLink";
+import { hashForScreen, NO_SEARCH, queryToSearch, sameSearch, screenFromHash, searchToQuery } from "./deepLink";
 
 afterEach(() => {
   cleanup();
@@ -119,5 +119,48 @@ describe("Public demo direct links", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(screen.getByRole("navigation", { name: "Return" })).getByRole("button")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open the example “One question, two Concepts”" })).toBeInTheDocument();
+  });
+});
+
+describe("demo link search conversions", () => {
+  const presets = [{ id: "right-now", text: "en ce moment" }];
+
+  it("sameSearch compares mode, text, status and preset, with no preset equal to a blank one", () => {
+    expect(sameSearch(NO_SEARCH, { mode: "keyword", q: "", state: "all" })).toBe(true);
+    expect(sameSearch(NO_SEARCH, { mode: "keyword", q: "", state: "all", preset: "" })).toBe(true);
+    expect(sameSearch(NO_SEARCH, { mode: "keyword", q: "il faut", state: "all" })).toBe(false);
+    expect(sameSearch(NO_SEARCH, { mode: "keyword", q: "", state: "active" })).toBe(false);
+    expect(sameSearch(NO_SEARCH, { mode: "semantic", q: "", state: "all" })).toBe(false);
+    expect(sameSearch({ mode: "semantic", q: "", state: "all", preset: "a" }, { mode: "semantic", q: "", state: "all", preset: "b" })).toBe(false);
+  });
+
+  it("queryToSearch keeps a keyword search's text and names a preset search by its id only", () => {
+    expect(queryToSearch({ q: "il faut", state: "active" }, "keyword")).toEqual({ mode: "keyword", q: "il faut", state: "active" });
+    expect(queryToSearch({ q: "en ce moment", state: "all", preset: "right-now" }, "hybrid")).toEqual({
+      mode: "hybrid",
+      q: "",
+      state: "all",
+      preset: "right-now",
+    });
+  });
+
+  it("searchToQuery restores a preset's text from the preset list, and an unknown preset is the empty keyword search", () => {
+    expect(searchToQuery({ mode: "keyword", q: "il faut", state: "retired" }, presets)).toEqual({
+      query: { q: "il faut", state: "retired" },
+      mode: "keyword",
+    });
+    expect(searchToQuery({ mode: "semantic", q: "", state: "active", preset: "right-now" }, presets)).toEqual({
+      query: { q: "en ce moment", state: "active", preset: "right-now" },
+      mode: "semantic",
+    });
+    expect(searchToQuery({ mode: "semantic", q: "", state: "active", preset: "gone" }, presets)).toEqual({
+      query: { q: "", state: "all" },
+      mode: "keyword",
+    });
+  });
+
+  it("a preset search survives the round trip through its link form", () => {
+    const back = searchToQuery(queryToSearch({ q: "en ce moment", state: "orphaned", preset: "right-now" }, "hybrid"), presets);
+    expect(back).toEqual({ query: { q: "en ce moment", state: "orphaned", preset: "right-now" }, mode: "hybrid" });
   });
 });

@@ -1,0 +1,16 @@
+{
+ "what": "whisper-base, frozen test split (240), CPU float32, batch 4, 4 threads: original 98c089a code vs this branch",
+ "items": 240,
+ "raw_identical_orig_vs_new": 240,
+ "served_identical_orig_vs_new": 240,
+ "raw_text_identical_to_SPEAKING-MODEL-V1/evals/base-test.json": 240,
+ "wer_served": {
+  "orig": 0.27115,
+  "new": 0.27115,
+  "stored": 0.27115
+ },
+ "rtf_this_laptop": {
+  "orig": 0.0399,
+  "new": 0.0394
+ }
+}

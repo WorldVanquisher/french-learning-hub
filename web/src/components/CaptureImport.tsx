@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { OutcomeBanner, type Outcome } from "./ExplicitAction";
+import { readFileText } from "./readFileText";
 import { msg, useI18n, type I18n } from "../i18n";
 
 // captureIdOf reads capture_id only to look up the stored receipt afterwards. It is
@@ -12,16 +13,6 @@ function captureIdOf(value: unknown): string | null {
     return typeof id === "string" && id.trim() !== "" ? id : null;
   }
   return null;
-}
-
-// readFileText uses FileReader, which every target browser (and jsdom) supports.
-function readFileText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error("could not read the file"));
-    reader.readAsText(file);
-  });
 }
 
 function describeError(error: unknown): string {

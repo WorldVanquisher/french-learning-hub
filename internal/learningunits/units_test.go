@@ -130,3 +130,40 @@ func nz(s []string) []string {
 	}
 	return s
 }
+
+// TestPyReprMatchesPythonForTheValuesItClaims pins pyRepr/pyStr to what
+// Python 3 prints for the same JSON value (repr(json.loads(x)) / str(...)),
+// for the shapes the doc comment promises. Known gaps are listed in the
+// handoff, not asserted here.
+func TestPyReprMatchesPythonForTheValuesItClaims(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		in        any
+		repr, str string
+	}{
+		{"null", nil, "None", "None"},
+		{"true", true, "True", "True"},
+		{"false", false, "False", "False"},
+		{"int", json.Number("12"), "12", "12"},
+		{"negative int", json.Number("-3"), "-3", "-3"},
+		{"fraction", json.Number("1.5"), "1.5", "1.5"},
+		{"large exponent", json.Number("1e20"), "1e+20", "1e+20"},
+		{"plain string", "k-1", "'k-1'", "k-1"},
+		{"empty string", "", "''", ""},
+		{"double quotes stay in single quotes", `say "hi"`, `'say "hi"'`, `say "hi"`},
+		{"apostrophe switches to double quotes", "it's", `"it's"`, "it's"},
+		{"list", []any{json.Number("1")}, "[1]", "[1]"},
+	} {
+		if got := pyRepr(tc.in); got != tc.repr {
+			t.Errorf("%s: pyRepr = %s, want %s", tc.name, got, tc.repr)
+		}
+		if got := pyStr(tc.in); got != tc.str {
+			t.Errorf("%s: pyStr = %s, want %s", tc.name, got, tc.str)
+		}
+	}
+	// repr keeps a number and the same digits as a string apart: duplicate
+	// unit IDs are found by value, as Python's set would.
+	if pyRepr(json.Number("12")) == pyRepr("12") {
+		t.Fatal("pyRepr(12) and pyRepr(\"12\") must differ")
+	}
+}

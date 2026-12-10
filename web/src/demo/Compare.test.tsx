@@ -5,9 +5,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PublicDemoApp from "../PublicDemoApp";
 import { hashForScreen, linkFromHash } from "./deepLink";
-import { DEMO_COMPARISONS } from "./comparisons";
+import { blankForm, CONFUSION, DEMO_COMPARISONS, findComparison } from "./comparisons";
 import { concept, COOKING_QUESTION, demoServer, enTrain, presentNow, source, unit } from "./demoTestServer";
-import { forgetCompareVisits } from "./visit";
+import { forgetCompareVisits, readCompareVisit, writeCompareVisit } from "./visit";
 
 // Comparisons (comparisons.ts, CompareScreen.tsx): two public units side by
 // side, read through the existing GETs, reached from the start page or a link.
@@ -108,6 +108,43 @@ describe("comparisons match the demo catalog", () => {
       expect(linkFromHash(bad).malformed, bad).toBe(true);
     // R2-085: a step (an example's) on a comparison link is left out.
     expect(linkFromHash("#compare=depuis-pendant&step=2")).toMatchObject({ screen: { kind: "compare", compare: "depuis-pendant" }, malformed: false });
+  });
+});
+
+describe("comparison helpers", () => {
+  it("blanks a practice form only where it occurs exactly once", () => {
+    expect(blankForm("Hier, je jouais au parc.", "je jouais")).toEqual(["Hier, ", " au parc."]);
+    expect(blankForm("je cuisine", "je cuisine")).toEqual(["", ""]);
+    // Case matters: only the lower-case occurrence is the form.
+    expect(blankForm("Je jouais, puis je jouais encore.", "je jouais")).toEqual(["Je jouais, puis ", " encore."]);
+    for (const [example, form] of [
+      ["Hier je jouais, puis je jouais encore.", "je jouais"],
+      ["Je jouais au parc.", "je jouais"],
+      ["", "je jouais"],
+      [null, "je jouais"],
+      [undefined, "je jouais"],
+      ["je jouais", ""],
+    ] as const)
+      expect(blankForm(example, form), `${example} / ${form}`).toBeNull();
+  });
+
+  it("finds a comparison by key, and the beginner's confusion is the first distractor of a comparison with an example", () => {
+    expect(findComparison("depuis-pendant")?.key).toBe("depuis-pendant");
+    for (const missing of [undefined, "", "unknown", "Depuis-pendant"]) expect(findComparison(missing), String(missing)).toBeUndefined();
+    expect(CONFUSION).toBeDefined();
+    const from = findComparison(CONFUSION!.compare)!;
+    expect(CONFUSION!.example).toBe(from.example);
+    expect(CONFUSION!.form).toBe(from.practice!.distractors[0].form);
+    expect(DEMO_COMPARISONS.find((c) => c.example && c.practice?.distractors.length)).toBe(from);
+  });
+
+  it("keeps each comparison's visit in page memory until a new page load", () => {
+    expect(readCompareVisit("depuis-pendant")).toEqual({ answers: [] });
+    writeCompareVisit("depuis-pendant", { evidence: true, answers: [1, "skip"] });
+    expect(readCompareVisit("depuis-pendant")).toEqual({ evidence: true, answers: [1, "skip"] });
+    expect(readCompareVisit("imparfait-passe-compose")).toEqual({ answers: [] });
+    forgetCompareVisits();
+    expect(readCompareVisit("depuis-pendant")).toEqual({ answers: [] });
   });
 });
 

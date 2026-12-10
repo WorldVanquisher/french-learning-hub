@@ -178,6 +178,9 @@ func run() error {
 		// Grammar/Vocabulary views reuse the library search and support rules.
 		transporthttp.WithMistakeNotebook(application.NewMistakeNotebookService(sqlite.NewNotebookRepository(db), sourceResolver, entryRepo, libraryService)),
 		transporthttp.WithVocabulary(application.NewVocabularyService(sqlite.NewVocabularyRepository(db), libraryService)),
+		// FLH-158 "have I asked this before?": read-only keyword lookup over the
+		// stored questions; no provider is involved.
+		transporthttp.WithPriorQuestions(application.NewPriorQuestionService(entryRepo, analysisRepo, feedbackRepo, knowledgeRepo, conceptRepo)),
 		// Readiness: the database answers and can start a write (no write is
 		// made), so a read-only restored copy reports not_ready, not ready.
 		transporthttp.WithReadiness(sqlite.Readiness(db)),
@@ -309,14 +312,23 @@ func serveMigrationBlocked(cfg config.Config, refused *sqlite.MigrationRefusedEr
 	return serve(cfg, routes, "migration gate: not ready, db="+cfg.DBPath)
 }
 
-// serve runs the HTTP server until SIGINT/SIGTERM, then shuts down gracefully.
-func serve(cfg config.Config, routes http.Handler, label string) error {
-	srv := &http.Server{
+// newHTTPServer is the one place the listener's limits are set.
+func newHTTPServer(cfg config.Config, routes http.Handler) *http.Server {
+	return &http.Server{
 		Addr:         cfg.Addr,
 		Handler:      routes,
 		ReadTimeout:  cfg.ReadTimeout,
 		WriteTimeout: cfg.WriteTimeout,
+		// Set apart from ReadTimeout, which both would otherwise follow when
+		// it is raised for a slow upload.
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
+}
+
+// serve runs the HTTP server until SIGINT/SIGTERM, then shuts down gracefully.
+func serve(cfg config.Config, routes http.Handler, label string) error {
+	srv := newHTTPServer(cfg, routes)
 
 	// Graceful shutdown on SIGINT/SIGTERM.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -342,11 +354,8 @@ func serve(cfg config.Config, routes http.Handler, label string) error {
 }
 
 // speakingDeadline bounds a Speaking request row: the slowest configured
-// provider call plus 30 s. A local transcription service has its own timeout.
+// provider call plus 30 s. Anthropic feedback and a local transcription
+// service have their own timeouts.
 func speakingDeadline(c config.SpeakingConfig) time.Duration {
-	d := c.OpenAITimeout
-	if c.Transcription == config.SpeakingLocal && c.TranscriptionTimeout > d {
-		d = c.TranscriptionTimeout
-	}
-	return d + 30*time.Second
+	return c.SlowestProviderTimeout() + 30*time.Second
 }

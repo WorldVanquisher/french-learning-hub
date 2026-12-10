@@ -2,8 +2,10 @@ package domain_test
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"french-learning-app/internal/domain"
 	"french-learning-app/internal/exam"
@@ -111,5 +113,65 @@ func TestExamAnswersAndScore(t *testing.T) {
 	items := []domain.ExamItem{{Key: 1}, {Key: 0}, {Key: 2}}
 	if c, n := domain.ScoreExam(items, map[int]*int{1: &one, 3: &one}); c != 1 || n != 3 {
 		t.Fatalf("score = %d/%d", c, n)
+	}
+}
+
+func TestExamStateSubmissionClosesElseTheDeadlineDoes(t *testing.T) {
+	deadline := time.Date(2026, 12, 10, 9, 30, 0, 0, time.UTC)
+	s := domain.ExamSession{DeadlineAt: deadline}
+	sub := &domain.ExamSubmission{}
+	for _, tc := range []struct {
+		name string
+		sub  *domain.ExamSubmission
+		now  time.Time
+		want string
+	}{
+		{"before the deadline", nil, deadline.Add(-time.Minute), domain.ExamInProgress},
+		{"exactly at the deadline", nil, deadline, domain.ExamInProgress},
+		{"after the deadline", nil, deadline.Add(time.Nanosecond), domain.ExamExpired},
+		{"submitted before the deadline", sub, deadline.Add(-time.Minute), domain.ExamSubmitted},
+		{"submitted, read after the deadline", sub, deadline.Add(time.Hour), domain.ExamSubmitted},
+	} {
+		if got := domain.ExamState(s, tc.sub, tc.now); got != tc.want {
+			t.Errorf("%s: state = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestValidateExamChoiceBoundsPositionAndChoice(t *testing.T) {
+	s := domain.ExamSession{Items: []domain.ExamItem{
+		{Choices: []string{"a", "b", "c"}},
+		{Choices: []string{"a", "b"}},
+	}}
+	choice := func(c int) *int { return &c }
+	show := func(c *int) string {
+		if c == nil {
+			return "none"
+		}
+		return strconv.Itoa(*c)
+	}
+	for _, tc := range []struct {
+		position int
+		choice   *int
+		ok       bool
+	}{
+		{1, choice(0), true},
+		{1, choice(2), true},
+		{2, choice(1), true},
+		{2, nil, true}, // clearing an answer is a valid choice
+		{0, choice(0), false},
+		{3, choice(0), false},
+		{-1, nil, false},
+		{1, choice(3), false},
+		{2, choice(2), false}, // bounded by this item's choices, not the first item's
+		{1, choice(-1), false},
+	} {
+		err := domain.ValidateExamChoice(s, tc.position, tc.choice)
+		if tc.ok && err != nil {
+			t.Errorf("position %d choice %s: unexpected error %v", tc.position, show(tc.choice), err)
+		}
+		if !tc.ok && !errors.Is(err, domain.ErrValidation) {
+			t.Errorf("position %d choice %s: err = %v, want ErrValidation", tc.position, show(tc.choice), err)
+		}
 	}
 }

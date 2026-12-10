@@ -338,3 +338,27 @@ func TestConceptAnnotationDatasetQualityService_PropagatesDatasetFailure(t *test
 		t.Fatalf("BuildV1 error = %v, calls = %d", err, reader.calls)
 	}
 }
+
+// The last issue-ordering key treats a missing ConceptID as smaller than every
+// stored concept id (ids start at 1, and even 0 sorts after nil), so
+// unit-level issues come before concept-level issues for the same unit.
+func TestQualityIssueConceptIDSortsMissingConceptFirst(t *testing.T) {
+	tests := []struct {
+		name string
+		id   *int64
+		want int64
+	}{
+		{name: "missing", id: nil, want: -1},
+		{name: "zero", id: qualityConceptID(0), want: 0},
+		{name: "first", id: qualityConceptID(1), want: 1},
+		{name: "large", id: qualityConceptID(1 << 40), want: 1 << 40},
+	}
+	for _, tt := range tests {
+		if got := qualityIssueConceptID(tt.id); got != tt.want {
+			t.Errorf("%s: qualityIssueConceptID = %d, want %d", tt.name, got, tt.want)
+		}
+	}
+	if !(qualityIssueConceptID(nil) < qualityIssueConceptID(qualityConceptID(0))) {
+		t.Fatal("a missing concept must sort before concept id 0")
+	}
+}

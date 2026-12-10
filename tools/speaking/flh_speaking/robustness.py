@@ -4,7 +4,7 @@ Each set is a list of clips built deterministically (seed 20261118) from the
 frozen public material. For every clip it records the signal statistics, the
 model's raw output for one <= 30 s window (language probabilities read at the
 start-of-transcript position, no-speech probability, average log-probability,
-text) and the decision of the current policy ``flh_speaking_transcribe_v1``.
+text) and the decision of the current policy (``model.DECODING``).
 Other policies (for example warning-only language identification) are applied
 to the same raw outputs afterwards, so they are compared on identical inference.
 

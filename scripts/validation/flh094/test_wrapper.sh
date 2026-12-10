@@ -200,8 +200,16 @@ run "writing defaults to disabled when unset" 0 "writing:    disabled — off \\
 good "$WORK/writeon.env"; echo "WRITING_PROVIDER=openai" >> "$WORK/writeon.env"
 run "openai writing is accepted and labelled as billable" 0 "writing:    openai — explicit feedback requests call the provider" "$WORK/writeon.env" check
 # Speaking v1: two independent providers; transcription needs its own model.
-good "$WORK/badspeak.env"; echo "SPEAKING_PROVIDER=anthropic" >> "$WORK/badspeak.env"
-run "an unknown speaking feedback provider is refused" 2 "SPEAKING_PROVIDER must be openai or disabled" "$WORK/badspeak.env" check
+good "$WORK/badspeak.env"; echo "SPEAKING_PROVIDER=claude" >> "$WORK/badspeak.env"
+run "an unknown speaking feedback provider is refused" 2 "SPEAKING_PROVIDER must be anthropic, openai or disabled" "$WORK/badspeak.env" check
+good "$WORK/speakanth.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/; /^OPENAI_API_KEY=/d; /^OPENAI_MODEL=/d' "$WORK/speakanth.env"
+{ echo "SPEAKING_PROVIDER=anthropic"; echo "ANTHROPIC_MODEL=owner-chosen-model-placeholder"; echo "ANTHROPIC_API_KEY='$SECRET'"; } >> "$WORK/speakanth.env"
+run "anthropic speaking feedback needs no OpenAI key and is labelled as billable" 0 "speaking feedback: anthropic — explicit feedback requests call the provider" "$WORK/speakanth.env" check
+good "$WORK/speakanthnokey.env"
+sed -i 's/^AI_PROVIDER=.*/AI_PROVIDER=rule-based/; s/^EXTRACTOR_PROVIDER=.*/EXTRACTOR_PROVIDER=disabled/' "$WORK/speakanthnokey.env"
+echo "SPEAKING_PROVIDER=anthropic" >> "$WORK/speakanthnokey.env"
+run "anthropic speaking feedback without an Anthropic key is refused" 2 "ANTHROPIC_API_KEY must be set" "$WORK/speakanthnokey.env" check
 good "$WORK/badstt.env"; echo "SPEAKING_TRANSCRIPTION_PROVIDER=whisper" >> "$WORK/badstt.env"
 run "an unknown transcription provider is refused" 2 "SPEAKING_TRANSCRIPTION_PROVIDER must be openai, local or disabled" "$WORK/badstt.env" check
 good "$WORK/sttlocalnourl.env"; { echo "SPEAKING_TRANSCRIPTION_PROVIDER=local"; echo "SPEAKING_TRANSCRIPTION_MODEL=whisper-base@x/flh_speaking_transcribe_v1/cpu-fp32/0"; } >> "$WORK/sttlocalnourl.env"

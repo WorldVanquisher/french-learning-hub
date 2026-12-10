@@ -287,7 +287,7 @@ class Providers(Case):
     def test_values_come_from_the_config_package(self):
         values = doc_facts.provider_values(self.tree)
         self.assertEqual(values["READING_PROVIDER"], ["disabled", "openai", "anthropic"])
-        self.assertEqual(values["SPEAKING_PROVIDER"], ["disabled", "openai"])
+        self.assertEqual(values["SPEAKING_PROVIDER"], ["disabled", "openai", "anthropic"])
         self.assertEqual(values["SPEAKING_TRANSCRIPTION_PROVIDER"], ["disabled", "openai", "local"])
 
     def test_a_new_accepted_value_fails_every_reference_row(self):

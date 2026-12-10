@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -209,5 +210,29 @@ func TestGenerate_PersistenceFailureReleasesKey(t *testing.T) {
 	}
 	if n := sug.calls.Load(); n != 2 {
 		t.Fatalf("provider calls = %d, want 2 (nothing was stored the first time)", n)
+	}
+}
+
+// A failed suggestion run stores only a fixed failure code: a timeout anywhere
+// in the chain wins, then a validation error (unusable output), and every
+// other error, including a nil or private one, is "provider unavailable".
+func TestSuggestionFailureCodeClassifiesByDomainSentinel(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want domain.SuggestionFailureCode
+	}{
+		{name: "timeout", err: domain.ErrProviderTimeout, want: domain.SuggestionFailureTimeout},
+		{name: "wrapped timeout", err: fmt.Errorf("suggest: %w", domain.ErrProviderTimeout), want: domain.SuggestionFailureTimeout},
+		{name: "validation", err: fmt.Errorf("%w: candidate 9 not offered", domain.ErrValidation), want: domain.SuggestionFailureInvalidOutput},
+		{name: "timeout and validation", err: errors.Join(domain.ErrValidation, domain.ErrProviderTimeout), want: domain.SuggestionFailureTimeout},
+		{name: "unavailable", err: domain.ErrProviderUnavailable, want: domain.SuggestionFailureUnavailable},
+		{name: "private error", err: errors.New("dial tcp: secret host"), want: domain.SuggestionFailureUnavailable},
+		{name: "nil", err: nil, want: domain.SuggestionFailureUnavailable},
+	}
+	for _, tt := range tests {
+		if got := failureCode(tt.err); got != tt.want {
+			t.Errorf("%s: failureCode = %q, want %q", tt.name, got, tt.want)
+		}
 	}
 }

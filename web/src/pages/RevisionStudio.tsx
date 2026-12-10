@@ -36,11 +36,14 @@ export function RevisionStudio({
   materialId,
   currentRevision,
   answered = 0,
+  dictating = false,
   onRestored,
 }: {
   materialId: number;
   currentRevision: number;
   answered?: number;
+  // Dictation work on the lesson page that a restore would take off it.
+  dictating?: boolean;
   onRestored: (from: number, to: number, replayed: boolean) => void;
 }) {
   const { t, tp } = useI18n();
@@ -209,6 +212,11 @@ export function RevisionStudio({
               {answered > 0 ? (
                 <div className="banner info" role="note">
                   {tp("listening.revision.unsaved", answered)}
+                </div>
+              ) : null}
+              {dictating ? (
+                <div className="banner info" role="note">
+                  {t("dictation.unsaved")}
                 </div>
               ) : null}
             </>

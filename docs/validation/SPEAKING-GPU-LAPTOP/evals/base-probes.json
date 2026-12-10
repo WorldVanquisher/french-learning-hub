@@ -1,0 +1,1193 @@
+{
+ "decoding": "flh_speaking_transcribe_v1",
+ "probes": [
+  {
+   "expect": "abstain",
+   "latency_s": 0.008,
+   "name": "silence_1s",
+   "note": "",
+   "ok": true,
+   "seconds": 1.0,
+   "sound_seconds": 0.0,
+   "status": "no_speech",
+   "text": "",
+   "warnings": [
+    "no_sound"
+   ],
+   "window_detail": [],
+   "windows": 0
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.001,
+   "name": "silence_10s",
+   "note": "",
+   "ok": true,
+   "seconds": 10.0,
+   "sound_seconds": 0.0,
+   "status": "no_speech",
+   "text": "",
+   "warnings": [
+    "no_sound"
+   ],
+   "window_detail": [],
+   "windows": 0
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.65,
+   "name": "hiss_-50dBFS_5s",
+   "note": "",
+   "ok": true,
+   "seconds": 5.0,
+   "sound_seconds": 4.98,
+   "status": "no_speech",
+   "text": "",
+   "warnings": [
+    "possibly_not_french"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.2236,
+     "compression_ratio": 0.13,
+     "kept": false,
+     "no_speech_prob": 0.8579,
+     "p_fr": 0.0146,
+     "text": "...",
+     "top_language": "nn"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.039,
+   "name": "noise_-20dBFS_5s",
+   "note": "",
+   "ok": true,
+   "seconds": 5.0,
+   "sound_seconds": 4.98,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_nn"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.4837,
+     "compression_ratio": 0.13,
+     "kept": null,
+     "no_speech_prob": 0.7659,
+     "p_fr": 0.0109,
+     "text": "...",
+     "top_language": "nn"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.036,
+   "name": "noise_-10dBFS_10s",
+   "note": "",
+   "ok": true,
+   "seconds": 10.0,
+   "sound_seconds": 9.99,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_nn"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.5416,
+     "compression_ratio": 0.13,
+     "kept": null,
+     "no_speech_prob": 0.6806,
+     "p_fr": 0.0114,
+     "text": "...",
+     "top_language": "nn"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.032,
+   "name": "tone_440Hz_3s",
+   "note": "",
+   "ok": true,
+   "seconds": 3.0,
+   "sound_seconds": 3.0,
+   "status": "no_speech",
+   "text": "",
+   "warnings": [
+    "possibly_not_french"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.0834,
+     "compression_ratio": 0.13,
+     "kept": false,
+     "no_speech_prob": 0.7995,
+     "p_fr": 0.018,
+     "text": "...",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.034,
+   "name": "hum_50Hz_5s",
+   "note": "",
+   "ok": true,
+   "seconds": 5.0,
+   "sound_seconds": 4.98,
+   "status": "no_speech",
+   "text": "",
+   "warnings": [
+    "possibly_not_french"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.3023,
+     "compression_ratio": 0.13,
+     "kept": false,
+     "no_speech_prob": 0.9238,
+     "p_fr": 0.0267,
+     "text": "...",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.031,
+   "name": "clicks_5s",
+   "note": "",
+   "ok": true,
+   "seconds": 5.0,
+   "sound_seconds": 0.3,
+   "status": "no_speech",
+   "text": "",
+   "warnings": [
+    "possibly_not_french"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.6369,
+     "compression_ratio": 0.13,
+     "kept": false,
+     "no_speech_prob": 0.7588,
+     "p_fr": 0.0066,
+     "text": "...",
+     "top_language": "nn"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "code": "empty_audio",
+   "expect": "refuse",
+   "message": "the audio is empty",
+   "name": "empty",
+   "ok": true,
+   "status": "refused"
+  },
+  {
+   "code": "unsupported_audio",
+   "expect": "refuse",
+   "message": "audio container is not one of webm, mp4, mp3, wav",
+   "name": "random_bytes",
+   "ok": true,
+   "status": "refused"
+  },
+  {
+   "code": "undecodable_audio",
+   "expect": "refuse",
+   "message": "audio could not be decoded (InvalidDataError)",
+   "name": "truncated_wav_header",
+   "ok": true,
+   "status": "refused"
+  },
+  {
+   "code": "unsupported_audio",
+   "expect": "refuse",
+   "message": "audio container is not one of webm, mp4, mp3, wav",
+   "name": "flac_not_accepted_by_service",
+   "ok": true,
+   "status": "refused"
+  },
+  {
+   "code": "audio_too_long",
+   "expect": "refuse",
+   "message": "audio is longer than 120 s",
+   "name": "too_long_125s",
+   "ok": true,
+   "status": "refused"
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.397,
+   "name": "speech_clean",
+   "note": "",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 16.41,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit.",
+   "warnings": [],
+   "wer": 0.21277,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2253,
+     "compression_ratio": 1.312,
+     "kept": true,
+     "no_speech_prob": 0.0094,
+     "p_fr": 0.9951,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "record",
+   "latency_s": 0.031,
+   "name": "speech_first_0.5s",
+   "note": "partial word",
+   "ok": null,
+   "seconds": 0.5,
+   "sound_seconds": 0.42,
+   "status": "no_speech",
+   "text": "",
+   "warnings": [
+    "possibly_not_french"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.2714,
+     "compression_ratio": 0.13,
+     "kept": false,
+     "no_speech_prob": 0.8924,
+     "p_fr": 0.0119,
+     "text": "...",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "record",
+   "latency_s": 0.038,
+   "name": "speech_first_1.5s",
+   "note": "a few words",
+   "ok": null,
+   "seconds": 1.5,
+   "sound_seconds": 1.44,
+   "status": "transcribed",
+   "text": "par un autre",
+   "warnings": [
+    "low_confidence",
+    "possibly_not_french"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -2.0767,
+     "compression_ratio": 0.375,
+     "kept": true,
+     "no_speech_prob": 0.4949,
+     "p_fr": 0.0403,
+     "text": "par un autre",
+     "top_language": "ko"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.511,
+   "name": "speech_snr_20dB",
+   "note": "",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 16.47,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtres et en liberté, mais je ne suis pas pu y arriver. Dans le troisième, j'ai promis de faire puissant mon arque, mon libérateur, d'être toujours prêt de lui en m'expliquer.",
+   "warnings": [],
+   "wer": 0.38298,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2946,
+     "compression_ratio": 1.33,
+     "kept": true,
+     "no_speech_prob": 0.0127,
+     "p_fr": 0.9865,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtres et en liberté, mais je ne suis pas pu y arriver. Dans le troisième, j'ai promis de faire puissant mon arque, mon libérateur, d'être toujours prêt de lui en m'expliquer.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.423,
+   "name": "speech_snr_10dB",
+   "note": "",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 16.47,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement devrais tous les trésors de la terre à qui quand nous mettrait un idée de tout. J'ai le plus papier de rue. Dans le troisième, j'ai promis de faire puissant mon art comme un libérateur d'être plus au près de l'eau en esprit.",
+   "warnings": [],
+   "wer": 0.57447,
+   "window_detail": [
+    {
+     "avg_logprob": -0.5577,
+     "compression_ratio": 1.363,
+     "kept": true,
+     "no_speech_prob": 0.0155,
+     "p_fr": 0.9884,
+     "text": "Pendant le second siècle, je fissèrement devrais tous les trésors de la terre à qui quand nous mettrait un idée de tout. J'ai le plus papier de rue. Dans le troisième, j'ai promis de faire puissant mon art comme un libérateur d'être plus au près de l'eau en esprit.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.419,
+   "name": "speech_snr_5dB",
+   "note": "",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 16.47,
+   "status": "transcribed",
+   "text": "Quand on le se boncier, j'ai pu serrer dans les frésors de la terre à qui quand on est très en idée de ce que je ne suis pas très bien. Dans le troisième, je produis de faire puissant de notre frésor, de notre frésor, près de l'île en espérant.",
+   "warnings": [],
+   "wer": 0.70213,
+   "window_detail": [
+    {
+     "avg_logprob": -0.8408,
+     "compression_ratio": 1.433,
+     "kept": true,
+     "no_speech_prob": 0.0418,
+     "p_fr": 0.9496,
+     "text": "Quand on le se boncier, j'ai pu serrer dans les frésors de la terre à qui quand on est très en idée de ce que je ne suis pas très bien. Dans le troisième, je produis de faire puissant de notre frésor, de notre frésor, près de l'île en espérant.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.439,
+   "name": "speech_snr_0dB",
+   "note": "",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 16.47,
+   "status": "transcribed",
+   "text": "Comment le second se faire ? C'est qui s'èvement des dents, les chaises en bas par un, qui compte une dents-tout, qui ne fait pas de dents. En le troisième, je colise au père qui s'enmement dents-tout, mais c'est plus autre que les liens à mes...",
+   "warnings": [
+    "low_confidence"
+   ],
+   "wer": 0.93617,
+   "window_detail": [
+    {
+     "avg_logprob": -1.1995,
+     "compression_ratio": 1.412,
+     "kept": true,
+     "no_speech_prob": 0.0424,
+     "p_fr": 0.8394,
+     "text": "Comment le second se faire ? C'est qui s'èvement des dents, les chaises en bas par un, qui compte une dents-tout, qui ne fait pas de dents. En le troisième, je colise au père qui s'enmement dents-tout, mais c'est plus autre que les liens à mes...",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.382,
+   "name": "speech_clipped_x8",
+   "note": "",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 16.47,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire 800 monarchmes mon libérateur d'être toujours prêt de lui en esprit.",
+   "warnings": [],
+   "wer": 0.21277,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2456,
+     "compression_ratio": 1.296,
+     "kept": true,
+     "no_speech_prob": 0.0061,
+     "p_fr": 0.9975,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire 800 monarchmes mon libérateur d'être toujours prêt de lui en esprit.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.395,
+   "name": "speech_quiet_-30dB",
+   "note": "",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 8.31,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte me mettrez en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc, mon libérateur, d'être toujours prêt de lui en esprit.",
+   "warnings": [],
+   "wer": 0.19149,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2191,
+     "compression_ratio": 1.32,
+     "kept": true,
+     "no_speech_prob": 0.0376,
+     "p_fr": 0.9768,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte me mettrez en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc, mon libérateur, d'être toujours prêt de lui en esprit.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.274,
+   "name": "speech_padded_20s_silence_each_side",
+   "note": "long-form windows; silent windows must add no text",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 56.49,
+   "sound_seconds": 16.44,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la Terre à qui compte me mettre en liberté. Mais je ne suis pas plus heureux. Dans le troisième, j'ai promis de faire puissant monarchme, mon libérateur, d'être toujours prêt de vivre en esprit.",
+   "warnings": [],
+   "wer": 0.23404,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2067,
+     "compression_ratio": 1.094,
+     "kept": true,
+     "no_speech_prob": 0.0499,
+     "p_fr": 0.9761,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la Terre à qui compte me mettre en liberté. Mais je ne suis pas plus heureux.",
+     "top_language": "fr"
+    },
+    {
+     "avg_logprob": -0.244,
+     "compression_ratio": 1.026,
+     "kept": true,
+     "no_speech_prob": 0.0891,
+     "p_fr": 0.9884,
+     "text": "Dans le troisième, j'ai promis de faire puissant monarchme, mon libérateur, d'être toujours prêt de vivre en esprit.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 2
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.877,
+   "name": "long_form_concat",
+   "note": "the same three utterances twice (cut at 120 s)",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit non ta mort est certaine dit le génie choisis seulement de quelle sorte tu veux que je te fasse mourir le pêcheur le voyant dans la résolution de le tuer en eut une douleur extrême non pas tant pour l'amour de lui qu'à cause de ses trois enfants dont il plaignait la misère où ils allaient être réduits par sa mort la nuit suivante appela sa soeur quand il en fut temps si vous ne dormez pas ma soeur lui dit-elle je vous prie en attendant le jour qui paraîtra bientôt de continuer le conte du pêcheur pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit non ta mort est certaine dit le génie choisis seulement de quelle sorte tu veux que je te fasse mourir le pêcheur le voyant dans la résolution de le tuer en eut une douleur extrême non pas tant pour l'amour de lui qu'à cause de ses trois enfants dont il plaignait la misère où ils allaient être réduits par sa mort la nuit suivante appela sa soeur quand il en fut temps si vous ne dormez pas ma soeur lui dit-elle je vous prie en attendant le jour qui paraîtra bientôt de continuer le conte du pêcheur",
+   "seconds": 96.9,
+   "sound_seconds": 95.94,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit. « Non, t'amores certaines, » dit le génie, choisi seulement de quel sorte tu veux que je te fasse mourir. Le pêcheur, le voyant dans les résolutions de le tuer, en eut une douleur extrême. Non patin pour l'amour de lui qu'à cause de ses trois enfants dont il plingait la misère où il allait être riddui par sa mort. D'Henarza, de la nuit suivante, aplace à soeur quand il en fut temps. Si vous n'aurez pas ma soeur, lui dit-elle, je vous prie en attendant le jour qui paraîtra bientôt de continuer le compte du pêcheur. Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte m'émétrer en liberté. Mais j'ai ne fût pas plus heureux. Dans le troisième, j'ai promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit. « Non, ta mort est certaine, » dit le génie. Choisais seulement de quel sorte tu veux que je te fasse mourir. Le pêcheur, le voyant dans les résolutions de le tuer, en eut une douleur extrême. Non patent pour l'amour de lui qu'à cause de ses trois enfants dont il plingait la misère où il allait être réduit par sa mort. Dénarçade, la nuit suivante, à place à sœur quand il en fut temps. Si vous ne dormez pas à ma sœur, lui dit-elle, je vous prie en attendant le jour qui paraît très bientôt de continuer le compte du pêcheur.",
+   "warnings": [],
+   "wer": 0.21769,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2316,
+     "compression_ratio": 1.473,
+     "kept": true,
+     "no_speech_prob": 0.0005,
+     "p_fr": 0.9977,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit. « Non, t'amores certaines, » dit le génie, choisi seulement de quel sorte tu veux que je te fasse mourir. Le pêcheur, le voyant dans les résolutions de le tuer, en eut une douleur extrême.",
+     "top_language": "fr"
+    },
+    {
+     "avg_logprob": -0.3296,
+     "compression_ratio": 1.485,
+     "kept": true,
+     "no_speech_prob": 0.0004,
+     "p_fr": 0.997,
+     "text": "Non patin pour l'amour de lui qu'à cause de ses trois enfants dont il plingait la misère où il allait être riddui par sa mort. D'Henarza, de la nuit suivante, aplace à soeur quand il en fut temps. Si vous n'aurez pas ma soeur, lui dit-elle, je vous prie en attendant le jour qui paraîtra bientôt de continuer le compte du pêcheur. Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte m'émétrer en liberté.",
+     "top_language": "fr"
+    },
+    {
+     "avg_logprob": -0.2441,
+     "compression_ratio": 1.497,
+     "kept": true,
+     "no_speech_prob": 0.0008,
+     "p_fr": 0.9974,
+     "text": "Mais j'ai ne fût pas plus heureux. Dans le troisième, j'ai promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit. « Non, ta mort est certaine, » dit le génie. Choisais seulement de quel sorte tu veux que je te fasse mourir. Le pêcheur, le voyant dans les résolutions de le tuer, en eut une douleur extrême. Non patent pour l'amour de lui qu'à cause de ses trois enfants dont il plingait la misère où il allait être réduit par sa mort.",
+     "top_language": "fr"
+    },
+    {
+     "avg_logprob": -0.3048,
+     "compression_ratio": 1.219,
+     "kept": true,
+     "no_speech_prob": 0.0605,
+     "p_fr": 0.9921,
+     "text": "Dénarçade, la nuit suivante, à place à sœur quand il en fut temps. Si vous ne dormez pas à ma sœur, lui dit-elle, je vous prie en attendant le jour qui paraît très bientôt de continuer le compte du pêcheur.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 4
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.392,
+   "name": "reencoded_webm_opus",
+   "note": "154315 bytes; decoded webm/opus 48000 Hz x1; corr=0.9967",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 16.41,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit.",
+   "warnings": [],
+   "wer": 0.21277,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2203,
+     "compression_ratio": 1.312,
+     "kept": true,
+     "no_speech_prob": 0.0085,
+     "p_fr": 0.9952,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.412,
+   "name": "reencoded_mp4_aac",
+   "note": "133743 bytes; decoded mp4/aac 16000 Hz x1; corr=0.0103",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.55,
+   "sound_seconds": 16.38,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui comptent m'émettrer en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc, mon libérateur, d'être toujours prêt de lui en esprit.",
+   "warnings": [],
+   "wer": 0.21277,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2384,
+     "compression_ratio": 1.328,
+     "kept": true,
+     "no_speech_prob": 0.0106,
+     "p_fr": 0.9927,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui comptent m'émettrer en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc, mon libérateur, d'être toujours prêt de lui en esprit.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.408,
+   "name": "reencoded_mp3",
+   "note": "132510 bytes; decoded mp3/mp3float 44100 Hz x1; corr=0.997",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 16.35,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit.",
+   "warnings": [],
+   "wer": 0.21277,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2218,
+     "compression_ratio": 1.312,
+     "kept": true,
+     "no_speech_prob": 0.0094,
+     "p_fr": 0.9949,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "transcribe",
+   "latency_s": 0.375,
+   "name": "reencoded_wav_44k_stereo",
+   "note": "2908880 bytes; decoded wav/pcm_s16le 44100 Hz x2; corr=0.9926",
+   "ok": true,
+   "ref": "pendant le second siècle je fis serment d'ouvrir tous les trésors de la terre à quiconque me mettrait en liberté mais je ne fus pas plus heureux dans le troisième je promis de faire puissant monarque mon libérateur d'être toujours près de lui en esprit",
+   "seconds": 16.49,
+   "sound_seconds": 16.47,
+   "status": "transcribed",
+   "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit.",
+   "warnings": [],
+   "wer": 0.21277,
+   "window_detail": [
+    {
+     "avg_logprob": -0.2204,
+     "compression_ratio": 1.312,
+     "kept": true,
+     "no_speech_prob": 0.0072,
+     "p_fr": 0.9962,
+     "text": "Pendant le second siècle, je fissèrement d'ouvrir tous les trésors de la terre à qui compte mes maîtrais en liberté, mais je ne suis pas plus heureux. Dans le troisième, je promis de faire puissant mon arc mon libérateur d'être toujours prêt de lui en esprit.",
+     "top_language": "fr"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.105,
+   "name": "non_french_cmn_hans_cn_10116334326946811387",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 18.38,
+   "sound_seconds": 18.12,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.9195,
+     "compression_ratio": 0.754,
+     "kept": null,
+     "no_speech_prob": 0.1671,
+     "p_fr": 0.0005,
+     "text": "Baut d'autres personnes n'ont pas de la même chose.",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.119,
+   "name": "non_french_cmn_hans_cn_10149760684641961155",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 7.44,
+   "sound_seconds": 7.44,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.1518,
+     "compression_ratio": 0.829,
+     "kept": null,
+     "no_speech_prob": 0.0757,
+     "p_fr": 0.0001,
+     "text": "A la fin de la fin, la fin de",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.191,
+   "name": "non_french_cmn_hans_cn_10291819997967779677",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 7.56,
+   "sound_seconds": 4.23,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.4384,
+     "compression_ratio": 0.697,
+     "kept": null,
+     "no_speech_prob": 0.0694,
+     "p_fr": 0.0001,
+     "text": "Raman-Synghe, aussi, est le soumour du terrain",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.157,
+   "name": "non_french_cmn_hans_cn_10312747577451821721",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 9.66,
+   "sound_seconds": 9.3,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.2074,
+     "compression_ratio": 0.805,
+     "kept": null,
+     "no_speech_prob": 0.2684,
+     "p_fr": 0.0002,
+     "text": "J'ai un an, n'y a pas de la salle, donc c'est très très bon.",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.135,
+   "name": "non_french_cmn_hans_cn_10323412965683910375",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 15.46,
+   "sound_seconds": 15.06,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.5033,
+     "compression_ratio": 0.487,
+     "kept": null,
+     "no_speech_prob": 0.086,
+     "p_fr": 0.0001,
+     "text": "L'écran de la CCC,",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.098,
+   "name": "non_french_cmn_hans_cn_10338323678123157612",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 12.22,
+   "sound_seconds": 11.94,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.7709,
+     "compression_ratio": 1.017,
+     "kept": null,
+     "no_speech_prob": 0.0735,
+     "p_fr": 0.0003,
+     "text": "Il y a une autre question qui est la question de la question.",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.123,
+   "name": "non_french_cmn_hans_cn_10364886378944165104",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 14.28,
+   "sound_seconds": 14.01,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.5596,
+     "compression_ratio": 0.879,
+     "kept": null,
+     "no_speech_prob": 0.0426,
+     "p_fr": 0.0001,
+     "text": "Il y a une grande partie de la fâche de la fâche.",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.143,
+   "name": "non_french_cmn_hans_cn_10378712431948705352",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 15.38,
+   "sound_seconds": 15.09,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.8742,
+     "compression_ratio": 0.755,
+     "kept": null,
+     "no_speech_prob": 0.2051,
+     "p_fr": 0.0006,
+     "text": "Un jour, on a été élevé par un jour.",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.11,
+   "name": "non_french_cmn_hans_cn_10399860241838146540",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 11.46,
+   "sound_seconds": 5.7,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.3722,
+     "compression_ratio": 0.574,
+     "kept": null,
+     "no_speech_prob": 0.105,
+     "p_fr": 0.0001,
+     "text": "L'autre chose est de la fin",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.089,
+   "name": "non_french_cmn_hans_cn_1041347348625117196",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 9.12,
+   "sound_seconds": 4.47,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_zh"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.9441,
+     "compression_ratio": 0.667,
+     "kept": null,
+     "no_speech_prob": 0.102,
+     "p_fr": 0.0001,
+     "text": "Le 1er avril, la 1e avril,",
+     "top_language": "zh"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.193,
+   "name": "non_french_en_us_10010138729160973689",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 6.54,
+   "sound_seconds": 6.45,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.1236,
+     "compression_ratio": 0.935,
+     "kept": null,
+     "no_speech_prob": 0.1064,
+     "p_fr": 0.0003,
+     "text": "Quand vous parlez d'une personne qui est 1000 ou 10 h de majeur, vous êtes à l'état de la sérale.",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.194,
+   "name": "non_french_en_us_10035998729701048400",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 16.38,
+   "sound_seconds": 11.31,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.1837,
+     "compression_ratio": 0.905,
+     "kept": null,
+     "no_speech_prob": 0.0104,
+     "p_fr": 0.0,
+     "text": "Maintenant, par rapport à l'archie de l'arcois de la poulago, la cuisine de",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.197,
+   "name": "non_french_en_us_1009709090964908274",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 7.92,
+   "sound_seconds": 7.77,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.1522,
+     "compression_ratio": 1.056,
+     "kept": null,
+     "no_speech_prob": 0.0234,
+     "p_fr": 0.0006,
+     "text": "UN aussi a aussi l'occasion de finir un fond de soutenir les pays affectés par l'impact globalement de l'impact.",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.118,
+   "name": "non_french_en_us_10098964113747380446",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 4.14,
+   "sound_seconds": 2.22,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.6529,
+     "compression_ratio": 0.833,
+     "kept": null,
+     "no_speech_prob": 0.0445,
+     "p_fr": 0.0003,
+     "text": "Et puis, comme je vous ai dit, en vous verrouillant les passions.",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.097,
+   "name": "non_french_en_us_10146705666908229607",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 4.92,
+   "sound_seconds": 2.4,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -0.6518,
+     "compression_ratio": 0.743,
+     "kept": null,
+     "no_speech_prob": 0.1184,
+     "p_fr": 0.0003,
+     "text": "La majorie religion et Moldova est orthodoxe Christian.",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.18,
+   "name": "non_french_en_us_10238777279729691182",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 4.44,
+   "sound_seconds": 2.85,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -0.7525,
+     "compression_ratio": 0.859,
+     "kept": null,
+     "no_speech_prob": 0.0491,
+     "p_fr": 0.0003,
+     "text": "l'Est-African-Islande est dans l'Indian Ocean, au-delà de l'Est-Afrique.",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.105,
+   "name": "non_french_en_us_10280794863324544626",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 6.84,
+   "sound_seconds": 6.69,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.0241,
+     "compression_ratio": 0.869,
+     "kept": null,
+     "no_speech_prob": 0.0471,
+     "p_fr": 0.0009,
+     "text": "Un festival a des campings spéciales pour les familles avec les enfants.",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.291,
+   "name": "non_french_en_us_10290896634244679159",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 10.02,
+   "sound_seconds": 6.63,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -0.8796,
+     "compression_ratio": 1.14,
+     "kept": null,
+     "no_speech_prob": 0.053,
+     "p_fr": 0.0001,
+     "text": "La tabetaine buddhism est basée sur les teachings de buddhismes, mais nous sommes exténés par la Mayanna, l'Etat et par beaucoup de techniques de l'Indian-Yoga.",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.19,
+   "name": "non_french_en_us_10305808618795196942",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 9.32,
+   "sound_seconds": 9.09,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -1.5261,
+     "compression_ratio": 1.037,
+     "kept": null,
+     "no_speech_prob": 0.0716,
+     "p_fr": 0.0005,
+     "text": "La prononciation est relativement facile et éteile, et depuis que les huit heures sont en train de se rétablir.",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  },
+  {
+   "expect": "abstain",
+   "latency_s": 0.203,
+   "name": "non_french_en_us_10312254140358477897",
+   "note": "other-language speech",
+   "ok": true,
+   "seconds": 9.48,
+   "sound_seconds": 5.1,
+   "status": "not_french",
+   "text": "",
+   "warnings": [
+    "detected_en"
+   ],
+   "window_detail": [
+    {
+     "avg_logprob": -0.9431,
+     "compression_ratio": 1.124,
+     "kept": null,
+     "no_speech_prob": 0.0545,
+     "p_fr": 0.0001,
+     "text": "Dans cette transport-chuttle dynamique, tous les gens sont connectés avec en apportant un système transport sur les caractéristiques.",
+     "top_language": "en"
+    }
+   ],
+   "windows": 1
+  }
+ ],
+ "schema": "flh_speaking_probes_v1",
+ "summary": {
+  "as_expected": 46,
+  "not_as_expected": [],
+  "not_run": [],
+  "probes": 48,
+  "recorded_only": [
+   "speech_first_0.5s",
+   "speech_first_1.5s"
+  ]
+ }
+}

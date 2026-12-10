@@ -3,7 +3,9 @@ import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
-import { useI18n, type MessageKey } from "../i18n";
+import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
+import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
+import { SectionShownContext } from "../speech/frenchVoice";
 import type {
   ListeningDaily,
   ListeningExercise,
@@ -23,9 +25,11 @@ import type {
   TranscriptSegment,
 } from "../types/listening";
 import { randomOperationId } from "./annotationOperation";
+import { LocalPractice, usePracticeMemory } from "./Dictation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 import { DailyPanel, NotificationsSection } from "./ListeningDaily";
 import { NextScript, ScriptsPanel } from "./ListeningScripts";
+import { checkTranscript, convertSubtitles, mergeTimedLines, TRANSCRIPT_LIMITS, type SubtitleError, type SubtitleResult } from "./listening/subtitleFile";
 import { RevisionStudio } from "./RevisionStudio";
 
 // Exam Listening Lesson v1 (private workbench only; never in the public demo).
@@ -57,6 +61,12 @@ import { RevisionStudio } from "./RevisionStudio";
 //   only its confirm button writes, appending the next revision (resending the
 //   same confirmation never adds a second one). Nothing updates on load. A
 //   Mistake Notebook item saved from an earlier revision opens that revision.
+// - A lesson with a transcript offers the browser's local French voice and
+//   sentence dictation (Dictation.tsx); playback stops when the section is
+//   hidden (`shown`).
+// - A subtitle file or a pasted YouTube transcript panel can be turned into
+//   timed lines (listening/subtitleFile.ts). That happens in the browser and
+//   only fills the transcript box; saving is the same explicit request.
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
 
@@ -113,6 +123,13 @@ const videoAt = (m: ListeningMaterial, seconds: number | null) =>
 
 const isScript = (m: ListeningMaterial) => m.source_kind === "authored_script";
 
+// The source line of a saved record: the video link, at the cited time when the
+// source supplied one; or the authored script, which has no link, video or time.
+function sourceLine(material: ListeningMaterial, at: number | null): string {
+  const video = videoAt(material, at);
+  return video === null ? `Source: authored script, no audio or video (${material.pack_script_id ?? "no pack id"})` : `Video: ${video}`;
+}
+
 function VideoLink({ material, seconds = null, label }: { material: ListeningMaterial; seconds?: number | null; label: string }) {
   const href = videoAt(material, seconds);
   if (href === null) return null;
@@ -126,7 +143,8 @@ function VideoLink({ material, seconds = null, label }: { material: ListeningMat
 export function Listening({
   onOpenRecord,
   openRequest,
-}: { onOpenRecord?: (entryId: number) => void; openRequest?: { materialId: number; nonce: number; target?: NotebookTarget } | null } = {}) {
+  shown = true,
+}: { onOpenRecord?: (entryId: number) => void; openRequest?: { materialId: number; nonce: number; target?: NotebookTarget } | null; shown?: boolean } = {}) {
   const [screen, setScreen] = useState<{ kind: "list" } | { kind: "lesson"; id: number }>({ kind: "list" });
   // A Mistake Notebook link opens the lesson its item came from.
   useEffect(() => {
@@ -134,27 +152,29 @@ export function Listening({
   }, [openRequest]);
   const [epoch, setEpoch] = useState(0);
   return (
-    <main className="listening">
-      {screen.kind === "list" ? (
-        <MaterialList
-          epoch={epoch}
-          onOpen={(id) => setScreen({ kind: "lesson", id })}
-          onSaved={(id) => setScreen({ kind: "lesson", id })}
-        />
-      ) : (
-        <LessonScreen
-          key={screen.id}
-          id={screen.id}
-          onBack={() => {
-            setEpoch((n) => n + 1);
-            setScreen({ kind: "list" });
-          }}
-          onOpenRecord={onOpenRecord}
-          onOpenLesson={(next) => setScreen({ kind: "lesson", id: next })}
-          target={openRequest && openRequest.materialId === screen.id ? openRequest.target ?? null : null}
-        />
-      )}
-    </main>
+    <SectionShownContext.Provider value={shown}>
+      <main className="listening">
+        {screen.kind === "list" ? (
+          <MaterialList
+            epoch={epoch}
+            onOpen={(id) => setScreen({ kind: "lesson", id })}
+            onSaved={(id) => setScreen({ kind: "lesson", id })}
+          />
+        ) : (
+          <LessonScreen
+            key={screen.id}
+            id={screen.id}
+            onBack={() => {
+              setEpoch((n) => n + 1);
+              setScreen({ kind: "list" });
+            }}
+            onOpenRecord={onOpenRecord}
+            onOpenLesson={(next) => setScreen({ kind: "lesson", id: next })}
+            target={openRequest && openRequest.materialId === screen.id ? openRequest.target ?? null : null}
+          />
+        )}
+      </main>
+    </SectionShownContext.Provider>
   );
 }
 
@@ -217,6 +237,157 @@ function MaterialList({ epoch, onOpen, onSaved }: { epoch: number; onOpen: (id: 
   );
 }
 
+const subtitleErrorKey: Record<SubtitleError["code"], MessageKey> = {
+  notText: "listening.import.error.notText",
+  noTimes: "listening.import.error.noTimes",
+  noText: "listening.import.error.noText",
+  strayText: "listening.import.error.strayText",
+  badTime: "listening.import.error.badTime",
+  backwards: "listening.import.error.backwards",
+};
+
+const grouped = (n: number) => n.toLocaleString("en-US");
+
+// TranscriptImport turns a subtitle file, or panel text pasted into the box,
+// into timed lines in that box. It reads and converts in the browser: nothing is
+// requested, uploaded or stored, and only the form's own button saves. What the
+// box held before the last change can be put back.
+function TranscriptImport({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const { t, render } = useI18n();
+  const [notes, setNotes] = useState<MessageRef[]>([]);
+  const [error, setError] = useState<MessageRef | null>(null);
+  const [previous, setPrevious] = useState<string | null>(null);
+  // The limits are stated once this tool has been used, and follow the box.
+  const [used, setUsed] = useState(false);
+  const latest = useRef(value);
+  latest.current = value;
+  const newest = useRef(0);
+
+  const refuse = (reason: MessageRef) => {
+    setNotes([]);
+    setError(msg("listening.import.unchanged", { reason }));
+  };
+  const replace = (next: string, said: MessageRef[]) => {
+    const before = latest.current;
+    // A change that changes nothing keeps the earlier text at hand.
+    if (before !== next) setPrevious(before.trim() !== "" ? before : null);
+    setUsed(true);
+    setError(null);
+    setNotes(said);
+    onChange(next);
+  };
+  const apply = (result: SubtitleResult, done: (count: number) => MessageRef) => {
+    if (!result.ok) {
+      setUsed(true);
+      refuse(msg(subtitleErrorKey[result.error.code], "line" in result.error ? { line: result.error.line } : undefined));
+      return;
+    }
+    const said = [done(result.lines)];
+    if (result.emptyCues > 0) said.push(msg("listening.import.emptyCues", { count: result.emptyCues }));
+    if (result.repeatedLines > 0) said.push(msg("listening.import.repeated", { count: result.repeatedLines }));
+    replace(result.text, said);
+  };
+  const load = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    if (!file) return;
+    input.value = ""; // the same file can be chosen again
+    const request = ++newest.current;
+    if (file.size > MAX_TEXT_FILE_BYTES) {
+      refuse(msg("listening.import.tooBig", { file: file.name }));
+      return;
+    }
+    try {
+      const raw = await readFileText(file);
+      if (request === newest.current) apply(convertSubtitles(raw), (count) => msg("listening.import.doneFile", { file: file.name, count }));
+    } catch (e) {
+      if (request === newest.current) refuse(msg("listening.import.readFailed", { file: file.name, message: describe(e) }));
+    }
+  };
+  const merge = () => {
+    const merged = mergeTimedLines(latest.current);
+    if (!merged.ok)
+      refuse(
+        merged.reason === "backwards"
+          ? msg("listening.import.merge.backwards", { line: merged.line })
+          : msg(merged.reason === "untimed" ? "listening.import.merge.untimed" : "listening.import.merge.tooLong"),
+      );
+    else replace(merged.text, [msg("listening.import.merged", { count: checkTranscript(merged.text).lines })]);
+  };
+  const over = used ? checkTranscript(value) : null;
+  const exceeded = over !== null && (over.extraLines > 0 || over.extraBytes > 0 || over.longLines.length > 0);
+  return (
+    <div className="listening-import">
+      <div className="actions">
+        <label className="file-input">
+          {t("listening.import.file")}
+          <input type="file" accept=".srt,.vtt,.txt" onChange={(e) => void load(e.target)} />
+        </label>
+        <button
+          type="button"
+          className="ghost"
+          disabled={value.trim() === ""}
+          onClick={() => {
+            newest.current++;
+            apply(convertSubtitles(latest.current), (count) => msg("listening.import.donePaste", { count }));
+          }}
+        >
+          {t("listening.import.convert")}
+        </button>
+        {previous !== null ? (
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              // A swap, so edits made since are not lost either.
+              const now = latest.current;
+              onChange(previous);
+              setPrevious(now.trim() !== "" ? now : null);
+              setNotes([]);
+              setError(null);
+            }}
+          >
+            {t("listening.import.restore")}
+          </button>
+        ) : null}
+      </div>
+      <p className="hint">{t("listening.import.hint")}</p>
+      {error ? (
+        <div className="banner error" role="alert">
+          {render(error)}
+        </div>
+      ) : null}
+      <div role="status">
+        {notes.map((note) => (
+          <p className="hint" key={note.msgKey}>
+            {render(note)}
+          </p>
+        ))}
+      </div>
+      {over && exceeded ? (
+        <div className="banner info" role="note">
+          {over.extraLines > 0 ? (
+            <p>{t("listening.import.tooManyLines", { lines: grouped(over.lines), over: grouped(over.extraLines), limit: TRANSCRIPT_LIMITS.lines })}</p>
+          ) : null}
+          {over.extraBytes > 0 ? (
+            <p>{t("listening.import.tooManyBytes", { bytes: grouped(over.bytes), over: grouped(over.extraBytes), limit: grouped(TRANSCRIPT_LIMITS.bytes) })}</p>
+          ) : null}
+          {over.longLines.slice(0, 3).map((long) => (
+            <p key={long.line}>{t("listening.import.longLine", { line: long.line, chars: grouped(long.chars), limit: TRANSCRIPT_LIMITS.lineChars })}</p>
+          ))}
+          {over.longLines.length > 3 ? <p>{t("listening.import.moreLongLines", { count: over.longLines.length - 3 })}</p> : null}
+          {over.extraLines > 0 ? (
+            <button type="button" className="ghost" onClick={merge}>
+              {t("listening.import.merge")}
+            </button>
+          ) : over.extraBytes > 0 ? (
+            <p>{t("listening.import.shorter")}</p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function AddMaterialForm({ onSaved }: { onSaved: (id: number) => void }) {
   const { t } = useI18n();
   const [url, setUrl] = useState("");
@@ -247,6 +418,7 @@ function AddMaterialForm({ onSaved }: { onSaved: (id: number) => void }) {
       <label htmlFor="listening-transcript">{t("listening.add.transcript")}</label>
       <textarea id="listening-transcript" lang="fr" rows={8} value={transcript} onChange={(e) => setTranscript(e.target.value)} />
       <p className="hint">{t("listening.transcript.format")}</p>
+      <TranscriptImport value={transcript} onChange={setTranscript} />
       {state.status === "error" ? (
         <div className="banner error" role="alert">
           {state.message}
@@ -285,6 +457,9 @@ function LessonScreen({
   // How many questions of the shown exercise have an answer or a self-check on
   // this page: never stored, so an update (which reloads the lesson) clears them.
   const [answered, setAnswered] = useState(0);
+  // Dictation and the local voice, kept here so reading the lesson again does
+  // not lose them.
+  const practice = usePracticeMemory(lesson.status === "ready" ? (lesson.data.transcript?.id ?? null) : lesson.status);
   // Focus the lesson heading when it loads. When the Mistake Notebook asked for
   // a question that this lesson shows, focus must not scroll the page back to
   // the heading: the question is brought to the top of the screen instead (this
@@ -336,6 +511,7 @@ function LessonScreen({
   const latestPrep = preparations[0] ?? null;
   const settled = !latestPrep || (latestPrep.state !== "unknown" && latestPrep.state !== "in_progress");
   const lastFailed = settled && latest && latest.status === "failed" && transcript && latest.transcript_id === transcript.id ? latest : null;
+  const dictating = transcript ? practice.unsaved(transcript.id) : false;
   return (
     <div>
       <section className="panel" aria-label={t("listening.lesson.region")}>
@@ -388,6 +564,7 @@ function LessonScreen({
           materialId={id}
           state={lesson.data.script_revision}
           answered={answered}
+          dictating={dictating}
           onUpdated={(from, to, replayed) => {
             setUpdated({ from, to, replayed });
             setEpoch((n) => n + 1);
@@ -400,6 +577,7 @@ function LessonScreen({
           materialId={id}
           currentRevision={lesson.data.script_revision.revision}
           answered={answered}
+          dictating={dictating}
           onRestored={(from, to, replayed) => {
             setUpdated({ from, to, replayed });
             setEpoch((n) => n + 1);
@@ -429,6 +607,14 @@ function LessonScreen({
         <AddTranscriptForm id={id} onSaved={() => setEpoch((n) => n + 1)} />
       ) : (
         <>
+          <LocalPractice
+            key={transcript.id}
+            memory={practice}
+            material={material}
+            transcript={transcript}
+            sourceLine={(s) => sourceLine(material, s.start_seconds)}
+            onOpenRecord={onOpenRecord}
+          />
           {lastFailed && !current ? (
             <div className="banner error" role="status">
               {t("listening.prepare.lastFailed", { reason: t(failureKey[lastFailed.failure_code ?? "provider_unavailable"]) })}
@@ -500,12 +686,14 @@ function ScriptUpdate({
   onUpdated,
   onReload,
   answered = 0,
+  dictating = false,
 }: {
   materialId: number;
   state: ListeningScriptRevisionState;
   onUpdated: (from: number, to: number, replayed: boolean) => void;
   onReload: () => void;
   answered?: number;
+  dictating?: boolean;
 }) {
   const { t, tp } = useI18n();
   const [flow, setFlow] = useState<UpdateFlow>({ step: "closed" });
@@ -573,6 +761,11 @@ function ScriptUpdate({
           </button>
         </div>
       ) : null}
+      {dictating && flow.step === "elsewhere" ? (
+        <div className="banner info" role="note">
+          {t("dictation.unsaved")}
+        </div>
+      ) : null}
       {flow.step !== "preview" && flow.step !== "elsewhere" ? (
         <div className="banner info" role="note">
           {t("listening.revision.available", { revision: state.revision })}{" "}
@@ -600,6 +793,11 @@ function ScriptUpdate({
           {answered > 0 ? (
             <div className="banner info" role="note">
               {tp("listening.revision.unsaved", answered)}
+            </div>
+          ) : null}
+          {dictating ? (
+            <div className="banner info" role="note">
+              {t("dictation.unsaved")}
             </div>
           ) : null}
           <ScriptChanges preview={flow.preview} />
@@ -939,6 +1137,7 @@ function AddTranscriptForm({ id, onSaved }: { id: number; onSaved: () => void })
       <label htmlFor={`listening-add-transcript-${id}`}>{t("listening.add.transcript")}</label>
       <textarea id={`listening-add-transcript-${id}`} lang="fr" rows={8} value={text} required onChange={(e) => setText(e.target.value)} />
       <p className="hint">{t("listening.transcript.format")}</p>
+      <TranscriptImport value={text} onChange={setText} />
       {error ? (
         <div className="banner error" role="alert">
           {error}
@@ -1501,8 +1700,7 @@ function Revealed({
 // question and the cited French excerpts, exactly as stored.
 export function missedPointContext(material: ListeningMaterial, item: ListeningItem, segments: TranscriptSegment[]): string {
   const at = segments.find((s) => s.start_seconds !== null)?.start_seconds ?? null;
-  const video = videoAt(material, at);
-  const source = video === null ? `Source: authored script, no audio or video (${material.pack_script_id ?? "no pack id"})` : `Video: ${video}`;
+  const source = sourceLine(material, at);
   const question = item.id ? `Question ${item.id} (${item.kind}): ${item.question}` : `Question (${item.kind}): ${item.question}`;
   const lines = [`Listening exercise: ${material.title}`, source, question];
   for (const s of segments) {

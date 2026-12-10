@@ -264,7 +264,7 @@ describe("RecordsBrowser finding old records (FLH-089)", () => {
     // The oldest page is reachable: the backend cursor ended.
     expect(screen.getByText("End of records.")).toBeInTheDocument();
     expect(screen.queryByText(/does not exist/)).not.toBeInTheDocument();
-    expect(calls.filter((c) => c.url.startsWith("/api/learning-records")).map((c) => c.url)).toEqual([
+    expect(calls.filter((c) => c.url.startsWith("/api/learning-records?")).map((c) => c.url)).toEqual([
       firstPage,
       `/api/learning-records?limit=${RECORDS_PAGE_SIZE}&before_entry_id=4`,
     ]);
@@ -417,7 +417,7 @@ describe("RecordsBrowser text search (FLH-090)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(await screen.findByText("question 900")).toBeInTheDocument();
     expect(screen.getByLabelText("Search text")).toHaveValue("");
-    expect(calls.filter((c) => c.url.startsWith("/api/learning-records")).map((c) => c.url)).toEqual([
+    expect(calls.filter((c) => c.url.startsWith("/api/learning-records?")).map((c) => c.url)).toEqual([
       firstPage,
       qs({ q: "bien que", limit: String(RECORDS_PAGE_SIZE) }),
       qs({ q: "bien que", limit: String(RECORDS_PAGE_SIZE), before_entry_id: "30" }),
@@ -474,6 +474,48 @@ describe("RecordsBrowser text search (FLH-090)", () => {
 
     searchFor(max);
     await waitFor(() => expect(calls.map((c) => c.url)).toContain(qs({ q: max, limit: String(RECORDS_PAGE_SIZE) })));
+  });
+
+  it("the accent bar writes into the search box through its state: the request carries the precomposed character", async () => {
+    const calls = routeFetch({
+      [firstPage]: { body: { records: [record(900)], next_before_entry_id: null } },
+      [qs({ q: "déjà", limit: String(RECORDS_PAGE_SIZE) })]: { body: { records: [record(41)], next_before_entry_id: null } },
+    });
+    render(<RecordsBrowser />);
+    await screen.findByText("question 900");
+    const box = screen.getByLabelText("Search text") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "d" } });
+    box.focus();
+    box.setSelectionRange(1, 1);
+    const bar = screen.getByRole("toolbar", { name: "French characters" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Insert é" }));
+    expect(box).toHaveValue("dé");
+    fireEvent.change(box, { target: { value: "dé" + "j" } });
+    fireEvent.click(within(bar).getByRole("button", { name: "Insert à" }));
+    expect(box).toHaveValue("déjà");
+    // Inserting alone searches nothing.
+    expect(calls.filter((c) => c.url.includes("q="))).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText("question 41")).toBeInTheDocument();
+    expect(calls.map((c) => c.url)).toContain("/api/learning-records?q=d%C3%A9j%C3%A0&limit=20");
+    // The accent is sent as written; the search is not made accent-blind here.
+    expect(calls.map((c) => c.url).join("\n")).not.toContain("q=deja");
+  });
+
+  it("the accent bar can push a query past 200 characters: it is flagged and not sent", async () => {
+    const calls = routeFetch({ [firstPage]: { body: { records: [record(5)], next_before_entry_id: null } } });
+    render(<RecordsBrowser />);
+    await screen.findByText("question 5");
+    const box = screen.getByLabelText("Search text") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "é".repeat(200) } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    box.focus();
+    box.setSelectionRange(200, 200);
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "French characters" })).getByRole("button", { name: "Insert ç" }));
+    expect(box).toHaveValue("é".repeat(200) + "ç");
+    expect(screen.getByRole("alert")).toHaveTextContent("Search text can be at most 200 characters.");
+    expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
+    expect(calls.filter((c) => c.url.includes("q="))).toEqual([]);
   });
 
   it("treats a blank query as no search", async () => {
@@ -827,5 +869,104 @@ describe("RecordDetail stale responses without remounting", () => {
     expect(screen.queryByText("Pourquoi 1 ?")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "v2 (latest)" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "v1 (latest)" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("RecordsBrowser totals and download", () => {
+  const summary = {
+    total_entries: 6,
+    analyzed_entries: 4,
+    unanalyzed_entries: 2,
+    by_state: { unanalyzed: 2, unreviewed: 1, accepted: 1, corrected: 1, rejected: 1 },
+    by_effective_category: { grammar: 1 },
+    by_analyzer: {},
+  };
+  const SUMMARY = "/api/learning-records/summary";
+  const exportLink = () => screen.getByRole("link", { name: "Download these records (.jsonl)" });
+
+  it("shows the total and the count per state, read once from the summary route", async () => {
+    const calls = routeFetch({
+      [firstPage]: { body: { records: [record(5)], next_before_entry_id: null } },
+      [SUMMARY]: { body: summary },
+    });
+    render(<RecordsBrowser />);
+    await screen.findByText("question 5");
+    const totals = await screen.findByRole("group", { name: "Totals" });
+    expect(totals).toHaveTextContent("6 learning records in total.");
+    for (const part of ["unanalyzed: 2", "unreviewed: 1", "accepted: 1", "corrected: 1", "rejected: 1"]) expect(totals).toHaveTextContent(part);
+    expect(calls.filter((c) => c.url === SUMMARY)).toHaveLength(1);
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
+  });
+
+  it("says so, without blocking the list, when the totals cannot be read", async () => {
+    routeFetch({
+      [firstPage]: { body: { records: [record(5)], next_before_entry_id: null } },
+      [SUMMARY]: { status: 500, body: { error: "boom" } },
+    });
+    render(<RecordsBrowser />);
+    expect(await screen.findByText("question 5")).toBeInTheDocument();
+    expect(await screen.findByText(/The totals could not be read/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(exportLink()).toBeInTheDocument();
+  });
+
+  // A 200 whose body is not the summary shape is a failed read, never a crash
+  // and never "undefined learning records".
+  it.each([
+    ["null", null],
+    ["an empty object", {}],
+    ["total_entries as a string", { ...summary, total_entries: "6" }],
+    ["no by_state", { total_entries: 6 }],
+    ["a null by_state", { ...summary, by_state: null }],
+  ])("treats a summary body that is %s as unreadable totals", async (_name, body) => {
+    routeFetch({
+      [firstPage]: { body: { records: [record(5)], next_before_entry_id: null } },
+      [SUMMARY]: { body },
+    });
+    render(<RecordsBrowser />);
+    expect(await screen.findByText("question 5")).toBeInTheDocument();
+    expect(await screen.findByText(/The totals could not be read/)).toBeInTheDocument();
+    expect(screen.queryByText(/learning records in total/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("downloads the records of the applied filters and search as JSONL through a plain link, with no request of its own", async () => {
+    const calls = routeFetch({
+      [firstPage]: { body: { records: [record(900)], next_before_entry_id: null } },
+      [SUMMARY]: { body: summary },
+      [pageFor("state=corrected")]: { body: { records: [record(70, { state: "corrected" })], next_before_entry_id: null } },
+      [pageFor("state=corrected&category=grammar")]: { body: { records: [record(70, { state: "corrected" })], next_before_entry_id: null } },
+      [pageFor("state=corrected&category=grammar&q=d%C3%A9j%C3%A0")]: { body: { records: [record(71, { state: "corrected" })], next_before_entry_id: null } },
+    });
+    render(<RecordsBrowser />);
+    await screen.findByText("question 900");
+    expect(exportLink()).toHaveAttribute("href", "/api/learning-records/export?limit=5000");
+    expect(exportLink()).toHaveAttribute("download", "learning-records.jsonl");
+    fireEvent.change(screen.getByLabelText("Record state"), { target: { value: "corrected" } });
+    await screen.findByText("question 70");
+    fireEvent.change(screen.getByLabelText("Effective category"), { target: { value: "grammar" } });
+    await waitFor(() => expect(exportLink()).toHaveAttribute("href", "/api/learning-records/export?state=corrected&category=grammar&limit=5000"));
+    // A query that is typed but not applied is not in the link.
+    fireEvent.change(screen.getByLabelText("Search text"), { target: { value: "déjà" } });
+    expect(exportLink()).toHaveAttribute("href", "/api/learning-records/export?state=corrected&category=grammar&limit=5000");
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByText("question 71");
+    expect(exportLink()).toHaveAttribute("href", "/api/learning-records/export?state=corrected&category=grammar&q=d%C3%A9j%C3%A0&limit=5000");
+    // The page itself never reads the export.
+    expect(calls.some((c) => c.url.includes("/export"))).toBe(false);
+  });
+
+  it("keeps the link on the filters, not on a jump position", async () => {
+    routeFetch({
+      [firstPage]: { body: { records: [record(900)], next_before_entry_id: null } },
+      [SUMMARY]: { body: summary },
+      [`/api/learning-records?limit=${RECORDS_PAGE_SIZE}&before_entry_id=13`]: { body: { records: [record(12)], next_before_entry_id: null } },
+    });
+    render(<RecordsBrowser />);
+    await screen.findByText("question 900");
+    fireEvent.change(screen.getByLabelText("Go to record #"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    await screen.findByText("question 12");
+    expect(exportLink()).toHaveAttribute("href", "/api/learning-records/export?limit=5000");
   });
 });

@@ -48,7 +48,7 @@ type Recommendation struct {
 	Key      string
 	Class    string
 	Priority int
-	Due      time.Time // local midnight of the due day, in the given location
+	Due      time.Time // start of the due day (local midnight; later where it is skipped)
 	Day      string    // the due day, YYYY-MM-DD in the learner's zone
 	Rule     string    // the traceable rule, e.g. "ladder n=2 +3d from 2026-11-18 (last attempt)"
 }
@@ -57,15 +57,22 @@ type Recommendation struct {
 func LocalDay(t time.Time, loc *time.Location) string { return t.In(loc).Format("2006-01-02") }
 
 func localMidnight(t time.Time, loc *time.Location) time.Time {
-	y, m, d := t.In(loc).Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, loc)
+	return addDays(t, 0, loc)
 }
 
-// addDays moves by calendar days (AddDate on the local date), so a daylight-
-// saving change never shifts the due day.
+// addDays moves by calendar days on the local date, so a daylight-saving change
+// never shifts the due day, and returns the start of that day. The date is
+// stepped at noon: some zones skip midnight when clocks go forward, and asking
+// for that midnight gives an instant on the day before. Such a day starts at
+// the transition.
 func addDays(day time.Time, n int, loc *time.Location) time.Time {
 	y, m, d := day.In(loc).Date()
-	return time.Date(y, m, d+n, 0, 0, 0, 0, loc)
+	y, m, d = time.Date(y, m, d+n, 12, 0, 0, 0, loc).Date()
+	start := time.Date(y, m, d, 0, 0, 0, 0, loc)
+	if start.Day() != d {
+		_, start = start.ZoneBounds()
+	}
+	return start
 }
 
 // NextRecommendation applies the rules in order:

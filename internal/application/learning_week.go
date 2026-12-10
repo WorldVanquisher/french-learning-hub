@@ -9,8 +9,8 @@ import (
 	"french-learning-app/internal/domain"
 )
 
-// Learning week (learning_week_v1, private workbench): a small summary of the
-// last seven local days, derived on every read from records that already
+// Learning week (learning_week_v1, private workbench): a small summary of
+// seven local days (by default the last seven), derived on every read from records that already
 // exist. Nothing is stored, scored or scheduled, and no provider is called.
 //
 // Event kinds, each traceable to one stored row:
@@ -92,16 +92,16 @@ type LearningWeek struct {
 	Corrections       []LearningCorrection
 }
 
-// BuildLearningWeek counts events in the seven local days ending today
-// (now in loc). It is pure: the same events, clock and zone give the same
+// BuildLearningWeek counts events in the seven local days ending on now's day
+// in loc. It is pure: the same events, clock and zone give the same
 // week.
 func BuildLearningWeek(events []LearningEvent, now time.Time, loc *time.Location) LearningWeek {
-	today := localMidnight(now, loc)
-	start := addDays(today, -6, loc)
+	today := localNoon(now, 0, loc)
+	start := localNoon(now, -6, loc)
 	w := LearningWeek{Zone: loc.String(), From: LocalDay(start, loc), To: LocalDay(today, loc), Corrections: []LearningCorrection{}}
 	index := map[string]int{}
 	for d := 0; d < 7; d++ {
-		day := LocalDay(addDays(start, d, loc), loc)
+		day := LocalDay(localNoon(start, d, loc), loc)
 		index[day] = d
 		w.Days = append(w.Days, LearningDay{Day: day})
 	}
@@ -159,6 +159,13 @@ func BuildLearningWeek(events []LearningEvent, now time.Time, loc *time.Location
 	// Newest correction first.
 	sort.SliceStable(w.Corrections, func(i, j int) bool { return w.Corrections[i].At.After(w.Corrections[j].At) })
 	return w
+}
+
+// localNoon is noon on the calendar day offset days from t's day in loc. Days
+// are stepped at noon because some zones skip midnight when clocks go forward.
+func localNoon(t time.Time, offset int, loc *time.Location) time.Time {
+	y, m, d := t.In(loc).Date()
+	return time.Date(y, m, d+offset, 12, 0, 0, 0, loc)
 }
 
 type weekSpeakingReader interface {
@@ -298,11 +305,17 @@ func (s *LearningWeekService) Events(ctx context.Context) ([]LearningEvent, erro
 	return out, nil
 }
 
-// Week is the summary for the learner's zone.
-func (s *LearningWeekService) Week(ctx context.Context, loc *time.Location) (LearningWeek, error) {
+// LearningWeekMaxWeeksAgo is how far back a week can be asked for.
+const LearningWeekMaxWeeksAgo = 52
+
+// Week is the summary for the learner's zone: the seven local days ending
+// weeksAgo (0 to LearningWeekMaxWeeksAgo) times seven calendar days before
+// today. A past week is derived from the records as they are now; a notebook
+// "done" mark counts on the day of its latest change.
+func (s *LearningWeekService) Week(ctx context.Context, loc *time.Location, weeksAgo int) (LearningWeek, error) {
 	events, err := s.Events(ctx)
 	if err != nil {
 		return LearningWeek{}, err
 	}
-	return BuildLearningWeek(events, s.now(), loc), nil
+	return BuildLearningWeek(events, localNoon(s.now(), -7*weeksAgo, loc), loc), nil
 }

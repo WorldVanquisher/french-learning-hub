@@ -69,6 +69,7 @@ verify:
 	go build -o "$$verify_dir/semantic-index" ./cmd/semantic-index; \
 	go build -o "$$verify_dir/listening-pull" ./cmd/listening-pull; \
 	go build -o "$$verify_dir/history-export" ./cmd/history-export; \
+	go build -o "$$verify_dir/obsidian-export" ./cmd/obsidian-export; \
 	go build -o "$$verify_dir/extraction-render" ./cmd/extraction-render; \
 	go build -o "$$verify_dir/flh-migrate" ./cmd/flh-migrate
 	@test -d web/node_modules || { \

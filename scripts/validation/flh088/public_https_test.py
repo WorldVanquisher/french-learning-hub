@@ -54,7 +54,11 @@ with tempfile.TemporaryDirectory() as tmp:
     p = run(["render", out, HOST, "flh-demo"])
     check("render exits 0", p.returncode == 0, p.stderr)
     files = sorted(os.listdir(out)) if os.path.isdir(out) else []
-    check("render writes exactly the three nginx files", files == ["10-http.conf", "20-https.conf", "nginx.conf"], files)
+    check("render writes exactly the three nginx files and the logrotate file",
+          files == ["10-http.conf", "20-https.conf", "flh-public-demo.logrotate", "nginx.conf"], files)
+    rotate = open(os.path.join(out, "flh-public-demo.logrotate")).read()
+    check("logs: rotation keeps at most 14 days",
+          all(re.search(r"^\s+%s$" % w, rotate, re.M) for w in ("daily", "rotate 13", "maxage 14", "ifempty")) and "/var/log/flh-public-demo/*.log {" in rotate, rotate)
     main, http, https = (open(os.path.join(out, f)).read() for f in ("nginx.conf", "10-http.conf", "20-https.conf"))
     allc = strip(main + http + https)
 
@@ -65,7 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Main configuration.
     check("nginx.conf includes only the FLH site directory", re.findall(r"^\s*include\s+(\S+);", strip(main), re.M) == ["/etc/nginx/flh-demo/*.conf"])
-    check("nginx.conf: server_tokens off, logs to journald", "server_tokens off;" in main and main.count("syslog:server=unix:/dev/log") == 2)
+    check("nginx.conf: server_tokens off, only start-up errors to journald", "server_tokens off;" in main and main.count("syslog:server=unix:/dev/log") == 1)
 
     # Listeners: only 80 and 443, never the application port.
     listens = re.findall(r"^\s*listen\s+([^;]+);", allc, re.M)
@@ -95,7 +99,14 @@ with tempfile.TemporaryDirectory() as tmp:
           "proxy_set_header Host $host;" in https and all(f'proxy_set_header {h} "";' in https for h in ("X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded")))
     check("443: per-address rate and connection limits", "limit_req zone=flh_demo" in https and "limit_conn flh_demo_conn 20;" in https)
     check("443: security headers", all(h in https for h in ("X-Content-Type-Options nosniff", "Referrer-Policy no-referrer", "X-Frame-Options DENY")))
-    check("no HSTS (keeps the documented rollback to private access clean)", "Strict-Transport-Security" not in allc)
+    check("443: short HSTS only (one day, so rollback to private access stays easy)",
+          re.findall(r'Strict-Transport-Security "([^"]*)"', allc) == ["max-age=86400"] and "Strict-Transport-Security" not in http)
+    fmt = re.findall(r"log_format flh_demo '([^']*)';", allc)
+    check("logs: request log format has no address, query string, referrer or user agent",
+          len(fmt) == 1 and "$uri" in fmt[0] and not re.search(r"remote_addr|\$args|\$request_uri|\$request\b|query_string|\$http_|forwarded", fmt[0]), fmt)
+    check("logs: the only access_log is the flh_demo file",
+          re.findall(r"^\s*access_log\s+([^;]+);", allc, re.M) == ["/var/log/flh-public-demo/access.log flh_demo"])
+    check("logs: request-level error log discarded", re.search(r"^\s+error_log /dev/null crit;", allc, re.M) and "combined" not in allc)
     # Standard ports only: visitors never see a port in the public URL.
     urls = re.findall(r"https://[^\s;]+", allc)
     check("every https:// URL is port-less on the exact host", urls == [f"https://{HOST}$request_uri"], urls)

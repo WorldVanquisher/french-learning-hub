@@ -43,6 +43,8 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 - 记录不可变的人工 **Feedback**，读取推导出的有效解释，以及支持 JSONL 导出的跨条目**学习清单**。
 - 在工作台中把输入的学习问题保存为未分析的记录；或通过 API、工作台或 `cmd/capture` 命令行幂等导入事先准备好的
   `learning_capture_v1` 文档。两者都不调用模型。
+- 写问题时可以点**这个我问过吗**：在你自己的服务器上按关键词查找以前的问题，显示当时的原话、现行解释（以及是否经过你纠正）
+  和归入的 Concept。不调用模型，不保存任何内容；匹配的是词语而不是含义；公开演示不包含此功能。
 - 显式运行**知识抽取**（Anthropic 或 OpenAI，默认关闭），配合固定的准入规则集和只追加的人工覆盖。
 - 以**英文和简体中文**阅读生成的说明和单元陈述；两种语言由同一次显式提供方请求返回。独立的“说明语言”偏好决定显示哪种语言；
   旧记录仍可阅读，未记录语言时会明确标注。反馈会记录您审阅过的语言，并可分别更正每种语言。
@@ -60,12 +62,16 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 - 用 YouTube 链接和你自己提供的法语文字稿进行考试式**听力**练习：一次显式、需主动开启的请求（`LISTENING_PROVIDER`）
   会生成几道经过文字稿核对的题目；答案和依据在你点击显示之前一直隐藏，没掌握的点可以保存为普通学习记录。
   可选的每日拉取会读取你的 YouTube 播放列表元数据（新视频等待你的文字稿），每天最多准备一个练习，并可通过 Telegram 通知；不会自动重试任何操作。
-  合成练习册的 12 篇听力脚本可以连同题目导入为“仅脚本”课程，不调用模型；它们没有音频、视频或时间戳，需要由他人朗读脚本。
-- 用编写好的示例文章或你自己的法语文章进行考试式**阅读**练习：文章始终可见，答案和高亮的依据只有在你点击显示后才出现；一次需主动开启的请求（`READING_PROVIDER`）可为你的文章准备题目；没掌握的点可以保存为普通学习记录。
+  合成练习册的 12 篇听力脚本可以连同题目导入为“仅脚本”课程，不调用模型；它们没有音频、视频或时间戳。
+  有文字稿的课程可以用安装在你设备上的法语语音朗读（浏览器自带的语音合成；机器合成的朗读，不是录音；绝不使用浏览器报告为联网的语音），
+  并提供逐句听写和差异提示（重音符号、同音词、不发音的词尾等）。听写有核对和换句的按键、可以只看有差异的句子；
+  听写、写作编辑器和提问框下面有一排法语字符可点击输入。你输入的内容不打分；只有当你勾选把它附入并保存学习记录时才会发送。
+  字幕文件（`.srt`、`.vtt`）或从 YouTube 文字稿面板复制的文字可以在浏览器里转换成带时间戳的文字稿行；不会从 YouTube 下载任何内容。
+- 用编写好的示例文章或你自己的法语文章进行考试式**阅读**练习：文章始终可见，答案和高亮的依据只有在你点击显示后才出现；一次需主动开启的请求（`READING_PROVIDER`）可为你的文章准备题目；没掌握的点可以保存为普通学习记录。你自己的文章也可以从 `.txt` 或 `.md` 文件载入，文件只在浏览器里读取。
 - 在编写好的任务或你自己的任务上进行考试式**写作**练习：每份草稿都是一个不会被覆盖的版本；一次需主动开启的请求（`WRITING_PROVIDER`）为你选定的版本给出反馈，先给提示、后给建议，引文都对照该版本的原文核对；可以比较版本，也可以把一个错误保存为普通学习记录。
-- 在编写好的题目上进行**口语**练习：在浏览器里录一段并回放（不发送任何内容，音频也永远不保存），也可以上传音频文件或直接输入你说的话。需主动开启的请求会转写你选定的那一段录音（`SPEAKING_TRANSCRIPTION_PROVIDER`：OpenAI，或 `local`，即你本机上的 Whisper 服务 `tools/speaking`），并针对你确认过的那一个文字稿版本给出反馈（`SPEAKING_PROVIDER`）；反馈只依据文字，从不评判发音。可以比较不同的录音，也可以把一个错误保存为普通学习记录。练习概览只把已确认文字稿有反馈的录音算作完成，为每个练习给出一个下一步建议并说明原因，还可以把全部练习记录（不含音频）导出为 NDJSON。
-- 在**错题本**中集中复习四项技能里保存的错误：每一条都是普通学习记录，并链接到它所来自的确切题目、草稿版本或文字稿版本；可以按技能筛选、标记重练，并以回忆练习的方式重练（不打分）。“语法”和“词汇”视图按支持单元的类型列出 Concept。在“词汇”中可以把已批准的词语连同例子一起保存，搜索已保存的词语（重音可省略），打开每个例子的来源，并用回忆练习复习；从列表中移除词语时，它的例子和记录都会保留。**主页**标签页列出七个学习板块和模拟考试，并可直接打开。
-- 在**今日复习**中查看现在可以处理的事项：口语步骤和标记为重练的练习册错题，每项都说明原因和所依据的记录。从同一课多个修订版本保存的同一个问题只显示一次；每项都说明完成或没答对后下次什么时候复习（仅供参考，不会自动排程）。可以从错题笔记制作练习草稿，比较并恢复练习册脚本的修订，并在**本周**中按你自己的时区查看练习次数（活动少时只显示次数）。可以把学习记录导出为 NDJSON（文字只在你选择时包括；从不导出音频或凭据），并把导出文件与已存储的内容比较（不会导入任何内容）。
+- 在编写好的题目上进行**口语**练习：在浏览器里录一段并回放（不发送任何内容，音频也永远不保存），也可以上传音频文件或直接输入你说的话。需主动开启的请求会转写你选定的那一段录音（`SPEAKING_TRANSCRIPTION_PROVIDER`：OpenAI，或 `local`，即你本机上的 Whisper 服务 `tools/speaking`），并针对你确认过的那一个文字稿版本给出反馈（`SPEAKING_PROVIDER`：Anthropic 或 OpenAI）；反馈只依据文字，从不评判发音。可以比较不同的录音，也可以把一个错误保存为普通学习记录。练习概览只把已确认文字稿有反馈的录音算作完成，为每个练习给出一个下一步建议并说明原因，还可以把全部练习记录（不含音频）导出为 NDJSON。
+- 在**错题本**中集中复习四项技能里保存的错误：每一条都是普通学习记录，并链接到它所来自的确切题目、草稿版本或文字稿版本；可以按技能筛选、标记重练，并以回忆练习的方式重练（不打分）：显示参考之后，你输入的回答和参考不同的词会作为提示列出，结束时还可以只再练标为“还没掌握”的条目。“语法”和“词汇”视图按支持单元的类型列出 Concept。在“词汇”中可以把已批准的词语连同例子一起保存，搜索已保存的词语（重音可省略），打开每个例子的来源，并用回忆练习复习；从列表中移除词语时，它的例子和记录都会保留。**主页**标签页列出七个学习板块和模拟考试，并可直接打开。
+- 在**今日复习**中查看现在可以处理的事项：口语步骤和标记为重练的练习册错题，每项都说明原因和所依据的记录。从同一课多个修订版本保存的同一个问题只显示一次；每项都说明完成或没答对后下次什么时候复习（仅供参考，不会自动排程）。可以从错题笔记制作练习草稿，比较并恢复练习册脚本的修订，并在**本周**中按你自己的时区查看练习次数（活动少时只显示次数），最多可往前翻 52 周，也可以把最近 8 周的计数并排列出。可以把学习记录导出为 NDJSON（文字只在你选择时包括；从不导出音频或凭据），并把导出文件与已存储的内容比较（不会导入任何内容）。
 - 进行限时的阅读理解**模拟考试**，题目只来自编写的阅读材料包。截止时间和答案都保存在服务器上，因此刷新或断网后可以继续；重复提交会返回同一个结果。提交后，每道题都会对照原文给出解析，答错的点可以保存，或用一道相关题目再练习。这只是练习，不是官方分数。
 - 查看有效标注，导出版本化的 Concept Annotation Dataset v1，检查其质量报告，并在同一评估样本上比较
   精确匹配、加权词法、BM25 以及可选嵌入检索基线。
@@ -82,7 +88,8 @@ Concept 判断——作为独立的、版本化或只追加的记录保存。当
 这是一个单用户的学习数据服务和研究工具，不是聊天机器人、面向消费者的课程、间隔重复调度器或掌握度追踪器，
 也不是自动的机器学习消解器。登录默认关闭；打开后（`FLH_AUTH_MODE=session`，见
 [RELEASE.md “Signing in”](docs/RELEASE.md#signing-in-optional)（英文））也只是一位学习者的一个密码，不是账号体系：请在
-localhost 或可信网络中运行。知识抽取与语义检索需要你自行
+localhost 或可信网络中运行。邀请别人使用时，每人一个独立实例（[docs/INVITE.md](docs/INVITE.md)，放在你自己配置的代理后面）；
+这条路径还没有用真实 Docker 和公网入口跑过。知识抽取与语义检索需要你自行
 配置外部提供方；没有基于规则的抽取器，也不会静默回退。Library 默认使用关键词前缀匹配；可选的语义模式需要嵌入服务和你构建的 Qdrant 索引，
 其相似度分数不是概率，也不是身份判断。
 参见[有意不实现的内容](docs/ARCHITECTURE.md#12-deliberately-not-built)。
@@ -125,6 +132,19 @@ capture 会由服务端报告为 `replayed`，不会产生重复记录。详见
 用 `cd web && npm run dev` 启动工作台，然后打开 `http://localhost:5173`。
 [docs/QUICKSTART.md](docs/QUICKSTART.md)（英文）完整介绍首次运行，包括可选提供方，以及为什么全新数据库上的
 研究报告为空。
+
+## 带示例数据试用
+
+```bash
+python3 -B scripts/release/tryout.py            # 需要时加 --port N 或 --keep DIR
+```
+
+它会构建服务端，在 `127.0.0.1` 的空闲端口上用临时目录里的全新数据库启动（所有提供方关闭），在前面启动工作台
+开发服务器，经 HTTP API 写入合成示例（“今日复习”条目、中法混合提问、两篇自编听力文字稿、一篇阅读短文和一个
+写作任务），然后打印网址和可以试什么。按 Ctrl-C 会停掉两个进程并删除该目录；`--keep DIR`（须为仓库之外的
+新目录或空目录）则保留。需要已装好 `web/node_modules`（`cd web && npm ci`；它不会替你安装），Go 模块和 `go.mod` 指定版本的
+Go 工具链也须已在本机下载（构建时关闭 Go 代理）。服务端和工作台拿不到你的任何设置、密钥或 `.env`；这条命令不打开 `data/`，也不使用 Docker。只有当这条命令本身
+被强行杀掉（`SIGKILL`、任务管理器）时，进程和目录才会残留。
 
 ## 两分钟合成演示
 
@@ -180,6 +200,7 @@ docker compose stop
 | `EXTRACTOR_PROVIDER` | `disabled` | 知识抽取器：`disabled`、`anthropic` 或 `openai` |
 | `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | 抽取契约；`knowledge_extraction_v3` 增加 depuis / pendant 规则（日常设置文件中推荐使用，见 [DAILY_USE §1](docs/DAILY_USE.md#1-one-time-setup-nas)） |
 | `SUGGESTION_PROVIDER` | `disabled` | 概念建议：`disabled`、`anthropic` 或 `openai` |
+| `SPEAKING_PROVIDER` | `disabled` | 口语反馈：`disabled`、`anthropic` 或 `openai`（转写由 `SPEAKING_TRANSCRIPTION_PROVIDER` 选择，没有 Anthropic 选项） |
 | `EMBEDDING_PROVIDER` | `disabled` | 嵌入服务：`disabled` 或 `http` |
 | `SEMANTIC_SEARCH` | `disabled` | 持久语义索引：`disabled` 或 `qdrant` |
 | `HTTP_ALLOWED_HOSTS` | 仅回环名称 | 额外允许的精确 Host 名称或 IP |
@@ -208,6 +229,9 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/SEMANTIC_SEARCH.md](docs/SEMANTIC_SEARCH.md) | 可选语义检索：配置、索引操作、故障恢复、Go 代码导读 |
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker 发布、备份、恢复、升级、浏览器边界设置 |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | 使用真实提供方的私人日常使用：设置文件、启动/停止、隧道、哪些步骤调用模型、日常流程、备份/恢复、升级与健康检查 |
+| [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`：把部分记录写成 `<vault>/FLH/` 下的 Markdown 笔记；默认不单独导出你的原文，但改正句和解释可能引用它（不是匿名化） |
+| [docs/INVITE.md](docs/INVITE.md) | 邀请制使用：每个受邀人一个独立实例（`scripts/invite/`）；哪些步骤要 root、外部账号或花钱；每实例固定网络、定时备份和清理、恢复、导出和删除。尚未用真实 Docker 和公网入口跑过 |
+| [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 发布说明（草稿，未发布）：口语转写支持 CUDA GPU、邀请制实例脚本、请求体上限、本机朗读和听写、未接线的账户试验 |
 | [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 发布说明：默认打开主页、修复浏览器登录、更严格的历史导出检查、数据库版本较新时告警、滚动区域可用键盘访问 |
 | [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) | v1.2.0 发布说明：维护版本（焦点修复、demo 打包检查、大小写文件名、代理契约） |
 | [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md) | v1.1.0 发布说明：备考练习、Anthropic 服务商、可选登录、有保护的升级 |
@@ -215,7 +239,7 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/AWS_DEMO.md](docs/AWS_DEMO.md) | 只读公开演示的 AWS 运维手册：单台 EC2，通过 Session Manager 私下预览；可选的公开 HTTPS 入口已准备、尚未启用（FLH-088） |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 系统如何工作；附录 A 为 HTTP API 参考 |
 | [web/README.md](web/README.md) | 工作台各视图与标注行为 |
-| [docs/LISTENING_WORKBOOK.zh-CN.md](docs/LISTENING_WORKBOOK.zh-CN.md) | 用练习册的 12 篇听力脚本学习（书面脚本，没有音频）：一节课的完整流程、答案对照、练习册更正后更新课程、错题本和可打印的十分钟学习包（简体中文） |
+| [docs/LISTENING_WORKBOOK.zh-CN.md](docs/LISTENING_WORKBOOK.zh-CN.md) | 用练习册的 12 篇听力脚本学习（书面脚本，没有录音）：本机语音朗读和听写、一节课的完整流程、答案对照、练习册更正后更新课程、错题本和可打印的十分钟学习包（简体中文） |
 | [docs/LOCAL_LEARNING_WORKFLOW.zh-CN.md](docs/LOCAL_LEARNING_WORKFLOW.zh-CN.md) | 可重复的本地学习流程（简体中文），配合[捕获提示词](docs/CAPTURE_PROMPT.zh-CN.md) |
 | [docs/history/](docs/history/README.md) | 设计如何演进，附日期与证据 |
 | [docs/blog/](docs/blog/README.md) | 回顾性文章草稿 |
@@ -231,13 +255,15 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 cmd/server, cmd/capture    服务端入口；轻量 capture 命令行
 cmd/semantic-index         可选语义索引的运维命令行
 cmd/history-export         把学习记录导出写入你选择的目录
+cmd/obsidian-export        把错题、收藏词、本周练习和解释写进 Obsidian vault
 cmd/flh-migrate            迁移闸门的状态查看（只读）与备份记录
 cmd/listening-pull         执行一次每日听力拉取（镜像中也有）
 internal/                  domain、application、storage/sqlite、transport/http、config；
                            提供方：analyzer、extractor、suggester、llm、
                            embedding、vectorindex；练习：listening、reading、
                            writing、speaking、exam；captureclient、clientauth、
-                           historyexport、learningunits、publicdemo
+                           historyexport、obsidianexport、learningunits、publicdemo；internal/tenancy
+                           是未接入的「每账户一个数据库」试验
 migrations/                内嵌、只向前的 SQL 迁移
 tools/extraction/          知识点提取模型的数据准备与评测工具
                            （合成、未审核；没有训练好的模型；见其 README）

@@ -411,6 +411,16 @@ interpretation or eligibility.
     jump would not list it. A failed list refresh is shown separately and does
     not undo or hide the confirmed save.
   - **Browser storage:** none of the learner's text is written there.
+- **Have I asked this before?** (FLH-158) sits under the Question form. Only a
+  click looks anything up: one `GET /prior-questions` with the question text
+  (not the context; the first 500 characters of a longer one, and the page says
+  so). It lists the earlier records with your words unchanged, the record ID and
+  time, the shared words, the explanation in force with what a person did with
+  it (corrected, accepted, rejected so not shown, not reviewed) and the Concepts
+  they are filed under, or says that none was found. Editing the question marks
+  the shown results as belonging to the earlier text; saving the question clears
+  them. Nothing is stored, in the browser or on the server. The public demo does
+  not include it.
 - **Import a capture** (`POST /captures`) sends one pasted or loaded
   `learning_capture_v1` JSON document unchanged, like the capture CLI. The browser
   checks only JSON syntax (invalid JSON is never sent); the server validates
@@ -697,6 +707,24 @@ practice. Contract: [ARCHITECTURE.md §4.3](../docs/ARCHITECTURE.md#43-listening
   **Reveal answers and evidence** stays the one primary action). If a save gets
   no response, the question and **Cancel** are locked until **Send the same
   record again**, which replays the identical record.
+
+- **Local voice and sentence dictation** (`Dictation.tsx`, above the exercise
+  on any lesson with a transcript; [ARCHITECTURE.md
+  §4.3](../docs/ARCHITECTURE.md#43-listening-lessons-exam-listening-lesson-v1)).
+  **Read the whole text aloud** / **Read it slowly** / **Stop reading** use
+  only a French voice with `localService === true` (`speech/frenchVoice.ts`);
+  otherwise both panels say why nothing can be read. **Open dictation** offers a
+  sentence list, **Play sentence** / **Play slowly**, an answer box with spelling
+  help off, and **Check**, which alone shows the sentence and the hinted
+  differences (`pages/dictation/diagnose.ts`). **Save a learning record about
+  this sentence…** posts a `source: manual` capture without `source_ref`. No
+  other request, no browser storage, no score. `LessonScreen` holds the
+  dictation state and both speakers (`usePracticeMemory`), so a re-read of the
+  lesson keeps them; the script update and restore previews warn about
+  dictation work that a new transcript would take off the page. `Listening` takes a `shown` prop
+  from `App` so playback stops when another section is shown. Tests use the fake
+  engine in `test/fakeSpeech.ts`; the styles (`Dictation.css`) and code are not
+  in the public demo build.
 
 ### Daily Listening
 

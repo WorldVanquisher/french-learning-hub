@@ -5,7 +5,7 @@ import PublicDemoApp from "../PublicDemoApp";
 import { KnowledgeLibrary } from "../pages/KnowledgeLibrary";
 import { LocaleProvider } from "../i18n";
 import { hashForScreen, linkFromHash, NO_SEARCH } from "./deepLink";
-import { stepsBack } from "./history";
+import { entryKey, readEntry, stepsBack } from "./history";
 import { demoServer, QUESTION } from "./demoTestServer";
 
 // R6-WB-015/016: under load (a busy CI runner, a full suite beside other jobs)
@@ -112,6 +112,27 @@ describe("demo links name the screen and the search", () => {
     expect(stepsBack(trail, "#")).toBe(3);
     expect(stepsBack(["#concept=12&unit=12"], "#concept=12")).toBe(0);
     expect(stepsBack(["#example=y-en"], "#example=y-en")).toBe(0);
+  });
+
+  it("keys an entry by its link, the start's as \"#\"", () => {
+    expect(entryKey({ kind: "start" }, NO_SEARCH)).toBe("#");
+    expect(entryKey({ kind: "example", example: "y-en" }, NO_SEARCH)).toBe("#example=y-en");
+    expect(entryKey({ kind: "concept", conceptId: 12 }, NO_SEARCH)).toBe(hashForScreen({ kind: "concept", conceptId: 12 }, NO_SEARCH));
+  });
+
+  it("reads only demo history states, repairing a missing trail or search and dropping an unsafe focus id", () => {
+    for (const other of [null, undefined, "x", 3, {}, { flhLibrary: null }, { flhLibrary: "start" }, { usr: 1 }]) expect(readEntry(other), String(other)).toBeNull();
+    const screen = { kind: "example", example: "y-en" };
+    expect(readEntry({ flhLibrary: screen })).toEqual({ flhLibrary: screen, flhSearch: NO_SEARCH, flhTrail: ["#example=y-en"], flhFocus: undefined });
+    expect(readEntry({ flhLibrary: screen, flhSearch: NO_SEARCH, flhTrail: ["#", 7] })!.flhTrail).toEqual(["#example=y-en"]);
+    expect(readEntry({ flhLibrary: screen, flhSearch: NO_SEARCH, flhTrail: ["#", "#example=y-en"], flhFocus: "open-y-en" })).toEqual({
+      flhLibrary: screen,
+      flhSearch: NO_SEARCH,
+      flhTrail: ["#", "#example=y-en"],
+      flhFocus: "open-y-en",
+    });
+    for (const bad of ["", "1abc", "a b", "x".repeat(81), "a\"]", 5]) expect(readEntry({ flhLibrary: screen, flhFocus: bad })!.flhFocus, String(bad)).toBeUndefined();
+    expect(readEntry({ flhLibrary: screen, flhFocus: "a" + "x".repeat(79) })!.flhFocus).toHaveLength(80);
   });
 });
 

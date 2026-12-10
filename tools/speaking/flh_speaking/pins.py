@@ -256,6 +256,92 @@ MODELS = {
                 )
             )
         }
+    },
+    "whisper-large-v3-turbo": {
+        # Added for the GPU service (NIGHT-20261201): MIT licence, ungated; revision of 2024-10-04.
+        # Sizes and digests from the Hub's tree API at this revision; `fetch` verified them and the
+        # local SHA-256 of model.safetensors equals the LFS digest below.
+        "repo": "openai/whisper-large-v3-turbo",
+        "revision": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+        "files": {
+            "config.json": (
+                1256,
+                (
+                    "gitblob",
+                    "ad2f44ff1ed66e12765b2392dc041469db91a462"
+                )
+            ),
+            "generation_config.json": (
+                3772,
+                (
+                    "gitblob",
+                    "cbe752958dc3e4671b0e0220aa1c545423a6d5f5"
+                )
+            ),
+            "model.safetensors": (
+                1617824864,
+                (
+                    "sha256",
+                    "542566a422ae4f3fd23f1ba11add198fca01bbf82e66e6a2857b3f608b1eb9d1"
+                )
+            ),
+            "preprocessor_config.json": (
+                340,
+                (
+                    "gitblob",
+                    "931c77a740890c46365c7ae0c9d350ba3cca908f"
+                )
+            ),
+            "tokenizer.json": (
+                2710337,
+                (
+                    "gitblob",
+                    "17456db595adc78a973f97d69d8cb50bc87c0b1c"
+                )
+            ),
+            "tokenizer_config.json": (
+                282843,
+                (
+                    "gitblob",
+                    "06ffdc8308eae6bb7bd1fdd81e94b0a881a539ab"
+                )
+            ),
+            "vocab.json": (
+                1036558,
+                (
+                    "gitblob",
+                    "0f3456460629e21d559c6daa23ab6ce3644e8271"
+                )
+            ),
+            "merges.txt": (
+                493869,
+                (
+                    "gitblob",
+                    "6038932a2a1f09a66991b1c2adae0d14066fa29e"
+                )
+            ),
+            "added_tokens.json": (
+                34648,
+                (
+                    "gitblob",
+                    "1b33526d33aaa60d79f78ae8651dae50b730185a"
+                )
+            ),
+            "special_tokens_map.json": (
+                2186,
+                (
+                    "gitblob",
+                    "312bc106291bb51bf2cc1648df070bef963a0639"
+                )
+            ),
+            "normalizer.json": (
+                52666,
+                (
+                    "gitblob",
+                    "dd6ae819ad738ac1a546e9f9282ef325c33b9ea0"
+                )
+            )
+        }
     }
 }
 

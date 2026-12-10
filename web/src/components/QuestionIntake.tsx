@@ -1,8 +1,10 @@
 import { useRef, useState, type ReactNode } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
+import { AccentBar } from "./AccentBar";
 import { CaptureImport } from "./CaptureImport";
 import { OutcomeBanner, type Outcome } from "./ExplicitAction";
+import { PriorQuestions } from "./PriorQuestions";
 import { msg, useI18n, type I18n } from "../i18n";
 
 // The question as the learner typed it. Kept only in memory, never in browser storage.
@@ -68,8 +70,11 @@ export function QuestionIntake({
   const [checking, setChecking] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const inFlight = useRef(false);
+  const questionRef = useRef<HTMLTextAreaElement>(null);
   // Ignores a status check that finishes after a newer submission started.
   const generation = useRef(0);
+  // Counts stored questions: the earlier-question lookup starts over with each.
+  const [savedCount, setSavedCount] = useState(0);
 
   const unresolved = attempt !== null && !attempt.settled;
   const editedSinceAttempt = unresolved && !sameDraft(attempt.draft, draft);
@@ -95,6 +100,7 @@ export function QuestionIntake({
     });
     setAttempt(null);
     setDraft({ question: "", context: "" });
+    setSavedCount((n) => n + 1);
     onSaved(entryId);
   }
 
@@ -191,12 +197,15 @@ export function QuestionIntake({
         <label className="intake-field">
           {t("intake.question")}
           <textarea
+            ref={questionRef}
             rows={4}
             value={draft.question}
             aria-required="true"
             onChange={(event) => setDraft((d) => ({ ...d, question: event.target.value }))}
           />
         </label>
+        {/* Outside the label: inside, the buttons would join the field's name. */}
+        <AccentBar fieldRef={questionRef} value={draft.question} onChange={(question) => setDraft((d) => ({ ...d, question }))} />
         <label className="intake-field">
           {t("intake.context")}
           <textarea
@@ -227,6 +236,7 @@ export function QuestionIntake({
           ) : null}
         </div>
         <OutcomeBanner outcome={outcome} />
+        <PriorQuestions key={savedCount} question={draft.question} onOpenRecord={onOpenRecord} />
       </div>
 
       <div hidden={mode !== "capture"}>

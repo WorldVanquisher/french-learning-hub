@@ -1,0 +1,65 @@
+{
+ "deployment_id": "whisper-large-v3-turbo@41f01f3fe87f/flh_speaking_transcribe_v2/cuda-fp16/9f3bfb801bc16cd7",
+ "flh_env": {
+  "HTTP_WRITE_TIMEOUT": "75",
+  "SPEAKING_TRANSCRIPTION_BASE_URL": "http://127.0.0.1:41287/v1",
+  "SPEAKING_TRANSCRIPTION_MODEL": "whisper-large-v3-turbo@41f01f3fe87f/flh_speaking_transcribe_v2/cuda-fp16/9f3bfb801bc16cd7",
+  "SPEAKING_TRANSCRIPTION_PROVIDER": "local",
+  "SPEAKING_TRANSCRIPTION_TIMEOUT": "60"
+ },
+ "manifest_sha256": "9f3bfb801bc16cd72d11a21ca92377918bca849216874f74b6db38bf74df66eb",
+ "provider_setting": "local",
+ "readiness_transitions": [
+  [
+   0.02,
+   200,
+   "ready"
+  ]
+ ],
+ "service": {
+  "mode": "remote",
+  "relay": "http://127.0.0.1:41287"
+ },
+ "service_log_lines": "not_checked: remote service (check its host)",
+ "service_log_mentions_transcript": "not_checked: remote service (check its host)",
+ "service_tmp_after": "not_checked: remote service (check its host)",
+ "steps": {
+  "confirm_transcript": {
+   "http": 201
+  },
+  "replay_same_key": {
+   "http": 200,
+   "replayed_header": "true",
+   "same_text": true,
+   "seconds": 0.003,
+   "service_requests_after": 3,
+   "service_requests_before": 2
+  },
+  "request_lookup": {
+   "http": 200,
+   "state": "completed"
+  },
+  "service_down": {
+   "failure_code": "provider_unavailable",
+   "http": 502,
+   "seconds": 0.005,
+   "status": "failed"
+  },
+  "silent_take": {
+   "failure_code": "invalid_output",
+   "http": 502,
+   "seconds": 0.017,
+   "status": "failed"
+  },
+  "start_prompt": 201,
+  "transcribe": {
+   "http": 201,
+   "seconds": 0.594,
+   "status": "completed",
+   "transcriber": "local:whisper-large-v3-turbo@41f01f3fe87f/flh_speaking_transcribe_v2/cuda-fp16/9f3bfb801bc16cd7:speaking_transcription_v1",
+   "wer_vs_reference": 0.0
+  }
+ },
+ "take": "1406_1028_000000",
+ "take_seconds": 16.49
+}

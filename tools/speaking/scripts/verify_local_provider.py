@@ -8,6 +8,17 @@ AWS, no learner data).
   # 2. the scenarios (host, standard library only):
   python3 -I -B tools/speaking/scripts/verify_local_provider.py run --repo . --work WORK --sources SOURCES \\
       --server-bin BIN --model-subdir openai/whisper-base/<rev> --other-model-subdir openai/whisper-small/<rev>
+  # a service that runs elsewhere (reached through a tunnel; no Docker on this host):
+  python3 -I -B tools/speaking/scripts/verify_local_provider.py run --repo . --work WORK --sources - \
+      --server-bin BIN --model-subdir - --service-url http://127.0.0.1:18766
+
+With ``--service-url`` the script reaches the running service through a
+loopback relay it controls (``e2e_flh.Forwarder``). It never starts, stops or
+reconfigures that service: "not started", "restart" and "down" become the relay
+closed and reopened, and the scenarios that need another service configuration
+(readiness while loading, other weights, a 1 s service deadline) and the
+container checks (``docker diff``/``logs``, cgroup memory) are reported as
+``not_run_remote``. The offline manifest is the served one.
 
 ``run`` starts FLH's server (scrubbed environment, fresh database in WORK) with
 local transcription pointed at the service container (published on 127.0.0.1
@@ -42,6 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.dirname(HERE)
+NOT_RUN_REMOTE = "not_run_remote: needs control of the service process or container"
 STUB_KEY = "sk-synthetic-feedback-stub-not-a-secret"
 STUB_MODEL = "stub-feedback-model"
 
@@ -207,13 +219,27 @@ def run(a) -> int:
     names: list[str] = []
     mem: dict[str, MemSampler] = {}
 
+    fwd = None
+    if a.service_url:
+        sys.path.insert(0, HERE)
+        from e2e_flh import Forwarder
+        fwd = Forwarder(a.service_url, sport)
+        rep["service"] = {"mode": "remote", "relay": fwd.url}
+
     def manifest_offline(subdir):
+        if fwd:  # the served manifest, read directly from the remote service
+            return call(a.service_url.rstrip("/") + "/manifest", timeout=30)[1]
         out = subprocess.run(["docker", "run", "--rm", "--oom-score-adj", "1000", "--network", "none", "--memory", "1g", "--user", f"{uid}:{gid}",
                               "-e", "HOME=/tmp", "-v", f"{PKG}/flh_speaking:/opt/program/flh_speaking:ro", "-v", f"{os.path.abspath(a.sources)}:/sources:ro",
                               a.image, "manifest", "--model", f"/sources/{subdir}"], capture_output=True, text=True, check=True)
         return json.loads(out.stdout)
 
     def start_service(subdir, extra=()):
+        if fwd:
+            if extra or subdir != a.model_subdir:
+                return None
+            fwd.start()
+            return "remote"
         name = f"flh-speaking-verify-{uuid.uuid4().hex[:8]}"
         names.append(name)
         subprocess.run(["docker", "run", "-d", "--oom-score-adj", "1000", "--name", name, "-p", f"127.0.0.1:{sport}:8765", "--memory", "2g",
@@ -225,6 +251,9 @@ def run(a) -> int:
         return name
 
     def stop_service(name):
+        if fwd:
+            fwd.stop()
+            return
         subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def wait_ready(timeout=300):
@@ -461,51 +490,67 @@ def run(a) -> int:
 
         # ---- item 6: restart; other weights; the service's own deadline
         rs = {}
-        subprocess.run(["docker", "restart", "-t", "5", svc], check=True, stdout=subprocess.DEVNULL)
-        rs["right_after_restart"] = {k: v for k, v in transcribe(ta, "a.webm").items() if k in ("http", "state", "failure_code")}
+        if fwd:
+            fwd.stop()  # link down, then back: the remote process itself keeps running
+            rs["right_after_restart"] = {k: v for k, v in transcribe(ta, "a.webm").items() if k in ("http", "state", "failure_code")}
+            rs["restart_mode"] = "relay closed and reopened (remote service not restarted)"
+            fwd.start()
+        else:
+            subprocess.run(["docker", "restart", "-t", "5", svc], check=True, stdout=subprocess.DEVNULL)
+            rs["right_after_restart"] = {k: v for k, v in transcribe(ta, "a.webm").items() if k in ("http", "state", "failure_code")}
         rs["readiness_after_restart"] = wait_ready()
         r = transcribe(ta, "a.webm")
         rs["after_ready"] = {k: r[k] for k in ("http", "state", "status", "transcriber")}
         rs["same_deployment_after_restart"] = call(surl + "/manifest")[1]["deployment_id"] == dep
-        stop_service(svc)
-        if a.other_model_subdir:
+        if fwd:
+            rs["other_weights"] = rs["service_deadline_1s_long_clip"] = rs["recovered_default_deadline"] = NOT_RUN_REMOTE
+        else:
+            stop_service(svc)
+        if a.other_model_subdir and not fwd:
             other = start_service(a.other_model_subdir)
             wait_ready()
             rs["other_weights_deployment"] = call(surl + "/manifest")[1]["deployment_id"]
             r = transcribe(ta, "a.webm")
             rs["other_weights"] = {k: r[k] for k in ("http", "state", "failure_code", "text")}
             stop_service(other)
-        short = start_service(a.model_subdir, ("--inference-timeout", "1"))
-        wait_ready()
-        rs["service_deadline_limits"] = call(surl + "/manifest")[1]["limits"]["inference_timeout_s"]
-        _, tl5 = take(exercise(0), "long.webm")
-        r = transcribe(tl5, "long.webm")
-        rs["service_deadline_1s_long_clip"] = {k: r[k] for k in ("http", "state", "failure_code", "seconds")}
-        rs["service_timeouts_counter"] = metrics()["timeouts"]
-        stop_service(short)
-        svc = start_service(a.model_subdir)
-        wait_ready()
-        r = transcribe(tl5, "long.webm")
-        rs["recovered_default_deadline"] = {k: r[k] for k in ("http", "state", "status", "seconds")}
+        if not fwd:
+            short = start_service(a.model_subdir, ("--inference-timeout", "1"))
+            wait_ready()
+            rs["service_deadline_limits"] = call(surl + "/manifest")[1]["limits"]["inference_timeout_s"]
+            _, tl5 = take(exercise(0), "long.webm")
+            r = transcribe(tl5, "long.webm")
+            rs["service_deadline_1s_long_clip"] = {k: r[k] for k in ("http", "state", "failure_code", "seconds")}
+            rs["service_timeouts_counter"] = metrics()["timeouts"]
+            stop_service(short)
+            svc = start_service(a.model_subdir)
+            wait_ready()
+            r = transcribe(tl5, "long.webm")
+            rs["recovered_default_deadline"] = {k: r[k] for k in ("http", "state", "status", "seconds")}
+        else:
+            rs["service_deadline_limits"] = call(surl + "/manifest")[1]["limits"]["inference_timeout_s"]
         sc["restart_and_recovery"] = rs
         # failures on the same container too, before looking at what it kept
         sc["final_container_failures"] = {n: transcribe(t, n)["failure_code"] for n, t in (("garbage.webm", tg), ("overlong.webm", to), ("silence.webm", ts))}
 
         # ---- item 9: nothing left behind, after successes and failures
-        diff = subprocess.run(["docker", "diff", svc], capture_output=True, text=True).stdout.split("\n")
+        diff = [NOT_RUN_REMOTE] if fwd else subprocess.run(["docker", "diff", svc], capture_output=True, text=True).stdout.split("\n")
         files = sorted(os.listdir(work))
         dbbytes = b"".join(open(os.path.join(work, f), "rb").read() for f in files if f.startswith("flh.db"))
         leaked = [n for n, b in blob.items() if len(b) > 4096 and any(b[i:i + 48] in dbbytes for i in range(len(b) // 3, len(b) - 48, max(1, len(b) // 7)))]
         logs = "".join(open(p, encoding="utf-8").read() for p in flh["log"])
-        svc_logs = subprocess.run(["docker", "logs", svc], capture_output=True, text=True).stderr
+        svc_logs = "" if fwd else subprocess.run(["docker", "logs", svc], capture_output=True, text=True).stderr
         words = [w for w in (first["text"] or "").split() if len(w) > 5][:5]
         sc["cleanup"] = {"service_container_changes": [d for d in diff if d], "flh_work_files": [f for f in files if f not in ("audio",)],
                          "audio_fragments_in_database": leaked, "transcript_words_in_flh_logs": [w for w in words if w in logs],
                          "transcript_words_in_service_logs": [w for w in words if w in svc_logs], "authorization_in_service_logs": "Bearer" in svc_logs}
-        rep["service_peak_memory_mib"] = {n: round(m.peak_mib, 1) for n, m in mem.items()}
+        if fwd:
+            sc["cleanup"]["transcript_words_in_service_logs"] = sc["cleanup"]["authorization_in_service_logs"] = NOT_RUN_REMOTE
+        rep["service_peak_memory_mib"] = {n: round(m.peak_mib, 1) for n, m in mem.items()} if not fwd else NOT_RUN_REMOTE
         rep["service_metrics_final"] = metrics()
     finally:
         stop_flh()
+        if fwd:
+            fwd.stop()
         for n in names:
             stop_service(n)
         for m in mem.values():
@@ -539,6 +584,7 @@ def main() -> int:
     r.add_argument("--model-subdir", required=True)
     r.add_argument("--other-model-subdir")
     r.add_argument("--image", default="flh-speaking:cpu-dev")
+    r.add_argument("--service-url", help="a running service elsewhere (no container); see the module docstring")
     a = ap.parse_args()
     return prep(a.data, a.out) if a.cmd == "prep" else run(a)
 

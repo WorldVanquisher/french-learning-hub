@@ -19,6 +19,9 @@ The rules in `AGENTS.md` apply as well.
   model call. Replay is 200; changed content is 409 `script_conflict`; a learner
   transcript on a script is 409 `authored_script`.
 - Never fabricate a link, video ID, playback position or timestamp for a script.
+  The workbench may read a script with a local browser voice (FLH-157,
+  `listening.md`); that is no recording, audio file or timestamp of the script,
+  and is labelled machine-synthesised.
   Authored-only item fields (`id`, `choices`, `wrong_answers`,
   `accepted_alternatives`, `evidence`) are refused in generated content. A
   script is never a playlist item, so pulls never select or announce it. Not in

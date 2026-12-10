@@ -1,0 +1,11 @@
+/* Local read-aloud and sentence dictation (private workbench only: this file is
+   imported by Dictation.tsx, so the public demo build carries none of it). */
+.dictation-body label { display: block; font-size: 13px; margin: 8px 0 4px; }
+.dictation-body select { max-width: 100%; font: inherit; padding: 4px 6px; }
+.dictation-body textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px; }
+.dictation-body label.dictation-only { display: flex; align-items: center; gap: 6px; }
+.dictation-result { overflow-wrap: anywhere; }
+.dictation-result .label { font-size: 12px; color: var(--muted); }
+.dictation-differences { padding-left: 20px; margin: 6px 0; }
+.dictation-differences li { margin: 4px 0; }
+.dictation .banner .ghost { margin-left: 6px; }

@@ -50,3 +50,18 @@ func TestLoad_WritingRequiresKeyAndModelWithoutLeakingKey(t *testing.T) {
 		})
 	}
 }
+
+func TestWritingProviderTimeoutFollowsTheSelectedProvider(t *testing.T) {
+	base := WritingConfig{OpenAITimeout: 12 * time.Second, Anthropic: AnthropicConfig{Timeout: 45 * time.Second}}
+	for provider, want := range map[WritingProvider]time.Duration{
+		WritingAnthropic: 45 * time.Second,
+		WritingOpenAI:    12 * time.Second,
+		WritingDisabled:  12 * time.Second,
+	} {
+		c := base
+		c.Provider = provider
+		if got := c.ProviderTimeout(); got != want {
+			t.Errorf("provider %q: ProviderTimeout = %v, want %v", provider, got, want)
+		}
+	}
+}

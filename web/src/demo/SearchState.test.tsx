@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import PublicDemoApp from "../PublicDemoApp";
 import { hashForScreen, linkFromHash } from "./deepLink";
 import { demoServer, IL_FAUT, PRONOUNS } from "./demoTestServer";
-import { queryProblem, queryWords } from "./searchLimits";
+import { MAX_QUERY_BYTES, queryBytes, queryProblem, queryWords } from "./searchLimits";
 
 // Search state and recovery in the public demo (items 051–059): overlapping
 // searches, the count tied to the executed query, a failed search keeping the
@@ -180,5 +180,23 @@ describe("restored filters and result focus (059)", () => {
     await waitFor(() => expect(window.location.hash).toBe("#q=pronouns&state=active"));
     await waitFor(() => expect(screen.getByRole("button", { name: PRONOUNS.target })).toHaveFocus());
     expect(screen.getByRole("combobox", { name: "Concept status" })).toHaveValue("active");
+  });
+});
+
+describe("queryBytes", () => {
+  it("counts UTF-8 bytes of the trimmed query, not characters", () => {
+    expect(queryBytes("")).toBe(0);
+    expect(queryBytes("   ")).toBe(0);
+    expect(queryBytes("  il faut \n")).toBe(7);
+    expect(queryBytes("é")).toBe(2);
+    expect(queryBytes("’")).toBe(3);
+    expect(queryBytes("🙂")).toBe(4);
+  });
+
+  it("puts the byte limit exactly at MAX_QUERY_BYTES, whatever the surrounding spaces", () => {
+    const atLimit = `  ${"é".repeat(MAX_QUERY_BYTES / 2)}  `;
+    expect(queryBytes(atLimit)).toBe(MAX_QUERY_BYTES);
+    expect(queryProblem(atLimit)).toBeNull();
+    expect(queryProblem(`${"e".repeat(MAX_QUERY_BYTES - 1)}é`)).toEqual({ kind: "bytes", count: MAX_QUERY_BYTES + 1 });
   });
 });

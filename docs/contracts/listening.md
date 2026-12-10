@@ -22,6 +22,11 @@ The rules in `AGENTS.md` apply as well.
   only through an explicit `POST /captures` (`source: manual`). Never in the
   public demo: not on its allowlist, tables must be empty in demo artifacts.
 - Do not download YouTube media, scrape captions or run ASR.
+- A subtitle file the learner picks (`.srt`, `.vtt`) or text copied from
+  YouTube's transcript panel is converted to transcript lines in the browser,
+  into the transcript box only; FLH still downloads and scrapes no captions. The
+  file is not uploaded or stored, nothing is cut short, and saving is the same
+  explicit request as typed text.
 
 ## Daily Listening (pull, prepare, notify)
 
@@ -49,3 +54,34 @@ The rules in `AGENTS.md` apply as well.
   the work from client cancellation. Contract: `docs/ARCHITECTURE.md` §4.4, A.16.
 - Never in the public demo: demo startup refuses any part enabled, routes are
   not allowlisted, the four tables must be empty.
+
+## Local read-aloud and dictation (FLH-157)
+
+Added after the split.
+
+- Browser speech output only. Only a voice whose `lang` is French and whose
+  `localService` is `true` is given text, and every utterance names it; with no
+  such voice `speak` is never called. Never use a networked or paid synthesis,
+  produce or store an audio file, record, or recognise speech here.
+- Playback starts only on a click and is cancelled on Stop, leaving the lesson,
+  a failed re-read or another transcript, a hidden section and `pagehide`;
+  closing dictation or picking another sentence stops that sentence. Reading a
+  transcript shows none of its text; dictation shows a sentence only after Check.
+- Dictation text and an unsaved record (with its capture ID) survive a re-read
+  of the lesson; a script update or restore preview warns before they go.
+- Dictation keys only check, move between sentences, stop the sentence being
+  played and switch the "only sentences that showed differences" list; the page
+  lists them. No shortcut starts playback (a play button still works from the
+  keyboard, as a click), and shortcuts do nothing while an input method is
+  composing. That list is page memory only and shows no count or percentage.
+- The French accent bar (dictation answer, Writing editor, question field, and
+  also the Speaking, Notebook Practice and record-search boxes) writes into its
+  field through the owner's own change handler: no request, no browser storage.
+  While an input method is composing it inserts nothing and shows a status line
+  asking the learner to finish the word first (cleared when composition ends).
+- What the learner types stays in component state: no request, no browser
+  storage, no score or percentage; difference categories are worded as hints.
+  The only write is an explicit `POST /captures` (`source: manual`, no
+  `source_ref`; typed text only when ticked; one capture ID per form).
+- No route, migration or setting. Workbench only: never in the public demo
+  build. Contract: `docs/ARCHITECTURE.md` §4.3.

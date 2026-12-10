@@ -8,8 +8,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
 import { ReviewToday } from "../pages/ReviewToday";
-import { FIXTURE_DOCUMENTS } from "./extractionPracticeFixture";
-import { FixtureError } from "./practiceFixture";
+import { FIXTURE_DOCUMENTS, FIXTURE_SOURCE } from "./extractionPracticeFixture";
+import { ContractError } from "./practiceFeed";
+import { FixtureError, loadCatalog } from "./practiceFixture";
+import { agentReturnOf } from "./tutorSessionData";
 import { getSnapshot, listenerCount, openPanel, resetPracticeVisit } from "./practiceStore";
 
 afterEach(() => {
@@ -662,5 +664,46 @@ describe("Practice prototype on the sealed Extraction 2.1 fixtures", () => {
     expect(view.container.textContent).not.toMatch(/\{[a-zA-Z]+\}/);
     expect(view.container.textContent).toContain("Tu reviens du marché ? Answer with « y » or « en ».");
     expect(document.querySelector('[data-share="scope"]')).toHaveTextContent("关于：y vs en，来源 y-en-demo 修订版本 1（fd55a3600f1c），flh_practice_packet_v2。");
+  });
+});
+
+describe("fixture catalog loading", () => {
+  it("loadCatalog builds the catalog from the sealed fixture, listing documents without their text", async () => {
+    const catalog = await loadCatalog();
+    expect(catalog.source).toBe(FIXTURE_SOURCE);
+    expect(catalog.documents.map((d) => d.name)).toEqual(FIXTURE_DOCUMENTS.map((d) => d.name));
+    for (const d of catalog.documents) expect(Object.keys(d).sort()).toEqual(["name", "origin", "path", "role", "sha256"]);
+    expect(catalog.timelines.map((t) => t.sourceId)).toContain("y-en-demo");
+    expect(catalog.sessions.map((s) => s.n)).toEqual([1, 2]);
+    expect(catalog.forbiddenInStudy).toEqual(FORBIDDEN);
+  });
+
+  it("loadCatalog reports any other failure while building as a FixtureError", async () => {
+    vi.resetModules();
+    vi.doMock("./extractionPracticeFixture", () => ({ FIXTURE_SOURCE, FIXTURE_DOCUMENTS: null }));
+    try {
+      const fresh = await import("./practiceFixture");
+      const err = await fresh.loadCatalog().then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(fresh.FixtureError);
+      expect(err).not.toBeInstanceOf(TypeError);
+      expect(String((err as Error).message)).toMatch(/TypeError/);
+    } finally {
+      vi.doUnmock("./extractionPracticeFixture");
+      vi.resetModules();
+    }
+  });
+
+  it("agentReturnOf refuses a session whose agent did not receive the named study packet", async () => {
+    const { sessions } = await loadCatalog();
+    const { packet, markdown } = sessions[0];
+    // Both checks come before the return is read. Each expectation names its own message:
+    // a null return also throws ContractError, so the class alone would not show which check fired.
+    expect(() => agentReturnOf(1, { ...packet, mode: "tutor" } as typeof packet, markdown, null, null)).toThrow(ContractError);
+    expect(() => agentReturnOf(1, { ...packet, mode: "tutor" } as typeof packet, markdown, null, null)).toThrow(/session 1: the agent must have received a study packet/);
+    expect(() => agentReturnOf(1, { ...packet, rubrics_included: true } as typeof packet, markdown, null, null)).toThrow(/session 1: the agent must have received a study packet/);
+    expect(() => agentReturnOf(2, packet, markdown.split(packet.packet_id).join("pk-other"), null, null)).toThrow(`session 2: the packet text does not name ${packet.packet_id}`);
   });
 });

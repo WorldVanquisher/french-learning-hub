@@ -51,4 +51,10 @@ export const messages: Record<keyof typeof en, string> = {
   "records.changed": "自列表加载后已更改：现在为“{state}”，不再符合“{filter}”筛选条件。",
   "records.openLabel": "打开记录 #{id}",
   "records.open": "打开",
+  "records.totals.label": "总数",
+  "records.totals.total.one": "共 {count} 条学习记录。",
+  "records.totals.total.other": "共 {count} 条学习记录。",
+  "records.totals.failed": "无法读取总数；下面的列表不受影响。",
+  "records.export.link": "下载这些记录（.jsonl）",
+  "records.export.hint": "符合上方已应用的状态、类别和搜索条件的记录（最新的在前，最多 {max} 条），每行一个 JSON 对象。不会触发任何分析。",
 };

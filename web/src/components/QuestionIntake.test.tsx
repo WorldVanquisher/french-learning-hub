@@ -272,3 +272,41 @@ describe("QuestionIntake capture mode", () => {
     expect(posts(calls)[0].body).toBe(raw);
   });
 });
+
+describe("QuestionIntake accent bar", () => {
+  const insert = (ch: string) => fireEvent.click(screen.getByRole("button", { name: `Insert ${ch}` }));
+
+  it("writes into the question, outside its label, and the saved question carries it", async () => {
+    const calls = backend([created(7)]);
+    renderIntake();
+    const bar = screen.getByRole("toolbar", { name: "French characters" });
+    // Inside the label, its buttons would become part of the field's name and
+    // a press on the label's text would press the first of them.
+    expect(bar.closest("label")).toBeNull();
+    expect(screen.getAllByRole("toolbar")).toHaveLength(1);
+    type(question(), "Pourquoi « ca » ?");
+    (question() as HTMLTextAreaElement).focus();
+    (question() as HTMLTextAreaElement).setSelectionRange(11, 12);
+    insert("ç");
+    expect(question()).toHaveValue("Pourquoi « ça » ?");
+    expect(context()).toHaveValue("");
+    expect(posts(calls)).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Save question" }));
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+    expect(sent(posts(calls)[0]).original_input).toBe("Pourquoi « ça » ?");
+  });
+
+  it("counts as editing a question whose outcome is unknown", async () => {
+    const calls = backend(["network-error"]);
+    renderIntake();
+    type(question(), "Pourquoi ?");
+    fireEvent.click(screen.getByRole("button", { name: "Save question" }));
+    const resend = await screen.findByRole("button", { name: "Send the same question again" });
+    await waitFor(() => expect(resend).toBeEnabled());
+    expect(screen.queryByText(/You changed the text/)).toBeNull();
+    insert("é");
+    expect(screen.getByText(/You changed the text/)).toBeInTheDocument();
+    expect(resend).toBeDisabled();
+    expect(posts(calls)).toHaveLength(1);
+  });
+});

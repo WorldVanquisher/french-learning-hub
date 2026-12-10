@@ -246,3 +246,42 @@ func TestLoad_WritingAnthropic(t *testing.T) {
 		t.Fatalf("unknown: %v", err)
 	}
 }
+
+// SPEAKING_PROVIDER=anthropic reads ANTHROPIC_* (workspace included), needs no
+// OpenAI key and runs beside local transcription.
+func TestLoad_SpeakingAnthropic(t *testing.T) {
+	clearAIEnv(t)
+	setAnthropic(t)
+	t.Setenv("SPEAKING_PROVIDER", "anthropic")
+	t.Setenv("ANTHROPIC_TIMEOUT", "45")
+	t.Setenv("ANTHROPIC_WORKSPACE_ID", "wrkspc_01")
+	t.Setenv("ANTHROPIC_EFFORT", "low")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	a := cfg.Speaking.Anthropic
+	if cfg.Speaking.Feedback != SpeakingAnthropic || cfg.Speaking.Transcription != SpeakingDisabled || a.APIKey != anthropicSecret || a.Model != "claude-test" ||
+		a.BaseURL != "https://api.anthropic.com" || a.Timeout != 45*time.Second || a.WorkspaceID != "wrkspc_01" || a.Effort != "low" || cfg.Speaking.SlowestProviderTimeout() != 45*time.Second {
+		t.Fatalf("speaking config: %s %s %v", cfg.Speaking.Feedback, a.Model, a.Timeout)
+	}
+	if cfg.AI.Provider != ProviderRuleBased || cfg.Writing.Provider != WritingDisabled {
+		t.Fatal("other providers must keep their defaults")
+	}
+	t.Setenv("SPEAKING_TRANSCRIPTION_PROVIDER", "local")
+	t.Setenv("SPEAKING_TRANSCRIPTION_MODEL", "deployment")
+	t.Setenv("SPEAKING_TRANSCRIPTION_BASE_URL", "http://127.0.0.1:8765/v1")
+	if cfg, err = Load(); err != nil || cfg.Speaking.Transcription != SpeakingLocal || cfg.Speaking.Feedback != SpeakingAnthropic {
+		t.Fatalf("beside local transcription: %v", err)
+	}
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "SPEAKING_PROVIDER=anthropic") || strings.Contains(err.Error(), anthropicSecret) {
+		t.Fatalf("missing key: %v", err)
+	}
+	// With another feedback selection, bad ANTHROPIC_* values are not Speaking's business.
+	t.Setenv("SPEAKING_PROVIDER", "disabled")
+	t.Setenv("ANTHROPIC_EFFORT", "extreme")
+	if _, err := Load(); err != nil {
+		t.Fatalf("disabled feedback: %v", err)
+	}
+}

@@ -125,9 +125,13 @@ existing instance. It is the smallest supported path:
   - **Headers:** client forwarding headers are blanked, and nosniff,
     no-referrer and `X-Frame-Options DENY` are added.
   - **TLS:** 1.2 and 1.3.
-  - **Logs:** go to journald, which is capped at 200 MB / 30 days on this
-    host.
-  - **No HSTS,** so rolling back to private access leaves no browser pin.
+  - **Logs:** requests go to `/var/log/flh-public-demo/access.log` with
+    time, method, path, status, size and durations only (no address, query
+    string, referrer or user agent), kept at most 14 days by logrotate, as
+    the demo's privacy text says. No request-level error log is written;
+    start-up errors still go to journald.
+  - **HSTS:** `max-age=86400` on 443 only, so rolling back to private access
+    leaves at most a one-day browser pin.
 - **IAM:** `deploy/aws/iam/flh-experiment-demo-deploy-policy.json` gains:
   - Elastic IP allocate, associate, disassociate and release, tag-scoped to
     the stack;

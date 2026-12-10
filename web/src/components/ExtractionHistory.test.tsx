@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ExtractionPanel } from "./ExtractionPanel";
-import type { UnitTarget } from "../navigation";
+import { recordHeadingId, unitFocusId, type UnitTarget } from "../navigation";
 
 // Rendered inside StrictMode, as main.tsx does, so every test also covers the
 // development effect replay. That replay reads the panel twice on mount, so tests
@@ -525,5 +525,16 @@ describe("Refreshes, stale responses, and record switches", () => {
     expect(count(calls, "GET", "/api/entries/19/extractions")).toBe(readsOf19);
     expect(screen.getByRole("button", { name: "Resume automatic latest selection…" })).toBeEnabled();
     expect(count(calls, "DELETE", "/api/entries/19/current-extraction")).toBe(0);
+  });
+});
+
+describe("return-focus element ids", () => {
+  it("names a unit and a record heading by id, distinct from each other", () => {
+    expect(unitFocusId(7)).toBe("extracted-unit-7");
+    expect(recordHeadingId(7)).toBe("record-heading-7");
+    expect(unitFocusId(7)).not.toBe(unitFocusId(70));
+    expect(new Set([unitFocusId(1), unitFocusId(2), recordHeadingId(1), recordHeadingId(2)]).size).toBe(4);
+    // Usable as an HTML id and in a CSS selector without escaping.
+    for (const id of [unitFocusId(123), recordHeadingId(123)]) expect(id).toMatch(/^[a-z][a-z0-9-]*$/);
   });
 });

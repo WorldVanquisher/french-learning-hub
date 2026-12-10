@@ -80,6 +80,7 @@ cmd/extraction-render                 an offline tool for the knowledge-extracti
 cmd/flh-migrate                       inspects the migration gate of a database and records a verified backup for it
 cmd/history-export                    writes a portable learning history export from a running server into a directory you choose
 cmd/listening-pull                    runs the Daily Listening pull
+cmd/obsidian-export                   writes learning records as Markdown notes into an Obsidian vault
 cmd/semantic-index                    runs the explicit, operator-initiated semantic index operations
 cmd/server                            runs the French-learning HTTP API
 internal/analyzer                     the local rule-based, OpenAI and Anthropic implementations of domain.Analyzer
@@ -98,12 +99,14 @@ internal/listening/listeningfake      local stand-ins for the three outside serv
 internal/llm                          what the model-backed providers share
 internal/llm/anthropic                a minimal Anthropic Messages API client for structured output through one strict tool
 internal/llm/anthropic/anthropicfake  a local stand-in for the Anthropic Messages API, for tests only
+internal/obsidianexport               writes learning records as Markdown notes into an Obsidian vault's FLH/ folder
 internal/publicdemo                   implements the FLH-073 read-only public demo
 internal/reading                      the Exam Reading v1 exercise generator
 internal/speaking                     the Speaking v1 providers
 internal/speaking/speakingfake        a local stand-in for the OpenAI transcription endpoint
 internal/storage/sqlite               a SQLite-backed implementation of the domain repository, plus helpers to open the database and …
 internal/suggester                    the FLH-097 Concept membership suggester
+internal/tenancy                      an unwired accounts experiment: one SQLite database per account, served by one process
 internal/transport/http               adapts HTTP requests to the application use cases
 internal/vectorindex                  the disposable vector-store adapter used by the semantic index
 internal/writing                      the Exam Writing v1 feedback generator
@@ -632,6 +635,68 @@ French examples, learner text, Concept identity and signatures are unchanged.
   the UI language and is read-only. A missing variant is stated, never filled
   with the other language; text without a recorded language is labelled so.
 
+### 3.10 Earlier-question lookup (FLH-158)
+
+`GET /prior-questions?q=` answers "have I asked this before?" from the question
+form. `application.PriorQuestionService` has read-only dependencies and stores
+nothing, the query included; it calls no provider.
+
+- **Searched:** `original_input` and `original_context` of every entry, never
+  analyses, units or Concept names. This is separate from the inventory's
+  substring filter ([§3.7](#37-learning-inventory)) and from the Knowledge
+  Library ([§9.1](#91-search-contract-and-limitations)).
+- **Terms:** the library tokenizer (accents and case ignored, one-character
+  tokens dropped), after splitting Chinese text from adjacent Latin text and
+  writing « œ » and « æ » as "oe" and "ae" (this lookup only; the library
+  tokenizer is unchanged). An unbroken run of Chinese characters becomes its
+  pairs of adjacent characters (a two-character run is itself): there is no word
+  segmentation. At most 32 distinct terms of a query of at most 500 characters;
+  when there are more, French and English words are taken first, then Chinese
+  pairs that are not weak, then weak ones.
+- **Weak terms** never list a record by themselves, unless the query has no
+  other term. In French and English they are a fixed list of function and
+  question words, "expliquer" and "explain" included, which also match whole
+  words only. In Chinese a pair of the query is weak when it shares a character
+  with one of these phrases where it stands in the query (in « 为什么用现在时 »:
+  为什, 什么 and 么用):
+
+  ```text prior-questions-weak-chinese
+  为什么 为啥 为何 什么 什么是 是什么 怎么 怎样 如何 是否 是不是 有没有 能不能 不能 不用
+  可不可以 可以 应该 需要 要用 区别 不同 意思 用法 时候 后面 前面 还是 或者
+  这里 这个 这句 这样 那里 那个 那样 哪里 哪个 哪些 一个 一下 句子 句话 单词
+  法语 中文 请问 问一下 解释 说明 表示 正确 对不对 帮我 我想 想问 不懂
+  的 吗 呢 啊 吧 呀
+  ```
+
+- **Matching:** a French or English term matches the start of a word; a
+  two-character one must equal a word; a Chinese pair matches inside a run of
+  Chinese text.
+- **Order**, each key breaking ties of the one before: the same question (the
+  record's question equals the query once case, accents, ligatures, punctuation
+  and spacing are ignored); a higher score over the other (not weak) terms,
+  where a word counts as one and so does a Chinese run with all of its pairs (a
+  run found in part counts in proportion), so a long Chinese sentence does not
+  outvote the French word it asks about; a higher score in the question itself;
+  more Chinese runs found unbroken; more terms found as whole words; rarer terms
+  (sum of 1 / records holding each); more weak terms; newer record. At most 10
+  results, with the total.
+- **Each result** carries the stored words, the latest analysis resolved with its
+  latest feedback by `domain.ResolveEffective` (as the inventory does), and the
+  Concepts in which units of the entry's CURRENT extraction hold CURRENT SAME
+  membership.
+- **Cost:** there is no index; each request reads and tokenizes every entry,
+  which is intended for a personal store.
+
+Limitations: no stemming, synonyms, typo tolerance, Chinese word segmentation or
+semantic matching. A Chinese pair can straddle two words, so a record can be
+listed for one shared pair that means nothing (it counts only for its share of
+the run, but it can still come first when nothing better is found or on a tie),
+and a rewording that shares no pair is missed. The weak phrases are simplified Chinese, and a
+real word holding one is weak too (« 目的 » holds 的). A question whose subject
+is itself made of weak French words, « pour ou par », is outranked or left out
+when the question also holds another word. An explanation corrected on an older
+analysis version is not shown once a newer version exists, as everywhere else.
+
 ## 4. Capture import and the capture CLI
 
 ### 4.1 `learning_capture_v1` import
@@ -1092,6 +1157,95 @@ the learning workflow only through §4.1.
   question and Cancel are locked: the only action is to resend the identical
   record under the same capture ID, which the server replays (`200`). An
   edited resend would conflict (`409`) although the record exists.
+- **French accent bar** (workbench build only; `web/src/components/AccentBar.tsx`):
+  a toolbar of é è ê ë à â ç î ï ô û ù ü œ æ « » ’ with a capitals key, under
+  the dictation answer, the Writing editor, the question field of **Add a
+  learning question**, the Speaking transcript editor and "better wording" box,
+  the two Notebook Practice boxes (draft question and answer) and the
+  learning-record search box. It inserts at the cursor or over the selection (at
+  the end of a field that never had focus) through the field owner's change
+  handler, keeps the field's length limit, and does nothing for a disabled or
+  read-only field. While an input method is composing it inserts nothing either,
+  but shows a status line asking the learner to finish the word first; the line
+  goes when composition ends. It is one Tab stop with arrow-key
+  movement. It sends and stores nothing. A browser's own Undo may not undo an
+  inserted character (the field's value is set by the page).
+- **Local read-aloud and dictation** (FLH-157, browser only: no route, table,
+  setting or provider). A lesson with a transcript hands its lines, cut into
+  sentences (`splitSentences`), to the browser's speech synthesis
+  (`web/src/speech/frenchVoice.ts`):
+  - only a voice whose `lang` is French and whose `localService` is `true`,
+    `fr-FR` first; every utterance names its voice, and with no such voice
+    `speak` is never called (the default voice may be an online one, which would
+    send the text to the browser's maker). `localService` is the browser's own
+    claim and cannot be verified;
+  - playback starts only on a click, one utterance per sentence, at a normal or
+    slow rate; with two or more voices the script's speakers take turns and
+    speaker names are not read. It is cancelled on Stop, when the lesson is left,
+    when reading the lesson again fails or brings another transcript, when the
+    section is hidden (the view stays mounted) and on `pagehide`; closing
+    dictation or picking another sentence stops that sentence only; a playback
+    error is shown;
+  - reading the whole transcript shows none of it. Sentence dictation (closed
+    until opened, with a warning) shows a sentence only after **Check**, with
+    differences from the pure `compareDictation`
+    (`web/src/pages/dictation/diagnose.ts`): a word alignment that allows
+    several words against one, each difference named as the first fitting hint
+    of number or hour writing, sound-alike pair, apostrophe/hyphen/joining,
+    accent, abbreviation or ordinal writing (a fixed list: *Mme*/*madame*,
+    *3e*/*troisième*; an « -ième » value is not checked), -é/-er family, possibly silent ending, close spelling, other,
+    missing or extra word. The hints are heuristics; there is no score;
+  - keys, handled only inside the open dictation: Ctrl+Enter or ⌘+Enter in the
+    answer is **Check**; Alt+↓ / Alt+↑ go to the next or previous sentence; Esc
+    stops the dictation sentence being played (never the whole-text reading);
+    Ctrl+Shift+Enter or ⌘+Shift+Enter switches **Only sentences that showed
+    differences**. No shortcut starts playback (a focused play button still
+    takes Enter or Space, as a click). Shortcuts are ignored while an input
+    method is composing, when auto-repeated, in the sentence list and in the
+    record form; the page and `aria-keyshortcuts` name them;
+  - **Only sentences that showed differences** lists the sentences whose last
+    check showed a difference (a sentence stays listed through **Try this
+    sentence again** until a check matches, and the one on screen stays until
+    left). It is part of the lesson's page memory, shows no count and stores
+    nothing;
+  - typed text stays in component state: no request and no browser storage. The
+    one write is an explicit **Save learning record** after a difference: a
+    `learning_capture_v1` with `source: manual`, the learner's note as
+    `original_input`, the lesson, source, transcript version, line and sentence
+    (and the typed text only if ticked) as `original_context`, and no
+    `source_ref` (no source type names a transcript line), so it appears in
+    Learning Records, not the Mistake Notebook. A resend after a lost response
+    reuses the capture ID while the lesson stays open;
+  - the lesson screen holds the dictation (per transcript) and the two
+    speakers (`usePracticeMemory`), so reading the lesson again (after a
+    preparation, a notification or a retry) keeps the typed text, the save
+    form with its capture ID and a reading in progress. A failed read or
+    another transcript stops playback. Leaving the lesson or reloading the page
+    forgets the dictation; a script update or restore brings another transcript,
+    so its preview says when dictation work would leave the page;
+  - no audio is recorded, produced as a file, stored or uploaded. The code is
+    part of the workbench build only (`DemoBuild.test.ts`). Pinned by
+    `frenchVoice.test.ts`, `diagnose.test.ts` and `Dictation.test.tsx` with a
+    fake speech engine; real voices have not been verified by these tests.
+- **Transcript from a subtitle file or a pasted panel** (browser only: no route,
+  table or setting). `web/src/pages/listening/subtitleFile.ts` turns SRT,
+  WebVTT or the text of YouTube's transcript panel into `[mm:ss] text` lines
+  (`[h:mm:ss]` from one hour on) in the transcript box of a new or waiting
+  lesson; the server's `ParseTranscript` stays the authority:
+  - formatting tags are removed and entities decoded; leading lines of a
+    caption that repeat the closing lines of the caption before it, when that
+    one touches or overlaps it (rolling captions), are written once. A caption
+    whose lines are all repeats is dropped in WebVTT, but in SRT only when it
+    lasts half a second or less: a longer one is kept (two speakers saying the
+    same word back to back). Pasted panel text has no end times and is not
+    de-duplicated; a caption that starts after the previous one ended is never
+    taken for a repeat;
+  - text that cannot be placed under a time, a time that goes backwards and
+    text that is not readable are refused with nothing changed; a file over
+    1 MB is not read;
+  - over 200 lines, 12,000 bytes or 500 characters in a segment, the page says
+    by how much and cuts nothing; only on request are neighbouring lines joined
+    to fit 200.
 - **Not in the public demo:** the routes are not on its allowlist, the three
   tables must be empty in a demo artifact, and the demo UI has no Listening view.
   Because the demo's migration ledger must equal the embedded migrations, a demo
@@ -1203,6 +1357,14 @@ only through §4.1. Migration `016`.
   - Bounds: 6,000 characters, 30 paragraphs, 1,500 characters per paragraph.
   - A new version never rewrites an earlier one, and an authored passage
     cannot be replaced.
+  - The form can be filled from a `.txt` or `.md` file in the browser
+    (`web/src/pages/reading/articleFile.ts`): byte-order mark and CRLF are
+    normalised; from Markdown, leading YAML front matter and wikilink brackets
+    are removed and an empty title takes the front matter's `title` or the
+    first `# ` heading outside a fenced code block (``` or ~~~, running to the
+    end of the text if never closed; a fence indented four or more spaces, or
+    inside a list item or quote, is not recognised). The text itself is not
+    changed. Limits that are exceeded are named; nothing is cut.
 - **Exercise** (`reading_exercises`): one exercise over one exact passage
   version: validated content (`items` with `kind`, French `question` and
   `reference_answer`, `accepted_alternatives`, `wrong_answers` with English and
@@ -1382,13 +1544,14 @@ through §4.1. Migration `018`.
     local transcription service (`tools/speaking`, contract
     `tools/speaking/CONTRACT.md`) at `SPEAKING_TRANSCRIPTION_BASE_URL`, with its
     own `SPEAKING_TRANSCRIPTION_TIMEOUT` (default 60 s) and no API key, so it
-    runs beside `SPEAKING_PROVIDER=openai`. `SPEAKING_TRANSCRIPTION_MODEL` is
+    runs beside `SPEAKING_PROVIDER=openai` or `anthropic`. `SPEAKING_TRANSCRIPTION_MODEL` is
     the service's `deployment_id`; an answer naming another deployment is
     refused (`provider_unavailable`), and audio the service refuses (HTTP
     413/415/422) is `invalid_output`. A connection closed without an answer is
     a definite `provider_unavailable` (the service bills and keeps nothing, so
     a new click is safe); a timeout stays `unknown`. The request deadline is
-    the longer of the two timeouts plus 30 s.
+    the longest of `OPENAI_TIMEOUT`, this timeout and, with Anthropic feedback,
+    `ANTHROPIC_TIMEOUT`, plus 30 s. Transcription has no Anthropic provider.
   - One `POST /speaking/takes/{id}/transcriptions` per click, after a panel
     that names the take, its length, size and type, and the provider.
   - The audio travels as base64 inside JSON: the HTTP boundary accepts browser
@@ -1414,9 +1577,15 @@ through §4.1. Migration `018`.
   - Versions are immutable; a text identical to the latest is refused
     (`409 unchanged`). Feedback is requested only for a confirmed version.
 - **Feedback** (`speaking_feedback`, `speaking_feedback_requests`): opt-in
-  `SPEAKING_PROVIDER=openai` (reuses `OPENAI_*`). One explicit
-  `POST /speaking/transcripts/{id}/feedback` per click, with Writing's
-  discipline (§4.6).
+  `SPEAKING_PROVIDER=openai` (reuses `OPENAI_*`) or `SPEAKING_PROVIDER=anthropic`
+  (reuses `ANTHROPIC_*`; one strict tool, `record_speaking_feedback`; provenance
+  `anthropic:<model>:speaking_feedback_v1`; same instruction, user payload,
+  decoding, validation, grounding and unknown-outcome rule; failure codes follow
+  the Writing Anthropic adapter, so a truncated answer or a 200 body that is not
+  JSON is `invalid_output`, where OpenAI stores `provider_unavailable`). One
+  explicit `POST /speaking/transcripts/{id}/feedback` per click, with Writing's
+  discipline (§4.6). The Anthropic adapter has been tested against local fake
+  servers only.
   - **Content:**
     - `task_fulfilment` (`met`/`partly_met`/`not_met`, which is not a score);
     - `clarity`;
@@ -1570,6 +1739,11 @@ Reading, Writing and Speaking. A notebook item is an ordinary learning record
     reference stays hidden until **Reveal reference**. Typed answers and the
     self-check stay in the page: never sent, scored or scheduled. Taking an
     item off the list is a separate, explicit action.
+    After Reveal, a typed answer is compared with the reference in the page
+    (the dictation comparison, `web/src/pages/retryDiff.ts`) and the differing
+    words are listed as hints, headed "reference answer" only for an authored
+    reference and "suggestion" otherwise. The end of a session can repeat just
+    the cards self-checked "Not yet", without a new request.
   - The four save forms send the `source_ref`, and show "already saved as
     record #N" for a duplicate.
 - **Grammar / Vocabulary / Unclassified**
@@ -1663,6 +1837,8 @@ public demo (not on its allowlist).
   today, each with its rule. A missed attempt restarts the ladder at +1 day, and a stuck step stays
   due today.
 - Inputs are mapped as `ScheduleInputsFromExport` maps the export.
+- Due days are calendar days in the learner's zone, stepped at local noon. Where clocks skip
+  midnight (for example `America/Havana`), the due day starts at the change.
 - Nothing is stored or applied: the queue stays what the learner marked.
 
 **The learner's place.** Review Today unmounts when another section shows. A page-memory module (no
@@ -1707,13 +1883,25 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 **Learner zone and This week.**
 - `GET /review-today?zone=` and `GET /learning-week?zone=` take the browser's IANA zone (empty
   means UTC; unknown is `400`). Review Today adds `zone`, `today` and each item's `since_day`.
-- `learning_week_v1` counts the last seven local days from stored rows: production practice,
+- `learning_week_v1` counts seven local days from stored rows: production practice,
   reviewed material, the learner's own corrections and provider feedback, kept apart. An item
   counts once per kind and day.
+- The week ends today, or `?weeks_ago=N` (0 to 52) times seven calendar days earlier in the same
+  zone; anything else is `400`. Days are calendar days (stepped at local noon), so a
+  daylight-saving change neither adds nor loses one. The response has the same fields; without
+  the parameter it is what it was, except in zones whose clocks skip midnight (the days around
+  that change are now listed correctly). Nothing is stored: an earlier week is derived from today's
+  records, and a notebook "done" mark counts only on the day of its latest change.
 - No share is shown below 20 counted actions. Corrections link back to their take version or
   draft.
 - Each queue row names the record it is based on. "Hide for this visit" on a Speaking step is
   page-only.
+- **Last 8 weeks** (page only) reads `weeks_ago` 0 to 7 one after another, only when opened, and
+  lists each week's four counts. A week that cannot be read says so in its own row; closing the
+  table or leaving the page aborts the reads. The weeks are separate reads, so work saved while
+  they run can appear in some rows only.
+- A query string that cannot be parsed (a bad percent escape, a `;`) is `400` on both routes; the
+  message does not repeat it.
 - Details: `docs/validation/LEARNING-WEEK.md`.
 
 **Portable learning history** (`learning_history_export_v1`, workbench and `cmd/history-export`):
@@ -1723,8 +1911,12 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
   server and `cmd/history-export` add two sections only on request (header `revision` 2,
   `docs/plans/R6-WB-HISTORY-EXPORT-SCOPE.md`): learning entries (`entries=true`, their original
   input and context only with `entry_texts=true`) and saved vocabulary (`vocabulary=true`). The
-  page does not offer them. Analyses and Concepts are **not** exported; extending the scope is an
-  owner decision.
+  page offers all three, unticked: the original text can be ticked only with the entries, and
+  unticking the entries unticks it. The page never sends `entry_texts` without `entries`.
+  The entries include the Mistake Notebook records' own entries, so `entry_texts=true` carries
+  their words even without `notes=true`.
+  Analyses and the Concept catalogue are **not** exported (a saved term carries its own Concept's
+  identity); extending the scope is an owner decision.
 - Texts (transcripts; notes and drafts) are included only on request. Each is `included`,
   `omitted` or `absent`. Audio and credentials are never exported.
 - Each Speaking transcript version carries `transcriber` (the provenance of the machine
@@ -1759,6 +1951,13 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 - The edited wording, the second versions, the answers and the self-checks stay in the page.
   Storing an edited prompt needs a table the owner has not allocated: the proposal and its forward
   and rollback effects are in `docs/validation/NOTEBOOK-PRACTICE.md`.
+- Practising (**Practise these drafts now**) behaves like the notebook's retry: nothing about the
+  reference is on the page before **Reveal reference**; after it, a typed answer gets the same
+  word-level differences as the retry (`RetryDifferences`, hints worded "may be", no score or
+  count; an empty answer gets none). The finish page offers **Practise only the N not yet right**
+  (the cards self-marked Not yet, same order, answers and self-checks cleared; cards with no
+  self-check are counted as not yet and named). The answer and draft-question boxes have the
+  French characters bar. No request is made and nothing is stored.
 
 ### 4.8.2 Saved vocabulary (private workbench, migration 022)
 
@@ -1794,6 +1993,35 @@ approved vocabulary term, find it again, review it and remove it.
 - **Never in the public demo:** the routes are not on its allowlist, and the tables are empty in
   demo artifacts.
 - Design, decisions and the persistence gate: `docs/plans/VOC-VOCABULARY.md`.
+
+### 4.8.3 Obsidian export (FLH-159)
+
+`cmd/obsidian-export` (`internal/obsidianexport`) writes part of the learning record as Markdown notes
+into `<vault>/FLH/`. It adds no route, table or setting, and it sends only `GET` requests:
+`/learning-records`, `/analyses/{id}/effective`, `/mistake-notebook/items`, `/vocabulary`,
+`/learning-week`, `/concepts` and `/knowledge-library/concepts/{id}`. A Concept belongs to a record
+only through its CURRENT supporting units.
+
+- **Privacy:** learner-authored fields only with `-include-original`; never audio or credentials.
+  Generated or corrected text is exported, and withheld only when it repeats a whole learner text or
+  line of 12 characters or more (or an example sentence was cut from one), so this is not
+  anonymization.
+- **Refusals:** a server that matches the invite tool's default ports or an instance under a local
+  invite root is refused before any request; a non-loopback server needs `-allow-remote-server`, and
+  `https` if a token is sent. No redirect or proxy is followed, and bare addresses in note text are
+  broken so that they do not become links. The limits of this recognition are in
+  [DAILY_USE.md §17](DAILY_USE.md#17-export-notes-into-an-obsidian-vault).
+- **Files:** written through an `os.Root` on the vault. Each folder is opened one level at a time
+  (no symbolic link), the note is written through that handle, and the path is checked to still lead
+  there before and after the note appears; otherwise the write is taken back. Content goes to a
+  synced temporary file first, which is hard-linked (new note) or renamed (replacement) into place;
+  temporary files of killed runs are reported, not deleted. A file is replaced
+  only while it matches the checksum in its own marker line; no earlier file is deleted.
+- **Determinism:** fixed order and no generation time. The reads are separate requests, not one
+  snapshot.
+- **Dry run:** `-dry-run` takes the same path and leaves out only the call that writes a note, so on
+  the same vault and answers its report lines are those of a run that succeeds. Nothing in the vault
+  is created or changed, and what only writing shows (permissions, hard links, space) is not checked.
 
 ### 4.9 Mock Exam v1
 
@@ -3106,7 +3334,8 @@ Known limitations:
   retrieval in keyword mode. The optional semantic and hybrid modes are
   separate endpoints ([§9.3](#93-optional-semantic-search-flh-040),
   [§9.4](#94-explicit-hybrid-search-flh-071)). One-character words such as « à » or « y » cannot be searched.
-- Entry text and analyses are not searched.
+- Entry text and analyses are not searched here; the question form has its own
+  lookup over entry text ([§3.10](#310-earlier-question-lookup-flh-158)).
 - Each request scans all Concepts and derives support per Concept; there is no
   index. This is adequate at personal scale, not for a large library.
 - DISTINCT pairs are not listed on the Concept page.
@@ -3354,7 +3583,7 @@ empty values behave as unset. Defaults work out of the box:
 | `LISTENING_PROVIDER` | `disabled`                  | Listening exercise generator ([§4.3](#43-listening-lessons-exam-listening-lesson-v1)): `disabled` or `openai`; reuses `OPENAI_*` |
 | `READING_PROVIDER`   | `disabled`                  | Reading exercise generator ([§4.5](#45-exam-reading-v1)): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`); authored examples work without it |
 | `WRITING_PROVIDER`   | `disabled`                  | Writing feedback generator ([§4.6](#46-exam-writing-v1)): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`, R6-EXT-063); tasks and drafts work without it |
-| `SPEAKING_PROVIDER`  | `disabled`                  | Speaking feedback generator ([§4.7](#47-speaking-v1)): `disabled` or `openai`; reuses `OPENAI_*`; recording and typed transcripts work without it |
+| `SPEAKING_PROVIDER`  | `disabled`                  | Speaking feedback generator ([§4.7](#47-speaking-v1)): `disabled`, `openai` (reuses `OPENAI_*`) or `anthropic` (reuses `ANTHROPIC_*`); recording and typed transcripts work without it |
 | `SPEAKING_TRANSCRIPTION_PROVIDER` | `disabled`     | Speaking transcription ([§4.7](#47-speaking-v1)): `disabled`, `openai` (reuses `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_TIMEOUT`) or `local` (the local service, `tools/speaking`; no key); sends one take's audio per explicit request, never stores it |
 | `SPEAKING_TRANSCRIPTION_MODEL` | _(none)_          | Required for `openai` transcription (the operator's transcription model, e.g. `gpt-transcribe`) and for `local` (the service's `deployment_id` from `GET /manifest`) |
 | `SPEAKING_TRANSCRIPTION_BASE_URL` | _(none)_       | Required for `local`: the service's http(s) base URL, e.g. `http://127.0.0.1:8765/v1` (loopback or a private address) |
@@ -3466,6 +3695,35 @@ the command-line bearer token from `FLH_AUTH_TOKEN_FILE`, and gets `401`
 otherwise. It is one learner, not accounts or roles. Setup is in
 [RELEASE.md](RELEASE.md#signing-in-optional); the routes are in
 [Appendix A.22](#a22-sign-in-optional).
+
+**Invite-only instances** (`scripts/invite/`, [INVITE.md](INVITE.md)) use this
+gate unchanged: each invited person gets a separate instance (its own data
+directory, settings file, password and Compose project) behind a proxy the
+operator sets up. The application gets no account from it, and `internal/tenancy`
+is a separate experiment that no command imports. A new instance has every
+provider off. Before `up`, `upgrade` and `restore` the instance script refuses the
+`local` transcription provider and every service address in the instance's
+settings (`OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`, `EMBEDDING_BASE_URL`,
+`SPEAKING_TRANSCRIPTION_BASE_URL`, `YOUTUBE_API_BASE_URL`,
+`TELEGRAM_API_BASE_URL`, `QDRANT_URL`) that is not `https` on a public address;
+a host name is resolved on the host and refused when it does not resolve or any
+answer is not public. No flag allows a refused value. The server itself checks
+none of this, and the check does not cover what the container resolves later,
+redirects, or a public address that forwards back to the operator's machines
+([INVITE.md](INVITE.md) section 11). Real Docker, nginx and a tunnel have not
+been run.
+
+**Request body limits** (`internal/transport/http/body_limit.go`) sit behind
+sign-in and in front of every handler. Each write route has a declared limit,
+and a test fails when a new write route has none. A body above the limit answers
+`413 {"error":"request body is too large"}`: unread when it declares its length,
+and after reading at most the limit when it does not (chunked). The limits are
+256 KiB by default, 8 KiB for `POST /auth/login`, 1 MiB for `POST /captures`
+(the capture CLI's file limit), and the route's own limit plus 64 KiB for the
+history import preview (8 MiB file) and speaking transcription (8 MiB audio,
+base64). Handlers with a smaller limit of their own still apply it. The listener
+allows 10 seconds for request headers and keeps an idle connection for 60
+seconds; the read and write timeouts are configurable below.
 
 ### 10.4 Workbench
 
@@ -3690,7 +3948,7 @@ are not implemented.
 ## Appendix A: HTTP API reference
 
 <!-- doc-facts:begin route-count -->
-The server registers 132 routes: 50 that write and 82 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
+The server registers 133 routes: 50 that write and 83 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
 <!-- doc-facts:end route-count -->
 
 Conventions:
@@ -3699,8 +3957,9 @@ Conventions:
   `-web-dir`, also under `/api/` with the prefix stripped.
 - Errors use the shared `{"error":"..."}` shape. Messages never expose SQL,
   internal error chains, API keys, authorization headers or learning content.
-- Common statuses: `400` bad id or JSON, `404` not found, `409` conflict, `422`
-  validation failure, `500` storage failure; provider failures are `502`
+- Common statuses: `400` bad id or JSON, `404` not found, `409` conflict, `413`
+  request body above the route's limit ([§10.3](#103-browser-request-boundary)),
+  `422` validation failure, `500` storage failure; provider failures are `502`
   (unavailable) or `504` (timeout).
 - With `FLH_AUTH_MODE=off` (the default) the service is unauthenticated; with
   `session` every route except `/healthz`, `/readyz` and `/auth/login` needs a
@@ -4019,6 +4278,12 @@ environment values, or other internal data, and performs no AI call.
 {"entry_id":42,"original_input":"Je mange une pomme","state":"accepted", ...}
 {"entry_id":41,"original_input":"Bonjour","state":"unreviewed", ...}
 ```
+
+The Learning Records page (workbench) uses both routes without adding any: it shows the summary's
+`total_entries` and per-state counts (over every entry, whatever the filters; a failed read says
+so and leaves the list alone), and a plain download link to this export for the state, category
+and search currently applied (not the jump position), with `limit=5000`, the bound. The page
+makes no request for the download itself.
 
 ### A.7 Capture import
 
@@ -4700,8 +4965,8 @@ Review Today (§4.8.1):
 
 | Route | Notes |
 |---|---|
-| `GET /review-today?zone=Z` | `review_today_v1`: `zone`, `today` (local day in Z; UTC when no zone; `400` unknown zone), `items` (`key`, `source` `speaking`/`notebook`, `reason` [a `speaking_practice_v1` reason or `retry_marked`], `priority`, `since`, `since_day`, `speaking` [a practice queue item] or `notebook` [a Mistake Notebook item], optional `also_entry_ids` [other marked records of the same workbook question], `schedule` [`class`, `due_day`, `rule`, `if_completed`/`if_missed`: `day`, `interval_days`, `rule`]), `history` (`notebook_items`, `speaking_exercises`, `speaking_takes`), `sources`. `503` when neither Speaking nor the notebook is configured. Read-only, no provider call |
-| `GET /learning-week?zone=Z` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `400` unknown zone; `503` not wired. Read-only, private |
+| `GET /review-today?zone=Z` | `review_today_v1`: `zone`, `today` (local day in Z; UTC when no zone; `400` unknown zone or a query string that cannot be parsed), `items` (`key`, `source` `speaking`/`notebook`, `reason` [a `speaking_practice_v1` reason or `retry_marked`], `priority`, `since`, `since_day`, `speaking` [a practice queue item] or `notebook` [a Mistake Notebook item], optional `also_entry_ids` [other marked records of the same workbook question], `schedule` [`class`, `due_day`, `rule`, `if_completed`/`if_missed`: `day`, `interval_days`, `rule`]), `history` (`notebook_items`, `speaking_exercises`, `speaking_takes`), `sources`. `503` when neither Speaking nor the notebook is configured. Read-only, no provider call |
+| `GET /learning-week?zone=Z&weeks_ago=N` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `weeks_ago` (optional, 0–52, default 0) moves the seven days back that many weeks. `400` unknown zone, `weeks_ago` not a whole number in range (the message does not repeat it) or a query string that cannot be parsed; `503` not wired. Read-only, private |
 | `GET /learning-history/export-preview?transcripts=&notes=&entries=&entry_texts=&vocabulary=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials`, a non-boolean, or `entry_texts` without `entries`. Read-only |
 | `GET /learning-history/export?transcripts=&notes=&entries=&entry_texts=&vocabulary=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
 | `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `revision`, `uncompared_kinds`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |
@@ -4746,3 +5011,24 @@ These routes exist only when the server runs as the public demo
 | `GET /knowledge-library/demo/semantic-search?preset=&state=&limit=` | The semantic search response for a preset's exact text. `400` missing `preset`, any other or repeated parameter; `404` unknown preset |
 | `GET /knowledge-library/demo/hybrid-search?preset=&state=&limit=&depth=` | The same for hybrid search |
 
+### A.24 Earlier-question lookup (FLH-158)
+
+Rules are in [§3.10](#310-earlier-question-lookup-flh-158). Private workbench
+only; it is not on the public demo allowlist.
+
+```bash
+curl 'localhost:8080/prior-questions?q=pourquoi+depuis'
+# 200 -> {"schema_version":"prior_questions_v1","query":"pourquoi depuis",
+#         "terms":["pourquoi","depuis"],"terms_truncated":false,"limit":10,
+#         "total_matches":1,"truncated":false,"results":[{"entry_id":1,
+#         "created_at":"...","original_input":"...","original_context":"",
+#         "matched_terms":["depuis"],
+#         "interpretation":{"analysis":{...},"effective":{...}},
+#         "concepts":[{"concept_id":3,"target":"...","pedagogical_intent":"grammar",
+#         "scope":"","state":"active","unit_id":9,"unit_canonical":"..."}]}]}
+```
+
+`interpretation` is `null` for an unanalyzed record, and its `effective.effective`
+is `null` when the analysis was rejected. A text with no searchable term answers
+`200` with empty `terms` and `results`. A blank, over-long or non-UTF-8 `q` is
+`400`; an unwired server answers `503`. The response is `Cache-Control: no-store`.

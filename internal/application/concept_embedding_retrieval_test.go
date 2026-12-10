@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"reflect"
 	"strings"
@@ -313,5 +314,40 @@ func TestEmbeddingConceptRetriever_ControlledFrenchSemanticRegression(t *testing
 	}
 	if len(semantic) == 0 || semantic[0].ConceptID != 11 || semantic[0].Rank != 1 {
 		t.Fatalf("embedding candidates = %+v", semantic)
+	}
+}
+
+// TestSemanticErrorCategoryStoresOnlyFixedOrSelfAuthoredText pins the
+// messages a semantic-index run stores and prints for each error class: fixed
+// text, plus the detail only for the two errors this package words itself.
+func TestSemanticErrorCategoryStoresOnlyFixedOrSelfAuthoredText(t *testing.T) {
+	const secret = "provider body: sk-fake-sentinel le subjonctif"
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{context.Canceled, "interrupted (canceled)"},
+		{fmt.Errorf("embed batch 3: %w", context.DeadlineExceeded), "interrupted (deadline exceeded)"},
+		{ErrSemanticIndexOwnershipLost, "ownership lost to a newer run"},
+		{ErrSemanticSourcesChanged, "concepts kept changing during the run"},
+		{fmt.Errorf("%w: 2 points missing", ErrSemanticVerificationFailed), "new collection failed verification: 2 points missing"},
+		{ErrSemanticIndexExists, "index already exists"},
+		{fmt.Errorf("%w: %s", ErrEmbeddingProviderTimeout, secret), "embedding provider timeout"},
+		{fmt.Errorf("%w: %s", ErrEmbeddingProviderUnavailable, secret), "embedding provider unavailable"},
+		{fmt.Errorf("%w: zero vector", ErrInvalidEmbedding), "invalid embedding: zero vector"},
+		{fmt.Errorf("%w: %s", ErrVectorIndexTimeout, secret), "vector index timeout"},
+		{fmt.Errorf("%w: %s", ErrVectorIndexUnavailable, secret), "vector index unavailable"},
+		{ErrSemanticIndexIncompatible, "incompatible vector collection"},
+		{errors.New(secret), "internal error"},
+		// An interruption is reported as such even when the provider also failed.
+		{errors.Join(ErrEmbeddingProviderTimeout, context.Canceled), "interrupted (canceled)"},
+	} {
+		got := semanticErrorCategory(tc.err)
+		if got != tc.want {
+			t.Errorf("semanticErrorCategory(%q) = %q, want %q", tc.err, got, tc.want)
+		}
+		if strings.Contains(got, "sk-fake-sentinel") || strings.Contains(got, "subjonctif") {
+			t.Errorf("semanticErrorCategory(%q) leaks the error text: %q", tc.err, got)
+		}
 	}
 }

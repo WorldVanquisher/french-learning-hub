@@ -1,11 +1,14 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/joho/godotenv"
 )
 
 // configKeys are every variable Load reads. Tests unset all of them so the
@@ -231,5 +234,36 @@ func TestSingleQuotedDotEnvValuesAreLiteral(t *testing.T) {
 	}
 	if cfg.Extractor.OpenAIAPIKey != "abc$DEF" {
 		t.Fatalf("single-quoted value was altered: got length %d", len(cfg.Extractor.OpenAIAPIKey))
+	}
+}
+
+// TestDescribeParseErrorClassifiesRealParserErrors feeds malformed input to the
+// same parser readDotEnv uses, so a parser upgrade that rewords its messages
+// fails here instead of silently degrading every report to "unparseable".
+func TestDescribeParseErrorClassifiesRealParserErrors(t *testing.T) {
+	for _, tc := range []struct {
+		content, want string
+	}{
+		{"BAD-NAME=1\n", "invalid character in a variable name"},
+		{"KEY=\"" + fakeSecret + "\n", "unterminated quoted value"},
+		{"KEY='" + fakeSecret + "\n", "unterminated quoted value"},
+		// The parser reports a missing name only for a bare trailing "export";
+		// it accepts "=value" as an empty name.
+		{"OPENAI_MODEL=m\nexport ", "missing variable name"},
+	} {
+		_, err := godotenv.UnmarshalBytes([]byte(tc.content))
+		if err == nil {
+			t.Fatalf("%q: parser accepted malformed input", tc.content)
+		}
+		got := describeParseError(err)
+		if got != tc.want {
+			t.Errorf("%q: describeParseError(%q) = %q, want %q", tc.content, err, got, tc.want)
+		}
+		if strings.Contains(got, fakeSecret) {
+			t.Errorf("%q: classification leaks input: %q", tc.content, got)
+		}
+	}
+	if got := describeParseError(errors.New(`some new parser message quoting "` + fakeSecret + `"`)); got != "unparseable content" {
+		t.Errorf("unknown parser message classified as %q, want the generic class", got)
 	}
 }

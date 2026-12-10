@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
+import { AccentBar } from "../components/AccentBar";
 import { useI18n, type MessageKey } from "../i18n";
 import { sourceOpen, type NotebookItem, type Skill, type SourceOpen } from "../types/notebook";
-import { Reference, SourceLine } from "./MistakeNotebook";
+import { Reference, RetryDifferences, SourceLine } from "./MistakeNotebook";
 import {
   approvalTargets,
   buildDraft,
@@ -63,6 +64,13 @@ export function NotebookPractice({
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const questionRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  // The accent bar reads its box through a ref object; this one looks the
+  // draft's box up in the same map the focus code uses.
+  const questionRef = (key: string) => ({
+    get current() {
+      return questionRefs.current[key] ?? null;
+    },
+  });
   const [pendingFocus, setPendingFocus] = useState<"preview" | "result" | "select" | string | null>(null);
 
   useEffect(() => {
@@ -303,6 +311,7 @@ export function NotebookPractice({
                       aria-describedby={!draftReady(d) ? `${qid}-empty` : undefined}
                       onChange={(e) => edit(d.key, { question: e.target.value })}
                     />
+                    <AccentBar fieldRef={questionRef(d.key)} value={d.question} onChange={(question) => edit(d.key, { question })} />
                     {!draftReady(d) ? (
                       <p id={`${qid}-empty`} className="banner error" role="alert">
                         {t("notePractice.draft.empty")}
@@ -427,7 +436,7 @@ type SelfCheck = "got" | "notyet";
 // PractiseNow goes through the approved drafts with their edited wording.
 // Answers and self-checks stay in this component.
 function PractiseNow({
-  drafts,
+  drafts: all,
   byEntry,
   onOpenSource,
   onDone,
@@ -438,23 +447,46 @@ function PractiseNow({
   onDone: () => void;
 }) {
   const { t, tp } = useI18n();
+  // The cards of this round: all approved drafts first, then only the ones
+  // marked Not yet. Answers, reveals and self-checks live here and are cleared
+  // for each round; nothing is sent or stored.
+  const [drafts, setDrafts] = useState(all);
   const [pos, setPos] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [checks, setChecks] = useState<Record<string, SelfCheck>>({});
   const heading = useRef<HTMLHeadingElement>(null);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => heading.current?.focus(), [pos]);
   if (pos >= drafts.length) {
     const got = drafts.filter((d) => checks[d.key] === "got").length;
+    const notYet = drafts.filter((d) => checks[d.key] === "notyet");
+    const unchecked = drafts.length - got - notYet.length;
     return (
       <section className="panel" aria-label={t("notePractice.region")}>
         <h2 ref={heading} tabIndex={-1}>
           {t("notePractice.run.done")}
         </h2>
         <p role="status">{tp("notePractice.run.summary", drafts.length, { got, notyet: drafts.length - got })}</p>
+        {unchecked > 0 ? <p className="hint">{t("notebook.retry.unchecked", { count: unchecked })}</p> : null}
         <p className="hint">{t("notebook.retry.notSaved")}</p>
         <div className="actions">
-          <button type="button" className="primary" onClick={onDone}>
+          {notYet.length > 0 ? (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setDrafts(notYet);
+                setPos(0);
+                setAnswers({});
+                setRevealed({});
+                setChecks({});
+              }}
+            >
+              {tp("notebook.retry.onlyNotYet", notYet.length)}
+            </button>
+          ) : null}
+          <button type="button" className={notYet.length > 0 ? "ghost" : "primary"} onClick={onDone}>
             {t("notePractice.run.back")}
           </button>
         </div>
@@ -483,10 +515,12 @@ function PractiseNow({
         </p>
         <p className="hint">{t(actionKey[d.action])}</p>
         <label htmlFor={aid}>{t("notebook.retry.try")}</label>
-        <textarea id={aid} lang="fr" rows={2} value={answers[d.key] ?? ""} onChange={(e) => setAnswers((a) => ({ ...a, [d.key]: e.target.value }))} />
+        <textarea id={aid} ref={answerRef} lang="fr" rows={2} value={answers[d.key] ?? ""} onChange={(e) => setAnswers((a) => ({ ...a, [d.key]: e.target.value }))} />
+        <AccentBar fieldRef={answerRef} value={answers[d.key] ?? ""} onChange={(typed) => setAnswers((a) => ({ ...a, [d.key]: typed }))} />
         {revealed[d.key] && it ? (
           <>
             <Reference item={it} />
+            <RetryDifferences item={it} typed={answers[d.key] ?? ""} />
             <div className="actions" role="group" aria-label={t("notebook.retry.checkLabel")}>
               <button type="button" aria-pressed={checks[d.key] === "got"} onClick={() => setChecks((c) => ({ ...c, [d.key]: "got" }))}>
                 {t("notebook.retry.got")}

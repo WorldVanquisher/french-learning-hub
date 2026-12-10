@@ -3,7 +3,8 @@ import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
-import { useI18n, type MessageKey } from "../i18n";
+import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
+import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import type {
   ReadingEvidence,
   ReadingExamples,
@@ -19,6 +20,7 @@ import type {
 } from "../types/reading";
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
+import { ARTICLE_LIMITS, checkArticle, convertArticle } from "./reading/articleFile";
 
 // Exam Reading v1 (private workbench only; never in the public demo).
 //
@@ -35,6 +37,8 @@ import { alreadySaved, sourceRef } from "./notebookLink";
 //   an unknown outcome needs an acknowledged retry; nothing retries itself).
 // - A missed point becomes a learning record only through an explicit
 //   "Save learning record" via the existing capture path (source "manual").
+// - A .txt or .md file can fill the passage form (reading/articleFile.ts). It
+//   is read in the browser; saving is the same explicit request.
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
 
@@ -201,6 +205,131 @@ function ExamplesPanel({ examples, onOpen }: { examples: Load<ReadingExamples>; 
   );
 }
 
+type PassageDraft = { title: string; text: string };
+
+const grouped = (n: number) => n.toLocaleString("en-US");
+
+// ArticleImport fills the passage form from a .txt or .md file, read in this
+// browser: nothing is requested, uploaded or stored, and only the form's own
+// button saves. A title the learner typed is kept. What the form held before
+// the last file can be put back.
+function ArticleImport({ draft, onChange }: { draft: PassageDraft; onChange: (next: PassageDraft) => void }) {
+  const { t, render } = useI18n();
+  const [notes, setNotes] = useState<MessageRef[]>([]);
+  const [error, setError] = useState<MessageRef | null>(null);
+  const [previous, setPrevious] = useState<{ draft: PassageDraft; filled: string | null } | null>(null);
+  // The limits are stated once a file has been loaded, and follow the form.
+  const [used, setUsed] = useState(false);
+  const latest = useRef(draft);
+  latest.current = draft;
+  // The title the last file filled in, which the next file may replace.
+  const filled = useRef<string | null>(null);
+  const newest = useRef(0);
+
+  const refuse = (reason: MessageRef) => {
+    setNotes([]);
+    setError(msg("reading.import.unchanged", { reason }));
+  };
+  const load = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    if (!file) return;
+    input.value = ""; // the same file can be chosen again
+    const request = ++newest.current;
+    if (file.size > MAX_TEXT_FILE_BYTES) {
+      refuse(msg("reading.import.tooBig", { file: file.name }));
+      return;
+    }
+    let raw: string;
+    try {
+      raw = await readFileText(file);
+    } catch (e) {
+      if (request === newest.current) refuse(msg("reading.import.readFailed", { file: file.name, message: describe(e) }));
+      return;
+    }
+    if (request !== newest.current) return;
+    const result = convertArticle(raw, file.name);
+    if (!result.ok) {
+      refuse(msg(`reading.import.error.${result.error}`));
+      return;
+    }
+    const before = latest.current;
+    const wasFilled = filled.current;
+    const ours = before.title.trim() === "" || before.title === filled.current;
+    const title = ours ? (result.title ?? "") : before.title;
+    filled.current = ours ? result.title : null;
+    const said = [msg("reading.import.done", { file: file.name })];
+    if (ours && result.title !== null) said.push(msg("reading.import.titleFilled"));
+    // Loading the same file again keeps the earlier form at hand.
+    if (before.text !== result.text || before.title !== title) setPrevious(before.text.trim() !== "" ? { draft: before, filled: wasFilled } : null);
+    setUsed(true);
+    setError(null);
+    setNotes(said);
+    onChange({ title, text: result.text });
+  };
+  const over = used ? checkArticle(draft.text) : null;
+  const titleChars = used ? [...draft.title.trim()].length : 0;
+  const exceeded =
+    over !== null && (over.extraChars > 0 || over.extraParagraphs > 0 || over.longParagraphs.length > 0 || titleChars > ARTICLE_LIMITS.titleChars);
+  return (
+    <div className="reading-import">
+      <div className="actions">
+        <label className="file-input">
+          {t("reading.import.file")}
+          <input type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" onChange={(e) => void load(e.target)} />
+        </label>
+        {previous !== null ? (
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              // A swap, so edits made since are not lost either.
+              const now = { draft: latest.current, filled: filled.current };
+              filled.current = previous.filled;
+              onChange(previous.draft);
+              setPrevious(now.draft.text.trim() !== "" ? now : null);
+              setNotes([]);
+              setError(null);
+            }}
+          >
+            {t("reading.import.restore")}
+          </button>
+        ) : null}
+      </div>
+      <p className="hint">{t("reading.import.hint")}</p>
+      {error ? (
+        <div className="banner error" role="alert">
+          {render(error)}
+        </div>
+      ) : null}
+      <div role="status">
+        {notes.map((note) => (
+          <p className="hint" key={note.msgKey}>
+            {render(note)}
+          </p>
+        ))}
+      </div>
+      {over && exceeded ? (
+        <div className="banner info" role="note">
+          {titleChars > ARTICLE_LIMITS.titleChars ? (
+            <p>{t("reading.import.longTitle", { chars: grouped(titleChars), limit: ARTICLE_LIMITS.titleChars })}</p>
+          ) : null}
+          {over.extraChars > 0 ? (
+            <p>{t("reading.import.tooManyChars", { chars: grouped(over.chars), over: grouped(over.extraChars), limit: grouped(ARTICLE_LIMITS.chars) })}</p>
+          ) : null}
+          {over.extraParagraphs > 0 ? (
+            <p>{t("reading.import.tooManyParagraphs", { count: over.paragraphs, over: over.extraParagraphs, limit: ARTICLE_LIMITS.paragraphs })}</p>
+          ) : null}
+          {over.longParagraphs.slice(0, 3).map((long) => (
+            <p key={long.id}>{t("reading.import.longParagraph", { id: long.id, chars: grouped(long.chars), limit: grouped(ARTICLE_LIMITS.paragraphChars) })}</p>
+          ))}
+          {over.longParagraphs.length > 3 ? <p>{t("reading.import.moreLongParagraphs", { count: over.longParagraphs.length - 3 })}</p> : null}
+          <p>{t("reading.import.shorten")}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function AddPassageForm({ onSaved }: { onSaved: (id: number) => void }) {
   const { t } = useI18n();
   const [title, setTitle] = useState("");
@@ -221,6 +350,13 @@ function AddPassageForm({ onSaved }: { onSaved: (id: number) => void }) {
     <form className="panel listening-add" aria-label={t("reading.add.region")} onSubmit={submit}>
       <h2>{t("reading.add.heading")}</h2>
       <p className="hint">{t("reading.add.hint")}</p>
+      <ArticleImport
+        draft={{ title, text }}
+        onChange={(next) => {
+          setTitle(next.title);
+          setText(next.text);
+        }}
+      />
       <label htmlFor="reading-title">{t("reading.add.title")}</label>
       <input id="reading-title" type="text" value={title} required maxLength={200} onChange={(e) => setTitle(e.target.value)} />
       <label htmlFor="reading-link">{t("reading.add.link")}</label>

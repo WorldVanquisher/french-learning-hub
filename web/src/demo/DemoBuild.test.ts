@@ -155,6 +155,64 @@ describe("the public demo build's output", () => {
     expect([...new Set(wsClasses)].filter((c) => css.includes(`.${c}`))).toEqual([]);
   });
 
+  it("contains none of the workbench's local read-aloud or dictation (FLH-157)", () => {
+    // The check can see the code where it is (the source files).
+    const source = ["src/speech/frenchVoice.ts", "src/pages/Dictation.tsx", "src/pages/dictation/diagnose.ts"]
+      .map((f) => readFileSync(resolve(web, f), "utf8"))
+      .join("\n");
+    expect(source).toMatch(/speechSynthesis/);
+    expect(source).toMatch(/compareDictation/);
+    expect(js).not.toMatch(/speechSynthesis|SpeechSynthesisUtterance|localService|dictation/i);
+    expect(css).not.toMatch(/dictation/);
+  });
+
+  it("contains none of the workbench's French accent bar", () => {
+    const source = ["src/components/AccentBar.tsx", "src/i18n/en/accents.ts", "src/components/AccentBar.css"].map((f) => readFileSync(resolve(web, f), "utf8")).join("\n");
+    expect(source).toMatch(/accents\./);
+    expect(source).toMatch(/\.accent-bar/);
+    expect(js).not.toMatch(/accents\.|accent-bar|French characters|法语字符/);
+    expect(css).not.toMatch(/accent-bar/);
+    expect(DEMO_MESSAGE_NAMESPACES).not.toContain("accents");
+  });
+
+  it("contains none of the workbench's earlier-question lookup (FLH-158)", () => {
+    const source = ["src/api/client.ts", "src/components/PriorQuestions.tsx"].map((f) => readFileSync(resolve(web, f), "utf8")).join("\n");
+    expect(source).toMatch(/\/prior-questions/);
+    expect(source).toMatch(/intake\.prior\./);
+    expect(js).not.toMatch(/prior-questions|prior_questions|intake\.prior|Have I asked this before|这个我问过吗/);
+    expect(css).not.toMatch(/prior-question/);
+  });
+
+  // A waiting button keeps focus, so it says aria-disabled rather than
+  // disabled. styles.css ships to the demo, where that attribute on a practice
+  // choice means "answered" and must keep the choice's own look.
+  it("styles an aria-disabled button as disabled, but not the demo's answered choices", () => {
+    // Minified CSS may drop the quotes: [aria-disabled=true].
+    const waiting = 'button\\[aria-disabled=(["\']?)true\\1\\]:not\\(\\.demo-practice-choice\\)';
+    const rule = new RegExp(`${waiting},${waiting.replace("\\1", "\\2")}:hover:not\\(:disabled\\)\\{([^}]*)\\}`).exec(css)?.[3];
+    expect(rule).toBeDefined();
+    expect(rule).toMatch(/background:#f2f4f7/);
+    expect(rule).toMatch(/border:1px dashed/);
+    expect(rule).toMatch(/cursor:not-allowed/);
+    // No rule for the bare attribute reaches the demo's choices.
+    expect(css.match(/button(\.[a-z-]+)?\[aria-disabled=["']?true["']?\](?!:not\(\.demo-practice-choice\))/g)).toBeNull();
+    // The check can see the demo's use of the attribute where it is.
+    expect(readFileSync(resolve(web, "src/demo/CompareScreen.tsx"), "utf8")).toMatch(/demo-practice-choice[\s\S]{0,300}aria-disabled/);
+  });
+
+  // The Endfield rules are not in the demo, so they are read from the source.
+  it("gives an aria-disabled button the disabled look in the Endfield theme too", () => {
+    const theme = readFileSync(resolve(web, "src/theme-endfield.css"), "utf8");
+    const at = theme.indexOf(':root[data-theme="endfield"] button:disabled,');
+    expect(at).toBeGreaterThan(0);
+    const block = theme.slice(at, theme.indexOf("}", at));
+    expect(block).toContain(':root[data-theme="endfield"] button[aria-disabled="true"],');
+    expect(block).toContain(':root[data-theme="endfield"] button[aria-disabled="true"]:hover:not(:disabled)');
+    expect(block).toMatch(/cursor: not-allowed/);
+    // After every plain and hover rule it has to win a tie against.
+    expect(at).toBeGreaterThan(theme.indexOf(':root[data-theme="endfield"] button.ghost:hover'));
+  });
+
   it("carries no rule of the workbench's Endfield theme (RST-003)", () => {
     // Minified CSS may drop the quotes: [data-theme=endfield].
     const endfield = /\[data-theme=(["']?)endfield\1\]/;

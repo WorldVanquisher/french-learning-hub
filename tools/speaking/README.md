@@ -1,8 +1,9 @@
 # Speaking model: local French transcription (research, training, service)
 
 Turns a learner's recorded French answer into a **draft transcript** that the
-learner checks and corrects before FLH gives feedback. Runs on CPU, offline,
-on the same machine as FLH; audio never leaves it.
+learner checks and corrects before FLH gives feedback. Runs offline on CPU,
+on the same machine as FLH, or on a CUDA GPU on a private host that FLH reaches
+(`--device cuda --dtype float16`, `RUNBOOK.md` §3a); audio is never stored.
 
 What it is **not**: a pronunciation or fluency scorer, a grader, a public
 service or an autostarted daemon. The transcript is a draft: Whisper tends to
@@ -23,7 +24,7 @@ Operations (build, deploy, check, roll back): [`RUNBOOK.md`](RUNBOOK.md).
 | `flh_speaking/fetch.py` | downloads and verifies pinned files (public, ungated, no credentials) |
 | `flh_speaking/mls.py`, `prepare.py` | speaker- and book-disjoint MLS French subset + FLEURS fr_fr dev; decoded once to 16 kHz mono PCM16; sealed manifest with leakage checks; FLEURS fr_fr train with punctuation (`prepare-punctuated`) |
 | `flh_speaking/audio.py` | the one audio convention (PyAV/FFmpeg, in memory) and signal statistics |
-| `flh_speaking/model.py` | Whisper decoding policy `flh_speaking_transcribe_v1` with abstention rules |
+| `flh_speaking/model.py` | Whisper decoding policy `flh_speaking_transcribe_v2` with abstention rules |
 | `flh_speaking/textnorm.py`, `evaluate.py`, `compare.py`, `probes.py` | WER/CER, cluster bootstrap, breakdowns, paired comparison, acceptance rule, robustness probes |
 | `flh_speaking/robustness.py` | short-clip, language-policy and noise sets: model outputs under the current and the warning-only language policy |
 | `flh_speaking/train.py`, `sagemaker_entry.py` | resumable fine-tuning; SageMaker wrapper |
@@ -63,6 +64,12 @@ Service (loopback only; publish the port on 127.0.0.1):
 docker run --rm --oom-score-adj 1000 -p 127.0.0.1:8765:8765 --memory 1536m --cpus 4 -v $W/sources:/sources:ro \
     flh-speaking:cpu serve --model /sources/openai/whisper-base/e37978b90ca9030d5170a5c07aadb050351a65bb --host 0.0.0.0 --port 8765
 ```
+
+On a GPU: add `--gpus all` to `docker run` (the image built without
+`TORCH_INDEX=cpu`) and `--device cuda --dtype float16` to `serve`. `evaluate`,
+`probes` and `manifest` take the same two options; the pair is part of the
+`deployment_id` (`cpu-fp32`, `cuda-fp32`, `cuda-fp16`), and CUDA never falls
+back to the CPU.
 
 `--host` accepts loopback and private addresses. The unspecified address
 (`0.0.0.0`, all interfaces) is accepted only inside a container, where the

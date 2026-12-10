@@ -22,7 +22,9 @@ package http
 // migration. Session IDs are 32 random bytes, stored only as SHA-256 digests;
 // the password and token are compared in constant time. Repeated failed
 // sign-ins are slowed per client (R6-REL-051): 5 failures inside one minute
-// make that client wait, other clients are unaffected. The client is the
+// make that client wait, other clients are unaffected. Concurrent requests are
+// held to the same number: the window is checked and a failure recorded in one
+// step after the password is compared (settle). The client is the
 // connection's address (an IPv6 address counts by its /64); only when the
 // connection comes from FLH_AUTH_TRUSTED_PROXIES is the right-most untrusted
 // X-Forwarded-For address used instead. At most maxTrackedClients clients are
@@ -286,16 +288,18 @@ func (g *authGate) anonymous(r *http.Request) bool {
 	return false
 }
 
-// withAuth is the single line Routes() returns through. Off: the mux itself.
+// withAuth is the single line Routes() returns through: the request body limits
+// (body_limit.go) around the mux, behind the gate when sign-in is on.
 func (h *Handler) withAuth(mux *http.ServeMux) http.Handler {
 	if h.auth == nil {
-		return mux
+		return limitBodies(mux)
 	}
 	h.registerAuthRoutes(mux)
+	next := limitBodies(mux)
 	g := h.auth
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if g.anonymous(r) || g.authenticated(r) {
-			mux.ServeHTTP(w, r)
+			next.ServeHTTP(w, r)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -371,11 +375,17 @@ func (g *authGate) recent(key string, now time.Time) []time.Time {
 }
 
 // throttled records nothing; it reports whether this client's window is full
-// and, if so, how many seconds until its oldest failure leaves the window.
-func (g *authGate) throttled(key string, now time.Time) (bool, int) {
+// and, if so, how many seconds until its oldest failure leaves the window. It
+// only spares a waiting client's request from being read: requests that arrive
+// together all pass it, so the limit itself is enforced by settle.
+func (g *authGate) throttled(key string) (bool, int) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	kept := g.recent(key, now)
+	now := g.now() // under the lock: never earlier than a recorded failure
+	return windowFull(g.recent(key, now), now)
+}
+
+func windowFull(kept []time.Time, now time.Time) (bool, int) {
 	if len(kept) < loginFailures {
 		return false, 0
 	}
@@ -386,18 +396,29 @@ func (g *authGate) throttled(key string, now time.Time) (bool, int) {
 	return true, wait
 }
 
-func (g *authGate) fail(key string, now time.Time) {
+// settle takes one compared password: under one lock it checks the client's
+// window again and, if there is room, records a wrong one. When the window has
+// filled in the meantime the caller must answer 429 whether the password was
+// right or wrong, so a burst learns no more than serial attempts would. A right
+// one clears the client's failures under the same lock. The time is read here, so a request that was slow to send its body does not
+// record a failure that is already old.
+func (g *authGate) settle(key string, wrong bool) (bool, int) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	now := g.now()
 	kept := g.recent(key, now)
-	if kept == nil && len(g.failures) >= maxTrackedClients {
-		g.makeRoom(now)
+	if limited, wait := windowFull(kept, now); limited {
+		return true, wait
 	}
-	kept = append(kept, now)
-	if len(kept) > loginFailures {
-		kept = kept[len(kept)-loginFailures:]
+	if wrong {
+		if kept == nil && len(g.failures) >= maxTrackedClients {
+			g.makeRoom(now)
+		}
+		g.failures[key] = append(kept, now)
+	} else {
+		delete(g.failures, key)
 	}
-	g.failures[key] = kept
+	return false, 0
 }
 
 // makeRoom keeps the throttle under maxTrackedClients: expired clients go
@@ -419,10 +440,9 @@ func (g *authGate) makeRoom(now time.Time) {
 	}
 }
 
-func (g *authGate) succeed(key string) {
-	g.mu.Lock()
-	delete(g.failures, key)
-	g.mu.Unlock()
+func writeThrottled(w http.ResponseWriter, wait int) {
+	w.Header().Set("Retry-After", fmt.Sprint(wait))
+	writeError(w, http.StatusTooManyRequests, "too many failed sign-ins; wait a minute")
 }
 
 type loginRequest struct {
@@ -435,9 +455,8 @@ func (g *authGate) handleLogin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	now := g.now()
 	client := g.clientKey(r)
-	if limited, wait := g.throttled(client, now); limited {
-		w.Header().Set("Retry-After", fmt.Sprint(wait))
-		writeError(w, http.StatusTooManyRequests, "too many failed sign-ins; wait a minute")
+	if limited, wait := g.throttled(client); limited {
+		writeThrottled(w, wait)
 		return
 	}
 	form := strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded")
@@ -458,8 +477,12 @@ func (g *authGate) handleLogin(w http.ResponseWriter, r *http.Request) {
 		password = req.Password
 	}
 	sum := sha256.Sum256([]byte(password))
-	if subtle.ConstantTimeCompare(sum[:], g.cfg.passwordHash) != 1 {
-		g.fail(client, now)
+	wrong := subtle.ConstantTimeCompare(sum[:], g.cfg.passwordHash) != 1
+	if limited, wait := g.settle(client, wrong); limited {
+		writeThrottled(w, wait)
+		return
+	}
+	if wrong {
 		writeError(w, http.StatusUnauthorized, "wrong password")
 		return
 	}
@@ -468,7 +491,6 @@ func (g *authGate) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start a session")
 		return
 	}
-	g.succeed(client)
 	id := base64.RawURLEncoding.EncodeToString(raw)
 	exp := now.Add(g.cfg.SessionTTL)
 	g.mu.Lock()

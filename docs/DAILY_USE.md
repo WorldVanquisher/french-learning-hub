@@ -20,6 +20,20 @@ The script always passes the same settings file. It ignores inherited shell
 values for those variables, and refuses to start when anything required is
 missing.
 
+To look at the workbench without any of your data or settings, for example to
+try a change before upgrading, run a throwaway instance instead:
+
+```bash
+python3 -B scripts/release/tryout.py
+```
+
+It serves the working tree you run it from on a free `127.0.0.1` port, over a new
+temporary database filled with synthetic samples, with every provider off, and
+deletes it all on Ctrl-C. It never uses the daily settings file, data directory,
+Docker project or port 8080. It needs Node, `web/node_modules`, and the Go
+modules and the pinned Go toolchain (`go.mod`) already downloaded, since it builds
+with the Go proxy off; see the README's "Try it with sample data".
+
 ## Daily use versus acceptance sessions
 
 | | Daily use (this page) | Acceptance session (FLH-092) |
@@ -67,7 +81,7 @@ repository checkout.
    | `ANTHROPIC_WORKSPACE_ID` | only if your key is not bound to one workspace (the API otherwise answers 400 "must include the anthropic-workspace-id header") |
    | `ANTHROPIC_TIMEOUT`, `HTTP_WRITE_TIMEOUT` | the template's `60` / `75`; the provider timeout must stay below the write timeout |
    | `EXTRACTOR_CONTRACT` | optional; `knowledge_extraction_v3` is recommended for daily use (it classifies depuis / pendant as grammar and keeps a contrast as one unit; recommended default, pending the owner's confirmation). Unset means `knowledge_extraction_v2`. The contract is part of each new extraction's provenance; earlier extractions keep theirs |
-   | `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_TIMEOUT` | only when a provider is `openai`: the backup, and the optional Listening and Speaking features, which have no Anthropic option. Suggestions (`SUGGESTION_PROVIDER`), Reading (`READING_PROVIDER`) and Writing feedback (`WRITING_PROVIDER`) take `anthropic` or `openai` |
+   | `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_TIMEOUT` | only when a provider is `openai`: the backup, and the optional Listening and Speaking transcription features, which have no Anthropic option. Suggestions (`SUGGESTION_PROVIDER`), Reading (`READING_PROVIDER`), Writing feedback (`WRITING_PROVIDER`) and Speaking feedback (`SPEAKING_PROVIDER`) take `anthropic` or `openai` |
    | `FLH_HOST_PORT` | `8080` unless that port is taken |
 
    To use another settings file, set `FLH_DAILY_ENV=/path/to/file` in front of
@@ -203,6 +217,7 @@ Without `FLH_AUTH_MODE` nothing changes. `/healthz` and `/readyz` stay open.
 | Step in the workbench | Model call? | Result |
 |---|---|---|
 | 1. **Add a learning question** → **Save question** | **No** | A record with your text as typed (outer whitespace trimmed), state `unanalyzed` |
+| 1a. **Add a learning question** → **Have I asked this before?** | **No** | Nothing is stored. Lists up to 10 of your earlier records that share words with the question, with your original words, the record, the explanation in force (and whether you corrected it) and the Concepts |
 | 2. **Capture JSON** → **Import capture** | **No** | The record and, if the JSON has one, its analysis as an `unreviewed` candidate (`imported:<source>:…` provenance). Importing never means you accepted it |
 | 3. **Request analysis…** → **Create a new analysis version** | **Yes**, once, `AI_PROVIDER` | A new immutable analysis version, `unreviewed`, provenance `anthropic:<your model>:fr_l2_taxonomy_v1.explanation_en_zh_v1` (or `openai:…`), with English and Chinese explanations from the same call. **Accept**, **Correct** or **Reject** are your separate decisions and call nothing |
 | 4. **Request extraction…** → **Send to the extraction provider** | **Yes**, once, `EXTRACTOR_PROVIDER` | Refused before any call when the record has no analysis or its latest analysis was rejected. Otherwise a new extraction version with **zero or more** units, provenance `anthropic:<your model>:knowledge_extraction_v2` (`…_v3` with `EXTRACTOR_CONTRACT=knowledge_extraction_v3`; or `openai:…`), each statement in English and Chinese from the same call |
@@ -220,6 +235,21 @@ Without `FLH_AUTH_MODE` nothing changes. `/healthz` and `/readyz` stay open.
 | 16. **Speaking → Send audio for transcription** | **Yes**, once, `SPEAKING_TRANSCRIPTION_PROVIDER` (optional, default `disabled`) | That take's audio is sent once and not stored; you check and confirm the transcript ([§13](#13-speaking-practice)) |
 | 17. **Speaking → Request feedback on version N** | **Yes**, once, `SPEAKING_PROVIDER` (optional, default `disabled`) | One report about that confirmed transcript only; nothing about pronunciation ([§13](#13-speaking-practice)) |
 | 18. **Mistake Notebook**: browse, filter, mark for retry, retry session, Grammar / Vocabulary | **No** | Reads saved records and their stored sources; marking is your explicit choice; retry answers and self-checks are not saved ([§14](#14-mistake-notebook)) |
+
+**Have I asked this before?** (在中文界面是 **这个我问过吗**) is keyword matching
+on this server only. It reads the question and context you wrote in earlier
+records, not explanations or Concept names, ignores case and accents, treats
+« œ » and "oe" (« æ » and "ae") as the same, and matches the start of a word.
+Common French and English words such as « pourquoi », « expliquer » or « the »
+do not list a record by themselves unless the text has no other word. Chinese is
+compared by pairs of adjacent characters, so « 为什么用现在时 » also finds
+« 这里为什么要用现在时 »; pairs from question phrases such as 为什么, 怎么 or 区别
+likewise do not list a record by themselves unless there is nothing else. There
+is no Chinese word segmentation: a record can show up, usually low in the list,
+for one shared pair that means nothing. It does not understand meaning:
+synonyms, other conjugated forms that do not share the beginning, and typos are
+missed. If a record was analyzed again, a correction or rejection made on the
+older version is not shown here; open the record to see it.
 
 Suggestion requests use more tokens than one analysis (up to 10 units and 5
 candidates each), so allow `ANTHROPIC_TIMEOUT` (or `OPENAI_TIMEOUT`) headroom
@@ -480,6 +510,11 @@ learning record.
 1. **[Mac]** Open **Listening**. Paste a YouTube video link, a title and the
    French transcript you have; then **Save material**. Without a transcript the
    lesson says **Waiting for a transcript** until you paste one.
+   Instead of typing timed lines you can use **Load a subtitle file (.srt, .vtt,
+   .txt)**, or paste the text of YouTube's transcript panel into the box and
+   choose **Convert the pasted text**. Read the result before saving; the file
+   stays on your device. Over 200 lines, **Merge neighbouring lines to fit 200**
+   joins lines without removing words; over 12,000 bytes, take a shorter extract.
 2. Click **Prepare exercise**: one request. The lesson shows two to four French
    questions; the transcript, answers and notes stay hidden.
 3. Watch the video (**Open the video on YouTube ↗**), answer, then click
@@ -498,6 +533,27 @@ against a local fake provider with the authored transcript in
 without a provider, save that transcript with any well-formed link (for
 example `https://youtu.be/FLHlisten01`, which is not a real video) and leave
 `LISTENING_PROVIDER=disabled`: the lesson says preparation is off.
+
+**Typing French.** Under the dictation answer, the Writing editor, the question
+field, the Speaking transcript and wording boxes, the Notebook Practice boxes
+and the record search box there is a row of French characters (é è ç œ « » ’ …; **⇧** or a
+held Shift gives capitals). A click inserts at the cursor; while a phone or other input method is in the
+middle of a word it inserts nothing and asks you to finish the word first. It is one Tab stop;
+the arrow keys move along it. The browser's Undo may not remove a character
+added this way: delete it as usual.
+
+In dictation: **Ctrl+Enter** (**⌘+Enter**) checks, **Alt+↓ / Alt+↑** go to the
+next or previous sentence, **Esc** stops the sentence being played, and
+**Ctrl+Shift+Enter** switches **Only sentences that showed differences**. No
+shortcut starts playback; use a play button (click, or Enter / Space on it).
+
+**Local voice and dictation** (no provider, nothing billed). A lesson with a
+transcript can be read aloud by a French voice installed on your **[Mac]** or
+other device and offers sentence dictation with hints about what differs. The
+voice is machine-synthesised, an online voice is never used, and what you type
+stays on the page. Steps and limits:
+[LISTENING_WORKBOOK.md](LISTENING_WORKBOOK.md#local-voice-and-dictation). It
+works the same for your own transcript and the workbook scripts.
 
 **Limitations:**
 - **You supply the transcript.** Nothing is transcribed, downloaded or read
@@ -625,6 +681,9 @@ and only when `READING_PROVIDER=anthropic` (it uses your `ANTHROPIC_MODEL`) or
    - add your own: a title, the French passage (blank lines separate
      paragraphs) and, optionally, the `https` link where you found it, which is
      stored and never fetched.
+     **Load a .txt or .md file** fills the passage (and an empty title) from a
+     note on your device; from Markdown the front matter and wikilink brackets
+     are removed, and other formatting stays for you to edit.
 2. For your own passage, **Prepare exercise** sends one request. If no answer
    arrives, the page looks the request up first; an unknown outcome is shown
    and needs **Retry preparation (may be billed again)**.
@@ -689,7 +748,10 @@ and only when `READING_PROVIDER=anthropic` (it uses your `ANTHROPIC_MODEL`) or
 no model.** Only **Send audio for transcription** (with
 `SPEAKING_TRANSCRIPTION_PROVIDER=openai`, or `local` for your own service, and
 `SPEAKING_TRANSCRIPTION_MODEL`) and **Request feedback on version N** (with
-`SPEAKING_PROVIDER=openai`) call a model, each once per click.
+`SPEAKING_PROVIDER=anthropic`, which uses your `ANTHROPIC_MODEL`, or
+`SPEAKING_PROVIDER=openai`) call a model, each once per click. Anthropic
+feedback has been tested against local fake servers only; no real request has
+been made with it yet.
 
 1. **[Mac]** Open **Speaking** and **Start** one of the three practice prompts
    (a voicemail reply to an invitation, a request for information, a change of
@@ -777,8 +839,12 @@ Speaking), each linked to the exact item it came from.
    Mistake Notebook**.
 3. **Mark for retry** on the items you want to practise again, then open
    **Retry session**. For each item, read the prompt, try again, **Reveal
-   reference**, and check yourself. The session saves nothing. At the end you
-   can take the items you had off the retry list.
+   reference**, and check yourself. If you typed an answer, the words that
+   differ from the reference (or from the suggestion) are listed under it as
+   hints; they can be wrong, another wording may also be right, and capitals,
+   punctuation and symbols are not compared. The session saves nothing. At the end,
+   **Practise only … not yet right** goes through just the items you marked
+   **Not yet** again, and you can take the items you had off the retry list.
 4. **Grammar** and **Vocabulary** list Concepts whose supporting units are all
    grammar or all vocabulary. **Unclassified** lists the rest, with the reason.
    A Concept opens in the Knowledge Library, where its source records are
@@ -796,6 +862,19 @@ newer version, the item says so and stays as it was saved; **Open source**
 marks the question when the lesson still shows it, and says so when it does
 not. If an item's stored source can no longer be read, it shows only its
 stored reference; your record and retry mark are unchanged.
+
+**This week**, on **Review Today**, counts the last seven days in your time
+zone. **Previous week** and **Next week** move seven days at a time, up to 52
+weeks back. An earlier week is counted from the records as they are now: a
+notebook record you marked done counts on the day of its latest mark change, so
+one you marked again since is missing there. Nothing is stored, and below 20
+counted actions a week shows no percentage.
+
+**Last 8 weeks**, on **Review Today** under the week's summary, lists the counts
+of the week ending today and the seven before it, one row each: production
+practice, reviewed, your corrections and feedback received. It is read only when
+you open it, shows no percentage and stores nothing. A week that cannot be read
+says so in its own row; close and open the table to try again.
 
 **Limitations:**
 - Records saved before this feature, or without a source link, are not in the
@@ -831,8 +910,13 @@ number of different exams is small.
 
 1. **[Mac]** Open **Review Today**, then **Export or check your learning
    history…**. Choose whether to include **Speaking transcripts** and **Notes
-   and drafts** (both off by default), **Preview the export**, then **Download
-   .ndjson** (or **.txt**). Audio and credentials are never exported.
+   and drafts**, **Everyday questions**, **Original text of those questions**
+   (only with Everyday questions) and **Saved vocabulary** (all off by default).
+   **Everyday questions** means every learning entry, your Mistake Notebook
+   records included, so their original text carries your notebook words even
+   when **Notes and drafts** is off. Then
+   **Preview the export**, then **Download .ndjson** (or **.txt**). Analyses,
+   audio and credentials are never exported.
 2. **Check an export file** compares a file you exported earlier with what is
    stored now. It writes nothing; rows of a file that fails its integrity check
    are shown as untrusted.
@@ -848,12 +932,162 @@ number of different exams is small.
    name before the extension) and never overwrites a
    file. `-transcripts` and `-notes` add those texts. `-entries` adds every
    learning entry without its texts, `-entry-texts` adds their original input
-   and context, and `-vocabulary` adds saved terms (the page offers none of
-   these three). With sign-in on, set
+   and context, and `-vocabulary` adds saved terms (the same choices the page
+   offers). With sign-in on, set
    `FRENCH_HUB_TOKEN_FILE` to a file holding the command-line token
-   ([RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)).
+   ([RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)). The file must be
+   readable by you alone (`chmod 600`). On Windows that cannot be told from the
+   permission bits, so a token file is refused there: run the command inside
+   WSL, with the file in your WSL home directory.
 
 The format is `learning_history_export_v1` ([v1.1.0 notes](releases/v1.1.0.md)).
+
+## 17. Export notes into an Obsidian vault
+
+**Nothing here calls a model, and the command only reads the server.**
+
+> The exported notes are ordinary files in your vault. If the vault is
+> synchronized (Syncthing to a NAS, for example), what you export leaves this
+> machine with it, and copies or old versions may stay there after you delete a
+> note here. The command says this on every run.
+
+**[NAS]** From the checkout (the image does not contain this command), with the
+service running:
+
+```bash
+go run ./cmd/obsidian-export -url http://127.0.0.1:8080 -vault /path/to/your/vault
+```
+
+`-vault` is a directory on the machine that runs the command: for a vault that is
+synchronized to other computers, that machine's copy. The letter-case check below
+sees only what that copy holds. The command is not tested on Windows.
+
+**Before the first real run, look with `-dry-run`.** Point it at your real vault
+and read what it would do:
+
+```bash
+go run ./cmd/obsidian-export -dry-run -url http://127.0.0.1:8080 -vault /path/to/your/vault
+```
+
+It refuses what a run refuses, sends the same `GET` requests, and creates and
+writes nothing in the vault: no `FLH/` folder, note or temporary file. Between
+two lines starting with `dry run:` it prints the report of a run, so there
+`written` means "would be written": each such line says `new note` or
+`replaces the note of an earlier export`; `kept` (a file you wrote or edited, or
+one in the way by letter case), `stale` and `leftover` are as below. Notes that
+would stay as they are only appear in the counts. It prints paths and reasons,
+not note texts. Give it the options you mean to run with (`-include-original`,
+`-zone`). It cannot show what only writing shows (missing write permission, a
+file system without hard links, a full disk), and the run reads the server and
+the vault again, so its report differs if either changed in between. The exit
+status is 0 when the plan or the run finished (kept, stale and leftover files
+included), 1 when it was refused or failed, 2 for wrong arguments or an unusable
+token file setting.
+
+The vault directory must exist. Only its `FLH/` folder is written:
+
+| Note | Holds |
+| --- | --- |
+| `FLH/flh-index.md` | links to every other note of the export |
+| `FLH/flh-mistakes.md` | Mistake Notebook records: source ids, retry mark, reference answer, explanation, hint |
+| `FLH/flh-vocabulary.md` | saved vocabulary: Concept, example unit, meaning, example sentence |
+| `FLH/flh-week.md` | the last seven days' practice counts and your own corrections, by id |
+| `FLH/questions/flh-question-N.md` | one record: its effective explanation (a human correction is marked; a rejected one is not shown) and its Concepts |
+| `FLH/concepts/flh-concept-N.md` | a Concept that a record or a saved word belongs to, with the records |
+
+Note text is in Chinese; the French content and the explanations are as stored.
+Every note starts with frontmatter (`type`, `source: FLH`, `flh_ids`,
+`export_version: flh_obsidian_v1`, `includes_original`). `flh_ids` are record
+ids on question and mistake notes, Concept ids on vocabulary and Concept notes,
+and empty on the index and the week, which name ids in their rows. `[[...]]` links
+point only at notes of the same export. The same data gives the same bytes: no
+export time is written. The week is the one the server computes today.
+
+Options:
+
+- `-include-original` adds your own texts: questions and contexts, quoted words,
+  recorded answers, Mistake Notebook record texts, and exercise or task titles and prompts. Without
+  it they are left out, and a generated or corrected text that repeats one of
+  them word for word (12 characters or more) is replaced by a notice. **This is
+  not anonymization:** explanations, corrections you typed yourself, corrected
+  sentences, reference answers and Concept fields (target, scope, intent,
+  features) are exported. A corrected sentence may differ from yours by a few
+  characters, and any of these can paraphrase what you wrote, quote part of it,
+  quote it with a word changed, or repeat something shorter than 12 characters.
+  The check also errs the other way: when a whole text of yours, or one line of
+  it (a question or its context, quoted words, a recorded answer, an exercise or
+  task title or prompt), is only a phrase of 12 characters or more
+  (`après il faut que`), every Concept field, explanation or other generated text
+  containing that phrase is replaced by the notice too. `-include-original`
+  exports them.
+- `-zone Europe/Paris` sets the time zone of the week (default `UTC`).
+- `-url` (else `FRENCH_HUB_URL`, else `http://localhost:8080`). With sign-in on,
+  set `FRENCH_HUB_TOKEN_FILE` to a file holding the command-line token
+  ([RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)). The file must be
+  readable by you alone (`chmod 600`). On Windows that cannot be told from the
+  permission bits, so a token file is refused there: run the command inside WSL,
+  with the file in your WSL home directory (`-vault` is then a path as WSL sees
+  it). The token is never written or printed.
+- `-allow-remote-server` permits a server that is not on a loopback address.
+  Use it only for your own instance. With a token such a server must be `https`:
+  over `http` the command refuses, since the token would cross the network
+  unencrypted. Without a token `http` is accepted, and the records cross the
+  network unencrypted.
+- `-invite-root DIR` names another directory of invited instances to refuse.
+
+Audio and credentials are never exported.
+
+Addresses in the exported text are broken on purpose so that Markdown does not
+turn them into links: `://` is shown as `[:]//`, `www.` as `www[.]`, `mailto:`
+and `xmpp:` as `mailto[:]` and `xmpp[:]`. `www.` directly after a Latin letter
+(`Awww.`) is left alone. A bare e-mail address is left as it is.
+
+**Invited instances are never exported.** The command refuses, before sending
+anything, a server on a port of the invite tool's default range (18201–18299),
+or whose port or host name belongs to an instance (also a removed one) under
+`FLH_INVITE_ROOT`, `~/flh-invite` or `-invite-root`. An invited instance as the
+invite tool creates it also has sign-in on and no command-line token, so it
+answers 401. Limit: the server does not say who it belongs to, and the checks
+see only the address you type and the invite roots on this machine. A tunnel or
+proxy that gives an instance another port and host name, or an instance on
+another machine reached by its domain with `-allow-remote-server`, is not
+recognized; only its sign-in then stands in the way. Point the command only at
+your own instance.
+
+**Your files are safe in the following sense.** A note is replaced only if it
+still is exactly what an export wrote (a marker line under the frontmatter
+carries a checksum). A file of the same name that you wrote, or an exported note
+that you edited, is kept and listed as `kept`; move it away to get a fresh one.
+A kept note whose frontmatter still says it was exported with original texts is
+listed with that remark: those texts are still in it.
+Nothing is deleted: a note whose record or Concept is no longer exported is
+listed as `stale`, with a remark when it was exported with original texts. A
+symbolic link at the vault itself, `FLH/`, a subfolder or a note, or a `..` in
+the vault path, stops the run before anything is written (links in the
+directories above the vault are followed). If `FLH/` or a subfolder is moved or
+replaced while a note is being written, the run stops there and takes back that
+note; notes written earlier stay. For the instant between its checks such a note
+does exist in the moved folder, where a synchronization tool could see it. A
+folder moved away between two notes is not noticed as such: it is made again and
+new notes go into it (a note that was to be replaced there stops the run).
+
+A note never appears half written: it goes to a temporary file
+`.flh-export-<16 hex digits>.tmp` beside it and takes its name in one step. A run
+that is killed can leave that file. The next run that finishes lists it as
+`leftover`; it may hold part of a note, original texts included, and its name
+starts with a dot, so look for it outside Obsidian and delete it by hand (a
+synchronization tool may have copied it to your other devices). New
+notes need a file system with hard links (exFAT has none): without them the run
+stops at the first new note.
+
+Names that differ only in letter case are one name on Windows and, by default, on
+macOS. Before writing, a folder such as `flh/` or `FLH/Questions/` beside the one
+the export uses stops the run; a file such as `FLH/Flh-Week.md` keeps that note
+from being written, and it is listed as `kept`.
+
+The server is read with several requests, not as one snapshot: avoid editing in
+the workbench during an export. A failed read writes nothing; if writing itself
+fails, notes already written stay and the next run completes them.
 
 ## Troubleshooting
 

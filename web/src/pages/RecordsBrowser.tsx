@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { SourceOpen } from "../types/notebook";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
+import { AccentBar } from "../components/AccentBar";
 import { QuestionIntake } from "../components/QuestionIntake";
 import { RecordDetail } from "../components/RecordDetail";
 import { UnsavedDraftContext } from "../components/unsavedDraft";
@@ -11,6 +12,7 @@ import {
   LEARNING_RECORD_STATES,
   type LearningRecord,
   type LearningRecordState,
+  type LearningRecordsSummary,
 } from "../types/learning";
 import { useI18n } from "../i18n";
 
@@ -87,6 +89,7 @@ export function RecordsBrowser({
   // The applied text query ("" = none) and the editable draft.
   const [search, setSearch] = useState("");
   const [searchDraft, setSearchDraft] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const searchTooLong = Array.from(searchDraft.trim()).length > RECORD_SEARCH_MAX;
   const [jumpInvalid, setJumpInvalid] = useState(false);
   const [records, setRecords] = useState<LearningRecord[]>([]);
@@ -94,6 +97,8 @@ export function RecordsBrowser({
   const [list, setList] = useState<ListStatus>({ status: "loading" });
   const [more, setMore] = useState<MoreStatus>({ status: "idle" });
   const [reloadCount, setReloadCount] = useState(0);
+  // Totals over every entry (not the filters); read again whenever the list is reloaded.
+  const [totals, setTotals] = useState<LearningRecordsSummary | "failed" | null>(null);
   const [openEntryId, setOpenEntryId] = useState<number | null>(null);
   const [showImport, setShowImport] = useState(false);
   // Rows whose re-read after a write failed: their shown state is unconfirmed.
@@ -154,6 +159,20 @@ export function RecordsBrowser({
         setMore({ status: "error", message: describeError(error) });
       });
   }, [filter, category, search, more.status, nextCursor]);
+
+  useEffect(() => {
+    let live = true;
+    api
+      .getLearningRecordsSummary()
+      .then((data) => {
+        // A body that is not the summary shape is a failed read, not a crash.
+        if (live) setTotals(data && typeof data.total_entries === "number" && data.by_state ? data : "failed");
+      })
+      .catch(() => live && setTotals("failed"));
+    return () => {
+      live = false;
+    };
+  }, [reloadCount]);
 
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
@@ -321,6 +340,7 @@ export function RecordsBrowser({
             <label>
               {t("records.search.label")}
               <input
+                ref={searchRef}
                 type="search"
                 value={searchDraft}
                 aria-invalid={searchTooLong}
@@ -328,6 +348,7 @@ export function RecordsBrowser({
                 onChange={(event) => setSearchDraft(event.target.value)}
               />
             </label>
+            <AccentBar fieldRef={searchRef} value={searchDraft} onChange={setSearchDraft} />
             <button type="submit" className="ghost" disabled={searchTooLong}>
               {t("records.search.go")}
             </button>
@@ -356,6 +377,23 @@ export function RecordsBrowser({
               {t("records.jump.go")}
             </button>
           </form>
+        </div>
+        {totals === "failed" ? (
+          <p className="hint">{t("records.totals.failed")}</p>
+        ) : null}
+        <div className="records-totals" role="group" aria-label={t("records.totals.label")}>
+          {totals && totals !== "failed" ? (
+            <p>
+              {tp("records.totals.total", totals.total_entries)}{" "}
+              {LEARNING_RECORD_STATES.map((state) => `${status(state)}: ${totals.by_state[state] ?? 0}`).join(" · ")}
+            </p>
+          ) : null}
+          <p>
+            <a href={api.learningRecordsExportUrl({ state: filter === "all" ? undefined : filter, category: category === "all" ? undefined : category, q: search || undefined })} download="learning-records.jsonl">
+              {t("records.export.link")}
+            </a>{" "}
+            <span className="hint">{t("records.export.hint", { max: api.RECORDS_EXPORT_LIMIT })}</span>
+          </p>
         </div>
         {searchTooLong ? (
           <p className="hint" id="records-search-error" role="alert">

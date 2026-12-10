@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { format } from "../i18n";
 import { FIXTURE22_DOCUMENTS, FIXTURE22_SOURCE } from "./extraction22Fixture";
-import { applyFeed, emptyClient, feedIdOf } from "./feedClient";
+import { applyFeed, canon, emptyClient, feedIdOf } from "./feedClient";
 import { parseFeed } from "./practiceFeed";
 import { isKnownReasonCode, reasonCodeMessage } from "./reasonCodes";
 import { sha256Hex } from "./sha256";
@@ -13,6 +13,22 @@ import { sha256Hex } from "./sha256";
 const text = (n: string) => FIXTURE22_DOCUMENTS.find((d) => d.name === n)!.text;
 const doc = (n: string) => JSON.parse(text(n)) as Record<string, never>;
 const FEEDS = FIXTURE22_DOCUMENTS.filter((d) => d.name.startsWith("feed-")).map((d) => d.name);
+
+describe("canonical JSON (canon)", () => {
+  it("sorts keys at every depth, keeps array order, writes no spaces and keeps non-ASCII text", () => {
+    expect(canon({ b: 1, a: [3, { z: null, y: "é" }], c: { e: true, d: "x y" } })).toBe('{"a":[3,{"y":"é","z":null}],"b":1,"c":{"d":"x y","e":true}}');
+    expect(canon([])).toBe("[]");
+    expect(canon({})).toBe("{}");
+    // Keys sort by UTF-16 code unit, not by locale: upper case before lower case, non-ASCII last.
+    expect(canon({ a: 1, é: 3, B: 2, Z: 0 })).toBe('{"B":2,"Z":0,"a":1,"é":3}');
+    // Arrays keep their order, whatever their elements.
+    expect(canon([2, 1, "b", "a"])).toBe('[2,1,"b","a"]');
+    expect(canon("guillemet \" et \\")).toBe(JSON.stringify("guillemet \" et \\"));
+    // Key order in the input never changes the text, so a feed's ID does not either.
+    expect(canon({ x: 1, y: { q: 2, p: 3 } })).toBe(canon({ y: { p: 3, q: 2 }, x: 1 }));
+    expect(feedIdOf({ x: 1, y: 2, feed_id: "ignored" })).toBe(feedIdOf({ y: 2, x: 1 }));
+  });
+});
 
 describe("Extraction 2.2 feeds (sealed) in Workbooks", () => {
   it("re-hashes every sealed document", () => {

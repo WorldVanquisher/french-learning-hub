@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
+import { AccentBar } from "../components/AccentBar";
 import { StoredText } from "../components/ExplanationText";
 import { useI18n, type MessageKey } from "../i18n";
 import type {
@@ -428,6 +429,7 @@ function EditorPanel({
 }) {
   const { t } = useI18n();
   const [text, setText] = useState(latest?.text ?? "");
+  const editorRef = useRef<HTMLTextAreaElement>(null);
   const [state, setState] = useState<{ status: "idle" | "saving" } | { status: "error"; message: string }>({ status: "idle" });
   const [example, setExample] = useState<string | null>(null);
   useEffect(() => {
@@ -468,7 +470,8 @@ function EditorPanel({
         </div>
       ) : null}
       <label htmlFor={`writing-editor-${taskId}`}>{t("writing.editor.label", { version: next })}</label>
-      <textarea id={`writing-editor-${taskId}`} lang="fr" rows={10} value={text} required onChange={(e) => setText(e.target.value)} />
+      <textarea id={`writing-editor-${taskId}`} ref={editorRef} lang="fr" rows={10} value={text} required onChange={(e) => setText(e.target.value)} />
+      <AccentBar fieldRef={editorRef} value={text} onChange={setText} />
       <p className="hint" role="status">
         {t("writing.editor.count", { words: countWords(text) })}
       </p>

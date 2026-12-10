@@ -40,8 +40,8 @@ fits, read `docs/contracts/README.md`.
 | [`retrieval-evaluation.md`](docs/contracts/retrieval-evaluation.md) | `/retrieval-evaluation/v1`, `/retrieval-comparison/v1`; `concept_*retriev*`, `ConceptRetrieverRegistry`; `internal/transport/http/retrieval_*.go`, `web/src/pages/ExperimentDashboard*` |
 | [`knowledge-library.md`](docs/contracts/knowledge-library.md) | `/knowledge-library/concepts*`, `/knowledge-library/units/{id}/source`; `internal/transport/http/knowledge_library*.go`, `web/src/pages/KnowledgeLibrary*`; `scripts/demo/flh034/` |
 | [`semantic-search.md`](docs/contracts/semantic-search.md) | `/knowledge-library/semantic-search`, `/knowledge-library/hybrid-search`; `cmd/semantic-index`, `internal/vectorindex`, `internal/embedding`, `hybrid_search*`, `tools/embedding/`; migrations 010–011 |
-| [`release.md`](docs/contracts/release.md) | `Dockerfile`, `compose*.yaml`, `.dockerignore`, `cmd/server` serving flags, `/healthz`, `/readyz`, `scripts/release/`, `scripts/daily/`, `docs/RELEASE.md`, `docs/QUICKSTART.md` |
-| [`sign-in.md`](docs/contracts/sign-in.md) | `/auth/*`, `FLH_AUTH_*`, `internal/clientauth`, `compose.auth.yaml`, the auth gate |
+| [`release.md`](docs/contracts/release.md) | `Dockerfile`, `compose*.yaml`, `.dockerignore`, `cmd/server` serving flags, `/healthz`, `/readyz`, `internal/transport/http/body_limit*.go`, `scripts/release/`, `scripts/daily/`, `docs/RELEASE.md`, `docs/QUICKSTART.md` |
+| [`sign-in.md`](docs/contracts/sign-in.md) | `/auth/*`, `FLH_AUTH_*`, `internal/clientauth`, `compose.auth.yaml`, the auth gate, `internal/tenancy` |
 | [`demo-processes.md`](docs/contracts/demo-processes.md) | `LISTEN_HOST`; `scripts/demo/` launchers, `proc_guard.py` |
 | [`public-demo.md`](docs/contracts/public-demo.md) | `internal/publicdemo`, `public_demo*.go`, `web/src/demo/`, `web/src/PublicDemoApp.tsx`, `scripts/demo/flh073/`, `docs/PUBLIC_DEMO.md` |
 | [`aws-demo.md`](docs/contracts/aws-demo.md) | `deploy/aws/`, `docs/AWS_DEMO.md`, `scripts/validation/flh084/` |
@@ -49,15 +49,18 @@ fits, read `docs/contracts/README.md`.
 | [`bilingual-explanations.md`](docs/contracts/bilingual-explanations.md) | `explanation_en/_zh`, `statement_en/_zh`, analyzer/extractor prompts and decoders, Explanation-language preference; migration 012 |
 | [`concept-suggestions.md`](docs/contracts/concept-suggestions.md) | `/concept-suggestion-runs*`, `/concept-suggestion-items/{id}/confirm`; `internal/suggester`, `internal/transport/http/concept_suggestion*.go`, `web/src/pages/ConceptSuggestions*`; migration 013 |
 | [`recall-practice.md`](docs/contracts/recall-practice.md) | `web/src/pages/RecallPractice.tsx` |
-| [`listening.md`](docs/contracts/listening.md) | `/listening/*` (except scripts), `cmd/listening-pull`, `internal/listening`, `LISTENING_*`, `internal/transport/http/listening.go`, `listening_daily*.go`, `web/src/pages/Listening.tsx`, `ListeningDaily.tsx`, `scripts/daily/systemd/`; migrations 014–015 |
+| [`prior-questions.md`](docs/contracts/prior-questions.md) | `/prior-questions`; `internal/application/prior_questions*.go`, `internal/transport/http/prior_questions*.go`, `web/src/components/PriorQuestions*` |
+| [`listening.md`](docs/contracts/listening.md) | `/listening/*` (except scripts), `cmd/listening-pull`, `internal/listening`, `LISTENING_*`, `internal/transport/http/listening.go`, `listening_daily*.go`, `web/src/pages/Listening.tsx`, `ListeningDaily.tsx`, `web/src/pages/listening/`, `Dictation*`, `web/src/components/AccentBar*`, `web/src/pages/dictation/`, `web/src/speech/`, `scripts/daily/systemd/`; migrations 014–015 |
 | [`listening-scripts.md`](docs/contracts/listening-scripts.md) | `/listening/scripts/*`, `/listening/materials/{id}/script-update`, `internal/listening/pack/`, `internal/transport/http/listening_script*.go`, `listening_revision_studio*`, `web/src/pages/ListeningScripts*`, `ListeningRevisions*`, `RevisionStudio*`, `tools/workbooks/`; migration 021 |
-| [`reading.md`](docs/contracts/reading.md) | `/reading/*`, `internal/reading`, `internal/transport/http/reading*.go`, `web/src/pages/Reading*`, `READING_PROVIDER`; migration 016 |
+| [`reading.md`](docs/contracts/reading.md) | `/reading/*`, `internal/reading`, `internal/transport/http/reading*.go`, `web/src/pages/Reading*`, `web/src/pages/reading/`, `READING_PROVIDER`; migration 016 |
 | [`writing.md`](docs/contracts/writing.md) | `/writing/*`, `internal/writing`, `internal/transport/http/writing*.go`, `web/src/pages/Writing*`, `WRITING_PROVIDER`; migration 017 |
 | [`speaking.md`](docs/contracts/speaking.md) | `/speaking/*`, `internal/speaking`, `internal/transport/http/speaking*.go`, `web/src/pages/Speaking*`, `speakingRecorder.ts`, `SPEAKING_*`, `tools/speaking/`; migration 018 |
 | [`review-today.md`](docs/contracts/review-today.md) | `/review-today`, `/learning-week`, `web/src/pages/ReviewToday*.tsx`, `NotebookPractice.tsx`, `practiceDraft.ts`, `LearningWeek*`, `internal/transport/http/review_today*.go`, `learning_week.go`, `scripts/demo/review_today/` |
 | [`practice-prototype.md`](docs/contracts/practice-prototype.md) | `web/src/prototype/`, `scripts/validation/practice_feed/`, `scripts/validation/extraction_practice/` |
 | [`history-export.md`](docs/contracts/history-export.md) | `/learning-history/*`, `cmd/history-export`, `internal/historyexport`, `web/src/pages/HistoryExport*` |
-| [`mistake-notebook.md`](docs/contracts/mistake-notebook.md) | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 |
+| [`obsidian-export.md`](docs/contracts/obsidian-export.md) | `cmd/obsidian-export`, `internal/obsidianexport` |
+| [`mistake-notebook.md`](docs/contracts/mistake-notebook.md) | `source_ref`, `/mistake-notebook/*`, `MistakeSourceResolver`, `internal/transport/http/notebook*.go`, `web/src/pages/MistakeNotebook*`, `NotebookPractice*`, `retryDiff*`, `ConceptKinds.tsx`, `LearningHome.tsx`; migration 019 |
+| [`invite.md`](docs/contracts/invite.md) | `scripts/invite/`, `docs/INVITE.md`, `docs/invite/` |
 | [`mock-exam.md`](docs/contracts/mock-exam.md) | `/exam/*`, `internal/exam`, `internal/transport/http/exam*.go`, `web/src/pages/MockExam*`; migration 020 |
 | [`README.md`](docs/contracts/README.md) (no contract file yet) | `/vocabulary*`, `vocabulary*`, `FLH_MIGRATE`, `cmd/flh-migrate`, `internal/storage/sqlite/migrate_gate.go` |
 
@@ -342,8 +345,12 @@ Unless explicitly requested, do not introduce:
 * New embedding, vector-search, or semantic-retrieval capabilities
 * Learned or automatically applied concept resolvers
 * Review scheduling or mastery systems
-* Speech processing
+* Speech processing (exceptions: the assigned Speaking features, and browser
+  read-aloud with a local French voice, FLH-157; rules in
+  `docs/contracts/speaking.md` and `docs/contracts/listening.md`)
 * Authentication, multi-user features, or commercial product expansion
+  (real-user distribution is limited to the assigned plan items; rules in
+  `docs/contracts/sign-in.md`)
 * Additional AI providers or automatic provider fallback
 * Automatic retry systems, streaming, or batch analysis beyond the
   explicitly scoped batch resolution suggestions

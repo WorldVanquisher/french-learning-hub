@@ -56,6 +56,8 @@ import { messages as ns_stage } from "./en/stage";
 import { messages as ns_practice } from "./en/practice";
 import { messages as ns_trail } from "./en/trail";
 import { messages as ns_listening } from "./en/listening";
+import { messages as ns_dictation } from "./en/dictation";
+import { messages as ns_accents } from "./en/accents";
 import { messages as ns_reading } from "./en/reading";
 import { messages as ns_writing } from "./en/writing";
 import { messages as ns_today } from "./en/today";
@@ -123,6 +125,8 @@ export const en = {
   ...ns_practice,
   ...ns_trail,
   ...ns_listening,
+  ...ns_dictation,
+  ...ns_accents,
   ...ns_reading,
   ...ns_writing,
   ...ns_today,

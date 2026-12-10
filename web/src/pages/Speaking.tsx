@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
+import { AccentBar } from "../components/AccentBar";
 import { StoredText } from "../components/ExplanationText";
 import { useI18n, type MessageKey } from "../i18n";
 import type {
@@ -1338,6 +1339,7 @@ function TranscriptEditor({
       );
     }
   };
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
   const fieldId = `speaking-editor-${take.id}`;
   return (
     <form className="listening-add" aria-label={t("speaking.editor.region", { n: take.number })} onSubmit={submit}>
@@ -1353,7 +1355,8 @@ function TranscriptEditor({
         </div>
       ) : null}
       <label htmlFor={fieldId}>{t("speaking.editor.label", { n: take.number, version: next })}</label>
-      <textarea id={fieldId} lang="fr" rows={6} value={text} required maxLength={view.limits.max_transcript_chars} onChange={(e) => setText(e.target.value)} />
+      <textarea ref={fieldRef} id={fieldId} lang="fr" rows={6} value={text} required maxLength={view.limits.max_transcript_chars} onChange={(e) => setText(e.target.value)} />
+      <AccentBar fieldRef={fieldRef} value={text} onChange={setText} />
       <p className="hint" role="status">
         {t("speaking.editor.count", { words: countWords(text) })}
       </p>
@@ -1716,6 +1719,7 @@ function CaptureMistake({
 }) {
   const { t } = useI18n();
   const [better, setBetter] = useState("");
+  const fieldRef = useRef<HTMLInputElement>(null); // before the early return below
   const [captureId] = useState(() => `speaking-${view.exercise.id}-${transcript.id}-${report.id}-${index + 1}-${randomOperationId()}`);
   const [state, setState] = useState<CaptureState>({ status: "editing" });
   const context = mistakeContext(view, take, transcript, report, k);
@@ -1756,7 +1760,8 @@ function CaptureMistake({
         </span>
       </p>
       <label htmlFor={fieldId}>{t("speaking.capture.better")}</label>
-      <input id={fieldId} type="text" lang="fr" value={better} required onChange={(e) => setBetter(e.target.value)} disabled={state.status === "saving"} />
+      <input ref={fieldRef} id={fieldId} type="text" lang="fr" value={better} required onChange={(e) => setBetter(e.target.value)} disabled={state.status === "saving"} />
+      <AccentBar fieldRef={fieldRef} value={better} onChange={setBetter} disabled={state.status === "saving"} />
       <p className="label">{t("speaking.capture.attached")}</p>
       <pre className="listening-context" lang="fr">
         {context}

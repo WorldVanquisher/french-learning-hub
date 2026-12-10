@@ -133,7 +133,7 @@ class Committed(unittest.TestCase):
         self.assertTrue(doc["hermetic"])
         self.assertEqual(doc["trapped_calls"], [])
         self.assertEqual(sorted(s["label"] for s in doc["suites"]),
-                         ["ci-runner", "extraction", "private-staging", "release", "speaking", "workbooks"])
+                         ["ci-runner", "extraction", "invite", "private-staging", "release", "speaking", "workbooks"])
 
 
 if __name__ == "__main__":

@@ -2,21 +2,21 @@
  "format": "flh-route-inventory/v1",
  "generator": "go run ./scripts/release/routeinventory",
  "counts": {
-  "total": 132,
+  "total": 133,
   "by_method": {
    "DELETE": 2,
-   "GET": 82,
+   "GET": 83,
    "POST": 43,
    "PUT": 5
   },
   "by_registered_when": {
-   "always": 125,
+   "always": 126,
    "auth_session_mode": 4,
    "public_demo_mode": 3
   },
   "public_get": 3,
-  "private_get": 79,
-  "private_get_normal_mode": 75,
+  "private_get": 80,
+  "private_get_normal_mode": 76,
   "public_demo_allowed": 8,
   "write": 50,
   "private_get_note": "GET routes that are not public, in any mode (the demo-only routes included): the set the 2026-11-22 count of 79 used",
@@ -883,6 +883,15 @@
    "path": "/mistake-notebook/items/{id}/retry",
    "file": "internal/transport/http/notebook.go",
    "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/prior-questions",
+   "file": "internal/transport/http/prior_questions.go",
+   "write": false,
    "public_demo_allowed": false,
    "registered_when": "always",
    "public": false

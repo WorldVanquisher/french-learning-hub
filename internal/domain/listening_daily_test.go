@@ -81,3 +81,56 @@ func TestListeningDayFollowsTheTimezone(t *testing.T) {
 		t.Fatal("the local day follows LISTENING_TIMEZONE")
 	}
 }
+
+func TestYouTubeIdentifierShapes(t *testing.T) {
+	for _, tc := range []struct {
+		id              string
+		playlist, video bool
+	}{
+		{"dQw4w9WgXcQ", true, true},
+		{"a_b-C1234_Z", true, true},
+		{"PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf", true, false},
+		{"ab", true, false},
+		{strings.Repeat("a", 64), true, false},
+		{strings.Repeat("a", 65), false, false},
+		{"a", false, false},
+		{"", false, false},
+		{"dQw4w9WgXc", true, false},   // 10 characters
+		{"dQw4w9WgXcQQ", true, false}, // 12 characters
+		{"dQw4w9WgXc!", false, false},
+		{"dQw4w9WgXc ", false, false},
+		{"dQw4w9WgXc\n", false, false},
+		{"PL abc", false, false},
+		{"PL/abc", false, false},
+		{"PL?list=x", false, false},
+		{"éQw4w9WgXcQ", false, false},
+	} {
+		if got := ValidPlaylistID(tc.id); got != tc.playlist {
+			t.Errorf("ValidPlaylistID(%q) = %v, want %v", tc.id, got, tc.playlist)
+		}
+		if got := ValidYouTubeVideoID(tc.id); got != tc.video {
+			t.Errorf("ValidYouTubeVideoID(%q) = %v, want %v", tc.id, got, tc.video)
+		}
+	}
+	if got := YouTubeWatchURL("dQw4w9WgXcQ"); got != "https://www.youtube.com/watch?v=dQw4w9WgXcQ" {
+		t.Fatalf("YouTubeWatchURL = %q", got)
+	}
+}
+
+func TestPullOperationIDNamesKindAndRun(t *testing.T) {
+	for _, tc := range []struct {
+		kind string
+		run  int64
+		want string
+	}{
+		{"prepare", 7, "pull-prepare-7"},
+		{"notify", 12345, "pull-notify-12345"},
+	} {
+		if got := PullOperationID(tc.kind, tc.run); got != tc.want {
+			t.Errorf("PullOperationID(%q, %d) = %q, want %q", tc.kind, tc.run, got, tc.want)
+		}
+	}
+	if PullOperationID("prepare", 1) == PullOperationID("prepare", 2) || PullOperationID("prepare", 1) == PullOperationID("notify", 1) {
+		t.Fatal("different runs or kinds must not share an operation ID")
+	}
+}

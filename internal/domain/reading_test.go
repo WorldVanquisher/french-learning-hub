@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"french-learning-app/internal/domain"
 	"french-learning-app/internal/reading"
@@ -130,5 +131,31 @@ func TestParseReadingPack_EmbeddedPackIsValidAndDefectsAreRefused(t *testing.T) 
 		if _, err := domain.ParseReadingPack(raw); !errors.Is(err, domain.ErrValidation) {
 			t.Errorf("%s: err = %v", name, err)
 		}
+	}
+}
+
+func TestReadingPreparationStateIsStoredOutcomeElseDeadlineDecides(t *testing.T) {
+	start := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	deadline := start.Add(2 * time.Minute)
+	cases := []struct {
+		name    string
+		outcome string
+		now     time.Time
+		want    string
+	}{
+		{"unfinished before the deadline is in progress", "", deadline.Add(-time.Nanosecond), domain.ListeningStateInProgress},
+		{"unfinished at the deadline is unknown", "", deadline, domain.ListeningOutcomeUnknown},
+		{"unfinished after the deadline is unknown", "", deadline.Add(time.Hour), domain.ListeningOutcomeUnknown},
+		{"a stored outcome wins before the deadline", domain.ListeningOutcomeCompleted, start, domain.ListeningOutcomeCompleted},
+		{"a stored outcome wins after the deadline", domain.ListeningOutcomeFailed, deadline.Add(time.Hour), domain.ListeningOutcomeFailed},
+		{"a stored unknown stays unknown before the deadline", domain.ListeningOutcomeUnknown, start, domain.ListeningOutcomeUnknown},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := domain.ReadingPreparation{StartedAt: start, DeadlineAt: deadline, Outcome: tc.outcome}
+			if got := r.State(tc.now); got != tc.want {
+				t.Fatalf("preparation state = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

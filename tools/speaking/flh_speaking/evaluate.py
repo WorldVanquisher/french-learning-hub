@@ -119,11 +119,12 @@ def style(items: list[dict]) -> dict:
     }
 
 
-def evaluate(model_dir: str, data: str, split: str, out: str, *, ids=None, batch: int = 8, threads: int = 4, label: str = "") -> dict:
+def evaluate(model_dir: str, data: str, split: str, out: str, *, ids=None, batch: int = 8, threads: int = 4, label: str = "",
+             device: str = "cpu", dtype: str = "float32") -> dict:
     from . import audio, model
     rows = load_rows(data, split, ids)
     t0 = time.monotonic()
-    tr = model.Transcriber(model_dir, threads=threads)
+    tr = model.Transcriber(model_dir, threads=threads, device=device, dtype=dtype)
     load_s = time.monotonic() - t0
     items, batch_secs, audio_secs = [], [], []
     for k in range(0, len(rows), batch):
@@ -151,6 +152,10 @@ def evaluate(model_dir: str, data: str, split: str, out: str, *, ids=None, batch
         "real_time_factor": round(sum(batch_secs) / max(sum(audio_secs), 1e-9), 4),
         "peak_rss_mb": round(peak_kb / 1024, 1),
     }
+    if device != "cpu" or dtype != "float32":  # CPU float32 documents keep their original fields
+        timing["device"], timing["dtype"] = device, dtype
+        if device == "cuda":
+            timing["gpu_max_allocated_mb"] = round(tr.torch.cuda.max_memory_allocated() / 2**20, 1)
     doc = build(items, label, split, timing, os.path.basename(os.path.normpath(model_dir)))
     write(doc, out)
     return doc

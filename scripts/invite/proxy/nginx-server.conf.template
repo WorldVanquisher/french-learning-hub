@@ -1,0 +1,56 @@
+
+# Instance @NAME@
+server {
+    listen @LISTEN@;
+    server_name @HOST@;
+
+    # The tunnel connects from loopback and names the visitor in CF-Connecting-IP (needs the realip
+    # module). Trust that header from loopback only.
+    set_real_ip_from 127.0.0.1;
+    real_ip_header CF-Connecting-IP;
+
+    # Speaking transcription is the largest upload (8 MiB of audio, about 11 MiB as JSON).
+    client_max_body_size 12m;
+    client_body_timeout 30s;
+    client_header_timeout 10s;
+    keepalive_timeout 30s;
+    send_timeout 30s;
+    limit_req zone=flh_invite burst=40 nodelay;
+    limit_req_status 429;
+    limit_conn flh_invite_conn 20;
+    limit_conn_status 429;
+
+    # Keep the 14-day rotation (flh-invite.logrotate); the privacy notice states it.
+    access_log /var/log/flh-invite/access.log flh_invite;
+    # nginx error lines (rate limiting included) carry the visitor's address and the whole request
+    # line. Point this at a file only while diagnosing, then restore it and delete that file.
+    error_log /dev/null crit;
+
+    add_header X-Content-Type-Options nosniff always;
+    # Nothing is sent to other sites. Not `no-referrer`: under it a browser posts the sign-in form
+    # with `Origin: null`, which FLH refuses.
+    add_header Referrer-Policy same-origin always;
+    add_header X-Frame-Options DENY always;
+    add_header Strict-Transport-Security "max-age=86400" always;
+
+    location / {
+        # All methods pass: the workbench writes with POST, PUT and DELETE.
+        proxy_pass http://127.0.0.1:@PORT@;
+        # FLH checks Host against HTTP_ALLOWED_HOSTS and Origin against HTTP_TRUSTED_ORIGINS.
+        proxy_set_header Host $host;
+        # Overwrite, never append: whatever the visitor sent is dropped.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header Forwarded "";
+        proxy_set_header CF-Connecting-IP "";
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 90s;
+        proxy_send_timeout 30s;
+        # Request bodies hold learner text or a recording: buffer even the largest one in memory
+        # (equal to client_max_body_size), so none is written to a temporary file. Never cache.
+        client_body_buffer_size 12m;
+        proxy_max_temp_file_size 0;
+        proxy_cache off;
+    }
+}

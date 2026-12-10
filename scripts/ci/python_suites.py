@@ -78,6 +78,12 @@ SUITES = {
     "workbooks": ("tools/workbooks", ["-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
                   ["tools/workbooks/tests/test_workbooks.py", "tools/workbooks/tests/fixtures",
                    "internal/listening/pack/listening_scripts_v1.json"]),
+    "invite": ("", ["-B", "-m", "unittest", "discover", "-s", "scripts/invite", "-p", "test_*.py", "-v"],
+               ["scripts/invite/test_flh_invite.py", "scripts/invite/test_proxy_probe.py", "scripts/invite/test_subnet.py",
+                "scripts/invite/test_backup_prune.py", "scripts/invite/test_speaking_audio.py", "scripts/invite/test_service_urls.py",
+                "scripts/invite/systemd/render.py",
+                "scripts/invite/proxy/render.py", "scripts/daily/flh-daily.sh",
+                "compose.yaml", "compose.auth.yaml"]),
 }
 
 # Optional suites: label -> the entry file whose presence enables the suite.

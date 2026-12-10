@@ -147,3 +147,65 @@ func TestParseListeningScriptPack(t *testing.T) {
 		t.Fatalf("a wrong schema: %v", err)
 	}
 }
+
+func TestCurrentListeningExerciseIsNewestCompletedOnLatestTranscript(t *testing.T) {
+	youtube := ListeningMaterial{ID: 1, SourceKind: ListeningSourceYouTube}
+	script := ListeningMaterial{ID: 2, SourceKind: ListeningSourceAuthoredScript}
+	latest := &ListeningTranscript{ID: 20}
+	const generated = "openai:listening_v1"
+
+	// Exercises are given newest first, as the contract says.
+	cases := []struct {
+		name      string
+		material  ListeningMaterial
+		tr        *ListeningTranscript
+		exercises []ListeningExercise
+		wantID    int64 // 0 means nil
+	}{
+		{"no transcript means no exercise", youtube, nil,
+			[]ListeningExercise{{ID: 5, TranscriptID: 20, Status: ListeningExerciseCompleted, Generator: generated}}, 0},
+		{"no exercises", youtube, latest, nil, 0},
+		{"newest completed wins", youtube, latest, []ListeningExercise{
+			{ID: 9, TranscriptID: 20, Status: ListeningExerciseCompleted, Generator: generated},
+			{ID: 8, TranscriptID: 20, Status: ListeningExerciseCompleted, Generator: generated},
+		}, 9},
+		{"a newer failed attempt does not displace a completed one", youtube, latest, []ListeningExercise{
+			{ID: 9, TranscriptID: 20, Status: ListeningExerciseFailed, FailureCode: ListeningFailureTimeout, Generator: generated},
+			{ID: 8, TranscriptID: 20, Status: ListeningExerciseCompleted, Generator: generated},
+		}, 8},
+		{"an exercise on an older transcript is not current", youtube, latest, []ListeningExercise{
+			{ID: 9, TranscriptID: 19, Status: ListeningExerciseCompleted, Generator: generated},
+		}, 0},
+		{"the latest transcript's exercise is chosen over a newer row on another transcript", youtube, latest, []ListeningExercise{
+			{ID: 9, TranscriptID: 19, Status: ListeningExerciseCompleted, Generator: generated},
+			{ID: 7, TranscriptID: 20, Status: ListeningExerciseCompleted, Generator: generated},
+		}, 7},
+		{"only failures", youtube, latest, []ListeningExercise{
+			{ID: 9, TranscriptID: 20, Status: ListeningExerciseFailed, Generator: generated},
+		}, 0},
+		{"youtube material accepts any generator", youtube, latest, []ListeningExercise{
+			{ID: 9, TranscriptID: 20, Status: ListeningExerciseCompleted, Generator: ListeningAuthoredGenerator},
+		}, 9},
+		{"a generated row on an authored script never displaces the authored exercise", script, latest, []ListeningExercise{
+			{ID: 9, TranscriptID: 20, Status: ListeningExerciseCompleted, Generator: generated},
+			{ID: 4, TranscriptID: 20, Status: ListeningExerciseCompleted, Generator: ListeningAuthoredGenerator},
+		}, 4},
+		{"an authored script with only generated rows has no current exercise", script, latest, []ListeningExercise{
+			{ID: 9, TranscriptID: 20, Status: ListeningExerciseCompleted, Generator: generated},
+		}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := CurrentListeningExercise(tc.material, tc.tr, tc.exercises)
+			if tc.wantID == 0 {
+				if got != nil {
+					t.Fatalf("want nil, got exercise %d", got.ID)
+				}
+				return
+			}
+			if got == nil || got.ID != tc.wantID {
+				t.Fatalf("want exercise %d, got %+v", tc.wantID, got)
+			}
+		})
+	}
+}

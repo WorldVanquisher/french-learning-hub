@@ -55,6 +55,11 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Save a typed learning question in the workbench as an unanalyzed record, or
   import prepared `learning_capture_v1` documents idempotently, through the API,
   the workbench or the `cmd/capture` CLI. Neither calls a model.
+- While writing a question, ask **Have I asked this before?**: a keyword lookup
+  on your own server over your earlier questions, showing your original words,
+  the explanation in force (and whether you corrected it) and the Concepts they
+  are filed under. It calls no model and stores nothing; it matches words, not
+  meaning, and is not part of the public demo.
 - Run explicit **knowledge extraction** (Anthropic or OpenAI, disabled by default)
   with a fixed admission ruleset and append-only human overrides.
 - Read generated explanations and unit statements in **English and Simplified
@@ -93,13 +98,25 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   videos wait for your transcript), prepares at most one lesson a day and can
   announce it on Telegram; nothing is retried by itself. The 12 listening
   scripts of the synthetic workbook import as script-only lessons with their
-  questions, without a model call; they have no audio, video or timestamp, so
-  someone reads the script aloud.
+  questions, without a model call; they have no audio, video or timestamp.
+  A lesson with a transcript can be read aloud by a French voice installed on
+  your device (the browser's own speech synthesis; machine-synthesised, not a
+  recording; a voice the browser reports as online is never used), and offers
+  sentence-by-sentence dictation (with keys to check and move, a list of just
+  the sentences that showed differences, and a row of French characters, also
+  in the Writing, Speaking, Notebook Practice, question and record-search boxes) with hints about what differs (accents,
+  sound-alike words, silent endings…). Nothing you type is scored, and it is
+  sent only if you tick it into a learning record you save.
+  A subtitle file (`.srt`, `.vtt`) or text copied from YouTube's transcript
+  panel can be turned into timed transcript lines in the browser; nothing is
+  downloaded from YouTube.
 - Practise exam-style **Reading** with authored example passages or your own
   French article: the passage stays visible, answers and highlighted evidence
   appear only when you reveal them, one opt-in request (`READING_PROVIDER`)
   prepares questions for your own text, and a missed point can be saved as a
   normal learning record.
+  Your article can also be loaded from a `.txt` or `.md` file, read in the
+  browser.
 - Practise exam-style **Writing** on an authored task or your own: every draft
   is a version that is never overwritten, one opt-in request
   (`WRITING_PROVIDER`) gives feedback on the version you choose, with hints
@@ -110,8 +127,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   or type what you said. Opt-in requests transcribe one take you choose
   (`SPEAKING_TRANSCRIPTION_PROVIDER`: OpenAI, or `local`, a Whisper service on
   your own machine, `tools/speaking`) and give feedback on one transcript
-  version you confirmed (`SPEAKING_PROVIDER`), based on the text only and never
-  on pronunciation. Takes can be compared, and a mistake can be saved as a
+  version you confirmed (`SPEAKING_PROVIDER`: Anthropic or OpenAI), based on the
+  text only and never on pronunciation. Takes can be compared, and a mistake can be saved as a
   normal learning record. A practice overview counts only takes whose checked
   transcript has feedback, suggests one next step per exercise with its
   reason, and exports every attempt (never audio) as NDJSON.
@@ -119,7 +136,9 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   item is a normal learning record linked to the exact exercise item, draft
   version or transcript version it came from. You can filter by skill, mark
   items for retry and practise them in a Recall-style session (nothing is
-  scored). Grammar and Vocabulary views list Concepts by the kinds of their
+  scored): after you reveal the reference, the words where your typed answer
+  differs are listed as hints, and you can go through just the items you
+  marked "Not yet" again. Grammar and Vocabulary views list Concepts by the kinds of their
   supporting units. In Vocabulary you can save an approved term with its
   examples, search your saved terms (accents optional), open each example's
   source and review a term with Recall Practice. Removing a term from your
@@ -131,7 +150,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   item says when to review it next after a completed or a missed attempt
   (advisory; nothing is scheduled). Make practice drafts from notebook notes, compare and restore workbook
   script revisions, and read **This week**, a sparse-safe count of your
-  practice in your own time zone. Export your learning history as NDJSON
+  practice in your own time zone, with up to 52 earlier weeks and the last 8
+  side by side. Export your learning history as NDJSON
   (texts only when you ask; never audio or credentials) and check an export
   file against what is stored (nothing is imported).
 - Take a timed **Mock Exam** in reading comprehension, built only from the
@@ -175,7 +195,9 @@ chatbot, a consumer course, a spaced-repetition scheduler or mastery tracker, or
 an automatic ML resolver. Sign-in is off by default and, when you turn it on
 (`FLH_AUTH_MODE=session`, [RELEASE.md "Signing in"](docs/RELEASE.md#signing-in-optional)),
 it is one password for one learner, not accounts: run it on localhost or a
-trusted network. Knowledge extraction and the semantic retriever need an
+trusted network. Inviting other people means a separate instance for each
+([docs/INVITE.md](docs/INVITE.md), behind a proxy you set up); that path has not
+been run with real Docker or a public entry. Knowledge extraction and the semantic retriever need an
 external provider that you configure; there is no rule-based extractor and no
 silent fallback. Library search is keyword prefix matching by default; the
 optional semantic mode needs an embedding service and a Qdrant index you build,
@@ -222,6 +244,24 @@ Start the workbench with `cd web && npm run dev` and open
 `http://localhost:5173`. [docs/QUICKSTART.md](docs/QUICKSTART.md) walks through
 the complete first run, including optional providers and why research reports
 are empty on a fresh database.
+
+## Try it with sample data
+
+```bash
+python3 -B scripts/release/tryout.py            # add --port N or --keep DIR if you want them
+```
+
+This builds the server, starts it on a free `127.0.0.1` port over a new database
+in a temporary directory with every provider off, starts the workbench dev
+server in front of it, saves synthetic samples through the HTTP API (Review
+Today items, Chinese–French questions, two authored listening scripts, a reading
+passage and a writing task) and prints the address and what to try. Ctrl-C stops
+both processes and deletes the directory; `--keep DIR` (new or empty, outside the
+repository) leaves it. It needs `web/node_modules` (`cd web && npm ci`; it
+installs nothing) and Go modules and the pinned Go toolchain (the `go` line of
+`go.mod`) already downloaded (it builds with the Go proxy off). The server and workbench get none of your settings, keys or `.env`; the
+command does not open `data/` or use Docker. The processes and directory stay behind only if the command itself
+is killed outright (`SIGKILL`, Task Manager).
 
 ## Two-minute synthetic demo
 
@@ -290,6 +330,7 @@ credentials:
 | `EXTRACTOR_PROVIDER` | `disabled` | Knowledge extractor: `disabled`, `anthropic` or `openai` |
 | `EXTRACTOR_CONTRACT` | `knowledge_extraction_v2` | Extraction contract; `knowledge_extraction_v3` adds the depuis / pendant rules (recommended in the daily settings file, [DAILY_USE §1](docs/DAILY_USE.md#1-one-time-setup-nas)) |
 | `SUGGESTION_PROVIDER` | `disabled` | Concept suggestions: `disabled`, `anthropic` or `openai` |
+| `SPEAKING_PROVIDER` | `disabled` | Speaking feedback: `disabled`, `anthropic` or `openai` (transcription is `SPEAKING_TRANSCRIPTION_PROVIDER`, with no Anthropic option) |
 | `EMBEDDING_PROVIDER` | `disabled` | Embedding service: `disabled` or `http` |
 | `SEMANTIC_SEARCH` | `disabled` | Persistent semantic index: `disabled` or `qdrant` |
 | `HTTP_ALLOWED_HOSTS` | loopback names only | Extra exact Host names or IPs to accept |
@@ -326,6 +367,9 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/SEMANTIC_SEARCH.md](docs/SEMANTIC_SEARCH.md) | Optional semantic search: setup, index operations, recovery, Go walkthrough |
 | [docs/RELEASE.md](docs/RELEASE.md) | Docker release, backup, restore, upgrades, browser boundary settings |
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | Private daily use with real providers: settings file, start/stop, tunnel, what calls a model, the daily journey, backup/restore, upgrade and health checks |
+| [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`: part of your records as Markdown notes in `<vault>/FLH/`, by default without your original texts, though corrected sentences and explanations can quote them (not anonymization) |
+| [docs/INVITE.md](docs/INVITE.md) | Invited users, one private instance each (`scripts/invite/`, Chinese): what needs root, an outside account or money; fixed per-instance networks, scheduled backup and clean-up, restore, export and deletion. Not yet run with real Docker or a public entry |
+| [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 release notes (draft, not released): speaking transcription on a CUDA GPU, invite-only instance scripts, request body limits, local read-aloud and dictation, an unwired accounts experiment |
 | [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 release notes: Home by default, browser sign-in fix, stricter history export checks, newer-database warnings, keyboard scroll areas |
 | [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) | v1.2.0 release notes: maintenance (focus fix, demo packaging check, case-only names, agent contracts) |
 | [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md) | v1.1.0 release notes: exam practice, Anthropic provider, optional sign-in, guarded upgrades |
@@ -333,7 +377,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/AWS_DEMO.md](docs/AWS_DEMO.md) | AWS runbook for the read-only public demo: one EC2 instance, private preview over Session Manager; optional public HTTPS entry point prepared, not applied (FLH-088) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the system works, with the HTTP API reference in Appendix A |
 | [web/README.md](web/README.md) | Workbench views and annotation behaviour |
-| [docs/LISTENING_WORKBOOK.md](docs/LISTENING_WORKBOOK.md) | Studying with the 12 workbook listening scripts (written scripts, no audio): one lesson end to end, the answer overview, updating a lesson after a workbook correction, the Mistake Notebook and the printable ten-minute study packs |
+| [docs/LISTENING_WORKBOOK.md](docs/LISTENING_WORKBOOK.md) | Studying with the 12 workbook listening scripts (written scripts, no recordings): the local voice and dictation, one lesson end to end, the answer overview, updating a lesson after a workbook correction, the Mistake Notebook and the printable ten-minute study packs |
 | [docs/LOCAL_LEARNING_WORKFLOW.zh-CN.md](docs/LOCAL_LEARNING_WORKFLOW.zh-CN.md) | Reusable local learning loop (Simplified Chinese), with the [capture prompt](docs/CAPTURE_PROMPT.zh-CN.md) |
 | [docs/history/](docs/history/README.md) | How the design evolved, with dates and evidence |
 | [docs/blog/](docs/blog/README.md) | Retrospective article drafts |
@@ -347,13 +391,15 @@ The development history, organized by theme and linked to that evidence, is in
 cmd/server, cmd/capture    server entry point; thin capture CLI
 cmd/semantic-index         operator CLI for the optional semantic index
 cmd/history-export         writes a learning history export into a chosen directory
+cmd/obsidian-export        writes mistakes, vocabulary, the week and explanations into an Obsidian vault
 cmd/flh-migrate            migration-gate status and backup record (read-only status)
 cmd/listening-pull         one Daily Listening pull (also in the image)
 internal/                  domain, application, storage/sqlite, transport/http, config;
                            providers: analyzer, extractor, suggester, llm,
                            embedding, vectorindex; practice: listening, reading,
                            writing, speaking, exam; captureclient, clientauth,
-                           historyexport, learningunits, publicdemo
+                           historyexport, obsidianexport, learningunits, publicdemo; internal/tenancy
+                           is an unwired per-account database experiment
 migrations/                embedded, forward-only SQL migrations
 tools/extraction/          extraction-model data preparation and evaluation harness
                            (synthetic, unreviewed; no trained model; see its README)

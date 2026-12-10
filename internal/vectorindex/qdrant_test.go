@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -70,9 +72,15 @@ func TestQdrant_RequestShapesAndAPIKey(t *testing.T) {
 }
 
 func TestQdrant_MissingCollectionAndErrorCategories(t *testing.T) {
-	mode := "404"
+	// The handler runs on the server's goroutines while the test switches the
+	// mode, so the mode is atomic (a plain string is a data race under -race).
+	var mode atomic.Value
+	mode.Store("404")
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseSlow := func() { releaseOnce.Do(func() { close(release) }) }
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch mode {
+		switch mode.Load().(string) {
 		case "404":
 			w.WriteHeader(http.StatusNotFound)
 			io.WriteString(w, `{"status":{"error":"Not found"}}`)
@@ -80,14 +88,31 @@ func TestQdrant_MissingCollectionAndErrorCategories(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 			io.WriteString(w, `{"status":{"error":"secret detail"}}`)
 		case "slow":
-			time.Sleep(200 * time.Millisecond)
+			// Never answers: the client's timeout, whatever its length, is the
+			// only way out. The handler returns when the client gives up or
+			// when the test releases it, so srv.Close never waits on the
+			// server noticing the dropped connection.
+			select {
+			case <-r.Context().Done():
+			case <-release:
+			}
 		case "garbage":
 			io.WriteString(w, `not json`)
 		}
 	}))
 	defer srv.Close()
+	// Deferred after srv.Close, so it runs first and a still-blocked "slow"
+	// handler can return before Close waits for it.
+	defer releaseSlow()
 	ctx := context.Background()
-	q := NewQdrant(srv.URL, "", 50*time.Millisecond)
+	// The status-mapping phases use a client with no timeout at all: their
+	// handlers always answer, so no wall-clock bound belongs in them (a
+	// short one once made a loaded machine fail them with a timeout instead
+	// of the status under test; the go test -timeout still catches a hang).
+	// Only the timeout phase uses a short client, and its handler never
+	// replies, so its result does not depend on the length or on load.
+	q := NewQdrantWithClient(srv.URL, "", &http.Client{})
+	slowClient := NewQdrant(srv.URL, "", 50*time.Millisecond)
 
 	info, err := q.CollectionInfo(ctx, "absent")
 	if err != nil || info.Exists {
@@ -100,16 +125,17 @@ func TestQdrant_MissingCollectionAndErrorCategories(t *testing.T) {
 		t.Fatalf("query on absent collection: %v", err)
 	}
 
-	mode = "500"
+	mode.Store("500")
 	_, err = q.CollectionInfo(ctx, "c")
 	if !errors.Is(err, application.ErrVectorIndexUnavailable) || strings.Contains(err.Error(), "secret detail") {
 		t.Fatalf("500: %v", err)
 	}
-	mode = "slow"
-	if _, err := q.CollectionInfo(ctx, "c"); !errors.Is(err, application.ErrVectorIndexTimeout) {
+	mode.Store("slow")
+	if _, err := slowClient.CollectionInfo(ctx, "c"); !errors.Is(err, application.ErrVectorIndexTimeout) {
 		t.Fatalf("timeout: %v", err)
 	}
-	mode = "garbage"
+	releaseSlow()
+	mode.Store("garbage")
 	if _, err := q.CollectionInfo(ctx, "c"); !errors.Is(err, application.ErrVectorIndexUnavailable) {
 		t.Fatalf("garbage: %v", err)
 	}

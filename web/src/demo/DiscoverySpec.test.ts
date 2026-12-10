@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import discovery from "./discovery.json";
 import { DEMO_COMPARISONS } from "./comparisons";
 import { DEMO_EXAMPLES } from "./examples";
-import { DEMO_QUERIES } from "./queries";
+import { DEMO_QUERIES, followUpFor, showsKey } from "./queries";
 import { en } from "../i18n/en";
 import { zhCN } from "../i18n/zh-CN";
 
@@ -121,6 +121,25 @@ describe("the demo's example data", () => {
       const f = (q as { follow_up: { q: string; example: string } }).follow_up;
       expect(discovery.examples.map((e) => e.key)).toContain(f.example);
       expect(fold(JSON.stringify(catalog.concepts))).toContain(fold(f.q));
+    }
+  });
+});
+
+describe("suggested query helpers", () => {
+  it("followUpFor matches the no-match query ignoring case and surrounding spaces, and nothing else", () => {
+    expect(followUpFor("pronoms")).toEqual({ q: "pronouns", example: "y-en" });
+    expect(followUpFor("  PRONOMS ")).toEqual({ q: "pronouns", example: "y-en" });
+    // a suggested query that finds something has no follow-up
+    expect(followUpFor("subjonctif")).toBeUndefined();
+    expect(followUpFor("pronom")).toBeUndefined();
+    expect(followUpFor("")).toBeUndefined();
+  });
+
+  it("showsKey names each behaviour's own message, present in both catalogs", () => {
+    for (const x of DEMO_QUERIES) {
+      expect(showsKey(x.shows)).toBe(`demo.queries.shows.${x.shows}`);
+      expect(en).toHaveProperty([showsKey(x.shows)]);
+      expect(zhCN).toHaveProperty([showsKey(x.shows)]);
     }
   });
 });

@@ -18,6 +18,14 @@ The rules in `AGENTS.md` apply as well.
 - `mistake_retry_marks` is append-only and learner-explicit; a mark is not a
   Concept judgment, score or schedule. Retry sessions keep answers and
   self-checks in the page only.
+- After **Reveal** (never before), a typed answer is compared word by word
+  with the reference, in the page, using the dictation comparison
+  (`web/src/pages/retryDiff.ts`). The differences are hints ("May be…"), with
+  no count, percentage or score, and are headed by who wrote the reference:
+  only an `authored` one is a reference answer, anything else a suggestion.
+  At the end, **Practise only … not yet right** repeats just the cards
+  self-checked **Not yet**, in order and with empty answers, without a request
+  or browser storage.
 - Grammar/Vocabulary views (`concept_kind_view_v1`) classify active Concepts
   only by the kinds of current supporting units (all grammar / all
   vocabulary); everything else stays unclassified. Reuse the Knowledge

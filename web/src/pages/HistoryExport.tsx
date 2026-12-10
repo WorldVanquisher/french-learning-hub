@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { useI18n, type MessageKey } from "../i18n";
 import type { HistoryExportOptions, HistoryExportPreview, HistoryImportPreview, HistoryImportRow } from "../types/history";
 
 // Portable learning history (private workbench): preview an export before
-// downloading it, choose whether transcripts and notes are included (both off
-// by default), and check an export file against what is stored. Audio and
+// downloading it, choose what is added on request (transcripts, notes, everyday
+// questions and, with them, their original text, saved vocabulary; all off by
+// default), and check an export file against what is stored. Audio and
 // credentials are never exported. The check never writes: there is no import.
 
 const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
@@ -16,6 +17,11 @@ const KINDS: [string, MessageKey][] = [
   ["writing_draft", "portable.kind.writing_draft"],
   ["notebook_record", "portable.kind.notebook_record"],
 ];
+// Sections an export holds only when asked; listed only when the header says so.
+const OPTIONAL_KINDS = [
+  ["entry", "entries", "portable.kind.entry"],
+  ["vocabulary_term", "vocabulary", "portable.kind.vocabulary_term"],
+] as const;
 const integrityKey: Record<HistoryImportPreview["integrity"], MessageKey> = {
   complete: "portable.integrity.complete",
   truncated: "portable.integrity.truncated",
@@ -49,20 +55,30 @@ type Load<T> = { status: "idle" } | { status: "loading" } | { status: "error"; m
 
 export function HistoryExport() {
   const { t, tp } = useI18n();
+  const entryTextsNeedId = useId();
   const [open, setOpen] = useState(false);
   const [opts, setOpts] = useState<HistoryExportOptions>({ transcripts: false, notes: false });
   const [preview, setPreview] = useState<Load<HistoryExportPreview>>({ status: "idle" });
   const [check, setCheck] = useState<Load<HistoryImportPreview & { name: string }>>({ status: "idle" });
+  // Only the latest request's answer is shown: the download links follow the
+  // boxes, so a slow earlier preview must not describe older choices.
+  const latest = useRef(0);
   const load = async (o: HistoryExportOptions) => {
+    const asked = ++latest.current;
     setPreview({ status: "loading" });
+    let next: Load<HistoryExportPreview>;
     try {
-      setPreview({ status: "ready", data: await api.getHistoryExportPreview(o) });
+      next = { status: "ready", data: await api.getHistoryExportPreview(o) };
     } catch (e) {
-      setPreview({ status: "error", message: describe(e) });
+      next = { status: "error", message: describe(e) };
     }
+    if (asked === latest.current) setPreview(next);
   };
   const toggle = (k: keyof HistoryExportOptions) => {
     const next = { ...opts, [k]: !opts[k] };
+    // The original text goes only with the questions: dropping them drops it,
+    // and it stays unticked until it is asked for again.
+    if (k === "entries" && !next.entries) next.entryTexts = false;
     setOpts(next);
     if (preview.status !== "idle") void load(next);
   };
@@ -102,6 +118,31 @@ export function HistoryExport() {
         <label>
           <input type="checkbox" checked={opts.notes} onChange={() => toggle("notes")} /> {t("portable.option.notes")}
         </label>
+        <label>
+          <input type="checkbox" checked={!!opts.entries} onChange={() => toggle("entries")} /> {t("portable.option.entries")}
+        </label>
+        <label style={opts.entries ? undefined : { opacity: 0.55, cursor: "not-allowed" }}>
+          {/* aria-disabled, not disabled: it stays reachable by keyboard, and its description says why.
+              The label looks unavailable too (no stylesheet rule can see aria-disabled here). */}
+          <input
+            type="checkbox"
+            checked={!!opts.entryTexts}
+            aria-disabled={opts.entries ? undefined : true}
+            aria-describedby={opts.entries ? undefined : entryTextsNeedId}
+            onChange={() => {
+              if (opts.entries) toggle("entryTexts");
+            }}
+          />{" "}
+          {t("portable.option.entryTexts")}
+        </label>
+        {opts.entries ? null : (
+          <p className="hint" id={entryTextsNeedId}>
+            {t("portable.option.entryTextsNeed")}
+          </p>
+        )}
+        <label>
+          <input type="checkbox" checked={!!opts.vocabulary} onChange={() => toggle("vocabulary")} /> {t("portable.option.vocabulary")}
+        </label>
         <p className="hint">{t("portable.never")}</p>
         <p className="hint">{t("portable.scope")}</p>
       </fieldset>
@@ -120,7 +161,7 @@ export function HistoryExport() {
         <div className="history-preview" role="group" aria-label={t("portable.previewRegion")}>
           <p role="status">{t("portable.summary", { records: p.footer.records, format: p.header.format })}</p>
           <ul className="listening-steps">
-            {KINDS.map(([k, key]) => (
+            {[...KINDS, ...OPTIONAL_KINDS.filter(([, flag]) => p.header.included[flag]).map(([k, , key]): [string, MessageKey] => [k, key])].map(([k, key]) => (
               <li key={k} data-kind={k}>
                 {t(key)}: {p.header.counts[k] ?? 0}
               </li>
@@ -136,6 +177,16 @@ export function HistoryExport() {
                 (p.header.omitted_texts.text ?? 0) + (p.header.omitted_texts.original_input ?? 0) + (p.header.omitted_texts.original_context ?? 0) + (p.header.omitted_texts.attempt ?? 0),
               )}
             </dd>
+            {p.header.included.entries ? (
+              <>
+                <dt>{t("portable.option.entryTexts")}</dt>
+                {/* omitted_texts counts fields; a record's input and context are
+                    two, so the larger of the two is the number of records. */}
+                <dd data-text="entry_texts">
+                  {textState(!!p.header.included.entry_texts, Math.max(p.header.omitted_texts.entry_original_input ?? 0, p.header.omitted_texts.entry_original_context ?? 0))}
+                </dd>
+              </>
+            ) : null}
             <dt>{t("portable.audio")}</dt>
             <dd>{t("portable.audioNever")}</dd>
           </dl>

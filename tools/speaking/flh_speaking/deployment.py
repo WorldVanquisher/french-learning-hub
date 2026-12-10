@@ -68,12 +68,24 @@ def identify(model_dir: str) -> dict:
     raise ValueError("model directory is neither a pinned revision nor a flh_speaking checkpoint")
 
 
-def manifest(model_dir: str) -> dict:
+def cuda_runtime(torch) -> dict:
+    """What can change GPU numerics: CUDA and cuDNN builds, the GPU and its
+    compute capability, and the TF32 switches (the service turns TF32 off)."""
+    if not torch.cuda.is_available():
+        raise RuntimeError("device cuda requested but torch.cuda.is_available() is false")
+    major, minor = torch.cuda.get_device_capability(0)
+    return {"torch_cuda": torch.version.cuda, "cudnn": torch.backends.cudnn.version(),
+            "gpu_name": torch.cuda.get_device_name(0), "capability": f"{major}.{minor}",
+            "tf32_matmul": False, "tf32_cudnn": False}
+
+
+def manifest(model_dir: str, device: str = "cpu", dtype: str = "float32") -> dict:
     import av
     import numpy
     import torch
     import transformers
 
+    tag = model.runtime_tag(device, dtype)
     ident = identify(model_dir)
     defining = {
         "model": ident,
@@ -85,16 +97,18 @@ def manifest(model_dir: str) -> dict:
             "phantom_patterns": [p.pattern for p in model.PHANTOM],
         },
         "audio": audio.CONVENTION,
-        "device": "cpu", "dtype": "float32",
+        "device": device, "dtype": dtype,
         "code_sha256": code_sha256(),
         "runtime": {"python": platform.python_version(), "torch": torch.__version__, "transformers": transformers.__version__,
                     "numpy": numpy.__version__, "av": av.__version__},
     }
+    if device == "cuda":
+        defining["cuda"] = cuda_runtime(torch)
     sha = hashlib.sha256(json.dumps(defining, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     rev = ident.get("revision", "")[:12] or f"step{ident.get('step')}-{ident['files']['model.safetensors'][:12]}"
     return {
         "schema": SCHEMA, "defining": defining, "manifest_sha256": sha,
-        "deployment_id": f"{ident['name']}@{rev}/{model.DECODING}/cpu-fp32/{sha[:16]}",
+        "deployment_id": f"{ident['name']}@{rev}/{model.DECODING}/{tag}/{sha[:16]}",
         "limits": LIMITS,
         "response_schema": "flh_speaking_transcription_v1",
     }

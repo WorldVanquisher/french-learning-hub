@@ -11,7 +11,9 @@ import {
   type SourceOpen,
 } from "../types/notebook";
 import { ConceptKinds } from "./ConceptKinds";
+import type { DictationCategory } from "./dictation/diagnose";
 import { NotebookPractice } from "./NotebookPractice";
+import { diffSide, retryDiff } from "./retryDiff";
 import { VocabularyBook } from "./Vocabulary";
 
 // Mistake Notebook v1 (private workbench only; never in the public demo).
@@ -23,7 +25,9 @@ import { VocabularyBook } from "./Vocabulary";
 // - "Mark for retry" is the learner's explicit, append-only decision. A retry
 //   session follows Recall Practice: the reference stays hidden until Reveal,
 //   and the self-check stays in this page: it is never sent, scored, scheduled
-//   or turned into a Concept judgment.
+//   or turned into a Concept judgment. After Reveal a typed answer is compared
+//   with the reference in this page (retryDiff.ts), as hints; the items marked
+//   "Not yet" can be practised again on their own.
 // - Grammar / Vocabulary list Concepts by the kinds of their current
 //   supporting units (concept_kind_view_v1); anything else stays unclassified.
 
@@ -40,6 +44,9 @@ const describe = (e: unknown) =>
     : e instanceof Error
       ? e.message
       : String(e);
+// Each keystroke after reveal re-runs the word diff; the cap keeps a huge paste
+// from stalling it (the dictation box allows 1000).
+const RETRY_ANSWER_MAX = 2000;
 const SKILLS: Skill[] = ["listening", "reading", "writing", "speaking"];
 const skillKey: Record<Skill, MessageKey> = {
   listening: "notebook.skill.listening",
@@ -243,7 +250,11 @@ export function Reference({ item }: { item: NotebookItem }) {
       <p>
         <span className="label">
           {t(
-            item.quote ? "notebook.item.suggestion" : "notebook.item.reference",
+            item.quote
+              ? "notebook.item.suggestion"
+              : item.reference_origin === "authored"
+                ? "notebook.item.reference"
+                : "notebook.item.suggestedAnswer",
           )}
         </span>{" "}
         <span lang="fr" className="french">
@@ -525,6 +536,85 @@ function NotebookEntry({
 
 type SelfCheck = "got" | "notyet";
 
+// The dictation comparison's hints, which are worded for any two French texts;
+// only a missing word is worded for a retry.
+const diffCategoryKey: Record<DictationCategory, MessageKey> = {
+  number: "dictation.category.number",
+  homophone: "dictation.category.homophone",
+  joining: "dictation.category.joining",
+  accent: "dictation.category.accent",
+  shortForm: "dictation.category.shortForm",
+  eEnding: "dictation.category.eEnding",
+  silentEnding: "dictation.category.silentEnding",
+  spelling: "dictation.category.spelling",
+  otherWord: "dictation.category.otherWord",
+  missing: "notebook.diff.missing",
+  extra: "dictation.category.extra",
+};
+
+// Rendered only for a revealed card: it shows words of the reference. Each side
+// is named in words, so the meaning does not rest on colour or line style.
+export function RetryDifferences({
+  item,
+  typed,
+}: {
+  item: NotebookItem;
+  typed: string;
+}) {
+  const { t } = useI18n();
+  const diff = retryDiff(item.reference, typed);
+  if (diff.status === "none") return null;
+  const side = diffSide(item.reference_origin);
+  const heading = t(
+    side === "authored" ? "notebook.diff.authored" : "notebook.diff.suggestion",
+  );
+  return (
+    <div className="writing-diff" role="group" aria-label={heading}>
+      <p className="notebook-side">{heading}</p>
+      {diff.status === "same" ? (
+        <p>{t("notebook.diff.same")}</p>
+      ) : (
+        <>
+          <p className="hint">{t("notebook.diff.hint")}</p>
+          <ul className="listening-steps">
+            {diff.differences.map((d, i) => (
+              <li key={i}>
+                {t(diffCategoryKey[d.category!])}
+                {d.typed ? (
+                  <>
+                    {" "}
+                    <span className="label">
+                      {t("notebook.diff.typed")}
+                    </span>{" "}
+                    <del lang="fr" className="french">
+                      {d.typed}
+                    </del>
+                  </>
+                ) : null}
+                {d.expected ? (
+                  <>
+                    {" "}
+                    <span className="label">
+                      {t(
+                        side === "authored"
+                          ? "notebook.diff.inReference"
+                          : "notebook.diff.inSuggestion",
+                      )}
+                    </span>{" "}
+                    <ins lang="fr" className="french">
+                      {d.expected}
+                    </ins>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 // RetrySession is Recall Practice over marked items from every skill. Typed
 // answers and self-checks live in this component only: nothing is sent except
 // an explicit "Remove from the retry list".
@@ -555,6 +645,15 @@ function RetrySession({
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const [checks, setChecks] = useState<Record<number, SelfCheck>>({});
+  // Items had in earlier "practise only" rounds, still removable at the end.
+  const [earlier, setEarlier] = useState<NotebookItem[]>([]);
+  const restart = (next: NotebookItem[] | null) => {
+    setStarted(next);
+    setPos(0);
+    setAnswers({});
+    setRevealed({});
+    setChecks({});
+  };
   if (items.status === "loading")
     return (
       <p className="hint" role="status">
@@ -611,6 +710,9 @@ function RetrySession({
   }
   if (pos >= started.length) {
     const got = started.filter((it) => checks[it.entry_id] === "got");
+    const notYet = started.filter((it) => checks[it.entry_id] === "notyet");
+    const unchecked = started.length - got.length - notYet.length;
+    const removable = [...earlier, ...got];
     return (
       <section className="panel" aria-label={t("notebook.retry.region")}>
         <h2>{t("notebook.retry.done")}</h2>
@@ -621,10 +723,15 @@ function RetrySession({
             notyet: started.length - got.length,
           })}
         </p>
+        {unchecked > 0 ? (
+          <p className="hint">
+            {t("notebook.retry.unchecked", { count: unchecked })}
+          </p>
+        ) : null}
         <p className="hint">{t("notebook.retry.notSaved")}</p>
-        {got.length > 0 ? (
+        {removable.length > 0 ? (
           <ul className="listening-steps">
-            {got.map((it) => {
+            {removable.map((it) => {
               const current =
                 items.data.find((x) => x.entry_id === it.entry_id) ?? it;
               return (
@@ -641,15 +748,24 @@ function RetrySession({
           </ul>
         ) : null}
         <div className="actions">
+          {notYet.length > 0 ? (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setEarlier(removable);
+                restart(notYet);
+              }}
+            >
+              {tp("notebook.retry.onlyNotYet", notYet.length)}
+            </button>
+          ) : null}
           <button
             type="button"
             className="ghost"
             onClick={() => {
-              setStarted(null);
-              setPos(0);
-              setAnswers({});
-              setRevealed({});
-              setChecks({});
+              setEarlier([]);
+              restart(null);
               setEpoch((n) => n + 1);
             }}
           >
@@ -703,12 +819,14 @@ function RetrySession({
           id={`notebook-retry-${id}`}
           lang="fr"
           rows={2}
+          maxLength={RETRY_ANSWER_MAX}
           value={answers[id] ?? ""}
           onChange={(e) => setAnswers((a) => ({ ...a, [id]: e.target.value }))}
         />
         {revealed[id] ? (
           <>
             <Reference item={it} />
+            <RetryDifferences item={it} typed={answers[id] ?? ""} />
             <div
               className="actions"
               role="group"
