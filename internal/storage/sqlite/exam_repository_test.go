@@ -316,3 +316,24 @@ func TestExamLoadItemsRefusesCorruptStoredRows(t *testing.T) {
 		t.Error("an undecodable item was read as a session")
 	}
 }
+
+func TestExamGetSubmissionRefusesCorruptStoredAnswers(t *testing.T) {
+	r := newTestExamRepo(t)
+	ctx := context.Background()
+	s := mustExam(t, r, examSession("op-1", examItem("q1", 0), examItem("q2", 0)))
+	if _, _, err := r.Submit(ctx, s.ID, map[int]*int{1: cp(0)}, examT0.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	for name, answers := range map[string]string{
+		"not json":         `not json`,
+		"non-position key": `{"one": 0, "2": null}`,
+	} {
+		if _, err := r.db.Exec(`UPDATE exam_submissions SET answers_json = ? WHERE session_id = ?`, answers, s.ID); err != nil {
+			t.Fatal(err)
+		}
+		sub, err := r.GetSubmission(ctx, s.ID)
+		if err == nil || sub != nil {
+			t.Errorf("%s: GetSubmission = %+v, %v; want an error and no submission", name, sub, err)
+		}
+	}
+}
