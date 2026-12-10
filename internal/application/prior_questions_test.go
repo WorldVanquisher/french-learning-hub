@@ -199,3 +199,40 @@ func TestPriorQuestionsStopsWhenTheCallerGivesUp(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+// cancelAfterChecks reports no error for its first n Err calls and
+// context.Canceled from then on: a caller giving up part-way through a scan,
+// without timers.
+type cancelAfterChecks struct {
+	context.Context
+	n, calls int
+}
+
+func (c *cancelAfterChecks) Err() error {
+	c.calls++
+	if c.calls > c.n {
+		return context.Canceled
+	}
+	return nil
+}
+
+// A caller giving up during the scan (not only before it) ends the lookup at
+// the next record: no further record is examined and no partial report is
+// returned.
+func TestPriorQuestionsStopsWhenTheCallerGivesUpDuringTheScan(t *testing.T) {
+	f := &priorFakes{}
+	for i := 1; i <= 50; i++ {
+		f.entries = append(f.entries, &domain.Entry{ID: int64(i), OriginalInput: "depuis"})
+	}
+	ctx := &cancelAfterChecks{Context: context.Background(), n: 10}
+	report, err := NewPriorQuestionService(f, f, f, f, f).Find(ctx, "depuis")
+	if report != nil {
+		t.Fatalf("Find cancelled mid-scan returned a report of %d matches (err %v); want none and context.Canceled", report.TotalMatches, err)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Find cancelled mid-scan = %v, want context.Canceled", err)
+	}
+	if ctx.calls != ctx.n+1 {
+		t.Errorf("the scan checked the context %d times, want %d: it must stop at the first check after the cancellation", ctx.calls, ctx.n+1)
+	}
+}
