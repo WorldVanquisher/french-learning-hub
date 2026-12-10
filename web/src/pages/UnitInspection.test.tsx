@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UnitTarget } from "../navigation";
 import { UnitInspection } from "./UnitInspection";
@@ -64,9 +64,9 @@ function annotation(opts: { status: string; extraction?: number; conceptId?: num
 }
 
 type Setup = {
-  annotation?: () => Response;
-  current?: () => Response;
-  concepts?: () => Response;
+  annotation?: () => Response | Promise<Response>;
+  current?: () => Response | Promise<Response>;
+  concepts?: () => Response | Promise<Response>;
 };
 
 function serve(setup: Setup) {
@@ -224,5 +224,82 @@ describe("UnitInspection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reload concepts" }));
     expect(await screen.findByRole("listitem", { name: "Concept #21" })).toBeInTheDocument();
     expect(calls.filter((c) => c.path === "/concepts")).toHaveLength(2);
+  });
+
+  it("keeps Back and Open Concept unavailable while a correction is being sent", async () => {
+    const calls = serve({ annotation: () => json(annotation({ status: "resolved" })), current: () => current(10) });
+    // The write gets no answer until the test releases it; reads answer at once.
+    let release: (r: Response) => void = () => undefined;
+    const answer = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if ((init?.method ?? "GET").toUpperCase() !== "POST") return answer(url, init);
+      calls.push({ method: "POST", path: new URL(String(url), "http://localhost").pathname.replace(/^\/api/, "") });
+      return new Promise<Response>((resolve) => (release = resolve));
+    }) as unknown as typeof fetch;
+    const onBack = vi.fn();
+    const onOpenConcept = vi.fn();
+    mount({ onBack, onOpenConcept });
+    const back = screen.getByRole("button", { name: "← Back to record #3" });
+    expect(await screen.findByRole("button", { name: "Open Concept #20 in Knowledge Library" })).toBeEnabled();
+    expect(back).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark unit #7 INVALID…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm INVALID for unit #7" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(back).toBeDisabled();
+    fireEvent.click(back);
+    expect(onBack).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Open Concept #20/ })).toBeNull();
+
+    await act(async () =>
+      release(
+        json({
+          judgment: { id: 802, unit_id: 7, judgment: "invalid", decision_source: "human", note: "", evidence: "{}", created_at: "2026-08-01T12:00:00Z" },
+        }),
+      ),
+    );
+    await screen.findByText(/Marked unit #7 INVALID \(judgment #802\)/);
+    // Once the write has settled both are available again (the fake re-read still shows the unit resolved).
+    await waitFor(() => expect(back).toBeEnabled());
+    fireEvent.click(await screen.findByRole("button", { name: "Open Concept #20 in Knowledge Library" }));
+    expect(onOpenConcept).toHaveBeenCalledWith(20);
+  });
+
+  // The first read of the unit hangs until the test answers it with `late`; the
+  // focus then moves to record #4, whose read answers at once and is shown first.
+  async function lateFirstRead(late: Response) {
+    let answerFirst: (r: Response) => void = () => undefined;
+    let reads = 0;
+    serve({
+      annotation: () =>
+        ++reads === 1
+          ? new Promise<Response>((resolve) => (answerFirst = resolve))
+          : json(annotation({ status: "resolved" })),
+      current: () => current(10),
+    });
+    const answer = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) =>
+      String(url).includes("/entries/4/current-extraction") ? current(10) : answer(url, init),
+    ) as unknown as typeof fetch;
+    const props = { onBack: () => {}, onReview: () => {} };
+    const view = render(<UnitInspection focus={focus} {...props} />);
+    view.rerender(<UnitInspection focus={{ ...focus, entryId: 4 }} {...props} />);
+    expect(await screen.findByText(/It is resolved, so it is not awaiting review/)).toBeInTheDocument();
+    await act(async () => {
+      answerFirst(late);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(reads).toBe(2);
+    expect(screen.getByText(/It is resolved, so it is not awaiting review/)).toBeInTheDocument();
+  }
+
+  it("never lets an earlier read that answers late replace the newer one", async () => {
+    await lateFirstRead(json(annotation({ status: "unresolved" })));
+    expect(screen.queryByText(/It has no current SAME membership/)).toBeNull();
+  });
+
+  it("never lets an earlier read that fails late replace the newer one with an error", async () => {
+    await lateFirstRead(json({ error: "db down" }, 500));
+    expect(screen.queryByText(/Could not load unit #7/)).toBeNull();
   });
 });
