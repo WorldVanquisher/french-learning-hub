@@ -18,6 +18,7 @@ import { recordHeadingId, unitFocusId, type UnitTarget } from "./navigation";
 import { LanguageSelect, LocaleProvider, useI18n } from "./i18n";
 import { ExplanationLanguageProvider, ExplanationLanguageSelect } from "./explanationLanguage";
 import { ThemeSelect } from "./theme";
+import { SectionShownContext } from "./speech/frenchVoice";
 import { groupOf, isKeptView, ORIGIN_TRAIL, trailVars, VIEW_COPY, type KeptView, type Origin, type View } from "./workbenchViews";
 import { useFocusRescue, useWorkspaceShell, WorkspaceBrand, WorkspaceNav, WorkspaceSettings } from "./workspace";
 import { isPortalPreview, PortalPreview } from "./portal";
@@ -529,7 +530,13 @@ function Workbench() {
 // Kept renders a KEPT_VIEWS view once it has been opened and hides it while
 // another view is shown, so its state survives the visit.
 function Kept({ view, shown, mounted, children }: { view: KeptView; shown: View; mounted: ReadonlySet<KeptView>; children: ReactNode }) {
-  return mounted.has(view) ? <div hidden={shown !== view}>{children}</div> : null;
+  // A kept section that is hidden says so, so that what only the shown page
+  // should hold (the once-per-page no-voice explanation, playback) is not held by it.
+  return mounted.has(view) ? (
+    <div hidden={shown !== view}>
+      <SectionShownContext.Provider value={shown === view}>{children}</SectionShownContext.Provider>
+    </div>
+  ) : null;
 }
 
 // BackBanner returns to the view a cross-view link was followed from. That view
