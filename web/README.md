@@ -619,6 +619,28 @@ demo.
   to records, analyses, admission, annotations, suggestions or retrieval
   evaluation, and calls no provider.
 
+### Across several Concepts
+
+The keyword results of the Knowledge Library (private workbench only, never the
+public demo) show a **Practise this Concept** box on each Concept that is not
+retired. Two to five ticked Concepts enable **Start recall practice across N
+Concepts** (`pages/RecallPracticeMulti.tsx`); nothing is ticked by default.
+
+- **Reads:** only `GET /knowledge-library/concepts/{id}` and
+  `GET /knowledge-library/units/{id}/source`. No route, migration or storage.
+- **Choosing:** the first 5 supporting units of each Concept are re-checked as
+  above and listed under "Concept #id" (no title). At most 5 questions in all.
+  A unit listed by two chosen Concepts is offered once, under the Concept its
+  own source says it is filed under. A Concept that is retired by now, was not
+  found or failed to load, and any unit that cannot be offered, are listed
+  under **Not offered** with the reason; the other cards still work.
+- **Order:** cards alternate between the Concepts (selection order, then the
+  Library's order within a Concept); no randomness, so the same choice gives the
+  same order.
+- **Cards:** as above, the question only. After **Reveal stored explanation**
+  the card says "From Concept #id: title". Attempts and self-checks live only in
+  component state; opening a source and **← Back to practice** keep the session.
+
 ## Listening (Exam Listening Lesson v1)
 
 A private **Listening** view (never in the public demo) for exam-style listening

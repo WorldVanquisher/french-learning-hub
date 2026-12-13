@@ -499,6 +499,21 @@ no backup.
   away, or a context that you need, is your choice to skip; the context is
   shown only on the source screen.
 
+### 8.1 Recall practice across several Concepts
+
+Same rules as above: reads only, nothing is remembered.
+
+1. **[Mac]** In **Knowledge Library**, search (or browse) and tick **Practise
+   this Concept** on two to five Concepts. Retired Concepts have no box.
+2. Click **Start recall practice across N Concepts**. Each Concept lists its
+   current support (the first 5 supporting units), under **Concept #id** only.
+   Tick up to 5 questions in all. A unit that two Concepts both list appears
+   once. A Concept or source that cannot be read is under **Not offered**; the
+   others still work.
+3. Questions from different Concepts alternate, in the same order every time
+   for the same choice. After **Reveal stored explanation**, the card says
+   which Concept it came from.
+
 ## 9. Listening practice with your own transcript
 
 **Saving, browsing and opening a video read only.** Only **Prepare exercise**

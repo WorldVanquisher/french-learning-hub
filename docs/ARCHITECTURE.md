@@ -3405,6 +3405,16 @@ with no route, schema or provider of its own:
 - attempts and self-checks stay in component state and are never sent or
   stored.
 
+**Across Concepts.** The Knowledge Library's keyword results also let the learner
+tick two to five Concepts (not retired ones) and start one session over them. It
+uses the same two GETs and adds no route, migration or storage: each Concept's
+`supporting_units` (the first 5 per Concept) are re-checked through the unit's
+source read as above; a unit listed by two chosen Concepts is offered once; at
+most 5 questions in all, none preselected; cards alternate between the Concepts
+in a fixed order (no randomness); the Concept is named only after the reveal; a
+Concept or a source that cannot be read is listed apart and does not stop the
+other cards.
+
 The public demo does not render it. Behaviour is in
 [web/README.md](../web/README.md) (*Recall practice*).
 
