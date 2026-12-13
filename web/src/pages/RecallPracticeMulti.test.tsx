@@ -17,6 +17,7 @@ import {
   fixtureResponses,
   questions,
   unitQuantity,
+  conceptEnDetail,
 } from "../test/recallPracticeFixture";
 
 afterEach(() => {
@@ -197,6 +198,20 @@ describe("recall practice across Concepts", () => {
     expect(calls.filter((c) => c.path === "/api/knowledge-library/units/201/source").length).toBeGreaterThan(0);
   });
 
+  it("offers a shared unit under the Concept its source says it belongs to, whatever the order chosen", async () => {
+    const responses = fixtureResponses();
+    responses[`/api/knowledge-library/concepts/${conceptY.id}`] = { ...conceptYDetail, supporting_units: [unitQuantity, ...conceptYDetail.supporting_units] };
+    serve({}, responses);
+    const { en, y } = await openResults();
+    fireEvent.click(y); // chosen first, but unit #201 is filed under the other Concept
+    fireEvent.click(en);
+    fireEvent.click(screen.getByRole("button", { name: "Start recall practice across 2 Concepts" }));
+    await screen.findByRole("heading", { name: "Recall practice · 2 Concepts" });
+    await within(region()).findAllByRole("checkbox");
+    expect(within(region()).getAllByRole("checkbox", { name: /Record #31/ })).toHaveLength(1);
+    expect(within(region()).queryByText(/no longer filed/)).toBeNull();
+  });
+
   it("does not let a retired Concept hide a unit it lists together with a Concept still offered", async () => {
     const responses = fixtureResponses();
     responses[`/api/knowledge-library/concepts/${conceptY.id}`] = { ...conceptYDetail, concept: { ...conceptY, state: "retired" }, supporting_units: [unitQuantity] };
@@ -253,6 +268,25 @@ describe("recall practice across Concepts", () => {
     fireEvent.click(screen.getByRole("button", { name: "← Back to practice" }));
     expect(await screen.findByRole("heading", { name: "Question 1 of 1" })).toBeInTheDocument();
     expect(within(region()).getByRole("region", { name: "Stored reference explanation" })).toBeInTheDocument();
+  });
+
+  it("puts focus back on the Start control when the session is ended", async () => {
+    serve();
+    await startAcross();
+    fireEvent.click(within(region()).getByRole("button", { name: /End practice/ }));
+    const start = await screen.findByRole("button", { name: "Start recall practice across 2 Concepts" });
+    expect(start).toHaveFocus();
+  });
+
+  it("offers a unit once even when one Concept lists it twice", async () => {
+    const responses = fixtureResponses();
+    responses[`/api/knowledge-library/concepts/${conceptEn.id}`] = { ...conceptEnDetail, supporting_units: [unitQuantity, unitQuantity] };
+    const err = vi.spyOn(console, "error");
+    serve({}, responses);
+    await startAcross();
+    await within(region()).findAllByRole("checkbox");
+    expect(within(region()).getAllByRole("checkbox", { name: /Record #31/ })).toHaveLength(1);
+    expect(JSON.stringify(err.mock.calls)).not.toContain("same key");
   });
 
   it("is not offered in the public demo", async () => {

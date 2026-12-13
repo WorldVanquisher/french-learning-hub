@@ -1005,7 +1005,11 @@ export function KnowledgeLibrary({
             key={`multi-${multi.session}`}
             conceptIds={multi.conceptIds}
             visible={screen.kind === "multi-practice"}
-            onExit={() => setScreen({ kind: "results" })}
+            onExit={() => {
+              // Back to the results with focus on the control that started the session.
+              focusReturn.current = "library-pick-start";
+              setScreen({ kind: "results" });
+            }}
             onOpenSource={(unitId, conceptId) => setScreen({ kind: "source", conceptId, unitId, multi })}
           />
         </div>
@@ -1258,7 +1262,7 @@ function Results({
             </p>
           ) : null}
           <div className="actions">
-            <button type="button" className="primary" disabled={pick.picked.length < 2} onClick={pick.onStart}>
+            <button type="button" className="primary" id="library-pick-start" disabled={pick.picked.length < 2} onClick={pick.onStart}>
               {pick.picked.length < 2 ? t("practice.pick.chooseMore") : t("practice.pick.start", { count: pick.picked.length })}
             </button>
             {pick.picked.length > 0 ? (

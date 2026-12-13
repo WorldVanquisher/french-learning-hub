@@ -57,7 +57,7 @@ export function assemble(
   const listed = (id: number): number[] => {
     const c = concepts[id];
     return c?.status === "ready" && c.data.concept.state !== "retired"
-      ? c.data.supporting_units.slice(0, MULTI_CANDIDATES).map((u) => u.unit_id)
+      ? [...new Set(c.data.supporting_units.slice(0, MULTI_CANDIDATES).map((u) => u.unit_id))]
       : [];
   };
   const owner = new Map<number, number>();
