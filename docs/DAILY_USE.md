@@ -503,8 +503,9 @@ no backup.
 
 Same rules as above: reads only, nothing is remembered.
 
-1. **[Mac]** In **Knowledge Library**, search (or browse) and tick **Practise
-   this Concept** on two to five Concepts. Retired Concepts have no box.
+1. **[Mac]** In **Knowledge Library**, search (or browse) and tick the box before a
+   Concept's name (a screen reader calls it *Practise this Concept: …*) on two to
+   five Concepts. Retired Concepts have no box.
 2. Click **Start recall practice across N Concepts**. Each Concept lists its
    current support (the first 5 supporting units), under **Concept #id** only.
    Tick up to 5 questions in all. A unit that two Concepts both list appears

@@ -83,5 +83,11 @@ Added after the split.
   storage, no score or percentage; difference categories are worded as hints.
   The only write is an explicit `POST /captures` (`source: manual`, no
   `source_ref`; typed text only when ticked; one capture ID per form).
+- "Listen / Stop" (`web/src/speech/SayButton.tsx`) reads one stored sentence or
+  word on a click, under the rules above: beside the Mistake Notebook reference,
+  Writing's suggested wording, Vocabulary's saved words and examples, an opened
+  Reading saved-word mark and the cloze sentence after Check. Never the learner's
+  own attempt or quote; one reading at a time; stopped by Stop, a hidden or left
+  section, a closed detail and `pagehide`; the no-voice note shows once per page.
 - No route, migration or setting. Workbench only: never in the public demo
   build. Contract: `docs/ARCHITECTURE.md` §4.3.

@@ -89,7 +89,9 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   Index runs are serialized by a lease and publish a fully verified collection
   in one step; `semantic-index status` verifies the live index point by point.
   From a Concept, a private **recall practice** shows the original questions you
-  choose, reveals the stored explanation only when asked, and records nothing.
+  choose, reveals the stored explanation only when asked, and records nothing. Two to five
+  Concepts ticked in the Knowledge Library's keyword results can be practised in
+  one round, with their questions taking turns.
 - Practise exam-style **Listening** from a YouTube link and a French transcript
   you supply: one explicit, opt-in request (`LISTENING_PROVIDER`) prepares a few
   questions checked against your transcript; answers and evidence stay hidden

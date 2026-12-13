@@ -622,8 +622,8 @@ demo.
 ### Across several Concepts
 
 The keyword results of the Knowledge Library (private workbench only, never the
-public demo) show a **Practise this Concept** box on each Concept that is not
-retired. Two to five ticked Concepts enable **Start recall practice across N
+public demo) show a tick box (named *Practise this Concept: …* for a screen reader) on each
+Concept that is not retired. Two to five ticked Concepts enable **Start recall practice across N
 Concepts** (`pages/RecallPracticeMulti.tsx`); nothing is ticked by default.
 
 - **Reads:** only `GET /knowledge-library/concepts/{id}` and
