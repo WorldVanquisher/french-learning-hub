@@ -1839,6 +1839,14 @@ score or provider call:
 - **Workbook:** Mistake Notebook items the learner explicitly marked for retry. The reason is
   `retry_marked`, and `since` is the mark's time. An unmarked item is saved history.
 
+**Reasons in words.** The response is unchanged: each item still carries its reason code. The
+workbench shows the code only in the "Based on" line's `title`; the line itself says it in a short
+sentence in each language (`today.why.<code>`), for every code the server defines
+(`internal/domain/speaking_practice.go`, `retry_marked`) and for the notebook source types
+(`today.sourceType.<type>`). It states only what the server judged from the take's state. A code
+the catalog does not know is shown as it came. A web test reads the codes from the Go source, so a
+new code without both sentences fails it.
+
 **Order** (`BuildReviewToday`, stable for equal priorities):
 1. `priority` (Speaking's ordinal priorities; `retry_marked` sits with `answer_again`);
 2. the item waiting longest;
@@ -2087,6 +2095,13 @@ A private, timed reading-comprehension exam built only from authored material
   is a reading-pack question; its choices are the authored reference answer
   and the authored wrong answers (each with its English and Chinese reason),
   in an order fixed by a hash of the question id and the choice text.
+- **Fixed text in Chinese.** The notice and each form's description are English text served by
+  the backend. The workbench shows a Chinese sentence for them under the Chinese interface, keyed
+  by form id (`exam.form.<id>.description`) and, for the notice, by its exact words
+  (`exam.notice.forms_v1`); any other text is shown as served. French titles, passages, questions
+  and choices are never translated. A web test reads the forms file, so a new form id or a
+  reworded notice without a Chinese sentence fails it. Writing's task kind words (`email`,
+  `message`) are translated the same way (`writing.format.<kind>`).
 - **Assembly is immutable:** a start (`Idempotency-Key`) freezes a copy of each
   question, its choices, key, explanations and evidence in
   `exam_session_items` with a content hash, plus the forms and pack hashes on
