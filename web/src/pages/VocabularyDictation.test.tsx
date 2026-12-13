@@ -4,6 +4,8 @@
 // after it, an end list with "go over these again". Nothing is sent or stored.
 // Synthetic French only.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
 import { installSpeech, voice } from "../test/fakeSpeech";
@@ -259,5 +261,32 @@ describe("Vocabulary dictation", () => {
     fireEvent.change(box, { target: { value: "Elle a ete" } });
     fireEvent.submit(box.closest("form")!);
     expect(document.querySelector("[data-dictation=original]")).toHaveTextContent("Elle a été très contente.");
+  });
+});
+
+describe("K5 small fixes", () => {
+  it("shows a kind tag as a word in Chinese", async () => {
+    window.localStorage.setItem("flh.ui-locale.v1", "zh-CN");
+    installSpeech([thomas]);
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    serve([]);
+    const prior = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === "/api/mistake-notebook/concepts")
+        return json({ rule: "concept_kind_view_v1", kind: "vocabulary", query: "", tokens: [], classified: 1, truncated: false, concepts: [
+          { concept_id: 5, target: "boulot", pedagogical_intent: "vocabulary", supporting_unit_count: 1, state: "active", scope: "", identity_features: {}, kinds: ["vocabulary", "grammar", "autre"], reason: null },
+        ] });
+      return (prior as typeof fetch)(input, init);
+    }) as unknown as typeof fetch;
+    renderBook();
+    await waitFor(() => expect(document.querySelectorAll(".tag").length).toBe(3));
+    expect([...document.querySelectorAll(".tag")].map((e) => e.textContent)).toEqual(["词汇", "语法", "autre"]);
+  });
+
+  it("a link-styled button is left-aligned when its text wraps (the repeated-mistakes rows)", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+    const rule = /^button\.link-button \{([^}]*)\}/m.exec(css);
+    expect(rule?.[1]).toMatch(/text-align:\s*left/);
   });
 });

@@ -802,7 +802,7 @@ button.invalid:hover:not(:disabled) { background: #912018; border-color: #912018
 .library-unit { border-top: 1px solid var(--border); padding: 8px 0; }
 .library-unit:first-of-type { border-top: 0; }
 .library-unit p { margin: 4px 0; }
-button.link-button { background: none; border: 0; padding: 0; color: #175cd3; text-decoration: underline; cursor: pointer; font: inherit; }
+button.link-button { background: none; border: 0; padding: 0; color: #175cd3; text-decoration: underline; cursor: pointer; font: inherit; text-align: left; }
 button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 @media (max-width: 640px) {
   .library-search .discovery-search-row { flex-wrap: wrap; }
