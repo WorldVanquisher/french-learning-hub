@@ -2,7 +2,7 @@
 // the text is never changed). Rules, tested in vocabMarks.test.ts:
 //
 // - A word is a run of letters/digits. Case and accents are ignored (NFD, marks
-//   removed); the apostrophes ' and ’, hyphens and spaces between words are all
+//   removed); the apostrophes ' ’ and ʼ, hyphens and spaces between words are all
 //   the same separator, so "rendez-vous" matches "rendez vous" and "l’hiver"
 //   matches "l'hiver". Other punctuation and line breaks end a phrase.
 // - Whole words only. NO lemmatisation: plurals, conjugations and elisions of
@@ -26,8 +26,10 @@ export interface Mark {
 export const MAX_MARK_TERMS = 2000;
 
 // \p{M}: a decomposed accent (e + U+0301) stays inside its word.
-const WORD = /[\p{L}\p{N}\p{M}]+/gu;
-const SAME_LINE_GAP = /^[ \t'’\-‐‑– ]+$/u;
+// U+02BC is a letter to Unicode but an apostrophe to the learner (the cloze round
+// and the Anki file read it as one), so it is not part of a word.
+const WORD = /(?:(?!\u02bc)[\p{L}\p{N}\p{M}])+/gu;
+const SAME_LINE_GAP = /^[ \t'’\u02bc\-‐‑– ]+$/u;
 
 export function normalizeWord(word: string): string {
   return word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/œ/g, "oe").replace(/æ/g, "ae");

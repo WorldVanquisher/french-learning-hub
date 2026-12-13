@@ -61,6 +61,11 @@ describe("findMarks (K1)", () => {
     expect(found("la chaudière ici", [t("chaudie\u0300re")])).toEqual(["chaudière"]);
     expect(found("e\u0301te\u0301", [t("été")])).toEqual(["e\u0301te\u0301"]);
   });
+  it("treats the modifier-letter apostrophe U+02BC as an apostrophe too (as the cloze round and the Anki file do)", () => {
+    expect(found("Il aime l\u02bchiver.", [t("hiver")])).toEqual(["hiver"]);
+    expect(found("l\u02bchiver", [t("l'hiver")])).toEqual(["l\u02bchiver"]);
+    expect(found("c'est l'hiver", [t("l\u02bchiver")])).toEqual(["l'hiver"]);
+  });
   it("treats the ligatures œ and æ as oe and ae", () => {
     expect(found("mon cœur, un tæ", [t("coeur"), t("tae")])).toEqual(["cœur", "tæ"]);
     expect(found("mon coeur", [t("cœur")])).toEqual(["coeur"]);
