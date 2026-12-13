@@ -347,6 +347,7 @@ describe("Review Today: every server code has a sentence in both languages (F12A
       const c = cat as Record<string, string>;
       const missing = [...reviewReasons.map((r) => `today.why.${r}`), ...sourceTypes.map((s) => `today.sourceType.${s}`)].filter((k) => !c[k]);
       expect(missing).toEqual([]);
+      if (name === "zh-CN") for (const k of [...reviewReasons.map((r) => `today.why.${r}`), ...sourceTypes.map((s) => `today.sourceType.${s}`)]) expect(c[k], k).toMatch(/[\u4e00-\u9fff]/);
       const why = reviewReasons.map((r) => c[`today.why.${r}`]);
       expect(new Set(why).size).toBe(why.length);
       for (const k of ["today.basedOn.speakingTake", "today.basedOn.speaking"]) expect(c[k]).toContain("{why}");

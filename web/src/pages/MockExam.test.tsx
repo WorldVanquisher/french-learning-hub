@@ -366,6 +366,29 @@ describe("Mock Exam (private workbench)", () => {
       expect(region.textContent).not.toMatch(/authored (documents|announcement)/i);
     });
 
+    it("shows the server's notice in Chinese inside a started exam too", async () => {
+      window.localStorage.setItem("flh.ui-locale.v1", "zh-CN");
+      serve();
+      const base = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const res = await base(input, init);
+        if (!new URL(String(input), "http://localhost").pathname.startsWith("/api/exam/sessions")) return res;
+        const body = (await res.json()) as Record<string, unknown>;
+        return new Response(JSON.stringify({ ...body, notice: served.notice }), { status: res.status, headers: { "Content-Type": "application/json" } });
+      }) as unknown as typeof fetch;
+      render(
+        <LocaleProvider>
+          <App />
+        </LocaleProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "模拟考试" }));
+      const forms = await screen.findByRole("region", { name: "开始考试" });
+      fireEvent.click(within(forms).getByRole("button", { name: "开始“Compréhension écrite — entraînement express”" }));
+      await screen.findByRole("timer", { name: "剩余时间" });
+      expect(document.body.textContent).toContain(examZh["exam.notice.forms_v1"]);
+      expect(document.body.textContent).not.toContain("Authored practice exam");
+    });
+
     it("shows the server's English under the English interface, and an unknown form or notice as it came under Chinese", async () => {
       const en = await open(withCounts);
       expect(en.textContent).toContain(served.notice);
