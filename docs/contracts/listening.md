@@ -106,7 +106,11 @@ Added after the split.
   phrase cannot span two lines) and, as in Reading, uses at most the first 2000
   saved terms (a notice says so); the list is read again each time the switch
   becomes active (e.g. after the transcript is closed and reopened). Transcript
-  lines are memoised so typing in an answer does not rebuild the marks. Tests:
+  lines are memoised so typing in an answer does not rebuild the marks (the
+  test counts redraws, it does not time them). The transcript holds at most one
+  open card, closed by opening another word, by Esc or Close (the focus returns
+  to the word) and by switching the marks off; opening one redraws at most two
+  lines. Tests:
   `web/src/pages/ListeningSavedWords.test.tsx`.
 - "Listen / Stop" (`web/src/speech/SayButton.tsx`) reads one stored sentence or
   word on a click, under the rules above: beside the Mistake Notebook reference,

@@ -272,4 +272,17 @@ describe("Reading: the opened detail (FLHR18 markfix)", () => {
       expect(document.activeElement).toBe(mark);
     }
   });
+
+  it("puts the focus on the switch when the mark that opened the detail is gone (M3)", async () => {
+    serve({ vocab: list([item(1, "chaudière")]) });
+    const passage = await open();
+    fireEvent.click(toggle());
+    const mark = (await within(passage).findAllByRole("button", { name: /Saved word: chaudière/ }))[0];
+    fireEvent.click(mark);
+    const close = within(passage).getByRole("button", { name: "Close" });
+    close.focus();
+    mark.remove(); // the mark is no longer in the page (e.g. an evidence highlight now covers it)
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(toggle());
+  });
 });

@@ -202,6 +202,29 @@ describe("Listening: marking cost", () => {
     expect(drawn.n - before).toBe(0);
   }, 20000);
 
+  it("opening and closing a card draws only the lines concerned, not the whole transcript (counted)", async () => {
+    const long = Array.from({ length: 40 }, (_, n) => ({
+      index: n + 1,
+      start_seconds: null,
+      text: `Ligne ${n} : ${Array.from({ length: 5 }, (_, k) => `mot${(n + k) % 50}`).join(" ")}, la bibliothèque ouvre samedi.`,
+    }));
+    const vocab = list(Array.from({ length: 50 }, (_, i) => item(i + 1, `mot${i}`)));
+    const base = withExercise();
+    await openLesson({ ...base, transcript: { ...base.transcript!, segments: long } }, vocab);
+    const full = await revealAndOpenTranscript();
+    fireEvent.click(toggle());
+    await waitFor(() => expect(marked(full).length).toBe(200));
+    const buttons = [...full.querySelectorAll<HTMLElement>(".saved-mark")];
+    const before = drawn.n;
+    fireEvent.click(buttons[0]);
+    expect(within(full).getAllByRole("group", { name: /Saved word/ })).toHaveLength(1);
+    expect(drawn.n - before).toBeLessThanOrEqual(2); // not the 40 lines
+    const afterOpen = drawn.n;
+    fireEvent.click(buttons[buttons.length - 1]); // another line: the first closes
+    expect(within(full).getAllByRole("group", { name: /Saved word/ })).toHaveLength(1);
+    expect(drawn.n - afterOpen).toBeLessThanOrEqual(2);
+  }, 20000);
+
   it("finds 500 saved words in a long transcript quickly (recorded, generous bound)", () => {
     const words = Array.from({ length: 500 }, (_, i) => `mot${i}`);
     const terms = words.map((w, i) => ({ term: i % 5 === 0 ? `${w} rare` : w, id: String(i) }));

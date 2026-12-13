@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as api from "../../api/client";
 import { ApiError } from "../../api/client";
 import { StoredText } from "../../components/ExplanationText";
@@ -71,17 +71,38 @@ export function useSavedWords(enabled: boolean, retry: number): SavedWords {
 // detail: each paragraph or line renders its own SavedWordText, so the open mark
 // lives here, keyed by paragraph and offset. It closes when the marks go away
 // (switch off, reload, error), so turning them back on never revives a detail.
-type OpenScope = { open: string | null; setOpen: (key: string | null) => void };
+// The open key lives in a small store, not in context state: a line subscribes
+// only to "is the open mark mine?", so opening or closing a card redraws the
+// (at most two) lines concerned, not every line of a long transcript.
+type OpenScope = { get: () => string | null; set: (key: string | null) => void; subscribe: (l: () => void) => () => void };
 const OpenContext = createContext<OpenScope | null>(null);
 
+function createOpenScope(): OpenScope {
+  let open: string | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => open,
+    set: (key) => {
+      if (key === open) return;
+      open = key;
+      listeners.forEach((l) => l());
+    },
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => void listeners.delete(l);
+    },
+  };
+}
+const NO_SCOPE: OpenScope = { get: () => null, set: () => {}, subscribe: () => () => {} };
+
 export function SavedWordsOpenScope({ words, children }: { words: SavedWords; children: ReactNode }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const scope = useRef<OpenScope | null>(null);
+  if (scope.current === null) scope.current = createOpenScope();
   const ready = words.status === "ready";
   useEffect(() => {
-    if (!ready) setOpen(null);
+    if (!ready) scope.current?.set(null);
   }, [ready, words]);
-  const value = useMemo(() => ({ open, setOpen }), [open]);
-  return <OpenContext.Provider value={value}>{children}</OpenContext.Provider>;
+  return <OpenContext.Provider value={scope.current}>{children}</OpenContext.Provider>;
 }
 
 const markDomId = (idPrefix: string, start: number) => `${idPrefix}-mark-${start}`;
@@ -201,9 +222,19 @@ export function SavedWordText({
 }) {
   const scope = useContext(OpenContext);
   const [own, setOwn] = useState<string | null>(null); // used when no scope wraps the text
-  const openKey = scope ? scope.open : own;
-  const setOpenKey = scope ? scope.setOpen : setOwn;
   const prefix = `${idPrefix}:`;
+  const shared = scope ?? NO_SCOPE;
+  // Only this line's own key (or null) is the snapshot, so other lines are not redrawn.
+  const sharedKey = useSyncExternalStore(
+    shared.subscribe,
+    () => {
+      const k = shared.get();
+      return k !== null && k.startsWith(prefix) ? k : null;
+    },
+    () => null,
+  );
+  const openKey = scope ? sharedKey : own;
+  const setOpenKey = scope ? scope.set : setOwn;
   const open = openKey !== null && openKey.startsWith(prefix) ? Number(openKey.slice(prefix.length)) : null;
   const setOpen = (fn: (o: number | null) => number | null) => {
     const next = fn(open);
