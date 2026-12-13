@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import * as api from "../../api/client";
 import { ApiError } from "../../api/client";
 import { StoredText } from "../../components/ExplanationText";
@@ -67,6 +67,25 @@ export function useSavedWords(enabled: boolean, retry: number): SavedWords {
   return enabled ? state : OFF;
 }
 
+// SavedWordsOpenScope makes one passage or transcript hold at most one open
+// detail: each paragraph or line renders its own SavedWordText, so the open mark
+// lives here, keyed by paragraph and offset. It closes when the marks go away
+// (switch off, reload, error), so turning them back on never revives a detail.
+type OpenScope = { open: string | null; setOpen: (key: string | null) => void };
+const OpenContext = createContext<OpenScope | null>(null);
+
+export function SavedWordsOpenScope({ words, children }: { words: SavedWords; children: ReactNode }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const ready = words.status === "ready";
+  useEffect(() => {
+    if (!ready) setOpen(null);
+  }, [ready, words]);
+  const value = useMemo(() => ({ open, setOpen }), [open]);
+  return <OpenContext.Provider value={value}>{children}</OpenContext.Provider>;
+}
+
+const markDomId = (idPrefix: string, start: number) => `${idPrefix}-mark-${start}`;
+
 export function SavedWordsSwitch({
   on,
   onChange,
@@ -89,7 +108,7 @@ export function SavedWordsSwitch({
   return (
     <div className="saved-marks-switch">
       <label>
-        <input type="checkbox" checked={on && !passageEmpty} disabled={passageEmpty} onChange={(e) => onChange(e.target.checked)} /> {t(l.switch)}
+        <input type="checkbox" data-saved-words-switch="" checked={on && !passageEmpty} disabled={passageEmpty} onChange={(e) => onChange(e.target.checked)} /> {t(l.switch)}
       </label>
       <p className="hint">{t("reading.marks.limits")}</p>
       {passageEmpty ? <p className="hint">{t(l.empty)}</p> : null}
@@ -145,6 +164,7 @@ function MarkedRange({
     out.push(
       <button
         key={m.start}
+        id={markDomId(idPrefix, m.start)}
         type="button"
         className="saved-mark"
         aria-expanded={open === m.start}
@@ -179,13 +199,29 @@ export function SavedWordText({
   cut?: { start: number; end: number } | null;
   onOpenRecord?: (entryId: number) => void;
 }) {
-  const [open, setOpen] = useState<number | null>(null);
+  const scope = useContext(OpenContext);
+  const [own, setOwn] = useState<string | null>(null); // used when no scope wraps the text
+  const openKey = scope ? scope.open : own;
+  const setOpenKey = scope ? scope.setOpen : setOwn;
+  const prefix = `${idPrefix}:`;
+  const open = openKey !== null && openKey.startsWith(prefix) ? Number(openKey.slice(prefix.length)) : null;
+  const setOpen = (fn: (o: number | null) => number | null) => {
+    const next = fn(open);
+    setOpenKey(next === null ? null : `${prefix}${next}`);
+  };
+  // Closing from inside the detail would drop the focus on body: it goes back to
+  // the mark that opened it, or to the switch when that mark is gone.
+  const closeFromDetail = () => {
+    const mark = open === null ? null : document.getElementById(markDomId(idPrefix, open));
+    (mark ?? document.querySelector<HTMLElement>("[data-saved-words-switch]"))?.focus();
+    setOpenKey(null);
+  };
   const marks = useMemo(() => {
     if (words.status !== "ready") return [];
     return findMarks(text, words.terms);
   }, [text, words]);
   const range = (from: number, to: number) => (
-    <MarkedRange text={text} from={from} to={to} marks={marks} open={open} idPrefix={idPrefix} onToggle={(s) => setOpen((o) => (o === s ? null : s))} onClose={() => setOpen(null)} />
+    <MarkedRange text={text} from={from} to={to} marks={marks} open={open} idPrefix={idPrefix} onToggle={(s) => setOpen((o) => (o === s ? null : s))} onClose={() => setOpen(() => null)} />
   );
   const shown = marks.find((m) => m.start === open);
   return (
@@ -202,7 +238,7 @@ export function SavedWordText({
         text
       )}
       {shown && words.status === "ready" ? (
-        <SavedWordDetail id={`${idPrefix}-detail`} word={text.slice(shown.start, shown.end)} ids={shown.ids} words={words} onClose={() => setOpen(null)} onOpenRecord={onOpenRecord} />
+        <SavedWordDetail id={`${idPrefix}-detail`} word={text.slice(shown.start, shown.end)} ids={shown.ids} words={words} onClose={closeFromDetail} onOpenRecord={onOpenRecord} />
       ) : null}
     </>
   );

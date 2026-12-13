@@ -121,6 +121,27 @@ describe("Listening: mark my saved words in the transcript", () => {
     expect(within(full).queryByRole("group", { name: "Saved word bibliothèque" })).toBeNull();
   });
 
+  it("keeps one card open in the whole transcript and returns the focus to the mark when it closes (FLHR18)", async () => {
+    await openLesson(withExercise(), list([item(1, "bibliothèque"), item(2, "justificatif de domicile")]));
+    const full = await revealAndOpenTranscript();
+    fireEvent.click(toggle());
+    const first = await within(full).findByRole("button", { name: "Saved word: bibliothèque" });
+    const second = within(full).getByRole("button", { name: "Saved word: justificatif de domicile" });
+    fireEvent.click(first);
+    fireEvent.click(second);
+    expect(within(full).getAllByRole("group", { name: /Saved word/ })).toHaveLength(1);
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    const close = within(within(full).getByRole("group", { name: /Saved word/ })).getByRole("button", { name: "Close" });
+    close.focus();
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(second);
+    fireEvent.click(second);
+    fireEvent.click(toggle());
+    fireEvent.click(toggle());
+    await within(full).findByRole("button", { name: "Saved word: bibliothèque" });
+    expect(within(full).queryByRole("group", { name: /Saved word/ })).toBeNull();
+  });
+
   it("says so when the saved list cannot be read, and leaves the transcript as it was", async () => {
     await openLesson(withExercise(), "fail");
     const full = await revealAndOpenTranscript();

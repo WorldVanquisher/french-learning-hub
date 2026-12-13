@@ -5,7 +5,7 @@ import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
-import { SavedWordsSwitch, SavedWordText, useSavedWords, type SavedWords } from "./reading/SavedWordMarks";
+import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords, type SavedWords } from "./reading/SavedWordMarks";
 import { SectionShownContext } from "../speech/frenchVoice";
 import type {
   ListeningDaily,
@@ -1602,9 +1602,11 @@ const TranscriptView = memo(function TranscriptView({ material, transcript, mark
   const { t } = useI18n();
   return (
     <section className="source-view" aria-label={t("listening.transcript.region")}>
-      {transcript.segments.map((s) => (
-        <SegmentLine key={s.index} material={material} s={s} marks={marks} />
-      ))}
+      <SavedWordsOpenScope words={marks?.words ?? { status: "off" }}>
+        {transcript.segments.map((s) => (
+          <SegmentLine key={s.index} material={material} s={s} marks={marks} />
+        ))}
+      </SavedWordsOpenScope>
     </section>
   );
 });

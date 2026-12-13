@@ -219,3 +219,57 @@ describe("Reading: hearing the saved example", () => {
     expect(screen.queryByRole("button", { name: /Listen|Stop reading/ })).toBeNull();
   });
 });
+
+describe("Reading: the opened detail (FLHR18 markfix)", () => {
+  it("does not come back when the switch is turned off and on again (M1)", async () => {
+    serve({ vocab: list([item(1, "chaudière")]) });
+    const passage = await open();
+    fireEvent.click(toggle());
+    fireEvent.click((await within(passage).findAllByRole("button", { name: /Saved word: chaudière/ }))[0]);
+    expect(within(passage).getAllByRole("group", { name: "Saved word chaudière" })).toHaveLength(1);
+    fireEvent.click(toggle());
+    expect(within(passage).queryByRole("group", { name: /Saved word/ })).toBeNull();
+    fireEvent.click(toggle());
+    await within(passage).findAllByRole("button", { name: /Saved word: chaudière/ });
+    expect(within(passage).queryByRole("group", { name: /Saved word/ })).toBeNull();
+  });
+
+  it("keeps one detail open in the whole passage: opening another closes the first (M2)", async () => {
+    const synth = installSpeech([voice("Thomas", "fr-FR", true)]);
+    serve({ vocab: list([item(1, "chaudière"), item(2, "Moreau")]) });
+    const passage = await open();
+    fireEvent.click(toggle());
+    const marks = await within(passage).findAllByRole("button", { name: /Saved word:/ });
+    expect(marks.length).toBeGreaterThan(1);
+    const second = marks.find((m) => m.closest("p") !== marks[0].closest("p"))!;
+    expect(second).toBeDefined();
+    fireEvent.click(marks[0]);
+    fireEvent.click(within(within(passage).getByRole("group", { name: /Saved word/ })).getByRole("button", { name: /Listen to this sentence/ }));
+    expect(synth.spoken).toHaveLength(1);
+    fireEvent.click(second);
+    expect(within(passage).getAllByRole("group", { name: /Saved word/ })).toHaveLength(1);
+    expect(marks[0]).toHaveAttribute("aria-expanded", "false");
+    expect(second).toHaveAttribute("aria-expanded", "true");
+    expect(synth.spoken).toEqual([]);
+    // The same mark again closes it.
+    fireEvent.click(second);
+    expect(within(passage).queryByRole("group", { name: /Saved word/ })).toBeNull();
+  });
+
+  it("puts the focus back on the mark when Escape or Close is used inside the detail (M3)", async () => {
+    serve({ vocab: list([item(1, "chaudière")]) });
+    const passage = await open();
+    fireEvent.click(toggle());
+    const mark = (await within(passage).findAllByRole("button", { name: /Saved word: chaudière/ }))[0];
+    for (const how of ["escape", "close"]) {
+      fireEvent.click(mark);
+      const detail = within(passage).getByRole("group", { name: "Saved word chaudière" });
+      const inside = within(detail).getByRole("button", { name: "Close" });
+      inside.focus();
+      if (how === "escape") fireEvent.keyDown(inside, { key: "Escape" });
+      else fireEvent.click(inside);
+      expect(within(passage).queryByRole("group", { name: /Saved word/ })).toBeNull();
+      expect(document.activeElement).toBe(mark);
+    }
+  });
+});

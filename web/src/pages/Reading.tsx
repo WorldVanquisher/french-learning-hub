@@ -22,7 +22,7 @@ import type {
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 import { ARTICLE_LIMITS, checkArticle, convertArticle } from "./reading/articleFile";
-import { SavedWordsSwitch, SavedWordText, useSavedWords } from "./reading/SavedWordMarks";
+import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords } from "./reading/SavedWordMarks";
 
 // Exam Reading v1 (private workbench only; never in the public demo).
 //
@@ -520,6 +520,7 @@ function PassageView({
     <section className="panel reading-passage" aria-label={t("reading.passage.region")} tabIndex={0}>
       <h3>{t("reading.passage.heading")}</h3>
       <SavedWordsSwitch on={marks.on} onChange={marks.set} words={marks.words} passageEmpty={marks.empty} onRetry={marks.retry} />
+      <SavedWordsOpenScope words={marks.words}>
       {passage.segments.map((s) => {
         const hit = highlight && highlight.segment === s.id ? s.text.indexOf(highlight.excerpt) : -1;
         return (
@@ -537,6 +538,7 @@ function PassageView({
           </p>
         );
       })}
+      </SavedWordsOpenScope>
     </section>
   );
 }
