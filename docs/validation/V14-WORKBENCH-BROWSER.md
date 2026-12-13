@@ -149,22 +149,25 @@ no voice and once with a stand-in engine (20 step-runs per configuration):
 
 1. Reading: the "Mark my saved words" switch starts off, shows no mark; turned on by Space it marks the saved words
    (`apporter`, `en revanche`, ...); Enter on a mark opens its detail, Escape closes it and returns focus to the mark;
-   turning the switch off removes the marks.
+   turning the switch off removes the marks. (Focus returns to the same mark that was opened.)
 2. Vocabulary: three words ticked for a cloze round, Start, the answer box has focus, the sentence shows a blank, Enter
    checks and shows the saved sentence, focus moves to Next, the typed answer stays, the round finishes on its heading,
    "End the cloze round" returns to the list.
 3. Knowledge Library: two Concepts ticked (Start disabled until two), setup lists the offered questions, one is chosen,
    typing, Reveal, Recalled, the summary line.
 4. Review Today / This week: "Repeated mistakes" is closed until opened, opens by Enter, lists the category with its
-   times and the quoted items.
+   times; the script accepts either a quoted item or any button in the block as the item.
 5. Aloud: with no voice, the "no local French voice" note shows exactly once with all suggested wordings open, no Listen
-   button is offered and `speak` is never called, and it is still once after leaving and returning. With the stand-in
+   button is offered and `speak` is never called, and after leaving and returning it is shown at most once (the script does
+   not require that it is shown again). With the stand-in
    engine: Listen by keyboard speaks the suggestion's text, Stop cancels, a second sentence read to its end turns its
-   button back to Listen, leaving the section cancels the reading, and in the Mistake Notebook Listen after Reveal speaks
-   the reference and Finish stops it.
+   button back to Listen, leaving the section cancels the reading, and in the Mistake Notebook Listen after Reveal makes one
+   more `speak` call (the text is not compared) and Finish cancels it.
 
-Every Tab or script focus on the controls above was checked for a visible focus ring (the script presses a key before
-`focus()` so the ring is the keyboard one).
+A visible focus ring was checked (the script presses a key before `focus()` so the ring is the keyboard one) on: the
+saved-word switch and the first mark, the first cloze tick box and Next, the "Repeated mistakes" button, and the first
+Listen button (stand-in engine). It was not checked on the recall-practice controls, the Start buttons, Reveal or the
+other buttons.
 
 **Result:** 20 of 20 step-runs passed in each of the four configurations (dark/light × English/Chinese), 80 in all; 0
 foreign requests; 0 console errors; no horizontal scroll after any step. No product defect was found, so no product

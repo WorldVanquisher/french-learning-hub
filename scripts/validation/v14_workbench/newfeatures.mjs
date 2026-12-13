@@ -15,14 +15,18 @@
 // Output: JSON {results, foreignRequests, consoleErrors} on stdout; screenshots <SCHEME>-<LANG>-<size>-<step>.png in OUT.
 // Exit 0 all passed, 1 a step failed, 2 refused BASE, 3 the browser could not start.
 import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const BASE = process.env.BASE;
-const OUT = process.env.OUT || ".";
-if (!BASE || !/^http:\/\/127\.0\.0\.1:(\d+)\//.test(BASE) || /:(8080|5173)\//.test(BASE)) {
+// The port is compared as a number after URL parsing: ":08080" is the daily 8080 too.
+const basePort = (() => { try { return new URL(BASE).port; } catch { return ""; } })();
+if (!BASE || !/^http:\/\/127\.0\.0\.1:(\d+)\//.test(BASE) || basePort === "8080" || basePort === "5173") {
   console.error("BASE must be http://127.0.0.1:<port>/ of a throwaway instance (not 8080 or 5173)");
   process.exit(2);
 }
+const OUT = process.env.OUT || fs.mkdtempSync(path.join(os.tmpdir(), "flh-newfeatures-")); // never the current directory: screenshots must not land in the repository
 const require = createRequire((process.env.PW || ".") + "/");
 const { chromium } = require("playwright-core");
 const SCHEME = process.env.SCHEME === "light" ? "light" : "dark";
@@ -147,7 +151,7 @@ for (const withVoice of [false, true]) {
       await page.screenshot({ path: path.join(OUT, `${SCHEME}-${LANG}-${size.name}-${withVoice ? "voice" : "novoice"}-reading-marks-detail.png`) }).catch(() => {});
       await page.keyboard.press("Escape");
       await detail.waitFor({ state: "detached", timeout: 3000 });
-      ok((await page.evaluate(() => document.activeElement?.getAttribute("aria-label") || "")).startsWith(names[0].slice(0, 6)), "Escape did not return focus to the mark");
+      ok((await page.evaluate(() => document.activeElement?.getAttribute("aria-label") || "")) === names[0], "Escape did not return focus to the mark that was opened");
       // switching off removes the marks
       await fcs(sw);
       await page.keyboard.press("Space");
