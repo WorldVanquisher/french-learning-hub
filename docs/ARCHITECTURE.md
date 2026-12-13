@@ -1227,6 +1227,20 @@ the learning workflow only through §4.1.
     part of the workbench build only (`DemoBuild.test.ts`). Pinned by
     `frenchVoice.test.ts`, `diagnose.test.ts` and `Dictation.test.tsx` with a
     fake speech engine; real voices have not been verified by these tests.
+  - **Corrected sentences** (browser only: no route, table or setting). The same
+    local voice is offered as "Listen / Stop" (`web/src/speech/SayButton.tsx`,
+    on `useFrenchVoices` and `useSpeaker`) beside the corrected sentence of a
+    Mistake Notebook item (the `Reference` block, so also in a retry card and
+    in practice) and beside a Writing correction's suggested wording. The
+    button exists only where that sentence is already on screen: a retry card
+    or correction shows none before Reveal / "Show suggested wording", and the
+    button's accessible name contains the sentence. The learner's own attempt
+    or quote is never read. One sentence plays at a time across the page;
+    starting another, pressing Stop, moving to the next card, hiding the
+    section or leaving the page stops it. With no local French voice, or no
+    speech synthesis, the existing `dictation.noVoice` / `dictation.unsupported`
+    text appears instead of the button. Pinned by `SayButton.test.tsx` (fake
+    engine; real voices not verified).
 - **Transcript from a subtitle file or a pasted panel** (browser only: no route,
   table or setting). `web/src/pages/listening/subtitleFile.ts` turns SRT,
   WebVTT or the text of YouTube's transcript panel into `[mm:ss] text` lines

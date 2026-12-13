@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SayButton } from "../speech/SayButton";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
@@ -259,7 +260,8 @@ export function Reference({ item }: { item: NotebookItem }) {
         </span>{" "}
         <span lang="fr" className="french">
           {item.reference}
-        </span>
+        </span>{" "}
+        <SayButton text={item.reference} />
       </p>
       <p>
         <span className="label">{t("notebook.item.why")}</span>{" "}

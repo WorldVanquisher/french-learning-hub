@@ -4,6 +4,7 @@ import { ApiError, NetworkError } from "../api/client";
 import { AccentBar } from "../components/AccentBar";
 import { StoredText } from "../components/ExplanationText";
 import { useI18n, type MessageKey } from "../i18n";
+import { SayButton } from "../speech/SayButton";
 import type {
   WritingCorrection,
   WritingDraft,
@@ -656,7 +657,7 @@ function Report({
   );
 }
 
-function CorrectionItem({
+export function CorrectionItem({
   view,
   draft,
   report,
@@ -703,7 +704,8 @@ function CorrectionItem({
             <span className="label">{t("writing.correction.suggestion")}</span>{" "}
             <span lang="fr" className="french">
               {k.suggestion}
-            </span>
+            </span>{" "}
+            <SayButton text={k.suggestion} />
           </p>
           <p>
             <span className="label">{t("writing.correction.reason")}</span>{" "}
