@@ -4,6 +4,7 @@ import { ApiError, NetworkError } from "../api/client";
 import { AccentBar } from "../components/AccentBar";
 import { StoredText } from "../components/ExplanationText";
 import { useI18n, type MessageKey } from "../i18n";
+import { en } from "../i18n/en";
 import { SayButton } from "../speech/SayButton";
 import type {
   WritingCorrection,
@@ -102,6 +103,13 @@ export function diffWords(before: string, after: string): DiffPart[] {
   return out;
 }
 
+// A task's kind word (the authored prompts' `format`: internal/writing/prompts/writing_prompts_v1.json). A value
+// the catalog does not know is shown as it came.
+const formatLabel = (t: (key: MessageKey) => string, format: string): string => {
+  const key = `writing.format.${format}` as MessageKey;
+  return key in en ? t(key) : format;
+};
+
 const ratingKey: Record<"met" | "partly_met" | "not_met", MessageKey> = {
   met: "writing.rating.met",
   partly_met: "writing.rating.partly_met",
@@ -170,7 +178,7 @@ function TaskList({ epoch, onOpen }: { epoch: number; onOpen: (id: number) => vo
             {prompts.data.prompts.map((p) => (
               <li key={p.id}>
                 <span className="reading-example-title">{p.title}</span>{" "}
-                <span className="hint">{t("writing.prompts.meta", { format: p.format, min: p.word_min, max: p.word_max })}</span>{" "}
+                <span className="hint">{t("writing.prompts.meta", { format: formatLabel(t, p.format), min: p.word_min, max: p.word_max })}</span>{" "}
                 {p.started_task_id !== null ? (
                   <button type="button" className="ghost" onClick={() => onOpen(p.started_task_id!)}>
                     {t("writing.prompts.open")}

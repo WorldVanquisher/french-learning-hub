@@ -9,6 +9,8 @@ export const messages = {
   "writing.prompts.region": "Authored writing tasks",
   "writing.prompts.heading": "Practice tasks",
   "writing.prompts.hint": "Authored practice tasks with an example draft that contains deliberate mistakes. They are not official exam material.",
+  "writing.format.email": "email",
+  "writing.format.message": "message",
   "writing.prompts.meta": "{format} · {min}–{max} words",
   "writing.prompts.start": "Start this task",
   "writing.prompts.open": "Open",

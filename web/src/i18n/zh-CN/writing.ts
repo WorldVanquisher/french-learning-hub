@@ -11,6 +11,8 @@ export const messages: Record<keyof typeof en, string> = {
   "writing.prompts.region": "编写好的写作任务",
   "writing.prompts.heading": "练习任务",
   "writing.prompts.hint": "编写好的练习任务，附带一篇故意含有错误的示例草稿。它们不是官方考试材料。",
+  "writing.format.email": "邮件",
+  "writing.format.message": "消息",
   "writing.prompts.meta": "{format} · {min}–{max} 词",
   "writing.prompts.start": "开始这个任务",
   "writing.prompts.open": "打开",
