@@ -32,6 +32,22 @@ func Open(path string) (*sql.DB, error) {
 	return OpenWithOptions(path, OpenOptions{Migrate: policy, Logf: log.Printf})
 }
 
+func pathChangesDSNTarget(path string) bool {
+	if strings.ContainsAny(path, "?#") {
+		return true
+	}
+	for i := 0; i+2 < len(path); i++ {
+		if path[i] == '%' && isHex(path[i+1]) && isHex(path[i+2]) {
+			return true
+		}
+	}
+	return false
+}
+
+func isHex(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
+}
+
 // OpenWithOptions is Open with an explicit migration policy instead of the
 // environment.
 func OpenWithOptions(path string, opts OpenOptions) (*sql.DB, error) {
@@ -40,11 +56,12 @@ func OpenWithOptions(path string, opts OpenOptions) (*sql.DB, error) {
 	if _, err := os.Stat(MarkerPath(path)); err == nil {
 		marker = CheckBackupMarker(path)
 	}
-	// The path goes into a "file:...?..." DSN, where these three characters
+	// The path goes into a "file:...?..." DSN, where '?', '#' and a %XX escape
 	// would change which file is opened (a#b.db opens "a"). Refuse rather than
-	// write learner records somewhere other than the file the path names.
-	if strings.ContainsAny(path, "?#%") {
-		return nil, fmt.Errorf("open sqlite: the database path must not contain '?', '#' or '%%': %q", path)
+	// write learner records somewhere other than the file the path names. A '%'
+	// that is not followed by two hex digits is read literally and stays valid.
+	if pathChangesDSNTarget(path) {
+		return nil, fmt.Errorf("open sqlite: the database path must not contain '?', '#' or a '%%XX' escape: %q", path)
 	}
 	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)", path)
 	db, err := sql.Open("sqlite", dsn)

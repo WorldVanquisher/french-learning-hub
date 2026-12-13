@@ -42,6 +42,10 @@ func TestListEntries_LimitAboveMaximumIsClamped(t *testing.T) {
 	if got := count("60"); got != 60 {
 		t.Fatalf("limit=60 returned %d entries, want 60", got)
 	}
+	// An integer too large for int is still "more than the maximum".
+	if got := count("99999999999999999999"); got != 60 {
+		t.Errorf("limit=99999999999999999999 returned %d entries, want all 60", got)
+	}
 	if got := count("1000"); got != 60 {
 		t.Errorf("limit=1000 returned %d entries, want all 60 (limit=60 returns 60)", got)
 	}

@@ -609,7 +609,9 @@ func (h *Handler) handleGetEntry(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleListEntries(w http.ResponseWriter, r *http.Request) {
 	limit := 0
 	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
+		// On overflow Atoi returns the largest int with ErrRange: still "more
+		// than the maximum", which the service clamps.
+		if n, err := strconv.Atoi(v); err == nil || (errors.Is(err, strconv.ErrRange) && n > 0) {
 			limit = n
 		}
 	}

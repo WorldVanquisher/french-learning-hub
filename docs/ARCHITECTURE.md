@@ -3679,7 +3679,7 @@ empty values behave as unset. Defaults work out of the box:
 | -------------------- | --------------------------- | --------------------------------------------- |
 | `PORT`               | `8080`                      | HTTP listen port                              |
 | `LISTEN_HOST`        | _(empty: all interfaces)_   | Optional IP literal to bind, e.g. `127.0.0.1`; hostnames are rejected |
-| `DB_PATH`            | `data/app.db`               | SQLite database file path; must not contain `?`, `#` or `%` (the server refuses to start rather than open another file) |
+| `DB_PATH`            | `data/app.db`               | SQLite database file path; must not contain `?`, `#` or a `%XX` escape such as `%41` (the server refuses to start rather than open another file) |
 | `HTTP_READ_TIMEOUT`  | `10`                        | Read timeout (seconds)                        |
 | `HTTP_WRITE_TIMEOUT` | `10`                        | Write timeout (seconds)                       |
 | `AI_PROVIDER`        | `rule-based`                | Analyzer provider: `rule-based`, `anthropic` or `openai` (no `disabled`) |

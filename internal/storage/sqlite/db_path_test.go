@@ -25,15 +25,16 @@ func TestOpenRefusesPathsThatAreNotTheFileNamed(t *testing.T) {
 			t.Errorf("Open(%q) succeeded; files in the directory: %q", name, got)
 			continue
 		}
-		if !strings.Contains(err.Error(), "'?', '#' or '%'") {
+		if !strings.Contains(err.Error(), "'?', '#' or a '%XX'") {
 			t.Errorf("Open(%q) error = %v, want it to name the characters", name, err)
 		}
 		if ents, _ := os.ReadDir(dir); len(ents) != 0 {
 			t.Errorf("Open(%q) refused but left files behind", name)
 		}
 	}
-	// Ordinary names, including spaces, '&' and accents, still open that file.
-	for _, name := range []string{"plain.db", "a b.db", "a&b.db", "ça.db"} {
+	// Ordinary names, including spaces, '&', accents and a '%' that is not an
+	// escape (it opened that very file before), still open that file.
+	for _, name := range []string{"plain.db", "a b.db", "a&b.db", "ça.db", "100%.db", "a%zzb.db", "a%4.db"} {
 		p := filepath.Join(t.TempDir(), name)
 		db, err := Open(p)
 		if err != nil {
