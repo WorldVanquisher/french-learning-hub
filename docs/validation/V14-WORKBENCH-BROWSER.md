@@ -132,3 +132,58 @@ shows the English kind words `email` / `message` under the Chinese interface.
 `walkthrough.mjs` takes `STEPS=a,b` to run some steps only. Exit codes: 0 all
 passed, 1 a step failed, 2 a refused address (the daily 8080 and the dev 5173
 are refused), 3 the browser could not start. Screenshots are not committed.
+
+## Second walk: features merged after the first (2026-12-13, lane `flh-browser3`, round FLHR13)
+
+`scripts/validation/v14_workbench/newfeatures.mjs` walks five features that had only been tested in jsdom, on the working
+tree after the "where a sentence can be heard" documentation change (the v1.4.1 notes). Same browser as above (Chrome for
+Testing headless shell 159.0.8154.6, `playwright-core` 1.49.1, Node 22). Instance: the same server binary and Vite
+workbench on loopback ports, started by hand rather than by `tryout.py`, because saved Vocabulary and a completed Writing
+feedback need an extraction and a Writing provider; both were pointed at local stand-in providers
+(`scripts/demo/vocabulary/stub_extractor.py`, plus a copy of it that also answers the Writing feedback request with
+`internal/writing/testdata/invitation_feedback.json`, every correction set to one category). The try-out's own samples
+were loaded first. Synthetic data only; the daily instance was not touched; 0 requests to any other host or port.
+
+Steps, each at 1280×800 and 390×844, each in dark and light, English and Chinese, once with a speech engine that reports
+no voice and once with a stand-in engine (20 step-runs per configuration):
+
+1. Reading: the "Mark my saved words" switch starts off, shows no mark; turned on by Space it marks the saved words
+   (`apporter`, `en revanche`, ...); Enter on a mark opens its detail, Escape closes it and returns focus to the mark;
+   turning the switch off removes the marks.
+2. Vocabulary: three words ticked for a cloze round, Start, the answer box has focus, the sentence shows a blank, Enter
+   checks and shows the saved sentence, focus moves to Next, the typed answer stays, the round finishes on its heading,
+   "End the cloze round" returns to the list.
+3. Knowledge Library: two Concepts ticked (Start disabled until two), setup lists the offered questions, one is chosen,
+   typing, Reveal, Recalled, the summary line.
+4. Review Today / This week: "Repeated mistakes" is closed until opened, opens by Enter, lists the category with its
+   times and the quoted items.
+5. Aloud: with no voice, the "no local French voice" note shows exactly once with all suggested wordings open, no Listen
+   button is offered and `speak` is never called, and it is still once after leaving and returning. With the stand-in
+   engine: Listen by keyboard speaks the suggestion's text, Stop cancels, a second sentence read to its end turns its
+   button back to Listen, leaving the section cancels the reading, and in the Mistake Notebook Listen after Reveal speaks
+   the reference and Finish stops it.
+
+Every Tab or script focus on the controls above was checked for a visible focus ring (the script presses a key before
+`focus()` so the ring is the keyboard one).
+
+**Result:** 20 of 20 step-runs passed in each of the four configurations (dark/light × English/Chinese), 80 in all; 0
+foreign requests; 0 console errors; no horizontal scroll after any step. No product defect was found, so no product
+file changed in this lane. A first Chinese run was in fact English (wrong storage key in the script); it was corrected
+(`flh.ui-locale.v1`) and the Chinese runs repeated before the numbers above were taken.
+
+Looked at by eye (screenshots, not all 80): Reading with a mark open (phone, dark, English and Chinese), Review Today
+with the Repeated mistakes block open (phone, light English and dark Chinese), the Chinese Vocabulary list with cloze
+ticks (phone, light), the Writing feedback with suggestions (desktop, dark). I saw no overlap, cut-off text or untranslated
+catalog text in those. I did **not** run the contrast / cut-off / focus-ring audit of `tour.mjs` on these states (marks on,
+block open, cloze round, recall setup), and did not open the other screenshots.
+
+Not walked: a real French voice (still none on this machine; the stand-in engine proves only what the page asks for),
+screen readers, the Endfield preview theme in these states, the reduced-motion-off case, Safari, Firefox, a real phone.
+
+Run it again (instance needs saved Vocabulary with examples, a Reading passage containing some of those words, a
+completed Writing feedback with two or more corrections in one category, and a Mistake Notebook item marked for retry):
+
+    BASE=http://127.0.0.1:<port>/ CHROMIUM=<chrome or headless shell> PW=<dir with node_modules/playwright-core> \
+      OUT=<screenshot dir> SCHEME=dark LANG_CODE=zh-CN node scripts/validation/v14_workbench/newfeatures.mjs
+
+Exit codes as above; `STEPS=reading-marks,aloud` runs some steps.
