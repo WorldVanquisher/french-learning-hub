@@ -139,7 +139,7 @@ describe("Vocabulary cloze", () => {
     window.localStorage.setItem("flh.ui-locale.v1", "zh-CN");
     serve(base());
     renderBook();
-    await screen.findByRole("list", { name: "已保存的词语" });
+    await screen.findByRole("list", { name: "收藏的词" });
     fireEvent.click(screen.getByRole("checkbox", { name: "把 apporter 加入填空练习" }));
     fireEvent.click(screen.getByRole("button", { name: "开始填空（已勾选 1 个）" }));
     await screen.findByRole("region", { name: "填空练习" });

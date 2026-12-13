@@ -286,7 +286,7 @@ describe("Vocabulary dictation", () => {
     installSpeech([thomas]);
     serve(base());
     renderBook();
-    await screen.findByRole("list", { name: "已保存的词语" });
+    await screen.findByRole("list", { name: "收藏的词" });
     fireEvent.click(screen.getByRole("checkbox", { name: "把 été 加入填空练习" }));
     fireEvent.click(screen.getByRole("button", { name: "听写这些句子（已勾选 1 个）" }));
     const round = await screen.findByRole("region", { name: "听写练习" });
