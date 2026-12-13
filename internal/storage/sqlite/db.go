@@ -40,6 +40,12 @@ func OpenWithOptions(path string, opts OpenOptions) (*sql.DB, error) {
 	if _, err := os.Stat(MarkerPath(path)); err == nil {
 		marker = CheckBackupMarker(path)
 	}
+	// The path goes into a "file:...?..." DSN, where these three characters
+	// would change which file is opened (a#b.db opens "a"). Refuse rather than
+	// write learner records somewhere other than the file the path names.
+	if strings.ContainsAny(path, "?#%") {
+		return nil, fmt.Errorf("open sqlite: the database path must not contain '?', '#' or '%%': %q", path)
+	}
 	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
