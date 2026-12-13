@@ -594,3 +594,31 @@ describe("Vocabulary (VOC)", () => {
     await act(async () => undefined);
   });
 });
+
+describe("Vocabulary (reads that arrive late)", () => {
+  it("an add-example panel that was cancelled stays closed when its slow answer arrives", async () => {
+    const state = fresh();
+    state.saved.set(13, [105]);
+    state.everSaved = new Set([13]);
+    serve(state);
+    const inner = globalThis.fetch;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).includes("/knowledge-library/concepts/13")) await gate;
+      return inner(input, init);
+    }) as unknown as typeof fetch;
+    renderBook();
+    await mine();
+    await waitFor(() => expect(savedRows()).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Add an example to amener" }));
+    const group = await screen.findByRole("group", { name: "Add an example to amener" });
+    fireEvent.click(within(group).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("group", { name: "Add an example to amener" })).toBeNull();
+    await act(async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByRole("group", { name: "Add an example to amener" })).toBeNull();
+  });
+});

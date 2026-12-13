@@ -215,7 +215,7 @@ export function VocabularyBook({
             ? t("vocabulary.exampleAddedAnnounce", { term })
             : t("vocabulary.alreadySaved", { term }),
       );
-      setAdding(null);
+      closeAdd();
       refocusEpoch.current = reread();
       setRefocus({ kind: "row", conceptId });
     } catch (e) {
@@ -265,7 +265,15 @@ export function VocabularyBook({
     }
   };
 
+  // Each open of the "add an example" panel is numbered: an answer that arrives
+  // after Cancel, a save or another term's panel is dropped, never shown.
+  const addRead = useRef(0);
+  const closeAdd = () => {
+    addRead.current++;
+    setAdding(null);
+  };
   const openAdd = async (it: VocabularyItem) => {
+    const mine = ++addRead.current;
     setAdding({ conceptId: it.concept_id, load: { status: "loading" } });
     try {
       const d = await api.getLibraryConcept(it.concept_id);
@@ -283,11 +291,13 @@ export function VocabularyBook({
           };
         }),
       );
+      if (addRead.current !== mine) return;
       setAdding({
         conceptId: it.concept_id,
         load: { status: "ready", data: rows },
       });
     } catch (e) {
+      if (addRead.current !== mine) return;
       setAdding({
         conceptId: it.concept_id,
         load: { status: "error", message: describe(e) },
@@ -689,7 +699,7 @@ export function VocabularyBook({
                         <button
                           type="button"
                           className="link-button"
-                          onClick={() => setAdding(null)}
+                          onClick={closeAdd}
                         >
                           {t("vocabulary.cancel")}
                         </button>
