@@ -51,6 +51,10 @@ type MistakeItem struct {
 	Item       int // 1-based position in the report
 	Generator  string
 	Confirmed  bool // saved to the Mistake Notebook by the learner
+	// Ungrounded: the stored quote was not found in the draft or transcript
+	// (domain.WritingNotFound). Such an item is not a mistake of the learner's
+	// words and is never counted or listed.
+	Ungrounded bool
 	At         time.Time
 	// Where to reopen it.
 	Title              string
@@ -87,13 +91,18 @@ type RepeatedMistakes struct {
 	Categorised    int // distinct mistakes in the window
 	Unlisted       int // categories seen in the window but not repeated into the selected week
 	Duplicates     int // report items not counted again
+	Ungrounded     int // report items whose quote is not in the draft or transcript: not counted
 	Uncategorised  int // notebook items from Listening and Reading in the window
 	TooFew         bool
 	Unreadable     int // completed reports whose content could not be read
 	Sources        map[string]bool
 }
 
-func normQuote(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
+var apostrophes = strings.NewReplacer("\u2019", "'", "\u2018", "'", "\u02bc", "'", "\u2032", "'")
+
+func normQuote(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(apostrophes.Replace(s)), " "))
+}
 
 // BuildRepeatedMistakes counts items in the window of RepeatedMistakesWeeks
 // weeks ending on now's day in loc. Pure: the same items, clock and zone give
@@ -126,6 +135,10 @@ func BuildRepeatedMistakes(items []MistakeItem, now time.Time, loc *time.Locatio
 		}
 		day := LocalDay(it.At, loc)
 		if day < startDay || day > endDay {
+			continue
+		}
+		if it.Ungrounded {
+			out.Ungrounded++
 			continue
 		}
 		// One mistake: the same words, category and version of the same piece.
@@ -161,7 +174,7 @@ func BuildRepeatedMistakes(items []MistakeItem, now time.Time, loc *time.Locatio
 				row.ModelOnly++
 			}
 		}
-		if row.Total < RepeatedMistakesMinTimes || row.ThisWeek == 0 {
+		if row.Total < RepeatedMistakesMinTimes {
 			out.Unlisted++
 			continue
 		}
@@ -253,7 +266,7 @@ func (s *LearningWeekService) mistakeInputs(ctx context.Context) (items []Mistak
 				}
 				t := tr[f.TranscriptID]
 				for i, imp := range f.Content.Improvements {
-					items = append(items, MistakeItem{Skill: "speaking", Category: imp.Category, Quote: imp.Quote, Suggestion: imp.Suggestion,
+					items = append(items, MistakeItem{Skill: "speaking", Category: imp.Category, Quote: imp.Quote, Suggestion: imp.Suggestion, Ungrounded: imp.Grounding == domain.WritingNotFound,
 						FeedbackID: f.ID, Item: i + 1, Generator: f.Generator, At: f.CreatedAt, Title: ex.Title,
 						ExerciseID: ex.ID, TakeID: t.TakeID, TakeNumber: number[t.TakeID], TranscriptID: f.TranscriptID, Version: t.Version,
 						Confirmed: confirmed[fmt.Sprintf("speaking|%d|%d", f.ID, i+1)]})
@@ -288,7 +301,7 @@ func (s *LearningWeekService) mistakeInputs(ctx context.Context) (items []Mistak
 					continue
 				}
 				for i, c := range f.Content.Corrections {
-					items = append(items, MistakeItem{Skill: "writing", Category: c.Category, Quote: c.Quote, Suggestion: c.Suggestion,
+					items = append(items, MistakeItem{Skill: "writing", Category: c.Category, Quote: c.Quote, Suggestion: c.Suggestion, Ungrounded: c.Grounding == domain.WritingNotFound,
 						FeedbackID: f.ID, Item: i + 1, Generator: f.Generator, At: f.CreatedAt, Title: task.Title,
 						TaskID: task.ID, DraftID: f.DraftID, Version: ver[f.DraftID],
 						Confirmed: confirmed[fmt.Sprintf("writing|%d|%d", f.ID, i+1)]})

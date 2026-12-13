@@ -231,3 +231,39 @@ func TestRepeatedMistakes_Large(t *testing.T) {
 		t.Fatalf("too slow: %v", took)
 	}
 }
+
+// A quote the provider wrote that is not in the draft ("not_found") is not the
+// learner's words: it is neither counted nor listed, and is said apart. The
+// same words with a typographic or a straight apostrophe are one mistake.
+func TestBuildRepeatedMistakes_UngroundedAndApostrophes(t *testing.T) {
+	at := func(d int) time.Time { return time.Date(2026, 11, d, 9, 0, 0, 0, time.UTC) }
+	items := []MistakeItem{
+		{Skill: "writing", Category: "grammar", Quote: "j’ai allé", FeedbackID: 1, Item: 1, TaskID: 1, Version: 1, At: at(10)},
+		{Skill: "writing", Category: "grammar", Quote: "j'ai allé", FeedbackID: 2, Item: 1, TaskID: 1, Version: 1, At: at(18)},
+		{Skill: "writing", Category: "grammar", Quote: "invented", FeedbackID: 3, Item: 1, TaskID: 1, Version: 1, At: at(18), Ungrounded: true},
+		{Skill: "writing", Category: "grammar", Quote: "autre", FeedbackID: 4, Item: 1, TaskID: 2, Version: 1, At: at(19)},
+	}
+	got := BuildRepeatedMistakes(items, time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC), time.UTC)
+	if got.Categorised != 2 || got.Duplicates != 1 || got.Ungrounded != 1 {
+		t.Fatalf("categorised %d duplicates %d ungrounded %d", got.Categorised, got.Duplicates, got.Ungrounded)
+	}
+	if len(got.Rows) != 1 || got.Rows[0].Total != 2 {
+		t.Fatalf("rows %+v", got.Rows)
+	}
+	for _, it := range got.Rows[0].Items {
+		if it.Quote == "invented" {
+			t.Fatal("an ungrounded quote was listed")
+		}
+	}
+}
+
+// A category seen once, even this week, is not "repeated": it is not listed
+// and is counted among the unlisted categories.
+func TestBuildRepeatedMistakes_OnceIsNotRepeated(t *testing.T) {
+	at := time.Date(2026, 11, 19, 9, 0, 0, 0, time.UTC)
+	items := []MistakeItem{{Skill: "writing", Category: "grammar", Quote: "a", FeedbackID: 1, Item: 1, TaskID: 1, Version: 1, At: at}}
+	got := BuildRepeatedMistakes(items, at, time.UTC)
+	if len(got.Rows) != 0 || got.Unlisted != 1 || got.Categorised != 1 {
+		t.Fatalf("rows %d unlisted %d categorised %d", len(got.Rows), got.Unlisted, got.Categorised)
+	}
+}

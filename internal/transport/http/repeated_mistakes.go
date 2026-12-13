@@ -57,7 +57,7 @@ func (h *Handler) handleRepeatedMistakes(w http.ResponseWriter, r *http.Request)
 		"from": res.From, "to": res.To, "week_from": res.WeekFrom, "weeks": application.RepeatedMistakesWeeks,
 		"min_times": application.RepeatedMistakesMinTimes, "min_for_pattern": application.RepeatedMistakesMinForPattern,
 		"max_items": application.RepeatedMistakesMaxItems,
-		"rows":      rows, "categorised": res.Categorised, "unlisted_categories": res.Unlisted, "duplicates_ignored": res.Duplicates,
+		"rows":      rows, "categorised": res.Categorised, "unlisted_categories": res.Unlisted, "duplicates_ignored": res.Duplicates, "ungrounded_ignored": res.Ungrounded,
 		"too_few": res.TooFew, "uncategorised": res.Uncategorised, "unreadable": res.Unreadable, "sources": res.Sources,
 	})
 }
