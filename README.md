@@ -117,6 +117,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   normal learning record.
   Your article can also be loaded from a `.txt` or `.md` file, read in the
   browser.
+  An optional switch marks your saved words in the passage (off by default;
+  verb forms and plurals you did not save may be missed).
 - Practise exam-style **Writing** on an authored task or your own: every draft
   is a version that is never overwritten, one opt-in request
   (`WRITING_PROVIDER`) gives feedback on the version you choose, with hints

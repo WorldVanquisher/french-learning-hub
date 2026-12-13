@@ -1413,7 +1413,7 @@ only through §4.1. Migration `016`.
     question and excerpts.
 - **Mark my saved words** (switch above the passage, off by default; no route,
   migration, setting or stored data of its own). Switching it on reads
-  `GET /vocabulary` once (a failed read shows an error with Retry and leaves the
+  `GET /vocabulary` each time (a failed read shows an error with Retry and leaves the
   passage as it was) and marks, in the passage only, the words and phrases of the
   saved terms (the Concept target and the terms of its current examples):
   whole words, case and accents ignored, `'` and `’`, hyphen and space equal,

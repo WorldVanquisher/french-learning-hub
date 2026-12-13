@@ -22,6 +22,11 @@ The rules in `AGENTS.md` apply as well.
   explanations and highlights stay hidden until reveal. A missed point is a
   capture (`source: manual`) on explicit confirmation only. Never in the
   public demo.
+- "Mark my saved words" (Reading passage switch, off by default): reads
+  `GET /vocabulary` only after it is switched on; marks the passage only, never
+  questions, answers or evidence quotes, and never from an exercise; adds no
+  route, migration, setting or stored data; no lemmatisation; at most 2000 terms.
+  Never in the public demo (Reading is not provided there).
 - A `.txt` or `.md` file the learner picks fills the passage form in the
   browser (from Markdown without front matter and wikilink brackets). The file
   is not uploaded or stored, nothing is cut short, and saving is the same

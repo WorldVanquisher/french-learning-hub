@@ -7,7 +7,7 @@ import type { VocabularyItem, VocabularyList } from "../../types/vocabulary";
 import { findMarks, MAX_MARK_TERMS, normalizePhrase, type Mark, type MarkTerm } from "./vocabMarks";
 
 // "Mark my saved words" in a Reading passage (private workbench only; the public
-// demo has no Reading). Read-only: it reads GET /vocabulary once, when the
+// demo has no Reading). Read-only: it reads GET /vocabulary each time the
 // learner turns the switch on (never before), and stores nothing. Marks are
 // computed from the saved list alone, never from an exercise, so they cannot
 // hint at an answer; they appear in the passage only, never in questions,
