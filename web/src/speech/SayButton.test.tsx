@@ -11,6 +11,7 @@ import { feedbackV1 } from "../test/writingFixture";
 import { installSpeech, voice, type FakeSynth } from "../test/fakeSpeech";
 import type { NotebookItem } from "../types/notebook";
 import type { WritingDraft, WritingFeedback, WritingTaskView } from "../types/writing";
+import { SectionShownContext } from "./frenchVoice";
 import { SayButton } from "./SayButton";
 
 afterEach(() => {
@@ -176,5 +177,62 @@ describe("Writing correction", () => {
     fireEvent.click(within(item).getByRole("button", { name: say(k.suggestion) }));
     expect(texts(synth)).toEqual([k.suggestion]);
     expect(texts(synth)).not.toContain(k.quote);
+  });
+});
+
+describe("SayButton without a local French voice", () => {
+  const notice = /No local French voice was found in this browser/;
+  it("explains once per page however many buttons there are", () => {
+    installSpeech([remote, english]);
+    wrap(
+      <>
+        <SayButton text="Un." />
+        <SayButton text="Deux." />
+        <SayButton text="Trois." kind="word" />
+      </>,
+    );
+    expect(screen.getAllByText(notice)).toHaveLength(1);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+  it("hands the explanation on when the one showing it leaves", () => {
+    installSpeech([remote]);
+    const ui = (n: number) => (
+      <LocaleProvider>
+        {n >= 1 ? <SayButton text="Un." /> : null}
+        <SayButton text="Deux." />
+      </LocaleProvider>
+    );
+    window.localStorage.setItem("flh.ui-locale.v1", "en");
+    const { rerender } = render(ui(1));
+    expect(screen.getAllByText(notice)).toHaveLength(1);
+    rerender(ui(0));
+    expect(screen.getAllByText(notice)).toHaveLength(1);
+  });
+  it("does not let a hidden section hold the explanation", () => {
+    installSpeech([remote]);
+    wrap(
+      <>
+        <SectionShownContext.Provider value={false}>
+          <SayButton text="Caché." />
+        </SectionShownContext.Provider>
+        <SayButton text="Visible." />
+      </>,
+    );
+    expect(screen.getAllByText(notice)).toHaveLength(1);
+    expect(screen.getByText(notice).closest("[hidden]")).toBeNull();
+  });
+  it("says the browser has no speech once, too", () => {
+    wrap(
+      <>
+        <SayButton text="Un." />
+        <SayButton text="Deux." />
+      </>,
+    );
+    expect(screen.getAllByText("This browser cannot read text aloud (it has no speech synthesis).")).toHaveLength(1);
+  });
+  it("names a word as a word, in Chinese too", () => {
+    installSpeech([thomas]);
+    wrap(<SayButton text="été" kind="word" />, "zh-CN");
+    expect(screen.getByRole("button", { name: "听一遍这个词：été" })).toBeInTheDocument();
   });
 });

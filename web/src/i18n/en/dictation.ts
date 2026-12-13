@@ -58,4 +58,6 @@ export const messages = {
   "dictation.say.stop": "Stop",
   "dictation.say.listenLabel": "Listen to this sentence: {text}",
   "dictation.say.stopLabel": "Stop reading: {text}",
+  "dictation.say.listenWordLabel": "Listen to this word: {text}",
+  "dictation.say.stopWordLabel": "Stop reading the word: {text}",
 };
