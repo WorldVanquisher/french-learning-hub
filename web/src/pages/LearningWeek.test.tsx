@@ -151,9 +151,9 @@ describe("This week and a traceable queue", () => {
     renderPage();
     const queue = await screen.findByRole("list", { name: "Due now" });
     const [speaking, notebook] = within(queue).getAllByRole("listitem");
-    expect(speaking.querySelector('[data-based-on="speaking"]')).toHaveTextContent("Based on: Speaking exercise #3, take 2, reason review_without_feedback, since 2026-11-18.");
+    expect(speaking.querySelector('[data-based-on="speaking"]')).toHaveTextContent("Based on: Speaking exercise #3, take 2: the checked transcript has no feedback, and feedback is off (since 2026-11-18).");
     // 23:30 UTC on the 18th is the 19th in Paris: the server's local day is shown.
-    expect(notebook.querySelector('[data-based-on="notebook"]')).toHaveTextContent("Based on: notebook record #2 (listening_item #900, item 2), marked for retry on 2026-11-19.");
+    expect(notebook.querySelector('[data-based-on="notebook"]')).toHaveTextContent("Based on: notebook record #2 (Listening item #900, item 2), marked for retry on 2026-11-19.");
   });
 
   it("hides a Speaking step for this visit without deleting anything, and shows it again", async () => {

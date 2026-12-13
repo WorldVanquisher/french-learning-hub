@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as api from "../api/client";
 import { useI18n, type MessageKey } from "../i18n";
+import { en } from "../i18n/en";
 import { sourceOpen, type SourceOpen } from "../types/notebook";
 import type { ReviewToday as ReviewTodayData, ReviewTodayItem } from "../types/reviewToday";
 import { ConceptPractice } from "../prototype/ConceptPractice";
@@ -25,6 +26,14 @@ const skillKey: Record<string, MessageKey> = {
   speaking: "notebook.skill.speaking",
 };
 
+// Review Today's reason codes and notebook source types (server values: internal/domain/speaking_practice.go,
+// internal/application/review_today.go, internal/domain/notebook.go) as sentences. A code not listed here is
+// shown as it came: never blank, never an error. The code itself stays in the line's title.
+const catalogKey = (prefix: string, code: string): MessageKey | null => {
+  const key = `${prefix}.${code}` as MessageKey;
+  return key in en ? key : null;
+};
+
 const dateIn = (locale: string) => (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(locale);
@@ -42,6 +51,10 @@ export function ReviewToday({
   onShow: (view: "speaking" | "listening" | "notebook") => void;
 }) {
   const { t, tp, locale } = useI18n();
+  const word = (prefix: string, code: string) => {
+    const key = catalogKey(prefix, code);
+    return key ? t(key) : code;
+  };
   const when = dateIn(locale);
   const [epoch, setEpoch] = useState(0);
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -227,10 +240,10 @@ export function ReviewToday({
               {it.speaking ? (
                 <>
                   <QueueReason q={it.speaking} />
-                  <p className="hint" data-based-on="speaking">
+                  <p className="hint" data-based-on="speaking" title={it.reason}>
                     {it.speaking.take_number
-                      ? t("today.basedOn.speakingTake", { exercise: it.speaking.exercise_id ?? 0, take: it.speaking.take_number, reason: it.reason, day: it.since_day ?? when(it.since) })
-                      : t("today.basedOn.speaking", { exercise: it.speaking.exercise_id ?? 0, reason: it.reason, day: it.since_day ?? when(it.since) })}
+                      ? t("today.basedOn.speakingTake", { exercise: it.speaking.exercise_id ?? 0, take: it.speaking.take_number, why: word("today.why", it.reason), day: it.since_day ?? when(it.since) })
+                      : t("today.basedOn.speaking", { exercise: it.speaking.exercise_id ?? 0, why: word("today.why", it.reason), day: it.since_day ?? when(it.since) })}
                   </p>
                   <div className="actions">
                     <button
@@ -269,10 +282,10 @@ export function ReviewToday({
                       {tp("today.also", it.also_entry_ids.length)}
                     </p>
                   ) : null}
-                  <p className="hint" data-based-on="notebook">
+                  <p className="hint" data-based-on="notebook" title={`${it.reason} · ${it.notebook.source.type}`}>
                     {t("today.basedOn.notebook", {
                       entry: it.notebook.entry_id,
-                      type: it.notebook.source.type,
+                      type: word("today.sourceType", it.notebook.source.type),
                       record: it.notebook.source.record_id,
                       n: it.notebook.source.item,
                       day: it.since_day ?? when(it.since),
