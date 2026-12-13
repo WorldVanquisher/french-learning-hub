@@ -91,3 +91,58 @@ export interface LearningWeek {
   corrections: LearningCorrection[];
   sources: { speaking: boolean; writing: boolean; notebook: boolean };
 }
+
+// GET /learning-week/repeated-mistakes (repeated_mistakes_v1): correction
+// categories that came back in the selected week and the weeks before it, each
+// with the stored items behind it. Counts only; derived on every read.
+export interface RepeatedMistakeItem {
+  skill: "speaking" | "writing";
+  title: string;
+  quote: string;
+  suggestion: string;
+  feedback_id: number;
+  item: number; // 1-based position in the report
+  version: number; // draft or transcript version
+  day: string;
+  at: string;
+  generator: string;
+  confirmed: boolean; // the learner saved this item to the Mistake Notebook
+  task_id?: number;
+  draft_id?: number;
+  exercise_id?: number;
+  take_id?: number;
+  take_number?: number;
+  transcript_id?: number;
+}
+
+export interface RepeatedMistakeRow {
+  category: string;
+  total: number;
+  this_week: number;
+  per_week: number[]; // oldest first
+  confirmed: number;
+  model_only: number;
+  items: RepeatedMistakeItem[]; // newest first, at most max_items
+  more: number;
+}
+
+export interface RepeatedMistakes {
+  schema_version: "repeated_mistakes_v1";
+  generated_at: string;
+  zone: string;
+  from: string;
+  to: string;
+  week_from: string;
+  weeks: number;
+  min_times: number;
+  min_for_pattern: number;
+  max_items: number;
+  rows: RepeatedMistakeRow[];
+  categorised: number;
+  unlisted_categories: number;
+  duplicates_ignored: number;
+  too_few: boolean;
+  uncategorised: number;
+  unreadable: number;
+  sources: { speaking: boolean; writing: boolean; notebook: boolean };
+}
