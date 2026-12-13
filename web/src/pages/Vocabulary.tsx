@@ -444,6 +444,9 @@ export function VocabularyBook({
                   })
                 : tp("vocabulary.count", list.data.saved)}
             </p>
+            {/* The page stays mounted (hidden) behind a round; a dictation round must not keep the saved
+                sentences in the document before Check, so the rows are not rendered while it runs. */}
+            {screen.kind === "dictation" ? null : (
             <ol
               className="listening-list vocabulary-list"
               ref={listRef}
@@ -632,6 +635,7 @@ export function VocabularyBook({
                 );
               })}
             </ol>
+            )}
           </>
         )}
       </section>

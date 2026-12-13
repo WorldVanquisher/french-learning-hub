@@ -10,7 +10,8 @@ The rules in `AGENTS.md` apply as well.
   of the ticked words, at most 10 per round, picked by the same `takeTurns` as the cloze round.
   It is disabled, with the Listen buttons' explanation beside it, without a local French voice.
 - Before Check a sentence has only "Listen once" / "Stop" and a box: the sentence is not on the
-  page, in a button name or in the DOM. After Check: the saved sentence, `compareDictation`'s
+  page, in a button name or in the DOM (the hidden word list behind the round does not render its
+  rows while the round is open). After Check: the saved sentence, `compareDictation`'s
   hints and Listen. No grade, score or "wrong". The end lists the sentences that differed and can
   repeat just those within the round.
 - Browser only: no route, migration, setting or storage; nothing is sent or stored; leaving the

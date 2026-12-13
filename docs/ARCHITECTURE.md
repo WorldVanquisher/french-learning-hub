@@ -2054,7 +2054,8 @@ approved vocabulary term, find it again, review it and remove it.
   most 10 per round, in the same fixed turn order. Without a local French voice the start button is
   disabled and the explanation of the Listen buttons is shown beside it. Before Check a sentence has
   only "Listen once" / "Stop" and a text box: the sentence is not on the page, in a button name or in
-  the DOM. After Check the saved sentence, the words that differ with their categories
+  the DOM (the page's word list stays mounted but hidden behind a round, so its rows are not rendered
+  while the round is open). After Check the saved sentence, the words that differ with their categories
   (`compareDictation`, the same hints as Dictation) and a Listen button are shown; there is no
   right/wrong, score or mastery. The end of the round lists the sentences whose words differed and
   offers to go over just those again, within the same round. No request is made, nothing is written

@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
+import { SectionShownContext } from "../speech/frenchVoice";
 import { installSpeech, voice } from "../test/fakeSpeech";
 import type { VocabularyItem } from "../types/vocabulary";
 import { buildDictationRound, buildRound, takeTurns } from "./cloze";
@@ -146,6 +147,22 @@ describe("Vocabulary dictation", () => {
     expect(round.innerHTML).not.toMatch(/Elle a été|contente|très/);
   });
 
+  it("before Check the sentence is not in the whole document either: the hidden word list is not kept (K2)", async () => {
+    installSpeech([thomas]);
+    serve(base());
+    renderBook();
+    expect(await screen.findByText("Elle a été très contente.")).toBeInTheDocument(); // the list shows it before the round
+    await startRound("été");
+    expect(document.body.innerHTML).not.toMatch(/Elle a été|contente|très/);
+    const hits = [...document.querySelectorAll("*")].filter((el) =>
+      [...el.attributes].some((a) => /Elle a été|contente/.test(a.value)),
+    );
+    expect(hits).toHaveLength(0);
+    // after leaving the round the list is back, with the sentence
+    fireEvent.click(screen.getByRole("button", { name: /End the dictation round/ }));
+    expect(await screen.findByText("Elle a été très contente.")).toBeInTheDocument();
+  });
+
   it("after Check shows the original, where the words differ, no grade, and can listen again (K2)", async () => {
     const synth = installSpeech([thomas]);
     serve(base());
@@ -215,6 +232,24 @@ describe("Vocabulary dictation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Listen once" }));
     expect(synth.spoken).toHaveLength(1);
     view.unmount();
+    expect(synth.spoken).toEqual([]);
+  });
+
+  it("stops reading when the workbench switches to another section while the round is open (K4)", async () => {
+    const synth = installSpeech([thomas]);
+    serve(base());
+    const ui = (shown: boolean) => (
+      <LocaleProvider>
+        <SectionShownContext.Provider value={shown}>
+          <VocabularyBook />
+        </SectionShownContext.Provider>
+      </LocaleProvider>
+    );
+    const view = render(ui(true));
+    await startRound("été");
+    fireEvent.click(screen.getByRole("button", { name: "Listen once" }));
+    expect(synth.spoken).toHaveLength(1);
+    view.rerender(ui(false));
     expect(synth.spoken).toEqual([]);
   });
 
