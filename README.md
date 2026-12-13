@@ -140,8 +140,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   items for retry and practise them in a Recall-style session (nothing is
   scored): after you reveal the reference, the words where your typed answer
   differs are listed as hints, and you can go through just the items you
-  marked "Not yet" again. The corrected sentence, and the suggested wording in
-  Writing feedback, can be read aloud with a French voice installed on your
+  marked "Not yet" again. The corrected sentence, the suggested wording in
+  Writing feedback and your saved words can be read aloud with a French voice installed on your
   device. Grammar and Vocabulary views list Concepts by the kinds of their
   supporting units. In Vocabulary you can save an approved term with its
   examples, search your saved terms (accents optional), open each example's
