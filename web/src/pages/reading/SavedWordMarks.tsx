@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import * as api from "../../api/client";
 import { ApiError } from "../../api/client";
 import { StoredText } from "../../components/ExplanationText";
-import { useI18n } from "../../i18n";
+import { useI18n, type MessageKey } from "../../i18n";
 import { SayButton } from "../../speech/SayButton";
 import type { VocabularyItem, VocabularyList } from "../../types/vocabulary";
 import { findMarks, MAX_MARK_TERMS, normalizePhrase, type Mark, type MarkTerm } from "./vocabMarks";
@@ -19,6 +19,9 @@ export type SavedWords =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; items: Map<string, VocabularyItem>; terms: MarkTerm[]; saved: number; used: number };
+
+// One shared value, so memoised children see an unchanged prop while the switch is off.
+const OFF: SavedWords = { status: "off" };
 
 const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
 
@@ -61,7 +64,7 @@ export function useSavedWords(enabled: boolean, retry: number): SavedWords {
       active = false;
     };
   }, [enabled, retry]);
-  return enabled ? state : { status: "off" };
+  return enabled ? state : OFF;
 }
 
 export function SavedWordsSwitch({
@@ -70,25 +73,30 @@ export function SavedWordsSwitch({
   words,
   passageEmpty,
   onRetry,
+  labels,
 }: {
   on: boolean;
   onChange: (on: boolean) => void;
   words: SavedWords;
   passageEmpty: boolean;
   onRetry: () => void;
+  // The wording that names the text (Reading says "passage"; Listening says
+  // "transcript"); everything else is shared.
+  labels?: { switch: MessageKey; empty: MessageKey; failed: MessageKey };
 }) {
   const { t } = useI18n();
+  const l = labels ?? { switch: "reading.marks.switch", empty: "reading.marks.emptyPassage", failed: "reading.marks.failed" };
   return (
     <div className="saved-marks-switch">
       <label>
-        <input type="checkbox" checked={on && !passageEmpty} disabled={passageEmpty} onChange={(e) => onChange(e.target.checked)} /> {t("reading.marks.switch")}
+        <input type="checkbox" checked={on && !passageEmpty} disabled={passageEmpty} onChange={(e) => onChange(e.target.checked)} /> {t(l.switch)}
       </label>
       <p className="hint">{t("reading.marks.limits")}</p>
-      {passageEmpty ? <p className="hint">{t("reading.marks.emptyPassage")}</p> : null}
+      {passageEmpty ? <p className="hint">{t(l.empty)}</p> : null}
       {on && !passageEmpty && words.status === "loading" ? <p className="hint" role="status">{t("reading.marks.loading")}</p> : null}
       {on && !passageEmpty && words.status === "error" ? (
         <div className="banner error" role="alert">
-          {t("reading.marks.failed", { message: words.message })}{" "}
+          {t(l.failed, { message: words.message })}{" "}
           <button type="button" className="ghost" onClick={onRetry}>
             {t("common.retry")}
           </button>

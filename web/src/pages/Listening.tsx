@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
+import { SavedWordsSwitch, SavedWordText, useSavedWords, type SavedWords } from "./reading/SavedWordMarks";
 import { SectionShownContext } from "../speech/frenchVoice";
 import type {
   ListeningDaily,
@@ -1286,6 +1287,13 @@ function ExerciseView({
   }, [answeredCount, onAnswered]);
   const [showTranscript, setShowTranscript] = useState(false);
   const [showForReader, setShowForReader] = useState(false);
+  // "Mark my saved words" in the full transcript: off by default, the list is read
+  // only while the switch is on and the transcript is open (never before reveal).
+  const [marksOn, setMarksOn] = useState(false);
+  const [marksRetry, setMarksRetry] = useState(0);
+  const transcriptEmpty = transcript.segments.every((s) => !s.text.trim());
+  const words = useSavedWords(revealed && showTranscript && marksOn && !transcriptEmpty, marksRetry);
+  const lineMarks = useMemo(() => ({ words, idPrefix: `listening-${exercise.id}`, onOpenRecord }), [words, exercise.id, onOpenRecord]);
   const readerToggle = useRef<HTMLButtonElement>(null);
   const segment = (n: number) => transcript.segments.find((s) => s.index === n);
   const script = isScript(material);
@@ -1461,7 +1469,19 @@ function ExerciseView({
               {t(showTranscript ? "listening.transcript.hide" : "listening.transcript.show")}
             </button>
           </div>
-          {showTranscript ? <TranscriptView material={material} transcript={transcript} /> : null}
+          {showTranscript ? (
+            <>
+              <SavedWordsSwitch
+                on={marksOn}
+                onChange={setMarksOn}
+                words={words}
+                passageEmpty={transcriptEmpty}
+                onRetry={() => setMarksRetry((n) => n + 1)}
+                labels={{ switch: "listening.marks.switch", empty: "listening.marks.empty", failed: "listening.marks.failed" }}
+              />
+              <TranscriptView material={material} transcript={transcript} marks={lineMarks} />
+            </>
+          ) : null}
           <p className="hint">
             {tn(authored ? "listening.exercise.provenanceAuthored" : "listening.exercise.provenance", { generator: <code>{exercise.generator}</code> })}
           </p>
@@ -1547,7 +1567,11 @@ function OverviewRow({
   );
 }
 
-function SegmentLine({ material, s }: { material: ListeningMaterial; s: TranscriptSegment }) {
+// SegmentLine is one line of the script. `marks` is given only by the full
+// transcript opened after the reveal; every other place (the reader's script,
+// the cited evidence) shows the line plain.
+type LineMarks = { words: SavedWords; idPrefix: string; onOpenRecord?: (entryId: number) => void };
+function SegmentLine({ material, s, marks }: { material: ListeningMaterial; s: TranscriptSegment; marks?: LineMarks }) {
   const { t } = useI18n();
   return (
     <p className="listening-segment">
@@ -1566,22 +1590,24 @@ function SegmentLine({ material, s }: { material: ListeningMaterial; s: Transcri
         </>
       ) : null}
       <span lang="fr" className="french">
-        {s.text}
+        {marks ? <SavedWordText idPrefix={`${marks.idPrefix}-seg-${s.index}`} text={s.text} words={marks.words} onOpenRecord={marks.onOpenRecord} /> : s.text}
       </span>
     </p>
   );
 }
 
-function TranscriptView({ material, transcript }: { material: ListeningMaterial; transcript: ListeningTranscript }) {
+// Memoised: typing in an answer re-renders the exercise, and with marks on a long
+// transcript holds thousands of buttons that must not be rebuilt for a keystroke.
+const TranscriptView = memo(function TranscriptView({ material, transcript, marks }: { material: ListeningMaterial; transcript: ListeningTranscript; marks?: LineMarks }) {
   const { t } = useI18n();
   return (
     <section className="source-view" aria-label={t("listening.transcript.region")}>
       {transcript.segments.map((s) => (
-        <SegmentLine key={s.index} material={material} s={s} />
+        <SegmentLine key={s.index} material={material} s={s} marks={marks} />
       ))}
     </section>
   );
-}
+});
 
 function Revealed({
   material,
