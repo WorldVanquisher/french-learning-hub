@@ -74,19 +74,26 @@ type Load<T> = { status: "loading" } | { status: "error"; message: string } | { 
 const describe = (e: unknown) =>
   e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e);
 
-function useLoad<T>(key: string, load: () => Promise<T>, epoch: number): Load<T> {
+// `refresh` re-reads without leaving the page: the data already on screen stays
+// until the new answer replaces it (and stays if the new read fails), so what the
+// learner has typed on that page is not thrown away by a read they did not ask for.
+function useLoad<T>(key: string, load: () => Promise<T>, epoch: number, refresh = 0): Load<T> {
   const [state, setState] = useState<{ key: string; epoch: number; load: Load<T> }>({ key, epoch, load: { status: "loading" } });
   useEffect(() => {
     let active = true;
     load().then(
       (data) => active && setState({ key, epoch, load: { status: "ready", data } }),
-      (e: unknown) => active && setState({ key, epoch, load: { status: "error", message: describe(e) } }),
+      (e: unknown) =>
+        active &&
+        setState((prev) =>
+          refresh > 0 && prev.key === key && prev.epoch === epoch && prev.load.status === "ready" ? prev : { key, epoch, load: { status: "error", message: describe(e) } },
+        ),
     );
     return () => {
       active = false;
     };
-    // `load` is recreated each render; `key` and `epoch` identify the request.
-  }, [key, epoch]);
+    // `load` is recreated each render; `key`, `epoch` and `refresh` identify the request.
+  }, [key, epoch, refresh]);
   return state.key === key && state.epoch === epoch ? state.load : { status: "loading" };
 }
 
@@ -449,7 +456,9 @@ function LessonScreen({
 }) {
   const { t } = useI18n();
   const [epoch, setEpoch] = useState(0);
-  const lesson = useLoad<ListeningLesson>(String(id), () => api.getListening(id), epoch);
+  // A read that must keep the page as it is (a notification retry changes nothing the learner is typing).
+  const [refresh, setRefresh] = useState(0);
+  const lesson = useLoad<ListeningLesson>(String(id), () => api.getListening(id), epoch, refresh);
   const headingRef = useRef<HTMLHeadingElement>(null);
   // The outcome of an explicit script update, kept here so it survives the
   // lesson reload that follows it.
@@ -642,7 +651,7 @@ function LessonScreen({
           )}
         </>
       )}
-      <NotificationsSection notifications={notifications} enabled={notification.enabled} onChanged={() => setEpoch((n) => n + 1)} />
+      <NotificationsSection notifications={notifications} enabled={notification.enabled} onChanged={() => setRefresh((n) => n + 1)} />
       <nav className="panel actions" aria-label={t("listening.nav.region")}>
         <button type="button" className="ghost" onClick={onBack}>
           {t("listening.nav.back")}
