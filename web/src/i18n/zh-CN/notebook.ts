@@ -107,4 +107,10 @@ export const messages: Record<keyof typeof en, string> = {
   "notebook.record.linked": "保存自{skill}：{title}。",
   "notebook.record.unlinked": "这条记录没有结构化的来源链接：它在保存时没有带链接（例如在有来源链接之前保存的，或来自其他工具）。不会靠猜测去链接。",
   "notebook.record.failed": "无法读取这条记录的来源链接。",
+  "notebook.anki.hint": "Anki：把这里显示的、有参考句的条目下载为 Anki 能导入的文本文件（文件 > 导入）。正面：你自己的句子和类别。背面：参考句和说明。文件在本页生成：不会发送到任何地方，也不会从 Anki 读回任何东西。",
+  "notebook.anki.button": "下载（给 Anki 用）",
+  "notebook.anki.done.one": "已下载 {file}：{count} 张卡片。",
+  "notebook.anki.done.other": "已下载 {file}：{count} 张卡片。",
+  "notebook.anki.left": "未放入文件：{noReference} 条没有参考句，{noOwn} 条没有你自己的句子，{repeated} 条与前面的正面相同。",
+  "notebook.anki.nothing": "所显示的条目都没有参考句，所以没有文件。{noReference} 条未放入。",
 };

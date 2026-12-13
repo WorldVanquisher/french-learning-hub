@@ -3,6 +3,7 @@ import { SectionShownContext, useFrenchVoices } from "../speech/frenchVoice";
 import { SayButton } from "../speech/SayButton";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
+import { shownLanguages, useExplanationLanguage } from "../explanationLanguage";
 import { useI18n } from "../i18n";
 import type { KindConcept } from "../types/notebook";
 import type { LibrarySource } from "../types/library";
@@ -11,6 +12,7 @@ import type {
   VocabularyItem,
   VocabularyList,
 } from "../types/vocabulary";
+import { ankiFile, ankiFileName, ankiVocabularyRows, saveTextFile } from "./anki";
 import { ConceptKinds } from "./ConceptKinds";
 import { RecallPractice } from "./RecallPractice";
 import { buildDictationRound, buildRound, type ClozeCandidate, type ClozeRound, type DictationRound } from "./cloze";
@@ -67,6 +69,8 @@ export function VocabularyBook({
   onOpenConcept?: (conceptId: number) => void;
 }) {
   const { t, tp, locale } = useI18n();
+  const { mode: explanationMode } = useExplanationLanguage();
+  const [ankiBusy, setAnkiBusy] = useState(false);
   const shown = useContext(SectionShownContext);
   const [text, setText] = useState(vocabularyQuery);
   const [query, setQuery] = useState(vocabularyQuery);
@@ -336,6 +340,53 @@ export function VocabularyBook({
     setScreen({ kind: "dictation", round });
   };
 
+  // Anki file (A1): the ticked words; with none ticked, every saved word, read fresh
+  // (the list on screen may be a search). An incomplete read gives no file at all.
+  const downloadAnki = async () => {
+    setAnkiBusy(true);
+    setNotice(null);
+    try {
+      let items: VocabularyItem[] = pickedItems;
+      if (items.length === 0) {
+        const all = await api.getVocabulary("");
+        if (!isVocabularyList(all)) throw new Error(t("vocabulary.unexpected"));
+        if (all.items.length !== all.saved)
+          throw new Error(t("vocabulary.anki.incomplete", { got: all.items.length, saved: all.saved }));
+        items = all.items;
+      }
+      const made = ankiVocabularyRows(items, shownLanguages(explanationMode), {
+        meaning: (extractor) => t("vocabulary.meaning", { extractor }),
+        example: t("vocabulary.anki.example"),
+        source: (id) => t("vocabulary.anki.source", { id }),
+      });
+      const file = ankiFile({ deck: "French::Saved words", rows: made.rows });
+      if (file.count === 0) {
+        setNotice({ tone: "info", text: t("vocabulary.anki.nothing") });
+        return;
+      }
+      const name = ankiFileName("flh-saved-words", new Date());
+      saveTextFile(name, file.text);
+      const left = made.unreadable + file.repeated + file.emptyFront;
+      setNotice({
+        tone: "info",
+        text:
+          tp("vocabulary.anki.done", file.count, { file: name }) +
+          (left > 0
+            ? " " + t("vocabulary.anki.left", { unreadable: made.unreadable + file.emptyFront, repeated: file.repeated })
+            : ""),
+      });
+    } catch (e) {
+      setNotice({
+        tone: "error",
+        text: t("vocabulary.anki.failed", { message: describe(e) }),
+        retry: () => void downloadAnki(),
+      });
+    } finally {
+      setAnkiBusy(false);
+      setRefocus({ kind: "control", id: "vocab-anki-download" });
+    }
+  };
+
   const reviewing =
     screen.kind === "review"
       ? screen
@@ -410,6 +461,19 @@ export function VocabularyBook({
                 {t(speechSupported ? "dictation.noVoice" : "dictation.unsupported")}
               </span>
             ) : null}
+            <p className="hint">{t("vocabulary.anki.hint")}</p>
+            <button
+              type="button"
+              id="vocab-anki-download"
+              disabled={ankiBusy}
+              onClick={() => void downloadAnki()}
+            >
+              {ankiBusy
+                ? t("vocabulary.anki.working")
+                : pickedItems.length === 0
+                  ? t("vocabulary.anki.all")
+                  : tp("vocabulary.anki.picked", pickedItems.length)}
+            </button>
           </div>
         ) : null}
         {list.status === "loading" ? (

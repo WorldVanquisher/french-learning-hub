@@ -4,6 +4,7 @@ import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { codeWord } from "../i18n/codeWord";
+import { useExplanationLanguage } from "../explanationLanguage";
 import { useI18n, type MessageKey } from "../i18n";
 import {
   sourceOpen,
@@ -12,6 +13,7 @@ import {
   type Skill,
   type SourceOpen,
 } from "../types/notebook";
+import { ankiFile, ankiFileName, ankiNotebookRows, saveTextFile } from "./anki";
 import { ConceptKinds } from "./ConceptKinds";
 import type { DictationCategory } from "./dictation/diagnose";
 import { NotebookPractice } from "./NotebookPractice";
@@ -328,10 +330,38 @@ function MistakeList({
   onOpenRecord?: (entryId: number) => void;
 }) {
   const { t, tp } = useI18n();
+  const { mode: explanationMode } = useExplanationLanguage();
+  const [ankiNote, setAnkiNote] = useState<string | null>(null);
   const [skill, setSkill] = useState<Skill | undefined>(undefined);
   const [marked, setMarked] = useState(false);
   const [epoch, setEpoch] = useState(0);
   const [items, replace] = useNotebook({ skill, marked }, epoch);
+  useEffect(() => setAnkiNote(null), [skill, marked, epoch]);
+  // Anki file (A2): the items on screen that have a reference sentence.
+  const downloadAnki = (shown: NotebookItem[]) => {
+    const made = ankiNotebookRows(shown, explanationMode, {
+      why: t("notebook.item.why"),
+      source: (id) => t("vocabulary.anki.source", { id }),
+      origin: (it) =>
+        it.reference_origin === "authored"
+          ? t("sections.side.authored")
+          : t("sections.side.generated", { generator: it.generator || t("sections.side.unknownGenerator") }),
+    });
+    const file = ankiFile({ deck: "French::Corrected sentences", rows: made.rows });
+    if (file.count === 0) {
+      setAnkiNote(t("notebook.anki.nothing", { noReference: made.noReference }));
+      return;
+    }
+    const name = ankiFileName("flh-corrected-sentences", new Date());
+    saveTextFile(name, file.text);
+    const noOwn = made.noOwnSentence + file.emptyFront;
+    setAnkiNote(
+      tp("notebook.anki.done", file.count, { file: name }) +
+        (made.noReference + noOwn + file.repeated > 0
+          ? " " + t("notebook.anki.left", { noReference: made.noReference, noOwn, repeated: file.repeated })
+          : ""),
+    );
+  };
   return (
     <section className="panel" aria-label={t("notebook.list.region")}>
       <h2>{t("notebook.list.heading")}</h2>
@@ -389,6 +419,15 @@ function MistakeList({
           <p className="hint" role="status">
             {tp("notebook.list.count", items.data.length)}
           </p>
+          <p className="hint">{t("notebook.anki.hint")}</p>
+          <button type="button" onClick={() => downloadAnki(items.data)}>
+            {t("notebook.anki.button")}
+          </button>
+          {ankiNote ? (
+            <p className="hint" role="status">
+              {ankiNote}
+            </p>
+          ) : null}
           <ol className="listening-items">
             {items.data.map((it) => (
               <NotebookEntry

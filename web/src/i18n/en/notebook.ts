@@ -105,4 +105,10 @@ export const messages = {
   "notebook.record.linked": "Saved from {skill}: {title}.",
   "notebook.record.unlinked": "This record has no structured source link: it was saved without one (for example before source links existed, or from another tool). It is not linked by guessing.",
   "notebook.record.failed": "The source link of this record could not be read.",
+  "notebook.anki.hint": "Anki: download the items shown here that have a reference sentence as a text file Anki can import (File > Import). Front: your own sentence and its category. Back: the reference sentence and the explanation. It is made in this page: nothing is sent anywhere, and nothing is read back from Anki.",
+  "notebook.anki.button": "Download for Anki",
+  "notebook.anki.done.one": "Downloaded {file}: {count} note.",
+  "notebook.anki.done.other": "Downloaded {file}: {count} notes.",
+  "notebook.anki.left": "Not in the file: {noReference} without a reference sentence, {noOwn} without your own sentence, {repeated} with the same front as an earlier one.",
+  "notebook.anki.nothing": "None of the items shown has a reference sentence, so there is no file. {noReference} left out.",
 } satisfies Record<string, string>;
