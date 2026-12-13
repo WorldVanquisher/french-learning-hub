@@ -340,6 +340,12 @@ func TestBoundAndLabel(t *testing.T) {
 	if got := bound("a\nb\tc"); got != "a b c" {
 		t.Errorf("bound = %q", got)
 	}
+	if got := bound("a\u0085b\u009b31mc\x9bd\u2028e\u2029f"); got != "a b 31mc d e f" {
+		t.Errorf("bound = %q, want C1 controls, separators and invalid bytes as spaces", got)
+	}
+	if got := bound("réponse: été"); got != "réponse: été" {
+		t.Errorf("bound = %q, want accents unchanged", got)
+	}
 	long := strings.Repeat("é", 200)
 	if got := bound(long); len(got) > maxDetail+len("…") || !strings.HasSuffix(got, "…") {
 		t.Errorf("bound long = %d bytes", len(got))
@@ -368,6 +374,11 @@ func TestDisplayPathQuotesOnlyPathsThatWouldBreakAOneLineReport(t *testing.T) {
 		{"bell\a.json", `"bell\a.json"`},
 		{"del\x7f.json", `"del\x7f.json"`},
 		{"esc\x1b[31m.json", `"esc\x1b[31m.json"`},
+		{"nel\u0085.json", `"nel\u0085.json"`},
+		{"csi\u009b31m.json", `"csi\u009b31m.json"`},
+		{"raw\x9b31m.json", `"raw\x9b31m.json"`},
+		{"line\u2028sep.json", `"line\u2028sep.json"`},
+		{"para\u2029sep.json", `"para\u2029sep.json"`},
 	} {
 		got := DisplayPath(tc.in)
 		if got != tc.want {

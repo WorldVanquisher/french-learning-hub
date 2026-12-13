@@ -31,6 +31,8 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // MaxBatchFiles bounds one batch. Larger sets are split by the caller into
@@ -388,10 +390,11 @@ func safeServerMessage(msg string, payload []byte) string {
 	return msg
 }
 
-// bound makes text single-line, printable and at most maxDetail bytes.
+// bound makes text single-line, printable and at most maxDetail bytes: every
+// rune that displayPath would quote becomes a space.
 func bound(s string) string {
 	s = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
+		if breaksLine(r) {
 			return ' '
 		}
 		return r
@@ -424,11 +427,20 @@ func markRepeatedIDs(rep *BatchReport) {
 	}
 }
 
+// breaksLine reports whether a rune would break a one-line report or act on the
+// terminal. Ranging over a string yields utf8.RuneError for a byte that is not
+// UTF-8, so such bytes count too (and so does a literal U+FFFD).
+func breaksLine(r rune) bool {
+	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r == utf8.RuneError
+}
+
 // displayPath quotes a path only when it contains characters that would break
-// a one-line report.
+// a one-line report: C0 and C1 controls, DEL, the Unicode line and paragraph
+// separators, and bytes that are not UTF-8 (a raw 0x9b is CSI to an 8-bit
+// terminal).
 func displayPath(p string) string {
 	for _, r := range p {
-		if r < 0x20 || r == 0x7f || r == '\t' {
+		if breaksLine(r) {
 			return fmt.Sprintf("%q", p)
 		}
 	}
