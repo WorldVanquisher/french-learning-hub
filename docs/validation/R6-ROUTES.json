@@ -2,21 +2,21 @@
  "format": "flh-route-inventory/v1",
  "generator": "go run ./scripts/release/routeinventory",
  "counts": {
-  "total": 133,
+  "total": 134,
   "by_method": {
    "DELETE": 2,
-   "GET": 83,
+   "GET": 84,
    "POST": 43,
    "PUT": 5
   },
   "by_registered_when": {
-   "always": 126,
+   "always": 127,
    "auth_session_mode": 4,
    "public_demo_mode": 3
   },
   "public_get": 3,
-  "private_get": 80,
-  "private_get_normal_mode": 76,
+  "private_get": 81,
+  "private_get_normal_mode": 77,
   "public_demo_allowed": 8,
   "write": 50,
   "private_get_note": "GET routes that are not public, in any mode (the demo-only routes included): the set the 2026-11-22 count of 79 used",
@@ -674,6 +674,15 @@
   {
    "method": "GET",
    "path": "/learning-week",
+   "file": "internal/transport/http/learning_week.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/learning-week/repeated-mistakes",
    "file": "internal/transport/http/learning_week.go",
    "write": false,
    "public_demo_allowed": false,
