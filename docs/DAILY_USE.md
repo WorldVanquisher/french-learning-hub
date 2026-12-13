@@ -442,6 +442,15 @@ curl -fsS http://127.0.0.1:8080/readyz
   restore replaces the data directory, so the backup record from the failed
   upgrade is not in the new one; a newer image started on it refuses with
   `migration_backup_required` until you back up and upgrade on purpose.
+- **Nothing was migrated?** If the release notes say "Nothing to migrate" (for
+  example v1.3.0 to v1.4.1: both ship `001`–`022`), the database is not newer.
+  With the previous version checked out, `go run ./cmd/flh-migrate status -db
+  <DB_PATH>` says `unknown to this binary: none`, and going back needs no
+  restore: check out the previous version and run `up`, and what you wrote since
+  the upgrade stays. Take a backup first anyway. Remove settings the previous
+  version does not know before that `up` (for example `SPEAKING_PROVIDER=anthropic`
+  is refused by v1.3.0's `check`). This was tried with the two server programs
+  in process on a synthetic database, not with Docker.
 - **Rehearsed:** this order was exercised end to end with real Docker in an
   isolated project. See
   [V1-RELEASE-REHEARSAL](validation/V1-RELEASE-REHEARSAL.md).
