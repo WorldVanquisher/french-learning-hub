@@ -73,6 +73,16 @@ const answer = (typed: string) => {
 };
 
 describe("Vocabulary cloze", () => {
+  it("names the blank in the interface language, not as French (a screen reader would read it with a French voice)", async () => {
+    installSpeech([voice("Thomas", "fr-FR", true)]);
+    serve(base());
+    renderBook();
+    const round = await startRound("apporter");
+    const hidden = within(round).getByText("(blank)");
+    expect(hidden.closest("[lang]")).toHaveAttribute("lang", "en");
+    expect(round.querySelector('[data-cloze="sentence"]')).toHaveAttribute("lang", "fr");
+  });
+
   it("starts with no word ticked, and the start button waits for a tick (K2)", async () => {
     serve(base());
     renderBook();

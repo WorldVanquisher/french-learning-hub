@@ -9,7 +9,7 @@ import { describeAnswer, type ClozeAnswer, type ClozeRound } from "./cloze";
 // description compares with the saved sentence; it is not a grade.
 
 export function VocabularyCloze({ round, onExit }: { round: ClozeRound; onExit: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState("");
   // The description is fixed when Check is pressed; null until then.
@@ -78,7 +78,10 @@ export function VocabularyCloze({ round, onExit }: { round: ClozeRound; onExit: 
             {q.before}
             <span className="cloze-blank" data-cloze="blank">
               <span aria-hidden="true">＿＿＿＿</span>
-              <span className="visually-hidden">{t("vocabulary.cloze.blank")}</span>
+              {/* The sentence is French; this note is not (the reader would say it in a French voice). */}
+              <span className="visually-hidden" lang={locale === "zh-CN" ? "zh-Hans" : "en"}>
+                {t("vocabulary.cloze.blank")}
+              </span>
             </span>
             {q.after}
           </p>
