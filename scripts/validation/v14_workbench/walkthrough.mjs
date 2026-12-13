@@ -22,7 +22,9 @@ import path from "node:path";
 const BASE = process.env.BASE;
 const OUT = process.env.OUT || ".";
 const I18N = process.env.I18N_DIR || new URL("../../../web/src/i18n", import.meta.url).pathname;
-if (!BASE || !/^http:\/\/127\.0\.0\.1:(\d+)\//.test(BASE) || /:(8080|5173)\//.test(BASE)) {
+// The port is compared as a number after URL parsing: ":08080" is the daily 8080 too.
+const basePort = (() => { try { return new URL(BASE).port; } catch { return ""; } })();
+if (!BASE || !/^http:\/\/127\.0\.0\.1:(\d+)\//.test(BASE) || basePort === "8080" || basePort === "5173") {
   console.error("BASE must be http://127.0.0.1:<port>/ of a throwaway instance (not 8080 or 5173)");
   process.exit(2);
 }
