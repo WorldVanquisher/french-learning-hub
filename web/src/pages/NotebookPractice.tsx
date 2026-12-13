@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { AccentBar } from "../components/AccentBar";
+import { codeWord } from "../i18n/codeWord";
 import { useI18n, type MessageKey } from "../i18n";
 import { sourceOpen, type NotebookItem, type Skill, type SourceOpen } from "../types/notebook";
 import { Reference, RetryDifferences, SourceLine } from "./MistakeNotebook";
@@ -400,7 +401,7 @@ export function NotebookPractice({
                 </label>
                 {blocked ? (
                   <div className="banner error" role="status">
-                    {t(problem === "missing" ? "notePractice.select.missing" : "notePractice.select.unusable", { type: it.source.type, record: it.source.record_id, n: it.source.item })}{" "}
+                    {t(problem === "missing" ? "notePractice.select.missing" : "notePractice.select.unusable", { type: codeWord(t, "today.sourceType", it.source.type), record: it.source.record_id, n: it.source.item })}{" "}
                     {onOpenRecord ? (
                       <button type="button" className="ghost" onClick={() => onOpenRecord(it.entry_id)}>
                         {t("notebook.item.openRecord", { id: it.entry_id })}

@@ -3,6 +3,7 @@ import { SayButton } from "../speech/SayButton";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
+import { codeWord } from "../i18n/codeWord";
 import { useI18n, type MessageKey } from "../i18n";
 import {
   sourceOpen,
@@ -439,7 +440,7 @@ function NotebookEntry({
               ? "sections.source.missing"
               : "sections.source.unusable",
             {
-              type: item.source.type,
+              type: codeWord(t, "today.sourceType", item.source.type),
               record: item.source.record_id,
               n: item.source.item,
             },

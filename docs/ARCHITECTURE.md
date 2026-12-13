@@ -2101,7 +2101,11 @@ A private, timed reading-comprehension exam built only from authored material
   (`exam.notice.forms_v1`); any other text is shown as served. French titles, passages, questions
   and choices are never translated. A web test reads the forms file, so a new form id or a
   reworded notice without a Chinese sentence fails it. Writing's task kind words (`email`,
-  `message`) are translated the same way (`writing.format.<kind>`).
+  `message`) are translated the same way (`writing.format.<kind>`), and so are Reading's example
+  kinds (`reading.format.<kind>`), Speaking's prompt kind (`speaking.format.<kind>`) and the
+  Mistake Notebook's source types (`today.sourceType.<type>`). All use `codeWord` in
+  `web/src/i18n/codeWord.ts`; a code the catalog does not know is shown as it came. Web tests read
+  the reading pack and the speaking prompts file for the kinds.
 - **Assembly is immutable:** a start (`Idempotency-Key`) freezes a copy of each
   question, its choices, key, explanations and evidence in
   `exam_session_items` with a content hash, plus the forms and pack hashes on

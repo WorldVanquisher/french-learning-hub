@@ -3,6 +3,7 @@ import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { AccentBar } from "../components/AccentBar";
 import { StoredText } from "../components/ExplanationText";
+import { codeWord } from "../i18n/codeWord";
 import { useI18n, type MessageKey } from "../i18n";
 import type {
   SpeakingAttemptState,
@@ -391,7 +392,7 @@ function ExerciseList({ epoch, onOpen }: { epoch: number; onOpen: (id: number, t
             {prompts.data.prompts.map((p) => (
               <li key={p.id}>
                 <span className="reading-example-title">{p.title}</span>{" "}
-                <span className="hint">{t("speaking.prompts.meta", { format: p.format, min: p.seconds_min, max: p.seconds_max })}</span>{" "}
+                <span className="hint">{t("speaking.prompts.meta", { format: codeWord(t, "speaking.format", p.format), min: p.seconds_min, max: p.seconds_max })}</span>{" "}
                 {p.started_exercise_id !== null ? (
                   <>
                     <button type="button" className="ghost" onClick={() => onOpen(p.started_exercise_id!)}>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as api from "../api/client";
 import { useI18n, type MessageKey } from "../i18n";
-import { en } from "../i18n/en";
+import { codeKey } from "../i18n/codeWord";
 import { sourceOpen, type SourceOpen } from "../types/notebook";
 import type { ReviewToday as ReviewTodayData, ReviewTodayItem } from "../types/reviewToday";
 import { ConceptPractice } from "../prototype/ConceptPractice";
@@ -29,10 +29,7 @@ const skillKey: Record<string, MessageKey> = {
 // Review Today's reason codes and notebook source types (server values: internal/domain/speaking_practice.go,
 // internal/application/review_today.go, internal/domain/notebook.go) as sentences. A code not listed here is
 // shown as it came: never blank, never an error. The code itself stays in the line's title.
-const catalogKey = (prefix: string, code: string): MessageKey | null => {
-  const key = `${prefix}.${code}` as MessageKey;
-  return key in en ? key : null;
-};
+const catalogKey = codeKey;
 
 const dateIn = (locale: string) => (iso: string) => {
   const d = new Date(iso);

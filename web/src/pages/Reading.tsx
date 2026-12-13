@@ -4,6 +4,7 @@ import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
+import { codeWord } from "../i18n/codeWord";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import type {
   ReadingEvidence,
@@ -183,7 +184,7 @@ function ExamplesPanel({ examples, onOpen }: { examples: Load<ReadingExamples>; 
           {examples.data.examples.map((e) => (
             <li key={e.id}>
               <span className="reading-example-title">{e.title}</span>{" "}
-              <span className="hint">{t("reading.examples.meta", { format: e.format, level: e.style_level, questions: e.questions })}</span>{" "}
+              <span className="hint">{t("reading.examples.meta", { format: codeWord(t, "reading.format", e.format), level: e.style_level, questions: e.questions })}</span>{" "}
               {e.imported_lesson_id !== null ? (
                 <button type="button" className="ghost" onClick={() => onOpen(e.imported_lesson_id!)}>
                   {t("reading.examples.open")}

@@ -3,6 +3,12 @@
 import type { messages as en } from "../en/reading";
 
 export const messages: Record<keyof typeof en, string> = {
+  "reading.format.announcement": "公告",
+  "reading.format.article": "文章",
+  "reading.format.classified_ad": "分类广告",
+  "reading.format.email": "电子邮件",
+  "reading.format.newsletter": "简报",
+  "reading.format.notice": "通知",
   "reading.kind.main_idea": "主旨",
   "reading.kind.detail": "细节",
   "reading.kind.inference": "推断——文中没有直接说明",

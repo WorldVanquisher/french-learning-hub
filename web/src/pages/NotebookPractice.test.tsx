@@ -136,7 +136,7 @@ describe("Notebook to practice", () => {
     await screen.findByRole("heading", { name: "Make practice from your notes" });
     expect(checkbox(1)).toBeDisabled();
     const missing = document.querySelector<HTMLElement>('li[data-entry="1"]')!;
-    expect(missing).toHaveTextContent("This record's source can no longer be read (listening_item #900, item 1), so no draft can be made from it.");
+    expect(missing).toHaveTextContent("This record's source can no longer be read (Listening item #900, item 1), so no draft can be made from it.");
     fireEvent.click(within(missing).getByRole("button", { name: "Open record #1" }));
     expect(props.onOpenRecord).toHaveBeenCalledWith(1);
     const moved = document.querySelector<HTMLElement>('li[data-entry="2"]')!;
@@ -400,5 +400,34 @@ describe("Notebook to practice", () => {
       fireEvent.click(screen.getByRole("button", { name: "Back to the approved drafts" }));
       expect(await screen.findByRole("heading", { name: "Added to Review Today" })).toBeInTheDocument();
     });
+  });
+});
+
+describe("Notebook to practice: a source type in words (F14A)", () => {
+  afterEach(() => window.localStorage.clear());
+  for (const [loc, status, word] of [["en", "missing", "Listening item #900"], ["zh-CN", "missing", "听力题 #900"], ["en", "unusable", "Listening item #900"], ["zh-CN", "unusable", "听力题 #900"]] as const)
+    it(`${loc}: a ${status} source names its type in words`, async () => {
+      window.localStorage.setItem("flh.ui-locale.v1", loc);
+      serve([accentItem(1, { source_status: status, title: "", prompt: "" })]);
+      renderPage();
+      const row = await waitFor(() => {
+        const r = document.querySelector<HTMLElement>('li[data-entry="1"]');
+        if (!r) throw new Error("not yet");
+        return r;
+      });
+      const banner = within(row).getByRole("status");
+      expect(banner.textContent).toContain(word);
+      expect(banner.textContent).not.toContain("listening_item");
+    });
+
+  it("shows a source type the catalog does not know as it came", async () => {
+    serve([accentItem(1, { source_status: "missing", title: "", prompt: "", source: { type: "podcast_item" as never, record_id: 7, item: 1, attempt: null } })]);
+    renderPage();
+    const row = await waitFor(() => {
+      const r = document.querySelector<HTMLElement>('li[data-entry="1"]');
+      if (!r) throw new Error("not yet");
+      return r;
+    });
+    expect(within(row).getByRole("status").textContent).toContain("podcast_item #7");
   });
 });

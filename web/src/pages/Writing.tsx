@@ -4,7 +4,7 @@ import { ApiError, NetworkError } from "../api/client";
 import { AccentBar } from "../components/AccentBar";
 import { StoredText } from "../components/ExplanationText";
 import { useI18n, type MessageKey } from "../i18n";
-import { en } from "../i18n/en";
+import { codeWord } from "../i18n/codeWord";
 import { SayButton } from "../speech/SayButton";
 import type {
   WritingCorrection,
@@ -105,10 +105,7 @@ export function diffWords(before: string, after: string): DiffPart[] {
 
 // A task's kind word (the authored prompts' `format`: internal/writing/prompts/writing_prompts_v1.json). A value
 // the catalog does not know is shown as it came.
-const formatLabel = (t: (key: MessageKey) => string, format: string): string => {
-  const key = `writing.format.${format}` as MessageKey;
-  return key in en ? t(key) : format;
-};
+const formatLabel = (t: (key: MessageKey) => string, format: string): string => codeWord(t, "writing.format", format);
 
 const ratingKey: Record<"met" | "partly_met" | "not_met", MessageKey> = {
   met: "writing.rating.met",

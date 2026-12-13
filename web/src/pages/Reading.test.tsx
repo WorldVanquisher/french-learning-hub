@@ -552,3 +552,42 @@ describe("text file helpers", () => {
     expect(MAX_TEXT_FILE_BYTES).toBe(1048576);
   });
 });
+
+describe("Reading: an example's kind in words (F14A)", () => {
+  it("has a word in both languages for every kind the server can send", async () => {
+    const { messages: enR } = await import("../i18n/en/reading");
+    const { messages: zhR } = await import("../i18n/zh-CN/reading");
+    const pack = JSON.parse(readFileSync(resolve(process.cwd(), "..", "internal/reading/pack/reading_pack_v1.json"), "utf8")) as { passages: { format: string }[] };
+    const kinds = [...new Set(pack.passages.map((p) => p.format))];
+    expect(kinds.length).toBeGreaterThanOrEqual(5);
+    for (const k of kinds) {
+      expect(enR[`reading.format.${k}` as keyof typeof enR], k).toMatch(/^[a-z ]+$/);
+      expect(zhR[`reading.format.${k}` as keyof typeof zhR], k).toMatch(/[\u4e00-\u9fff]/);
+    }
+  });
+
+  for (const loc of ["en", "zh-CN"] as const)
+    it(`${loc}: shows the kind in words, and an unknown kind as it came`, async () => {
+      window.localStorage.setItem("flh.ui-locale.v1", loc);
+      serve(newServer());
+      const base = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        if (new URL(String(input), "http://localhost").pathname !== "/api/reading/examples") return base(input, init);
+        const r = await base(input, init);
+        const body = (await r.json()) as { examples: Record<string, unknown>[] };
+        body.examples = [...body.examples, { ...body.examples[0], id: "rd-odd", title: "Odd", format: "postcard" }];
+        return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+      }) as unknown as typeof fetch;
+      render(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: loc === "en" ? "Reading" : "阅读" }));
+      const odd = (await screen.findByText("Odd")).parentElement!;
+      expect(odd.textContent).toContain("postcard ·");
+      const first = (await screen.findByText(/visite d'entretien de la chaudière/)).parentElement!;
+      expect(first.textContent).toContain(loc === "en" ? "email ·" : "电子邮件 ·");
+      expect(first.textContent).not.toMatch(/email · .*email/);
+    });
+});
