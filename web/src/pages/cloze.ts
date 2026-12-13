@@ -2,7 +2,6 @@
 // sentences, and describe a typed answer against the removed word. Nothing here
 // is sent, stored or scored; the description is a comparison with the original
 // wording, never a verdict (another wording can be right).
-import { compareDictation } from "./dictation/diagnose";
 
 export const MAX_CLOZE_QUESTIONS = 10;
 
@@ -89,15 +88,15 @@ export function buildRound(candidates: ClozeCandidate[]): ClozeRound {
 export type ClozeAnswer = "same" | "accentOrCase" | "different";
 
 // describeAnswer: the same letters as the original, differing only in accents
-// or capitals, or different. It reuses the dictation comparison (capitals and
-// punctuation are not compared there; accents are a category of their own).
+// or capitals, or different. Compared letter by letter here (not through the
+// dictation word comparison, which ignores punctuation and ranks pairs such as
+// ou / où as homophones rather than as an accent): anything typed beyond the
+// word, a space inside it or a dropped apostrophe makes it different.
+const letters = (s: string): string => [...s.normalize("NFC")].map(fold).join("");
+
 export function describeAnswer(answer: string, typed: string): ClozeAnswer {
   const a = answer.normalize("NFC");
   const t = typed.trim().normalize("NFC");
   if (a === t) return "same";
-  const diffs = compareDictation(a, t);
-  const near = diffs.every((d) => d.category === null || d.category === "accent");
-  // Punctuation inside the word (an apostrophe) is part of what was typed.
-  const sameMarks = [...a].filter((c) => /['’-]/.test(c)).length === [...t].filter((c) => /['’-]/.test(c)).length;
-  return t !== "" && near && sameMarks ? "accentOrCase" : "different";
+  return t !== "" && letters(a) === letters(t) ? "accentOrCase" : "different";
 }

@@ -92,6 +92,16 @@ describe("describeAnswer", () => {
     expect(describeAnswer("Il", "il")).toBe("accentOrCase");
     expect(describeAnswer("ÇA", "ca")).toBe("accentOrCase");
   });
+  it("keeps ou/où, a/à, la/là as an accent difference, not a homophone", () => {
+    expect(describeAnswer("où", "ou")).toBe("accentOrCase");
+    expect(describeAnswer("à", "a")).toBe("accentOrCase");
+    expect(describeAnswer("là", "La")).toBe("accentOrCase");
+  });
+  it("does not call extra punctuation or spacing an accent difference", () => {
+    expect(describeAnswer("maison", "maison.")).toBe("different");
+    expect(describeAnswer("maison", "!maison")).toBe("different");
+    expect(describeAnswer("maison", "mai son")).toBe("different");
+  });
   it("says different otherwise, including an empty answer", () => {
     expect(describeAnswer("apporter", "amener")).toBe("different");
     expect(describeAnswer("apporter", "apportez")).toBe("different");
