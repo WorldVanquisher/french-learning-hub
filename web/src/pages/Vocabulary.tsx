@@ -303,6 +303,7 @@ export function VocabularyBook({
       pickedItems.flatMap((it) =>
         it.examples.map((ex) => ({
           key: `${ex.unit_id}`,
+          group: `${it.concept_id}`,
           terms: [it.concept?.target ?? "", ex.term ?? ""],
           sentence: ex.sentence,
         })),

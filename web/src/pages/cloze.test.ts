@@ -82,7 +82,27 @@ describe("buildRound", () => {
   });
 });
 
+describe("buildRound: more than ten sentences", () => {
+  const mk = (group: string, n: number) => Array.from({ length: n }, (_, i) => ({ key: `${group}${i}`, group, terms: ["mot"], sentence: `Un mot ${group}${i}.` }));
+  it("takes the words in turn, so the first word does not fill the round", () => {
+    const r = buildRound([...mk("a", 8), ...mk("b", 3), ...mk("c", 2)]);
+    expect(r.questions.map((q) => q.key)).toEqual(["a0", "b0", "c0", "a1", "b1", "c1", "a2", "b2", "a3", "a4"]);
+    expect(r.leftOut).toBe(3);
+    expect(r.skipped).toBe(0);
+  });
+  it("is the same every time (no randomness)", () => {
+    const c = [...mk("a", 8), ...mk("b", 5)];
+    expect(buildRound(c).questions.map((q) => q.key)).toEqual(buildRound(c).questions.map((q) => q.key));
+  });
+});
+
 describe("describeAnswer", () => {
+  it("treats runs of spaces and line breaks in a saved phrase as one space", () => {
+    expect(describeAnswer("tout  à\nfait", "tout à fait")).toBe("same");
+    expect(describeAnswer("tout  à\nfait", "tout a fait")).toBe("accentOrCase");
+    expect(describeAnswer("tout à fait", "tout  à fait")).toBe("same");
+    expect(describeAnswer("tout  à\nfait", "toutàfait")).toBe("different");
+  });
   it("says same only for the same letters", () => {
     expect(describeAnswer("apporter", "apporter")).toBe("same");
     expect(describeAnswer("apporter", "  apporter ")).toBe("same");

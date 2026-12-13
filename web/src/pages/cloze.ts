@@ -55,6 +55,7 @@ export function makeCloze(sentence: string, term: string): ClozeParts | null {
 
 export interface ClozeCandidate {
   key: string;
+  group?: string; // the saved word it belongs to; defaults to its own key
   terms: string[]; // spellings to look for, in order; the first found is used
   sentence: string | null;
 }
@@ -68,9 +69,8 @@ export interface ClozeRound {
 }
 
 export function buildRound(candidates: ClozeCandidate[]): ClozeRound {
-  const questions: ClozeQuestion[] = [];
+  const usable: { group: string; question: ClozeQuestion }[] = [];
   let skipped = 0;
-  let leftOut = 0;
   for (const c of candidates) {
     let parts: ClozeParts | null = null;
     if (c.sentence)
@@ -79,10 +79,21 @@ export function buildRound(candidates: ClozeCandidate[]): ClozeRound {
         if (parts) break;
       }
     if (!parts) skipped++;
-    else if (questions.length < MAX_CLOZE_QUESTIONS) questions.push({ key: c.key, ...parts });
-    else leftOut++;
+    else usable.push({ group: c.group ?? c.key, question: { key: c.key, ...parts } });
   }
-  return { questions, skipped, leftOut };
+  // Beyond ten, the saved words take turns (in list order, one sentence each
+  // per turn) so the first words of the list cannot fill the round. Fixed
+  // order, no randomness.
+  if (usable.length > MAX_CLOZE_QUESTIONS) {
+    const byGroup = new Map<string, ClozeQuestion[]>();
+    for (const u of usable) byGroup.set(u.group, [...(byGroup.get(u.group) ?? []), u.question]);
+    const queues = [...byGroup.values()];
+    const turn: ClozeQuestion[] = [];
+    for (let i = 0; turn.length < MAX_CLOZE_QUESTIONS; i++)
+      for (const q of queues) if (i < q.length && turn.length < MAX_CLOZE_QUESTIONS) turn.push(q[i]);
+    return { questions: turn, skipped, leftOut: usable.length - turn.length };
+  }
+  return { questions: usable.map((u) => u.question), skipped, leftOut: 0 };
 }
 
 export type ClozeAnswer = "same" | "accentOrCase" | "different";
@@ -93,10 +104,12 @@ export type ClozeAnswer = "same" | "accentOrCase" | "different";
 // ou / où as homophones rather than as an accent): anything typed beyond the
 // word, a space inside it or a dropped apostrophe makes it different.
 const letters = (s: string): string => [...s.normalize("NFC")].map(fold).join("");
+// A saved phrase may hold runs of spaces or line breaks; one space stands for any run.
+const oneSpaces = (s: string): string => s.replace(/\s+/g, " ");
 
 export function describeAnswer(answer: string, typed: string): ClozeAnswer {
-  const a = answer.normalize("NFC");
-  const t = typed.trim().normalize("NFC");
+  const a = oneSpaces(answer.normalize("NFC")).trim();
+  const t = oneSpaces(typed.trim().normalize("NFC"));
   if (a === t) return "same";
   return t !== "" && letters(a) === letters(t) ? "accentOrCase" : "different";
 }
