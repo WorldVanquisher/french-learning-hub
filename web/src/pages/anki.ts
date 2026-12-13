@@ -47,7 +47,12 @@ function quoted(f: string): string {
   return /^[=#]/.test(f) || f.includes('"') ? `"${f.replace(/"/g, '""')}"` : f;
 }
 
-const sameKey = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+// Characters that show nothing: a front made only of them is empty.
+const INVISIBLE = new RegExp("[\\u00ad\\u200b-\\u200f\\u2060\\ufeff]", "g");
+// Two fronts are the same word when they differ only in case, spacing, Unicode form or
+// which apostrophe was typed (' or the curly one).
+const sameKey = (s: string) =>
+  s.normalize("NFC").replace(/[\u2018\u2019\u02bc]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
 
 export function ankiFile(opts: { deck: string; rows: AnkiRow[] }): AnkiFile {
   const out = [
@@ -63,7 +68,7 @@ export function ankiFile(opts: { deck: string; rows: AnkiRow[] }): AnkiFile {
   let count = 0;
   for (const r of opts.rows) {
     const front = body(r.front);
-    if (front === "") {
+    if (front.replace(INVISIBLE, "") === "") {
       emptyFront++;
       continue;
     }

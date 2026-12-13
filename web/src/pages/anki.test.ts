@@ -39,6 +39,16 @@ describe("ankiFile format (A3)", () => {
     expect(r.repeated).toBe(2);
     expect(r.count).toBe(2);
   });
+  it("treats the two apostrophes as the same letter when it looks for a repeated front", () => {
+    const r = file([{ front: "l'été", back: ["first"] }, { front: "l\u2019été", back: ["second"] }]);
+    expect(parseAnki(r.text).rows).toEqual([["l'été", "first"]]);
+    expect(r.repeated).toBe(1);
+  });
+  it("counts a front with only invisible characters as empty", () => {
+    const r = file([{ front: "\u200b", back: ["x"] }, { front: "\ufeff\u00ad", back: ["x"] }, { front: "ok", back: [] }]);
+    expect(parseAnki(r.text).rows).toEqual([["ok", ""]]);
+    expect(r.emptyFront).toBe(2);
+  });
   it("is UTF-8 text with LF endings, one final newline, no byte order mark", () => {
     const { text } = file([{ front: "garçon 带来", back: ["x"] }]);
     expect(text.endsWith("x\n")).toBe(true);

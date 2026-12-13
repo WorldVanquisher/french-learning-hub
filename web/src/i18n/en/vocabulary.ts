@@ -112,7 +112,7 @@ export const messages = {
   "vocabulary.anki.nothing": "There is nothing to put in a file.",
   "vocabulary.anki.failed": "No file was made, because your vocabulary could not be read completely: {message}",
   "vocabulary.anki.incomplete": "the server returned {got} of {saved} saved terms",
-  "vocabulary.anki.example": "Example",
+  "vocabulary.anki.example": "Example sentence (generated)",
   "vocabulary.anki.source": "Source: record #{id}",
   "vocabulary.dictation.region": "Dictation round",
   "vocabulary.dictation.heading": "Type what you hear",

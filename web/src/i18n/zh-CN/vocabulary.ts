@@ -114,7 +114,7 @@ export const messages: Record<keyof typeof en, string> = {
   "vocabulary.anki.nothing": "没有可放进文件的内容。",
   "vocabulary.anki.failed": "没有生成文件，因为你的词汇没能完整读取：{message}",
   "vocabulary.anki.incomplete": "服务器只返回了 {saved} 个保存的词中的 {got} 个",
-  "vocabulary.anki.example": "例句",
+  "vocabulary.anki.example": "例句（生成）",
   "vocabulary.anki.source": "来源：记录 #{id}",
   "vocabulary.dictation.region": "听写练习",
   "vocabulary.dictation.heading": "打出你听到的",
