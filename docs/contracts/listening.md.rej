@@ -1,0 +1,20 @@
+--- docs/contracts/listening.md
++++ docs/contracts/listening.md
+@@ -83,5 +83,17 @@
+   storage, no score or percentage; difference categories are worded as hints.
+   The only write is an explicit `POST /captures` (`source: manual`, no
+   `source_ref`; typed text only when ticked; one capture ID per form).
++- "Mark my saved words" in a lesson's full transcript (the same component and
++  switch as Reading, off by default, no stored state): shown only after the
++  answers are revealed and **Show the full transcript** is open; reads
++  `GET /vocabulary` only while it is on. It marks the transcript lines and
++  nothing else: never the questions, options, reference answers, rationale,
++  cited evidence lines, the script a reader opens before answering, or
++  dictation (before or after a check). Matching is per transcript line (a saved
++  phrase cannot span two lines) and, as in Reading, uses at most the first 2000
++  saved terms (a notice says so); the list is read again each time the switch
++  becomes active (e.g. after the transcript is closed and reopened). Transcript
++  lines are memoised so typing in an answer does not rebuild the marks. Tests:
++  `web/src/pages/ListeningSavedWords.test.tsx`.
+ - No route, migration or setting. Workbench only: never in the public demo
+   build. Contract: `docs/ARCHITECTURE.md` §4.3.
