@@ -1411,6 +1411,20 @@ only through §4.1. Migration `016`.
   - A missed point becomes a `learning_capture_v1` (`source: manual`) only on
     **Save learning record**; its context names the lesson, passage version,
     question and excerpts.
+- **Mark my saved words** (switch above the passage, off by default; no route,
+  migration, setting or stored data of its own). Switching it on reads
+  `GET /vocabulary` once (a failed read shows an error with Retry and leaves the
+  passage as it was) and marks, in the passage only, the words and phrases of the
+  saved terms (the Concept target and the terms of its current examples):
+  whole words, case and accents ignored, `'` and `’`, hyphen and space equal,
+  the longest match wins, no lemmatisation (verb forms and plurals not saved may
+  be missed; the page says so). Clicking or pressing a mark opens the stored
+  meaning, example sentence, the learner's own original words and a button to
+  open that record. Marks come from the saved list alone, never from an exercise,
+  and are never put on questions, answers or evidence quotes; an evidence
+  highlight stays one plain highlight. At most 2000 terms are used (the page says
+  when more were saved); an empty passage disables the switch and reads nothing.
+  Code: `web/src/pages/reading/vocabMarks.ts` (matcher), `SavedWordMarks.tsx`.
 - **Not in the public demo:** the routes are not allowlisted and the four
   tables must be empty in demo artifacts.
 
