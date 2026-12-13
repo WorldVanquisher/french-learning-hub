@@ -96,10 +96,26 @@ describe("SayButton", () => {
     expect(screen.getByText("This browser cannot read text aloud (it has no speech synthesis).")).toBeInTheDocument();
   });
 
+  it("stops reading when the sentence it names changes", () => {
+    const synth = installSpeech([thomas]);
+    const ui = (text: string) => (
+      <LocaleProvider>
+        <SayButton text={text} />
+      </LocaleProvider>
+    );
+    window.localStorage.setItem("flh.ui-locale.v1", "en");
+    const { rerender } = render(ui("Un."));
+    fireEvent.click(screen.getByRole("button", { name: say("Un.") }));
+    const before = synth.cancelCalls;
+    rerender(ui("Deux."));
+    expect(synth.cancelCalls).toBeGreaterThan(before);
+    expect(screen.getByRole("button", { name: say("Deux.") })).toBeInTheDocument();
+  });
+
   it("is named in Chinese too, and reads nothing for an empty sentence", () => {
     installSpeech([thomas]);
     wrap(<SayButton text="Bonjour." />, "zh-CN");
-    expect(screen.getByRole("button", { name: "听这句话：Bonjour." })).toHaveTextContent("听一遍");
+    expect(screen.getByRole("button", { name: "听一遍这句话：Bonjour." })).toHaveTextContent("听一遍");
     cleanup();
     wrap(<SayButton text="  " />);
     expect(screen.queryByRole("button")).toBeNull();

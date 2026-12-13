@@ -56,6 +56,6 @@ export const messages = {
   "dictation.save.includeTyped": "附上我输入的内容：« {typed} »",
   "dictation.say.listen": "听一遍",
   "dictation.say.stop": "停止",
-  "dictation.say.listenLabel": "听这句话：{text}",
+  "dictation.say.listenLabel": "听一遍这句话：{text}",
   "dictation.say.stopLabel": "停止朗读：{text}",
 };

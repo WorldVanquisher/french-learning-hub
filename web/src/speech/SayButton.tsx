@@ -6,7 +6,13 @@
 import { useI18n } from "../i18n";
 import { NORMAL_RATE, useFrenchVoices, useSpeaker } from "./frenchVoice";
 
+// Keyed by the sentence: if the sentence changes while it is being read, the
+// old reading stops (the button's name must always match what is read).
 export function SayButton({ text }: { text: string }) {
+  return <Say key={text} text={text} />;
+}
+
+function Say({ text }: { text: string }) {
   const { t } = useI18n();
   const { supported, voices } = useFrenchVoices();
   const speaker = useSpeaker();

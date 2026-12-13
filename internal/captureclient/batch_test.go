@@ -346,6 +346,16 @@ func TestBoundAndLabel(t *testing.T) {
 	if got := bound("réponse: été"); got != "réponse: été" {
 		t.Errorf("bound = %q, want accents unchanged", got)
 	}
+	// Format characters (Cf) become spaces too, so a direction override or a
+	// zero-width character in a server message cannot hide text.
+	if got := bound("a\u202eb\u200bc\ufeffd\u00ade"); got != "a b c d e" {
+		t.Errorf("bound = %q, want format characters as spaces", got)
+	}
+	// Characters that only look unusual stay: accents (also decomposed), CJK,
+	// and an emoji variation selector (Mn, not Cf).
+	if got := bound("e\u0301t\u00e9 \u6cd5\u8bed \u2764\ufe0f"); got != "e\u0301t\u00e9 \u6cd5\u8bed \u2764\ufe0f" {
+		t.Errorf("bound = %q, want ordinary text unchanged", got)
+	}
 	long := strings.Repeat("é", 200)
 	if got := bound(long); len(got) > maxDetail+len("…") || !strings.HasSuffix(got, "…") {
 		t.Errorf("bound long = %d bytes", len(got))
@@ -366,6 +376,8 @@ func TestDisplayPathQuotesOnlyPathsThatWouldBreakAOneLineReport(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"notes/a.json", "notes/a.json"},
 		{"with space/été.json", "with space/été.json"},
+		{"e\u0301te\u0301/\u6cd5\u8bed\u7b14\u8bb0.json", "e\u0301te\u0301/\u6cd5\u8bed\u7b14\u8bb0.json"},
+		{"heart\u2764\ufe0f.json", "heart\u2764\ufe0f.json"},
 		{`back\slash "quoted".json`, `back\slash "quoted".json`},
 		{"", ""},
 		{"line\nbreak.json", `"line\nbreak.json"`},
@@ -379,6 +391,11 @@ func TestDisplayPathQuotesOnlyPathsThatWouldBreakAOneLineReport(t *testing.T) {
 		{"raw\x9b31m.json", `"raw\x9b31m.json"`},
 		{"evil\u202egpj.json", `"evil\u202egpj.json"`},
 		{"zero\u200bwidth.json", `"zero\u200bwidth.json"`},
+		{"bom\ufeff.json", `"bom\ufeff.json"`},
+		{"soft\u00adhyphen.json", `"soft\u00adhyphen.json"`},
+		{"isolate\u2066x.json", `"isolate\u2066x.json"`},
+		{"family\U0001F468\u200d\U0001F469.json", "\"family\U0001F468\\u200d\U0001F469.json\""},
+		{"tag\U000e0041.json", `"tag\U000e0041.json"`},
 		{"line\u2028sep.json", `"line\u2028sep.json"`},
 		{"para\u2029sep.json", `"para\u2029sep.json"`},
 	} {
