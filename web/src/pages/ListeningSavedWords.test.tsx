@@ -167,7 +167,9 @@ describe("Listening: marking cost", () => {
     fireEvent.change(answer, { target: { value: "a" } });
     const typing = performance.now() - t1;
     console.log(`page: 400 lines, 500 saved words: marked ${marked(full).length} in ${marking.toFixed(0)} ms; one keystroke re-render ${typing.toFixed(0)} ms`);
-    expect(typing).toBeLessThan(1000);
+    // Measured: ~16 ms with the memoised transcript, ~830 ms without it (review run, jsdom).
+    // The bound must stay far below the unmemoised cost or it guards nothing.
+    expect(typing).toBeLessThan(300);
   }, 60000);
 
   it("finds 500 saved words in a long transcript quickly (recorded, generous bound)", () => {
@@ -181,5 +183,54 @@ describe("Listening: marking cost", () => {
     console.log(`findMarks: 500 terms x ${lines.length} lines (${lines.join("").length} chars): ${ms.toFixed(1)} ms, ${found} marks`);
     expect(found).toBeGreaterThan(0);
     expect(ms).toBeLessThan(2000);
+  });
+});
+
+describe("Listening: saved-word marks, edge cases", () => {
+  it("an empty transcript disables the switch and never reads the saved list", async () => {
+    const base = withExercise();
+    const calls = await openLesson({ ...base, transcript: { ...base.transcript!, segments: [{ index: 1, start_seconds: null, text: "   " }] } }, list([item(1, "bibliothèque")]));
+    await revealAndOpenTranscript();
+    expect(toggle()).toBeDisabled();
+    expect(screen.getByText("The transcript is empty: nothing to mark.")).toBeInTheDocument();
+    fireEvent.click(toggle());
+    expect(calls.some((c) => c.includes("/vocabulary"))).toBe(false);
+  });
+
+  it("matches ignoring accents and both apostrophes, and says so when nothing is saved", async () => {
+    await openLesson(withExercise(), list([item(1, "bibliotheque"), item(2, "n’hésitez pas"), item(3, "l’inscription")]));
+    const full = await revealAndOpenTranscript();
+    fireEvent.click(toggle());
+    await waitFor(() => expect(marked(full)).toEqual(["bibliothèque", "L'inscription", "n'hésitez pas"]));
+  });
+
+  it("with an empty saved list says nothing is marked", async () => {
+    await openLesson(withExercise(), list([]));
+    const full = await revealAndOpenTranscript();
+    fireEvent.click(toggle());
+    expect(await screen.findByText("You have no saved words yet, so nothing is marked.")).toBeInTheDocument();
+    expect(marked(full)).toEqual([]);
+  });
+
+  it("closing and reopening the transcript keeps the switch and the marks", async () => {
+    await openLesson(withExercise(), list([item(1, "bibliothèque")]));
+    await revealAndOpenTranscript();
+    fireEvent.click(toggle());
+    await screen.findByRole("button", { name: "Saved word: bibliothèque" });
+    fireEvent.click(screen.getByRole("button", { name: "Hide the transcript" }));
+    expect(screen.queryByRole("checkbox", { name: /Mark my saved words/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show the full transcript" }));
+    expect((toggle() as HTMLInputElement).checked).toBe(true);
+    await screen.findByRole("button", { name: "Saved word: bibliothèque" });
+  });
+
+  it("switching it off removes the marks and leaves the text", async () => {
+    await openLesson(withExercise(), list([item(1, "bibliothèque")]));
+    const full = await revealAndOpenTranscript();
+    fireEvent.click(toggle());
+    await screen.findByRole("button", { name: "Saved word: bibliothèque" });
+    fireEvent.click(toggle());
+    expect(marked(full)).toEqual([]);
+    expect(full.textContent).toContain("la nouvelle bibliothèque qui ouvre samedi");
   });
 });
