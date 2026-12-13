@@ -11,6 +11,8 @@ import type {
 } from "../types/vocabulary";
 import { ConceptKinds } from "./ConceptKinds";
 import { RecallPractice } from "./RecallPractice";
+import { buildRound, type ClozeRound } from "./cloze";
+import { VocabularyCloze } from "./VocabularyCloze";
 import {
   setVocabularyQuery,
   setVocabularySavedOnly,
@@ -33,7 +35,8 @@ type Load<T> =
 type Screen =
   | { kind: "list" }
   | { kind: "source"; unitId: number; conceptId: number; review?: number }
-  | { kind: "review"; conceptId: number; session: number };
+  | { kind: "review"; conceptId: number; session: number }
+  | { kind: "cloze"; round: ClozeRound };
 type Refocus =
   | { kind: "row"; conceptId: number }
   | { kind: "after-remove"; index: number }
@@ -80,6 +83,8 @@ export function VocabularyBook({
   const [announce, setAnnounce] = useState("");
   const [savedOnly, setSavedOnlyState] = useState(vocabularySavedOnly);
   const [screen, setScreen] = useState<Screen>({ kind: "list" });
+  // Words ticked for a cloze round: this page's memory only, never stored or sent.
+  const [picked, setPicked] = useState<Set<number>>(new Set());
   const [refocus, setRefocus] = useState<Refocus | null>(null);
   const [adding, setAdding] = useState<{
     conceptId: number;
@@ -291,6 +296,27 @@ export function VocabularyBook({
     setSavedOnlyState(on);
   };
 
+  const pickedItems =
+    list.status === "ready" ? list.data.items.filter((i) => picked.has(i.concept_id)) : [];
+  const startCloze = () => {
+    const round = buildRound(
+      pickedItems.flatMap((it) =>
+        it.examples.map((ex) => ({
+          key: `${ex.unit_id}`,
+          terms: [it.concept?.target ?? "", ex.term ?? ""],
+          sentence: ex.sentence,
+        })),
+      ),
+    );
+    if (round.questions.length === 0) {
+      setNotice({ tone: "info", text: t("vocabulary.cloze.noneUsable", { count: round.skipped }) });
+      setRefocus({ kind: "control", id: "vocab-cloze-start" });
+      return;
+    }
+    setNotice(null);
+    setScreen({ kind: "cloze", round });
+  };
+
   const reviewing =
     screen.kind === "review"
       ? screen
@@ -339,6 +365,19 @@ export function VocabularyBook({
         <p className="visually-hidden" aria-live="polite" aria-atomic="true">
           {announce}
         </p>
+        {list.status === "ready" && list.data.items.length > 0 ? (
+          <div className="actions" data-cloze="start">
+            <p className="hint">{t("vocabulary.cloze.hint")}</p>
+            <button
+              type="button"
+              id="vocab-cloze-start"
+              disabled={pickedItems.length === 0}
+              onClick={startCloze}
+            >
+              {t("vocabulary.cloze.start", { count: pickedItems.length })}
+            </button>
+          </div>
+        ) : null}
         {list.status === "loading" ? (
           <p className="hint" role="status">
             {t("vocabulary.loading")}
@@ -428,6 +467,22 @@ export function VocabularyBook({
                       ))}
                     </ol>
                     <div className="actions">
+                      <label className="checkbox">
+                        <input
+                          type="checkbox"
+                          checked={picked.has(it.concept_id)}
+                          aria-label={t("vocabulary.cloze.pickLabel", { term })}
+                          onChange={(e) =>
+                            setPicked((p) => {
+                              const n = new Set(p);
+                              if (e.target.checked) n.add(it.concept_id);
+                              else n.delete(it.concept_id);
+                              return n;
+                            })
+                          }
+                        />{" "}
+                        {t("vocabulary.cloze.pick")}
+                      </label>
                       {it.review_units > 0 ? (
                         <button
                           type="button"
@@ -614,6 +669,15 @@ export function VocabularyBook({
             }
           />
         </div>
+      ) : null}
+      {screen.kind === "cloze" ? (
+        <VocabularyCloze
+          round={screen.round}
+          onExit={() => {
+            setScreen({ kind: "list" });
+            setRefocus({ kind: "control", id: "vocab-cloze-start" });
+          }}
+        />
       ) : null}
       {screen.kind === "source" ? (
         <VocabularySourceView

@@ -2002,6 +2002,15 @@ approved vocabulary term, find it again, review it and remove it.
   Concept ID.
 - **Review** is the existing Recall Practice of the Concept, hosted in the page. Nothing is stored,
   and a term without a current supporting unit offers no review and says why.
+- **Cloze** (`web/src/pages/cloze.ts`, `VocabularyCloze.tsx`) is a typed fill-in round over the saved
+  example sentences. The learner ticks words (none by default); a round has at most 10 sentences.
+  The saved word (or the example's wording) is blanked where it occurs as a whole word, ignoring
+  case and accents; an example with no sentence, or whose sentence lacks the word as written, is
+  skipped and counted, and no inflected form is guessed. The answer is revealed only after Check, and is
+  described as the same as the original, differing only in accents or capitals (via
+  `compareDictation`), or different, next to the original sentence and the note that other wordings
+  may also be right. There is no right/wrong, score or mastery. No request is made, nothing is
+  written to browser storage, and the public demo does not include it.
 - **Removal** records a decision. Every example, the Concept, its units and any history stay, and
   saving again restores the term with its examples. Removing twice is safe.
 - **Never in the public demo:** the routes are not on its allowlist, and the tables are empty in
