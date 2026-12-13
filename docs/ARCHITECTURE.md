@@ -1272,6 +1272,18 @@ the learning workflow only through §4.1.
   - over 200 lines, 12,000 bytes or 500 characters in a segment, the page says
     by how much and cuts nothing; only on request are neighbouring lines joined
     to fit 200.
+- **Mark my saved words in the transcript** (workbench; the same component and
+  rules as Reading's switch, §4.5, with no route, migration, setting or stored
+  data): after the answers are revealed and **Show the full transcript** is
+  open, the switch above it (off by default) reads `GET /vocabulary` and marks
+  the lines of the transcript. The reference answers, rationale, cited evidence
+  lines, the questions, the script a reader opens before answering, and dictation
+  (including the original sentence it shows after a check) are never marked.
+  The saved list is not read while the switch is off or the transcript is
+  closed; the transcript lines are memoised so a keystroke in an answer does not
+  rebuild the marks. Code: `web/src/pages/Listening.tsx` (`TranscriptView`),
+  `web/src/pages/reading/SavedWordMarks.tsx`; tests:
+  `web/src/pages/ListeningSavedWords.test.tsx`.
 - **Not in the public demo:** the routes are not on its allowlist, the three
   tables must be empty in a demo artifact, and the demo UI has no Listening view.
   Because the demo's migration ledger must equal the embedded migrations, a demo

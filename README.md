@@ -101,6 +101,9 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   announce it on Telegram; nothing is retried by itself. The 12 listening
   scripts of the synthetic workbook import as script-only lessons with their
   questions, without a model call; they have no audio, video or timestamp.
+  After you reveal the answers, the full transcript has the same optional switch
+  that marks your saved words (off by default; the questions, answers, cited
+  evidence lines and dictation are never marked).
   A lesson with a transcript can be read aloud by a French voice installed on
   your device (the browser's own speech synthesis; machine-synthesised, not a
   recording; a voice the browser reports as online is never used), and offers
