@@ -167,31 +167,40 @@ describe("Listening: mark my saved words in the transcript", () => {
   });
 });
 
+// Counts how often a paragraph of the transcript is drawn again (not how long it takes).
+const drawn = vi.hoisted(() => ({ n: 0 }));
+vi.mock("./reading/SavedWordMarks", async (importOriginal) => {
+  const m = await importOriginal<typeof import("./reading/SavedWordMarks")>();
+  return {
+    ...m,
+    SavedWordText: (props: Parameters<typeof m.SavedWordText>[0]) => {
+      drawn.n += 1;
+      return m.SavedWordText(props);
+    },
+  };
+});
+
 describe("Listening: marking cost", () => {
-  it("marks a 400-line transcript with 500 saved words in the page without a long freeze", async () => {
-    const long = Array.from({ length: 400 }, (_, n) => ({
+  it("does not draw the transcript again when one letter is typed in an answer (counted, not timed)", async () => {
+    const long = Array.from({ length: 40 }, (_, n) => ({
       index: n + 1,
       start_seconds: null,
-      text: `Ligne ${n} : ${Array.from({ length: 25 }, (_, k) => `mot${(n + k) % 500}`).join(" ")}, la bibliothèque ouvre samedi.`,
+      text: `Ligne ${n} : ${Array.from({ length: 5 }, (_, k) => `mot${(n + k) % 50}`).join(" ")}, la bibliothèque ouvre samedi.`,
     }));
-    const vocab = list(Array.from({ length: 500 }, (_, i) => item(i + 1, `mot${i}`)));
+    const vocab = list(Array.from({ length: 50 }, (_, i) => item(i + 1, `mot${i}`)));
     const base = withExercise();
     await openLesson({ ...base, transcript: { ...base.transcript!, segments: long } }, vocab);
     const full = await revealAndOpenTranscript();
-    const t0 = performance.now();
     fireEvent.click(toggle());
-    await waitFor(() => expect(marked(full).length).toBeGreaterThan(5000), { timeout: 20000 });
-    const marking = performance.now() - t0;
-    const answer = screen.getByLabelText("Your answer to question 2"); // looked up outside the timing: queries scan the whole DOM
-    console.log(`marking done in ${marking.toFixed(0)} ms`);
-    const t1 = performance.now();
+    await waitFor(() => expect(marked(full).length).toBe(200));
+    const answer = screen.getByLabelText("Your answer to question 2");
+    const before = drawn.n;
+    expect(before).toBeGreaterThanOrEqual(long.length); // the marked transcript was drawn
     fireEvent.change(answer, { target: { value: "a" } });
-    const typing = performance.now() - t1;
-    console.log(`page: 400 lines, 500 saved words: marked ${marked(full).length} in ${marking.toFixed(0)} ms; one keystroke re-render ${typing.toFixed(0)} ms`);
-    // Measured: ~16 ms with the memoised transcript, ~830 ms without it (review run, jsdom).
-    // The bound must stay far below the unmemoised cost or it guards nothing.
-    expect(typing).toBeLessThan(300);
-  }, 60000);
+    expect((answer as HTMLTextAreaElement | HTMLInputElement).value).toBe("a");
+    // Memoised transcript: a keystroke re-renders the exercise, not the 40 marked lines.
+    expect(drawn.n - before).toBe(0);
+  }, 20000);
 
   it("finds 500 saved words in a long transcript quickly (recorded, generous bound)", () => {
     const words = Array.from({ length: 500 }, (_, i) => `mot${i}`);
