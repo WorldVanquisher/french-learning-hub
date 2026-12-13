@@ -21,6 +21,7 @@ import type {
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 import { ARTICLE_LIMITS, checkArticle, convertArticle } from "./reading/articleFile";
+import { SavedWordsSwitch, SavedWordText, useSavedWords } from "./reading/SavedWordMarks";
 
 // Exam Reading v1 (private workbench only; never in the public demo).
 //
@@ -395,6 +396,11 @@ function LessonScreen({
   const [epoch, setEpoch] = useState(0);
   const lesson = useLoad<ReadingLessonView>(String(id), () => api.getReading(id), epoch);
   const [highlight, setHighlight] = useState<Highlight>(null);
+  // "Mark my saved words": off by default; the saved list is read only once it is on.
+  const [marksOn, setMarksOn] = useState(false);
+  const [marksRetry, setMarksRetry] = useState(0);
+  const passageEmpty = lesson.status === "ready" && lesson.data.passage.segments.every((s) => !s.text.trim());
+  const words = useSavedWords(marksOn && !passageEmpty, marksRetry);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), [lesson.status]);
   const back = (
@@ -454,7 +460,12 @@ function LessonScreen({
       </section>
       {target ? <NotebookOrigin skill="reading" target={target} shownExerciseId={current?.id ?? null} currentVersion={v.passage.version} /> : null}
       <div className="reading-layout">
-        <PassageView lessonId={v.lesson.id} passage={v.passage} highlight={highlight} />
+        <PassageView
+          lessonId={v.lesson.id}
+          passage={v.passage}
+          highlight={highlight}
+          marks={{ on: marksOn, set: setMarksOn, words, empty: passageEmpty, retry: () => setMarksRetry((n) => n + 1), onOpenRecord }}
+        />
         <div>
           {lastFailed && !current ? (
             <div className="banner error" role="status">
@@ -491,27 +502,36 @@ const segmentDomId = (lessonId: number, segment: string) => `reading-${lessonId}
 // PassageView always shows the passage. A highlight exists only after reveal,
 // when the learner asks to see a cited excerpt; the excerpt occurs exactly once
 // in its paragraph (validated by the backend), so it is marked where it is.
-function PassageView({ lessonId, passage, highlight }: { lessonId: number; passage: ReadingPassage; highlight: Highlight }) {
+function PassageView({
+  lessonId,
+  passage,
+  highlight,
+  marks,
+}: {
+  lessonId: number;
+  passage: ReadingPassage;
+  highlight: Highlight;
+  marks: { on: boolean; set: (on: boolean) => void; words: ReturnType<typeof useSavedWords>; empty: boolean; retry: () => void; onOpenRecord?: (entryId: number) => void };
+}) {
   const { t } = useI18n();
   // At wide widths the passage scrolls by itself and holds nothing focusable.
   return (
     <section className="panel reading-passage" aria-label={t("reading.passage.region")} tabIndex={0}>
       <h3>{t("reading.passage.heading")}</h3>
+      <SavedWordsSwitch on={marks.on} onChange={marks.set} words={marks.words} passageEmpty={marks.empty} onRetry={marks.retry} />
       {passage.segments.map((s) => {
         const hit = highlight && highlight.segment === s.id ? s.text.indexOf(highlight.excerpt) : -1;
         return (
           <p key={s.id} id={segmentDomId(lessonId, s.id)} className={hit >= 0 ? "reading-paragraph cited" : "reading-paragraph"}>
             <span className="hint reading-pid">{s.id}</span>{" "}
             <span lang="fr" className="french">
-              {hit >= 0 && highlight ? (
-                <>
-                  {s.text.slice(0, hit)}
-                  <mark>{highlight.excerpt}</mark>
-                  {s.text.slice(hit + highlight.excerpt.length)}
-                </>
-              ) : (
-                s.text
-              )}
+              <SavedWordText
+                idPrefix={segmentDomId(lessonId, s.id)}
+                text={s.text}
+                words={marks.words}
+                cut={hit >= 0 && highlight ? { start: hit, end: hit + highlight.excerpt.length } : null}
+                onOpenRecord={marks.onOpenRecord}
+              />
             </span>
           </p>
         );

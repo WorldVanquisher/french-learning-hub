@@ -1272,3 +1272,9 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 /* A label can hold a long unbroken provenance ("openai:<model>:…"): let it wrap (320 px). */
 .vocabulary-facts dt { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .vocabulary-facts dd { margin: 0 0 0.3em 0; }
+/* Saved-word marks in a Reading passage: a dotted underline and bold, not colour alone. */
+.reading-paragraph .saved-mark { all: unset; cursor: pointer; font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; background: var(--same-bg, rgba(46, 125, 50, 0.12)); border-radius: 3px; padding: 0 1px; }
+.reading-paragraph .saved-mark:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.reading-paragraph .saved-mark-detail { display: block; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--border, #bbb); border-radius: 4px; font-weight: normal; }
+.saved-mark-card { display: block; margin-bottom: 4px; }
+.saved-mark-sentence, .saved-mark-source { display: block; }
