@@ -4,7 +4,7 @@
 // Usage (the instance is the throwaway one from `python3 -B scripts/release/tryout.py --keep DIR`):
 //   BASE=http://127.0.0.1:<port>/ CHROMIUM=/path/to/chrome-or-headless-shell OUT=<dir> \
 //   PW=<dir containing node_modules/playwright-core> [SCHEME=dark|light] [STEPS=name,name] node walkthrough.mjs
-// BASE must be 127.0.0.1 and not 8080 or 5173. Every request to another host is blocked and counted:
+// BASE must be 127.0.0.1 and not 8080 or 5173. Every request to anything but BASE's own host and port is blocked and counted:
 // any is a failure. Exit 0 = all steps passed, 1 = a step failed, 2 = refused BASE, 3 = the browser could not start.
 // SCHEME is the browser's colour scheme (the workbench is dark by default); STEPS runs only the named steps.
 //
@@ -99,7 +99,7 @@ for (const size of sizes) {
   });
   await ctx.route("**/*", (route) => {
     const u = new URL(route.request().url());
-    if (u.hostname !== "127.0.0.1") {
+    if (u.host !== new URL(BASE).host) { // the throwaway instance only: another loopback port (the daily 8080, the dev 5173) is foreign too
       foreign.push(u.href);
       return route.abort();
     }

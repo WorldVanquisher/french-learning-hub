@@ -10,7 +10,7 @@
 //   BASE=http://127.0.0.1:<port>/ CHROMIUM=<chrome or headless shell> PW=<dir with node_modules/playwright-core> \
 //   OUT=<dir> [LANG_CODE=en|zh-CN] [SCHEME=dark|light] [SIZE=desktop|phone] [THEME=endfield] node tour.mjs
 //
-// BASE must be a throwaway instance on 127.0.0.1 (not 8080 or 5173); any other host is blocked and counted.
+// BASE must be a throwaway instance on 127.0.0.1 (not 8080 or 5173); any other host or port is blocked and counted.
 // Exit 0 = tour done (hits are in the JSON on stdout), 1 = a screen did not load or a foreign request
 // was made, 2 = bad BASE, 3 = the browser could not start.
 import { createRequire } from "node:module";
@@ -44,7 +44,7 @@ await ctx.addInitScript(([lang, theme]) => {
 }, [LANG, THEME]);
 await ctx.route("**/*", (route) => {
   const u = new URL(route.request().url());
-  if (u.hostname !== "127.0.0.1") {
+  if (u.host !== new URL(BASE).host) { // the throwaway instance only: another loopback port (the daily 8080, the dev 5173) is foreign too
     foreign.push(u.href);
     return route.abort();
   }
