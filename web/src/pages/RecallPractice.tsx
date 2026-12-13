@@ -28,9 +28,9 @@ import type { ExplanationVariants } from "../types/learning";
 export const PRACTICE_CANDIDATES = 10;
 export const PRACTICE_MAX = 5;
 
-type Read<T> = { status: "loading" } | { status: "ready"; data: T } | { status: "unavailable" } | { status: "error"; message: string };
+export type Read<T> = { status: "loading" } | { status: "ready"; data: T } | { status: "unavailable" } | { status: "error"; message: string };
 
-const describe = (e: unknown) =>
+export const describe = (e: unknown) =>
   e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e);
 const unexpected = () => new Error("unexpected response from the server");
 
@@ -46,7 +46,7 @@ export interface PracticeCard {
 }
 
 type Exclusion = "moved" | "invalid" | "historical" | "admission";
-type Candidate =
+export type Candidate =
   | { unitId: number; status: "loading" }
   | { unitId: number; status: "error"; message: string }
   | { unitId: number; status: "unavailable" }
@@ -89,8 +89,8 @@ const exclusionKey: Record<Exclusion, MessageKey> = {
   admission: "practice.candidate.admission",
 };
 
-type SelfCheck = "recalled" | "again" | "skipped";
-const resultKey: Record<SelfCheck, MessageKey> = {
+export type SelfCheck = "recalled" | "again" | "skipped";
+export const resultKey: Record<SelfCheck, MessageKey> = {
   recalled: "practice.result.recalled",
   again: "practice.result.again",
   skipped: "practice.result.skipped",
@@ -380,7 +380,7 @@ export function RecallPractice({
   );
 }
 
-function CandidateRow({
+export function CandidateRow({
   candidate: c,
   checked,
   full,
@@ -424,7 +424,16 @@ function CandidateRow({
 // Reveal shows the stored reference material for one card: the unit's statement
 // in the languages the Explanation-language preference shows, its example if one
 // is stored, and the way back to the original source.
-function Reveal({ card, onOpenSource }: { card: PracticeCard; onOpenSource: () => void }) {
+export function Reveal({
+  card,
+  onOpenSource,
+  concept,
+}: {
+  card: PracticeCard;
+  onOpenSource: () => void;
+  // Multi-Concept practice: the Concept the card came from, named only now.
+  concept?: { id: number; target: string };
+}) {
   const { t } = useI18n();
   // The Reveal button that had focus is gone; the revealed material takes it.
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -437,6 +446,7 @@ function Reveal({ card, onOpenSource }: { card: PracticeCard; onOpenSource: () =
       <h3 id={`practice-reveal-${card.unitId}`} ref={headingRef} tabIndex={-1}>
         {t("practice.reveal.heading")}
       </h3>
+      {concept ? <p className="label">{t("practice.multi.fromConcept", { id: concept.id, target: concept.target })}</p> : null}
       <p className="hint">{t("practice.reveal.note", { id: card.unitId })}</p>
       {hasStatement ? (
         <p>

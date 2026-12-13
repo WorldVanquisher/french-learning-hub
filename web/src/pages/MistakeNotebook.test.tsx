@@ -270,6 +270,31 @@ describe("Mistake Notebook (private workbench)", () => {
     expect(calls.filter((c) => c.method === "PUT").at(-1)!.body).toBe('{"marked":false}');
   });
 
+  it("keeps keyboard focus in the retry session: the button that was pressed is replaced, so focus moves to what replaced it", async () => {
+    serve(ITEMS);
+    const list = await openNotebook();
+    await within(list).findByText("4 items");
+    for (const id of [41, 39]) {
+      const item = within(list).getByRole("group", { name: `Mistake, record #${id}` });
+      fireEvent.click(within(item).getByRole("button", { name: "Mark for retry" }));
+      await within(item).findByRole("button", { name: "Marked for retry: remove" });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Retry session" }));
+    const session = await screen.findByRole("region", { name: "Retry session" });
+    fireEvent.click(await within(session).findByRole("button", { name: "Start retry session" }));
+    const card1 = await within(session).findByRole("group", { name: "Retry item 1" });
+    await waitFor(() => expect(document.activeElement).toBe(within(session).getByRole("heading", { name: "Item 1 of 2" })));
+    fireEvent.click(within(card1).getByRole("button", { name: "Reveal reference" }));
+    // The Reveal button is gone; focus lands on the revealed reference, inside the card, never on <body>.
+    await waitFor(() => expect(card1.contains(document.activeElement) && document.activeElement !== card1).toBe(true));
+    fireEvent.click(within(card1).getByRole("button", { name: "Next item" }));
+    await waitFor(() => expect(document.activeElement).toBe(within(session).getByRole("heading", { name: "Item 2 of 2" })));
+    const card2 = within(session).getByRole("group", { name: "Retry item 2" });
+    fireEvent.click(within(card2).getByRole("button", { name: "Reveal reference" }));
+    fireEvent.click(within(card2).getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(document.activeElement).toBe(within(session).getByRole("heading", { name: "Retry session finished" })));
+  });
+
   it("opens the exact source: the writing task at its draft version and the speaking take at its transcript version, with a way back", async () => {
     serve(ITEMS);
     const list = await openNotebook();
@@ -402,7 +427,7 @@ describe("Mistake Notebook: the seven sections (FLH sections v1)", () => {
     const s = serve([ITEMS[0], marked, ITEMS[2], broken]);
     const list = await openNotebook();
     const item = within(list).getByRole("group", { name: "Mistake, record #38" });
-    expect(item.textContent).toContain("can no longer be read (listening_item #100, item 2)");
+    expect(item.textContent).toContain("can no longer be read (Listening item #100, item 2)");
     expect(within(item).queryByRole("button", { name: "Show reference" })).toBeNull();
     expect(within(item).queryByRole("button", { name: "Open source" })).toBeNull();
     expect(within(item).getByRole("button", { name: "Open record #38" })).toBeTruthy();
@@ -675,5 +700,27 @@ describe("Mistake Notebook retry: practise only what is still not right", () => 
     pass(1, false);
     pass(2, true);
     expect(within(s.session()).queryByRole("button", { name: "Marked for retry: remove" })).toBeNull();
+  });
+});
+
+describe("Mistake Notebook: a source type in words (F14A)", () => {
+  for (const [loc, word] of [["en", "Listening item #100"], ["zh-CN", "听力题 #100"]] as const)
+    it(`${loc}: an unreadable source names its type in words`, async () => {
+      window.localStorage.setItem("flh.ui-locale.v1", loc);
+      serve([{ ...ITEMS[3], source_status: "missing", title: "", prompt: "", reference: "", explanation_en: "", link: {} }]);
+      render(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: loc === "en" ? "Mistake Notebook" : "错题本" }));
+      const item = await screen.findByText(new RegExp(word));
+      expect(item.textContent).not.toContain("listening_item");
+    });
+
+  it("shows a source type the catalog does not know as it came", async () => {
+    serve([{ ...ITEMS[3], source_status: "missing", title: "", prompt: "", reference: "", explanation_en: "", link: {}, source: { ...ITEMS[3].source, type: "podcast_item" as never } }]);
+    await openNotebook();
+    expect(await screen.findByText(/podcast_item #100/)).toBeInTheDocument();
   });
 });

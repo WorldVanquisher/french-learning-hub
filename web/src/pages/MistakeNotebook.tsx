@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { SayButton } from "../speech/SayButton";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
+import { codeWord } from "../i18n/codeWord";
+import { useExplanationLanguage } from "../explanationLanguage";
 import { useI18n, type MessageKey } from "../i18n";
 import {
   sourceOpen,
@@ -10,6 +13,7 @@ import {
   type Skill,
   type SourceOpen,
 } from "../types/notebook";
+import { ankiFile, ankiFileName, ankiNotebookRows, saveTextFile } from "./anki";
 import { ConceptKinds } from "./ConceptKinds";
 import type { DictationCategory } from "./dictation/diagnose";
 import { NotebookPractice } from "./NotebookPractice";
@@ -259,7 +263,8 @@ export function Reference({ item }: { item: NotebookItem }) {
         </span>{" "}
         <span lang="fr" className="french">
           {item.reference}
-        </span>
+        </span>{" "}
+        <SayButton text={item.reference} />
       </p>
       <p>
         <span className="label">{t("notebook.item.why")}</span>{" "}
@@ -325,10 +330,38 @@ function MistakeList({
   onOpenRecord?: (entryId: number) => void;
 }) {
   const { t, tp } = useI18n();
+  const { mode: explanationMode } = useExplanationLanguage();
+  const [ankiNote, setAnkiNote] = useState<string | null>(null);
   const [skill, setSkill] = useState<Skill | undefined>(undefined);
   const [marked, setMarked] = useState(false);
   const [epoch, setEpoch] = useState(0);
   const [items, replace] = useNotebook({ skill, marked }, epoch);
+  useEffect(() => setAnkiNote(null), [skill, marked, epoch]);
+  // Anki file (A2): the items on screen that have a reference sentence.
+  const downloadAnki = (shown: NotebookItem[]) => {
+    const made = ankiNotebookRows(shown, explanationMode, {
+      why: t("notebook.item.why"),
+      source: (id) => t("vocabulary.anki.source", { id }),
+      origin: (it) =>
+        it.reference_origin === "authored"
+          ? t("sections.side.authored")
+          : t("sections.side.generated", { generator: it.generator || t("sections.side.unknownGenerator") }),
+    });
+    const file = ankiFile({ deck: "French::Corrected sentences", rows: made.rows });
+    if (file.count === 0) {
+      setAnkiNote(t("notebook.anki.nothing", { noReference: made.noReference }));
+      return;
+    }
+    const name = ankiFileName("flh-corrected-sentences", new Date());
+    saveTextFile(name, file.text);
+    const noOwn = made.noOwnSentence + file.emptyFront;
+    setAnkiNote(
+      tp("notebook.anki.done", file.count, { file: name }) +
+        (made.noReference + noOwn + file.repeated > 0
+          ? " " + t("notebook.anki.left", { noReference: made.noReference, noOwn, repeated: file.repeated })
+          : ""),
+    );
+  };
   return (
     <section className="panel" aria-label={t("notebook.list.region")}>
       <h2>{t("notebook.list.heading")}</h2>
@@ -386,6 +419,15 @@ function MistakeList({
           <p className="hint" role="status">
             {tp("notebook.list.count", items.data.length)}
           </p>
+          <p className="hint">{t("notebook.anki.hint")}</p>
+          <button type="button" onClick={() => downloadAnki(items.data)}>
+            {t("notebook.anki.button")}
+          </button>
+          {ankiNote ? (
+            <p className="hint" role="status">
+              {ankiNote}
+            </p>
+          ) : null}
           <ol className="listening-items">
             {items.data.map((it) => (
               <NotebookEntry
@@ -437,7 +479,7 @@ function NotebookEntry({
               ? "sections.source.missing"
               : "sections.source.unusable",
             {
-              type: item.source.type,
+              type: codeWord(t, "today.sourceType", item.source.type),
               record: item.source.record_id,
               n: item.source.item,
             },
@@ -644,6 +686,18 @@ function RetrySession({
   const [pos, setPos] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+  // The pressed Start / Next / Finish / Reveal button is replaced by what follows it, which would leave
+  // keyboard focus on <body>: the item heading takes focus when the item changes, the revealed
+  // reference when it is shown.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const revealRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (started) headingRef.current?.focus();
+  }, [started, pos]);
+  const revealedNow = started && pos < started.length ? revealed[started[pos].entry_id] === true : false;
+  useEffect(() => {
+    if (revealedNow) revealRef.current?.focus();
+  }, [revealedNow, pos]);
   const [checks, setChecks] = useState<Record<number, SelfCheck>>({});
   // Items had in earlier "practise only" rounds, still removable at the end.
   const [earlier, setEarlier] = useState<NotebookItem[]>([]);
@@ -715,7 +769,9 @@ function RetrySession({
     const removable = [...earlier, ...got];
     return (
       <section className="panel" aria-label={t("notebook.retry.region")}>
-        <h2>{t("notebook.retry.done")}</h2>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {t("notebook.retry.done")}
+        </h2>
         <p role="status">
           {t("notebook.retry.summary", {
             total: started.length,
@@ -780,7 +836,7 @@ function RetrySession({
   const id = it.entry_id;
   return (
     <section className="panel" aria-label={t("notebook.retry.region")}>
-      <h2>
+      <h2 ref={headingRef} tabIndex={-1}>
         {t("notebook.retry.itemHeading", { n: pos + 1, total: started.length })}
       </h2>
       <div
@@ -825,8 +881,10 @@ function RetrySession({
         />
         {revealed[id] ? (
           <>
-            <Reference item={it} />
-            <RetryDifferences item={it} typed={answers[id] ?? ""} />
+            <div ref={revealRef} tabIndex={-1}>
+              <Reference item={it} />
+              <RetryDifferences item={it} typed={answers[id] ?? ""} />
+            </div>
             <div
               className="actions"
               role="group"

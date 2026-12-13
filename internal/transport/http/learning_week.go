@@ -26,6 +26,7 @@ func WithLearningWeek(service LearningWeekService) HandlerOption {
 
 func (h *Handler) registerLearningWeekRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /learning-week", h.handleLearningWeek)
+	mux.HandleFunc("GET /learning-week/repeated-mistakes", h.handleRepeatedMistakes)
 }
 
 // learnerZone reads ?zone= (an IANA name, e.g. Europe/Paris). Empty means

@@ -4,6 +4,19 @@ Contract for Exam Listening Lesson v1 and the pull/prepare/notify daily flow.
 Moved unchanged from `AGENTS.md` (lines 618–633, 798–821 before the split); only headings changed.
 The rules in `AGENTS.md` apply as well.
 
+## Dictation of saved sentences (Vocabulary, private workbench)
+
+- Vocabulary offers "Dictate these sentences" beside the cloze start: the saved example sentences
+  of the ticked words, at most 10 per round, picked by the same `takeTurns` as the cloze round.
+  It is disabled, with the Listen buttons' explanation beside it, without a local French voice.
+- Before Check a sentence has only "Listen once" / "Stop" and a box: the sentence is not on the
+  page, in a button name or in the DOM (the hidden word list behind the round does not render its
+  rows while the round is open). After Check: the saved sentence, `compareDictation`'s
+  hints and Listen. No grade, score or "wrong". The end lists the sentences that differed and can
+  repeat just those within the round.
+- Browser only: no route, migration, setting or storage; nothing is sent or stored; leaving the
+  round or the page stops the reading; not in the public demo. `VocabularyDictation.test.tsx`.
+
 ## Exam Listening Lesson v1 (private workbench)
 
 - Migration 014 adds append-only `listening_materials` (YouTube link parsed as
@@ -83,5 +96,27 @@ Added after the split.
   storage, no score or percentage; difference categories are worded as hints.
   The only write is an explicit `POST /captures` (`source: manual`, no
   `source_ref`; typed text only when ticked; one capture ID per form).
+- "Mark my saved words" in a lesson's full transcript (the same component and
+  switch as Reading, off by default, no stored state): shown only after the
+  answers are revealed and **Show the full transcript** is open; reads
+  `GET /vocabulary` only while it is on. It marks the transcript lines and
+  nothing else: never the questions, options, reference answers, rationale,
+  cited evidence lines, the script a reader opens before answering, or
+  dictation (before or after a check). Matching is per transcript line (a saved
+  phrase cannot span two lines) and, as in Reading, uses at most the first 2000
+  saved terms (a notice says so); the list is read again each time the switch
+  becomes active (e.g. after the transcript is closed and reopened). Transcript
+  lines are memoised so typing in an answer does not rebuild the marks (the
+  test counts redraws, it does not time them). The transcript holds at most one
+  open card, closed by opening another word, by Esc or Close (the focus returns
+  to the word) and by switching the marks off; opening one redraws at most two
+  lines. Tests:
+  `web/src/pages/ListeningSavedWords.test.tsx`.
+- "Listen / Stop" (`web/src/speech/SayButton.tsx`) reads one stored sentence or
+  word on a click, under the rules above: beside the Mistake Notebook reference,
+  Writing's suggested wording, Vocabulary's saved words and examples, an opened
+  Reading saved-word mark and the cloze sentence after Check. Never the learner's
+  own attempt or quote; one reading at a time; stopped by Stop, a hidden or left
+  section, a closed detail and `pagehide`; the no-voice note shows once per page.
 - No route, migration or setting. Workbench only: never in the public demo
   build. Contract: `docs/ARCHITECTURE.md` §4.3.

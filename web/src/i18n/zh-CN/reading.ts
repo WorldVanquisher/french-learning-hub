@@ -3,6 +3,12 @@
 import type { messages as en } from "../en/reading";
 
 export const messages: Record<keyof typeof en, string> = {
+  "reading.format.announcement": "公告",
+  "reading.format.article": "文章",
+  "reading.format.classified_ad": "分类广告",
+  "reading.format.email": "电子邮件",
+  "reading.format.newsletter": "简报",
+  "reading.format.notice": "通知",
   "reading.kind.main_idea": "主旨",
   "reading.kind.detail": "细节",
   "reading.kind.inference": "推断——文中没有直接说明",
@@ -113,4 +119,17 @@ export const messages: Record<keyof typeof en, string> = {
   "reading.save.saved": "已保存为学习记录 #{id}。",
   "reading.save.replayed": "已保存过，为学习记录 #{id}。",
   "reading.save.openRecord": "在学习记录中打开记录 #{id}",
+  "reading.marks.switch": "在文章中标出我收藏的词",
+  "reading.marks.limits": "按整词和短语匹配，忽略大小写和重音。你没有收藏的变位和复数形式可能漏标。",
+  "reading.marks.loading": "正在读取你收藏的词…",
+  "reading.marks.failed": "无法读取你收藏的词：{message}。文章未受影响。",
+  "reading.marks.none": "你还没有收藏的词，所以没有可标的内容。",
+  "reading.marks.truncated": "你的词表很大：只标出前 {used} 个（共 {total} 个）。",
+  "reading.marks.emptyPassage": "文章为空：没有可标的内容。",
+  "reading.marks.markLabel": "收藏的词：{word}",
+  "reading.marks.detail": "收藏的词 {word}",
+  "reading.marks.yourWords": "出自你自己写的：",
+  "reading.marks.noSource": "原始记录不可用。",
+  "reading.marks.openRecord": "打开记录 #{id}",
+  "reading.marks.close": "关闭",
 };

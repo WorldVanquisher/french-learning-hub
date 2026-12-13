@@ -5,7 +5,7 @@
 
 import type { PriorQuestions } from "../types/priorQuestions";
 import type { VocabularyList, VocabularyRemoveResult, VocabularySaveResult } from "../types/vocabulary";
-import type { LearningWeek, ReviewToday } from "../types/reviewToday";
+import type { LearningWeek, RepeatedMistakes, ReviewToday } from "../types/reviewToday";
 import type { HistoryExportOptions, HistoryExportPreview, HistoryImportPreview } from "../types/history";
 import type { ExamForms, ExamSessionRow, ExamView } from "../types/exam";
 import type {
@@ -1109,6 +1109,13 @@ export function getReviewToday(zone = learnerZone(), fetchImpl: typeof fetch = f
 export function getLearningWeek(zone = learnerZone(), fetchImpl: typeof fetch = fetch, weeksAgo = 0): Promise<LearningWeek> {
   const query = [zone ? `zone=${encodeURIComponent(zone)}` : "", weeksAgo > 0 ? `weeks_ago=${weeksAgo}` : ""].filter(Boolean).join("&");
   return request<LearningWeek>("GET", `/learning-week${query ? `?${query}` : ""}`, undefined, fetchImpl);
+}
+
+// getRepeatedMistakes reads the correction categories that came back in the
+// week ending weeksAgo weeks before today and the weeks before it (read-only).
+export function getRepeatedMistakes(zone = learnerZone(), fetchImpl: typeof fetch = fetch, weeksAgo = 0): Promise<RepeatedMistakes> {
+  const query = [zone ? `zone=${encodeURIComponent(zone)}` : "", weeksAgo > 0 ? `weeks_ago=${weeksAgo}` : ""].filter(Boolean).join("&");
+  return request<RepeatedMistakes>("GET", `/learning-week/repeated-mistakes${query ? `?${query}` : ""}`, undefined, fetchImpl);
 }
 
 // learnerZone is the browser's IANA zone, used for Review Today and the

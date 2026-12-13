@@ -89,7 +89,9 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   Index runs are serialized by a lease and publish a fully verified collection
   in one step; `semantic-index status` verifies the live index point by point.
   From a Concept, a private **recall practice** shows the original questions you
-  choose, reveals the stored explanation only when asked, and records nothing.
+  choose, reveals the stored explanation only when asked, and records nothing. Two to five
+  Concepts ticked in the Knowledge Library's keyword results can be practised in
+  one round, with their questions taking turns.
 - Practise exam-style **Listening** from a YouTube link and a French transcript
   you supply: one explicit, opt-in request (`LISTENING_PROVIDER`) prepares a few
   questions checked against your transcript; answers and evidence stay hidden
@@ -99,6 +101,9 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   announce it on Telegram; nothing is retried by itself. The 12 listening
   scripts of the synthetic workbook import as script-only lessons with their
   questions, without a model call; they have no audio, video or timestamp.
+  After you reveal the answers, the full transcript has the same optional switch
+  that marks your saved words (off by default; the questions, answers, cited
+  evidence lines and dictation are never marked).
   A lesson with a transcript can be read aloud by a French voice installed on
   your device (the browser's own speech synthesis; machine-synthesised, not a
   recording; a voice the browser reports as online is never used), and offers
@@ -117,6 +122,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   normal learning record.
   Your article can also be loaded from a `.txt` or `.md` file, read in the
   browser.
+  An optional switch marks your saved words in the passage (off by default;
+  verb forms and plurals you did not save may be missed).
 - Practise exam-style **Writing** on an authored task or your own: every draft
   is a version that is never overwritten, one opt-in request
   (`WRITING_PROVIDER`) gives feedback on the version you choose, with hints
@@ -138,11 +145,17 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   items for retry and practise them in a Recall-style session (nothing is
   scored): after you reveal the reference, the words where your typed answer
   differs are listed as hints, and you can go through just the items you
-  marked "Not yet" again. Grammar and Vocabulary views list Concepts by the kinds of their
+  marked "Not yet" again. The corrected sentence, the suggested wording in
+  Writing feedback and your saved words can be read aloud with a French voice installed on your
+  device. Grammar and Vocabulary views list Concepts by the kinds of their
   supporting units. In Vocabulary you can save an approved term with its
   examples, search your saved terms (accents optional), open each example's
-  source and review a term with Recall Practice. Removing a term from your
-  list keeps its examples and history. A **Home** tab names the seven learning
+  source and review a term with Recall Practice, or fill the blanks in up to ten of your
+  saved example sentences (typed, never scored), or dictate them: with a French
+  voice installed on your device you hear each saved sentence once, type it,
+  and after Check see the saved sentence and which words differ (up to ten
+  sentences; nothing is saved, sent or scored). Removing a term from your
+  list keeps its examples and history. Saved words, and the corrected sentences in the Mistake Notebook that have a reference sentence, can be downloaded as a text file for Anki's File > Import; it is only an export made in the page (nothing is read back from Anki), and it has not been tried in a real Anki. A **Home** tab names the seven learning
   sections and the Mock Exam and opens each one.
 - See what to act on in **Review Today**: Speaking steps and the workbook
   mistakes marked for retry, each with its reason and the record it is based
@@ -151,7 +164,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   (advisory; nothing is scheduled). Make practice drafts from notebook notes, compare and restore workbook
   script revisions, and read **This week**, a sparse-safe count of your
   practice in your own time zone, with up to 52 earlier weeks and the last 8
-  side by side. Export your learning history as NDJSON
+  side by side, and the kinds of mistake that came back in your Writing and
+  Speaking feedback (counts only, each with its source). Export your learning history as NDJSON
   (texts only when you ask; never audio or credentials) and check an export
   file against what is stored (nothing is imported).
 - Take a timed **Mock Exam** in reading comprehension, built only from the
@@ -369,6 +383,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | Private daily use with real providers: settings file, start/stop, tunnel, what calls a model, the daily journey, backup/restore, upgrade and health checks |
 | [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`: part of your records as Markdown notes in `<vault>/FLH/`, by default without your original texts, though corrected sentences and explanations can quote them (not anonymization) |
 | [docs/INVITE.md](docs/INVITE.md) | Invited users, one private instance each (`scripts/invite/`, Chinese): what needs root, an outside account or money; fixed per-instance networks, scheduled backup and clean-up, restore, export and deletion. Not yet run with real Docker or a public entry |
+| [docs/releases/v1.4.1.md](docs/releases/v1.4.1.md) | v1.4.1 release notes (draft, not released): earlier weeks in This week, better matching of earlier questions, an accent bar, dictation keys, loading a transcript or passage from a file, record totals and a JSONL download, saved words marked in Reading, a cloze round, Recall Practice across Concepts and repeated mistakes |
 | [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 release notes (draft, not released): speaking transcription on a CUDA GPU, invite-only instance scripts, request body limits, local read-aloud and dictation, an unwired accounts experiment |
 | [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 release notes: Home by default, browser sign-in fix, stricter history export checks, newer-database warnings, keyboard scroll areas |
 | [docs/releases/v1.2.0.md](docs/releases/v1.2.0.md) | v1.2.0 release notes: maintenance (focus fix, demo packaging check, case-only names, agent contracts) |

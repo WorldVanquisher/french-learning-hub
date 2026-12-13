@@ -36,8 +36,11 @@ func (s *EntryService) GetEntry(ctx context.Context, id int64) (*domain.Entry, e
 
 // ListEntries returns recent entries, newest first, bounded by limit.
 func (s *EntryService) ListEntries(ctx context.Context, limit int) ([]*domain.Entry, error) {
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
 	}
 	return s.repo.List(ctx, limit)
 }

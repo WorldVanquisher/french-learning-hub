@@ -19,6 +19,7 @@ import type {
 } from "../types/library";
 import { useI18n, type I18n, type MessageKey } from "../i18n";
 import { RecallPractice } from "./RecallPractice";
+import { MULTI_MAX_CONCEPTS, RecallPracticeMulti } from "./RecallPracticeMulti";
 import { DEMO_EXAMPLES } from "../demo/examples";
 import { ExamplePicker, ExampleScreen, focusExampleCard } from "../demo/ExampleScreen";
 import { hashForScreen, linkFromHash, queryToSearch, sameSearch, searchToQuery, type LinkSearch } from "../demo/deepLink";
@@ -60,7 +61,9 @@ type Screen =
   // `comparePractice`: the comparison's question it was opened from.
   | { kind: "concept"; conceptId: number; from?: string; compare?: string; comparePractice?: number }
   | { kind: "practice"; conceptId: number; session: number }
-  | { kind: "source"; conceptId: number; unitId: number; practice?: number; from?: string; compare?: string; comparePractice?: number };
+  // Recall practice across Concepts chosen in the results (private workbench only).
+  | { kind: "multi-practice"; conceptIds: number[]; session: number }
+  | { kind: "source"; conceptId: number; unitId: number; practice?: number; multi?: { conceptIds: number[]; session: number }; from?: string; compare?: string; comparePractice?: number };
 
 const resultButtonId = (conceptId: number) => `library-result-${conceptId}`;
 
@@ -301,6 +304,9 @@ export function KnowledgeLibrary({
   const returnToExample = useRef<string | null>(null);
   // Each start of recall practice is a new, empty session.
   const practiceSession = useRef(0);
+  // Concepts ticked in the keyword results for a practice across Concepts. Held
+  // only in this component's state: never sent, never written to browser storage.
+  const [picked, setPicked] = useState<number[]>([]);
 
   const search = useLoad<SearchOutcome>(
     `${mode}\u0000${query.state}\u0000${query.q}\u0000${query.preset ?? ""}\u0000${query.limit ?? ""}`,
@@ -621,6 +627,13 @@ export function KnowledgeLibrary({
         ? { conceptId: screen.conceptId, session: screen.practice }
         : null;
 
+  const multi =
+    screen.kind === "multi-practice"
+      ? { conceptIds: screen.conceptIds, session: screen.session }
+      : screen.kind === "source" && screen.multi
+        ? screen.multi
+        : null;
+
   // A keyword search's results (and, in the public demo, the last search that
   // worked, shown under a failed one).
   const keywordResults = (data: LibrarySearch, shown: LibraryQuery) => (
@@ -631,6 +644,17 @@ export function KnowledgeLibrary({
       onRetry={() => setRetry((n) => n + 1)}
       onShowMore={() => runSearch({ ...shown, limit: MAX_LIBRARY_LIMIT }, "keyword")}
       demo={Boolean(demo)}
+      pick={
+        demo || PUBLIC_DEMO_BUILD
+          ? undefined
+          : {
+              picked,
+              max: MULTI_MAX_CONCEPTS,
+              onToggle: (id) => setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= MULTI_MAX_CONCEPTS ? prev : [...prev, id])),
+              onClear: () => setPicked([]),
+              onStart: () => setScreen({ kind: "multi-practice", conceptIds: picked, session: ++practiceSession.current }),
+            }
+      }
       evidence={
         demo
           ? {
@@ -975,6 +999,21 @@ export function KnowledgeLibrary({
           />
         </div>
       ) : null}
+      {multi && !PUBLIC_DEMO_BUILD && !demo ? (
+        <div hidden={screen.kind !== "multi-practice"}>
+          <RecallPracticeMulti
+            key={`multi-${multi.session}`}
+            conceptIds={multi.conceptIds}
+            visible={screen.kind === "multi-practice"}
+            onExit={() => {
+              // Back to the results with focus on the control that started the session.
+              focusReturn.current = "library-pick-start";
+              setScreen({ kind: "results" });
+            }}
+            onOpenSource={(unitId, conceptId) => setScreen({ kind: "source", conceptId, unitId, multi })}
+          />
+        </div>
+      ) : null}
       {screen.kind === "source" ? (
         <SourceScreen
           key={`source-${screen.unitId}`}
@@ -998,7 +1037,9 @@ export function KnowledgeLibrary({
           onBackToPractice={
             screen.practice !== undefined
               ? () => setScreen({ kind: "practice", conceptId: screen.conceptId, session: screen.practice! })
-              : undefined
+              : screen.multi
+                ? () => setScreen({ kind: "multi-practice", conceptIds: screen.multi!.conceptIds, session: screen.multi!.session })
+                : undefined
           }
           onOpenConcept={(conceptId) => setScreen({ kind: "concept", conceptId, from: screen.from, ...viaCompare(screen) })}
           onOpenRecord={onOpenRecord}
@@ -1131,6 +1172,7 @@ function Results({
   noMatchHelp,
   onShowMore,
   evidence,
+  pick,
 }: {
   search: Load<LibrarySearch>;
   query: LibraryQuery;
@@ -1145,6 +1187,8 @@ function Results({
   // Public demo: "Why it matched" under each keyword result (demo/EvidenceCard.tsx),
   // with the link to a matched unit's source record and the move to it.
   evidence?: { href: (conceptId: number, unitId: number) => string; open: (conceptId: number, unitId: number) => void };
+  // Private workbench: choose Concepts for one recall practice across them.
+  pick?: { picked: number[]; max: number; onToggle: (conceptId: number) => void; onClear: () => void; onStart: () => void };
 }) {
   const i18n = useI18n();
   const { t, tp, tn, status } = i18n;
@@ -1204,9 +1248,47 @@ function Results({
           </>
         ) : null}
       </p>
+      {pick ? (
+        <div className="practice-pick" role="group" aria-label={t("practice.entry.heading")}>
+          <p className="hint">{t("practice.pick.hint")}</p>
+          {pick.picked.length > 0 ? (
+            <p className="hint" role="status">
+              {t("practice.pick.bar", { count: pick.picked.length, max: pick.max, ids: pick.picked.map((id) => `#${id}`).join(", ") })}
+            </p>
+          ) : null}
+          {pick.picked.length >= pick.max ? (
+            <p className="hint" role="status">
+              {t("practice.pick.full", { max: pick.max })}
+            </p>
+          ) : null}
+          <div className="actions">
+            <button type="button" className="primary" id="library-pick-start" disabled={pick.picked.length < 2} onClick={pick.onStart}>
+              {pick.picked.length < 2 ? t("practice.pick.chooseMore") : t("practice.pick.start", { count: pick.picked.length })}
+            </button>
+            {pick.picked.length > 0 ? (
+              <button type="button" className="ghost" onClick={pick.onClear}>
+                {t("practice.pick.clear")}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       <ol className="library-results">
         {data.results.map((r) => (
           <li key={r.concept.id} className="panel library-result">
+            {pick ? (
+              r.concept.state === "retired" ? (
+                <span className="hint">{t("practice.pick.retired")} </span>
+              ) : (
+                <input
+                  type="checkbox"
+                  aria-label={t("practice.pick.label", { target: r.concept.target })}
+                  checked={pick.picked.includes(r.concept.id)}
+                  disabled={!pick.picked.includes(r.concept.id) && pick.picked.length >= pick.max}
+                  onChange={() => pick.onToggle(r.concept.id)}
+                />
+              )
+            ) : null}{" "}
             <button type="button" className="link-button" id={resultButtonId(r.concept.id)} onClick={() => onOpen(r.concept.id)}>
               {matched(r).includes("target") ? markMatches(r.concept.target, tokens) : r.concept.target}
             </button>{" "}

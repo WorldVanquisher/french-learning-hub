@@ -3,9 +3,14 @@
 // a lesson to the same item, recoverable failed saves (also for a group), the
 // next-review recommendation, and the same paths in Chinese. A stateful fake
 // of GET /review-today and the notebook's retry save; synthetic data only.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
+import { messages as todayEn } from "../i18n/en/today";
+import { messages as todayZh } from "../i18n/zh-CN/today";
 import type { NotebookItem } from "../types/notebook";
 import type { ReviewTodayItem, ReviewSchedule } from "../types/reviewToday";
 import type { SpeakingQueueItem, SpeakingQueueReason } from "../types/speaking";
@@ -317,4 +322,61 @@ describe("Review Today (R4)", () => {
     expect(document.querySelector('[data-empty="all-done"]')!.textContent).not.toMatch(/[{}]|All done/);
     await act(async () => undefined);
   });
+});
+
+// The codes the server can send, read from its source so that a new one without
+// a sentence turns this red (F12A-001..: no raw codes in the workbench).
+const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const goConsts = (file: string, name: RegExp, after = "") => {
+  const text = readFileSync(join(repo, file), "utf8");
+  const from = after ? text.indexOf(after) : 0;
+  const block = text.slice(from, after ? text.indexOf("\n)", from) : undefined); // just the const block that follows `after`
+  return [...block.matchAll(new RegExp(`^\\s*(${name.source})\\s*=\\s*"([a-z_]+)"`, "gm"))].map((m) => m[2]);
+};
+const queueReasons = goConsts("internal/domain/speaking_practice.go", /SpeakingQueue[A-Za-z]+/);
+const sourceTypes = goConsts("internal/domain/notebook.go", /Source[A-Z][A-Za-z]+/, "// Source types");
+const reviewReasons = [...queueReasons, ...goConsts("internal/application/review_today.go", /ReviewRetryMarked/)];
+
+describe("Review Today: every server code has a sentence in both languages (F12A)", () => {
+  it("reads the lists from the Go source", () => {
+    expect(queueReasons.length).toBeGreaterThanOrEqual(10);
+    expect(sourceTypes).toEqual(["listening_item", "reading_item", "writing_correction", "speaking_improvement"]);
+  });
+  for (const [name, cat] of [["en", todayEn], ["zh-CN", todayZh]] as const) {
+    it(`${name}: a distinct sentence for every reason and source type`, () => {
+      const c = cat as Record<string, string>;
+      const missing = [...reviewReasons.map((r) => `today.why.${r}`), ...sourceTypes.map((s) => `today.sourceType.${s}`)].filter((k) => !c[k]);
+      expect(missing).toEqual([]);
+      if (name === "zh-CN") for (const k of [...reviewReasons.map((r) => `today.why.${r}`), ...sourceTypes.map((s) => `today.sourceType.${s}`)]) expect(c[k], k).toMatch(/[\u4e00-\u9fff]/);
+      const why = reviewReasons.map((r) => c[`today.why.${r}`]);
+      expect(new Set(why).size).toBe(why.length);
+      for (const k of ["today.basedOn.speakingTake", "today.basedOn.speaking"]) expect(c[k]).toContain("{why}");
+    });
+  }
+  for (const loc of ["en", "zh-CN"] as const) {
+    it(`${loc}: the Based-on line says the reason in words, keeps the code in its title, and survives an unknown code`, async () => {
+      if (loc === "zh-CN") window.localStorage.setItem("flh.ui-locale.v1", "zh-CN");
+      const codes = [...queueReasons.filter((r) => r !== "not_started"), "some_future_reason"];
+      serve({ items: [...codes.map((r, i) => speakingRow(r as SpeakingQueueReason, i + 1)), notebookRow(41)] });
+      renderPage();
+      const rows = within(await screen.findByRole("list")).getAllByRole("listitem");
+      expect(rows).toHaveLength(codes.length + 1);
+      for (const row of rows) {
+        const reason = row.getAttribute("data-reason")!;
+        const line = row.querySelector("[data-based-on]") as HTMLElement;
+        const sentence = (loc === "en" ? todayEn : todayZh) as Record<string, string>;
+        if (reason === "some_future_reason") {
+          expect(line.textContent).toContain(reason); // unknown: shown as it came, never blank
+        } else if (reason !== "retry_marked") {
+          expect(line.textContent).not.toContain(reason);
+          expect(line.textContent).toContain(sentence[`today.why.${reason}`]);
+          expect(line.getAttribute("title")).toContain(reason);
+        } else {
+          expect(line.textContent).not.toMatch(/listening_item/);
+          expect(line.getAttribute("title")).toContain("listening_item");
+        }
+        expect(line.textContent).not.toMatch(/[{}]/);
+      }
+    });
+  }
 });

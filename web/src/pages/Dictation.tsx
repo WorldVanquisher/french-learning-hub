@@ -523,7 +523,7 @@ function French({ label, text }: { label: MessageKey; text: string }) {
   );
 }
 
-function Differences({ differences }: { differences: WordDiff[] }) {
+export function Differences({ differences }: { differences: WordDiff[] }) {
   const { t } = useI18n();
   return (
     <>

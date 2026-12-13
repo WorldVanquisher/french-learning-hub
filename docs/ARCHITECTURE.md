@@ -1227,6 +1227,32 @@ the learning workflow only through §4.1.
     part of the workbench build only (`DemoBuild.test.ts`). Pinned by
     `frenchVoice.test.ts`, `diagnose.test.ts` and `Dictation.test.tsx` with a
     fake speech engine; real voices have not been verified by these tests.
+  - **Corrected sentences** (browser only: no route, table or setting). The same
+    local voice is offered as "Listen / Stop" (`web/src/speech/SayButton.tsx`,
+    on `useFrenchVoices` and `useSpeaker`) beside the corrected sentence of a
+    Mistake Notebook item (the `Reference` block, so also in a retry card and
+    in practice) and beside a Writing correction's suggested wording. The
+    button exists only where that sentence is already on screen: a retry card
+    or correction shows none before Reveal / "Show suggested wording", and the
+    button's accessible name contains the sentence. The learner's own attempt
+    or quote is never read. One sentence plays at a time across the page;
+    starting another, pressing Stop, moving to the next card, hiding the
+    section or leaving the page stops it. With no local French voice, or no
+    speech synthesis, the existing `dictation.noVoice` / `dictation.unsupported`
+    text appears instead of the button. That text is shown once per page, by
+    the first unavailable button that is on screen (a hidden section does not
+    count; when it leaves, the next takes over); the other buttons render
+    nothing, so a long list is not repeated with the paragraph. Pinned by
+    `SayButton.test.tsx` (fake engine; real voices not verified).
+  - **Saved words and their sentences** (browser only; the same `SayButton`,
+    `kind="word"` names a word instead of a sentence). Vocabulary offers
+    Listen / Stop beside each saved word and each example sentence; the Reading
+    page offers it only inside the opened detail of a marked saved word (never
+    beside the passage, the questions or the evidence). The cloze round has no
+    button, and nothing that names the sentence, before Check; after Check the
+    whole original sentence can be heard. Starting a round, leaving it, closing
+    a detail or leaving the page stops the reading. Nothing is sent or stored.
+    Pinned by `VocabularyCloze.test.tsx` and `ReadingSavedWords.test.tsx`.
 - **Transcript from a subtitle file or a pasted panel** (browser only: no route,
   table or setting). `web/src/pages/listening/subtitleFile.ts` turns SRT,
   WebVTT or the text of YouTube's transcript panel into `[mm:ss] text` lines
@@ -1246,6 +1272,18 @@ the learning workflow only through §4.1.
   - over 200 lines, 12,000 bytes or 500 characters in a segment, the page says
     by how much and cuts nothing; only on request are neighbouring lines joined
     to fit 200.
+- **Mark my saved words in the transcript** (workbench; the same component and
+  rules as Reading's switch, §4.5, with no route, migration, setting or stored
+  data): after the answers are revealed and **Show the full transcript** is
+  open, the switch above it (off by default) reads `GET /vocabulary` and marks
+  the lines of the transcript. The reference answers, rationale, cited evidence
+  lines, the questions, the script a reader opens before answering, and dictation
+  (including the original sentence it shows after a check) are never marked.
+  The saved list is not read while the switch is off or the transcript is
+  closed; the transcript lines are memoised so a keystroke in an answer does not
+  rebuild the marks. Code: `web/src/pages/Listening.tsx` (`TranscriptView`),
+  `web/src/pages/reading/SavedWordMarks.tsx`; tests:
+  `web/src/pages/ListeningSavedWords.test.tsx`.
 - **Not in the public demo:** the routes are not on its allowlist, the three
   tables must be empty in a demo artifact, and the demo UI has no Listening view.
   Because the demo's migration ledger must equal the embedded migrations, a demo
@@ -1411,6 +1449,20 @@ only through §4.1. Migration `016`.
   - A missed point becomes a `learning_capture_v1` (`source: manual`) only on
     **Save learning record**; its context names the lesson, passage version,
     question and excerpts.
+- **Mark my saved words** (switch above the passage, off by default; no route,
+  migration, setting or stored data of its own). Switching it on reads
+  `GET /vocabulary` each time (a failed read shows an error with Retry and leaves the
+  passage as it was) and marks, in the passage only, the words and phrases of the
+  saved terms (the Concept target and the terms of its current examples):
+  whole words, case and accents ignored, `'` and `’`, hyphen and space equal,
+  the longest match wins, no lemmatisation (verb forms and plurals not saved may
+  be missed; the page says so). Clicking or pressing a mark opens the stored
+  meaning, example sentence, the learner's own original words and a button to
+  open that record. Marks come from the saved list alone, never from an exercise,
+  and are never put on questions, answers or evidence quotes; an evidence
+  highlight stays one plain highlight. At most 2000 terms are used (the page says
+  when more were saved); an empty passage disables the switch and reads nothing.
+  Code: `web/src/pages/reading/vocabMarks.ts` (matcher), `SavedWordMarks.tsx`.
 - **Not in the public demo:** the routes are not allowlisted and the four
   tables must be empty in demo artifacts.
 
@@ -1799,6 +1851,14 @@ score or provider call:
 - **Workbook:** Mistake Notebook items the learner explicitly marked for retry. The reason is
   `retry_marked`, and `since` is the mark's time. An unmarked item is saved history.
 
+**Reasons in words.** The response is unchanged: each item still carries its reason code. The
+workbench shows the code only in the "Based on" line's `title`; the line itself says it in a short
+sentence in each language (`today.why.<code>`), for every code the server defines
+(`internal/domain/speaking_practice.go`, `retry_marked`) and for the notebook source types
+(`today.sourceType.<type>`). It states only what the server judged from the take's state. A code
+the catalog does not know is shown as it came. A web test reads the codes from the Go source, so a
+new code without both sentences fails it.
+
 **Order** (`BuildReviewToday`, stable for equal priorities):
 1. `priority` (Speaking's ordinal priorities; `retry_marked` sits with `answer_again`);
 2. the item waiting longest;
@@ -1988,6 +2048,31 @@ approved vocabulary term, find it again, review it and remove it.
   Concept ID.
 - **Review** is the existing Recall Practice of the Concept, hosted in the page. Nothing is stored,
   and a term without a current supporting unit offers no review and says why.
+- **Cloze** (`web/src/pages/cloze.ts`, `VocabularyCloze.tsx`) is a typed fill-in round over the saved
+  example sentences. The learner ticks words (none by default); a round has at most 10 sentences.
+  When more than 10 are usable, the ticked words take turns in list order, one sentence each per
+  turn, so the first words of the list cannot fill the round (fixed order, no randomness); the rest
+  are counted as left out.
+  The saved word (or the example's wording) is blanked where it occurs as a whole word, ignoring
+  case and accents; an example with no sentence, or whose sentence lacks the word as written, is
+  skipped and counted, and no inflected form is guessed. The answer is revealed only after Check, and is
+  described as the same as the original, differing only in accents or capitals (compared
+  letter by letter, so `ou`/`où` counts as an accent and added punctuation does not; a run of spaces
+  or line breaks inside a saved phrase counts as one space), or different, next to the original sentence and the note that other wordings
+  may also be right. There is no right/wrong, score or mastery. No request is made, nothing is
+  written to browser storage, and the public demo does not include it.
+- **Dictation** (`VocabularyDictation.tsx`; the pick is `takeTurns` in `cloze.ts`, shared with the
+  cloze round) is a typed dictation round over the saved example sentences of the ticked words, at
+  most 10 per round, in the same fixed turn order. Without a local French voice the start button is
+  disabled and the explanation of the Listen buttons is shown beside it. Before Check a sentence has
+  only "Listen once" / "Stop" and a text box: the sentence is not on the page, in a button name or in
+  the DOM (the page's word list stays mounted but hidden behind a round, so its rows are not rendered
+  while the round is open). After Check the saved sentence, the words that differ with their categories
+  (`compareDictation`, the same hints as Dictation) and a Listen button are shown; there is no
+  right/wrong, score or mastery. The end of the round lists the sentences whose words differed and
+  offers to go over just those again, within the same round. No request is made, nothing is written
+  to browser storage, leaving the round or the page stops the reading, and the public demo does not
+  include it. Pinned by `VocabularyDictation.test.tsx`.
 - **Removal** records a decision. Every example, the Concept, its units and any history stay, and
   saving again restores the term with its examples. Removing twice is safe.
 - **Never in the public demo:** the routes are not on its allowlist, and the tables are empty in
@@ -2034,6 +2119,17 @@ A private, timed reading-comprehension exam built only from authored material
   is a reading-pack question; its choices are the authored reference answer
   and the authored wrong answers (each with its English and Chinese reason),
   in an order fixed by a hash of the question id and the choice text.
+- **Fixed text in Chinese.** The notice and each form's description are English text served by
+  the backend. The workbench shows a Chinese sentence for them under the Chinese interface, keyed
+  by form id (`exam.form.<id>.description`) and, for the notice, by its exact words
+  (`exam.notice.forms_v1`); any other text is shown as served. French titles, passages, questions
+  and choices are never translated. A web test reads the forms file, so a new form id or a
+  reworded notice without a Chinese sentence fails it. Writing's task kind words (`email`,
+  `message`) are translated the same way (`writing.format.<kind>`), and so are Reading's example
+  kinds (`reading.format.<kind>`), Speaking's prompt kind (`speaking.format.<kind>`) and the
+  Mistake Notebook's source types (`today.sourceType.<type>`). All use `codeWord` in
+  `web/src/i18n/codeWord.ts`; a code the catalog does not know is shown as it came. Web tests read
+  the reading pack and the speaking prompts file for the kinds.
 - **Assembly is immutable:** a start (`Idempotency-Key`) freezes a copy of each
   question, its choices, key, explanations and evidence in
   `exam_session_items` with a content hash, plus the forms and pack hashes on
@@ -3382,6 +3478,16 @@ with no route, schema or provider of its own:
 - attempts and self-checks stay in component state and are never sent or
   stored.
 
+**Across Concepts.** The Knowledge Library's keyword results also let the learner
+tick two to five Concepts (not retired ones) and start one session over them. It
+uses the same two GETs and adds no route, migration or storage: each Concept's
+`supporting_units` (the first 5 per Concept) are re-checked through the unit's
+source read as above; a unit listed by two chosen Concepts is offered once; at
+most 5 questions in all, none preselected; cards alternate between the Concepts
+in a fixed order (no randomness); the Concept is named only after the reveal; a
+Concept or a source that cannot be read is listed apart and does not stop the
+other cards.
+
 The public demo does not render it. Behaviour is in
 [web/README.md](../web/README.md) (*Recall practice*).
 
@@ -3573,7 +3679,7 @@ empty values behave as unset. Defaults work out of the box:
 | -------------------- | --------------------------- | --------------------------------------------- |
 | `PORT`               | `8080`                      | HTTP listen port                              |
 | `LISTEN_HOST`        | _(empty: all interfaces)_   | Optional IP literal to bind, e.g. `127.0.0.1`; hostnames are rejected |
-| `DB_PATH`            | `data/app.db`               | SQLite database file path                     |
+| `DB_PATH`            | `data/app.db`               | SQLite database file path; must not contain `?`, `#` or a `%XX` escape such as `%41` (the server refuses to start rather than open another file) |
 | `HTTP_READ_TIMEOUT`  | `10`                        | Read timeout (seconds)                        |
 | `HTTP_WRITE_TIMEOUT` | `10`                        | Write timeout (seconds)                       |
 | `AI_PROVIDER`        | `rule-based`                | Analyzer provider: `rule-based`, `anthropic` or `openai` (no `disabled`) |
@@ -3948,7 +4054,7 @@ are not implemented.
 ## Appendix A: HTTP API reference
 
 <!-- doc-facts:begin route-count -->
-The server registers 133 routes: 50 that write and 83 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
+The server registers 134 routes: 50 that write and 84 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
 <!-- doc-facts:end route-count -->
 
 Conventions:
@@ -4967,6 +5073,7 @@ Review Today (§4.8.1):
 |---|---|
 | `GET /review-today?zone=Z` | `review_today_v1`: `zone`, `today` (local day in Z; UTC when no zone; `400` unknown zone or a query string that cannot be parsed), `items` (`key`, `source` `speaking`/`notebook`, `reason` [a `speaking_practice_v1` reason or `retry_marked`], `priority`, `since`, `since_day`, `speaking` [a practice queue item] or `notebook` [a Mistake Notebook item], optional `also_entry_ids` [other marked records of the same workbook question], `schedule` [`class`, `due_day`, `rule`, `if_completed`/`if_missed`: `day`, `interval_days`, `rule`]), `history` (`notebook_items`, `speaking_exercises`, `speaking_takes`), `sources`. `503` when neither Speaking nor the notebook is configured. Read-only, no provider call |
 | `GET /learning-week?zone=Z&weeks_ago=N` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `weeks_ago` (optional, 0–52, default 0) moves the seven days back that many weeks. `400` unknown zone, `weeks_ago` not a whole number in range (the message does not repeat it) or a query string that cannot be parsed; `503` not wired. Read-only, private |
+| `GET /learning-week/repeated-mistakes?zone=Z&weeks_ago=N` | `repeated_mistakes_v1`: the correction categories that came back in the week ending `weeks_ago` weeks before today and the `weeks` (4) it is counted with. `rows` [`category`, `total`, `this_week`, `per_week` (oldest first), `confirmed`, `model_only`, `items` (newest first, at most `max_items` = 10: `skill`, `title`, `quote`, `suggestion`, `feedback_id`, `item` (1-based), `version`, `day`, `at`, `generator`, `confirmed`, and `task_id`/`draft_id` or `exercise_id`/`take_id`/`take_number`/`transcript_id`), `more`], `categorised`, `unlisted_categories`, `duplicates_ignored`, `ungrounded_ignored`, `too_few`, `uncategorised`, `unreadable`, `sources`, `from`, `to`, `week_from`, `min_times` (2), `min_for_pattern` (5). A mistake is one correction item of a completed Writing or Speaking feedback report; the category is the provider's, `confirmed` means the learner saved that item to the Mistake Notebook, and the same quote and category on the same draft or transcript version counts once (typographic and straight apostrophes are the same). An item whose quote the server did not find in the draft or transcript (`grounding` `not_found`) is not counted or listed: `ungrounded_ignored`. A category is listed when it occurs at least `min_times` times in the window, once of them in the selected week. Notebook items from Listening and Reading have no correction category: `uncategorised`, never guessed. Derived on every read, nothing stored; no share, level or score. Same `400`s as `/learning-week`; `503` not wired. Read-only, private, never in the public demo |
 | `GET /learning-history/export-preview?transcripts=&notes=&entries=&entry_texts=&vocabulary=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials`, a non-boolean, or `entry_texts` without `entries`. Read-only |
 | `GET /learning-history/export?transcripts=&notes=&entries=&entry_texts=&vocabulary=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
 | `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `revision`, `uncompared_kinds`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |

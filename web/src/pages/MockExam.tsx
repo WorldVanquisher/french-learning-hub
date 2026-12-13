@@ -2,7 +2,8 @@ import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, typ
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
-import { useI18n } from "../i18n";
+import { useI18n, type I18n, type MessageKey } from "../i18n";
+import { en } from "../i18n/en";
 import type { ExamPassage, ExamQuestion, ExamResultItem, ExamSessionRow, ExamView, ExamForms } from "../types/exam";
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
@@ -48,6 +49,18 @@ export function MockExam({ onOpenRecord }: { onOpenRecord?: (entryId: number) =>
   );
 }
 
+// Fixed text that ships with the server's own forms (internal/exam/forms/mock_exam_forms_v1.json): the
+// notice and each form's description. Under the Chinese interface it is shown from the catalog when it is
+// the text the catalog knows (the notice by its exact words, a description by its form id); anything else,
+// and every French title, passage, question or choice, is shown as the server sent it. The English interface
+// always shows the server's text.
+const NOTICE_KEY = "exam.notice.forms_v1" as const;
+function fixedText({ t, locale }: I18n, key: MessageKey | null, server: string): string {
+  return locale !== "en" && key !== null && key in en ? t(key) : server;
+}
+const noticeText = (i18n: I18n, server: string) => fixedText(i18n, server === en[NOTICE_KEY] ? NOTICE_KEY : null, server);
+const descriptionText = (i18n: I18n, formId: string, server: string) => fixedText(i18n, `exam.form.${formId}.description` as MessageKey, server);
+
 function minutes(seconds: number) {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -55,7 +68,8 @@ function minutes(seconds: number) {
 }
 
 function ExamHome({ epoch, onOpen }: { epoch: number; onOpen: (id: number) => void }) {
-  const { t, tp } = useI18n();
+  const i18n = useI18n();
+  const { t, tp } = i18n;
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState<Load<{ forms: ExamForms; sessions: ExamSessionRow[] }>>({ status: "loading" });
   // One key per start click: a lost response is resent with the same key.
@@ -97,12 +111,12 @@ function ExamHome({ epoch, onOpen }: { epoch: number; onOpen: (id: number) => vo
     <>
       <section className="panel" aria-labelledby="exam-forms-heading">
         <h2 id="exam-forms-heading">{t("exam.forms.heading")}</h2>
-        <p className="hint">{forms.notice}</p>
+        <p className="hint">{noticeText(i18n, forms.notice)}</p>
         <ul className="exam-forms">
           {forms.forms.map((f) => (
             <li key={f.id} className="exam-form">
               <h3 lang="fr">{f.title}</h3>
-              <p className="hint">{f.description}</p>
+              <p className="hint">{descriptionText(i18n, f.id, f.description)}</p>
               <p>{t("exam.forms.facts", { count: f.question_count, time: minutes(f.duration_seconds) })}</p>
               {pending?.formId === f.id && pending.status === "unknown" ? (
                 <div className="banner info" role="alert">
@@ -172,7 +186,8 @@ function ExamSession({
   onOpen: (id: number) => void;
   onOpenRecord?: (entryId: number) => void;
 }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const [load, setLoad] = useState<Load<ExamView>>({ status: "loading" });
   const [epoch, setEpoch] = useState(0);
   const [choices, setChoices] = useState<Record<number, number | null>>({});
@@ -298,7 +313,7 @@ function ExamSession({
           {title}
         </h2>
         <div className="actions">{back}</div>
-        <p className="hint">{view.notice}</p>
+        <p className="hint">{noticeText(i18n, view.notice)}</p>
         {inProgress ? (
           <>
             <p className="exam-timer" role="timer" aria-label={t("exam.timer.label")}>

@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import type { SourceOpen } from "../types/notebook";
 import type { LearningCorrection, LearningWeek as LearningWeekData } from "../types/reviewToday";
 import { LearningWeekRecent } from "./LearningWeekRecent";
+import { RepeatedMistakes } from "./RepeatedMistakes";
 import { dayLabel as calendarDay, describeError } from "./LearningWeekText";
 
 // This week (learning_week_v1, private workbench): counts of what the learner
@@ -150,6 +151,7 @@ export function LearningWeek({ onOpenSource, epoch = 0 }: { onOpenSource: (open:
       ) : (
         summary(load.data)
       )}
+      <RepeatedMistakes weeksAgo={weeksAgo} onOpenSource={onOpenSource} epoch={epoch} />
       <LearningWeekRecent epoch={epoch} />
     </section>
   );

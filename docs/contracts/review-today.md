@@ -32,3 +32,24 @@ The rules in `AGENTS.md` apply as well.
   response is the current week's, with the same fields (`cmd/obsidian-export` reads it), and
   `learning_week_v1` gains no field. Past weeks are derived too: nothing is
   stored.
+- `GET /learning-week/repeated-mistakes` (`repeated_mistakes_v1`, `?zone=` and
+  `?weeks_ago=` as on `/learning-week`) lists the correction categories that came
+  back in the selected week and the three weeks counted with it, each with the
+  stored items behind it (exact quote, day, draft or take, report id and 1-based
+  item). It is a separate read-only route because `learning_week_v1` gains no
+  field. A mistake is one correction item of a completed Writing or Speaking
+  feedback report; the category is the provider's (validated against a closed
+  list when stored), and `confirmed` only means the learner saved that very item
+  to the Mistake Notebook. One quote in one category on one draft or transcript
+  version counts once however many reports repeat it. An item whose quote is not
+  in the text it names is neither counted nor listed, only reported in
+  `ungrounded_ignored`. A category is listed when
+  it occurs at least twice in the four weeks, once of them in the selected week.
+  Listening and Reading notebook items have no correction category: counted
+  apart (`uncategorised`), never guessed; unreadable reports and unreadable
+  sources are counted or named apart. Counts only: no share, level, mastery or
+  weakness score, nothing stored, no provider call. At most 10 items per
+  category are listed, with how many more there are. The page block "Repeated
+  mistakes" under This week reads it only after the learner opens it. Never in
+  the public demo (not on its allowlist; `public_demo_allowed: false` in
+  `docs/validation/R6-ROUTES.json`).

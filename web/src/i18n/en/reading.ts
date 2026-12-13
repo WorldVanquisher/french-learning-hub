@@ -1,6 +1,12 @@
 // Namespace "reading" (en): every key starts with "reading.". Split from the single catalog by
 // tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
 export const messages = {
+  "reading.format.announcement": "announcement",
+  "reading.format.article": "article",
+  "reading.format.classified_ad": "classified ad",
+  "reading.format.email": "email",
+  "reading.format.newsletter": "newsletter",
+  "reading.format.notice": "notice",
   "reading.kind.main_idea": "Main idea",
   "reading.kind.detail": "Detail",
   "reading.kind.inference": "Inference — not stated directly in the text",
@@ -111,4 +117,17 @@ export const messages = {
   "reading.save.saved": "Saved as learning record #{id}.",
   "reading.save.replayed": "Already saved as learning record #{id}.",
   "reading.save.openRecord": "Open record #{id} in Learning Records",
+  "reading.marks.switch": "Mark my saved words in the passage",
+  "reading.marks.limits": "Matches whole words and phrases, ignoring case and accents. Verb forms and plurals you did not save may be missed.",
+  "reading.marks.loading": "Reading your saved words…",
+  "reading.marks.failed": "Could not read your saved words: {message}. The passage is unchanged.",
+  "reading.marks.none": "You have no saved words yet, so nothing is marked.",
+  "reading.marks.truncated": "Your list is large: only the first {used} of {total} terms are marked.",
+  "reading.marks.emptyPassage": "The passage is empty: nothing to mark.",
+  "reading.marks.markLabel": "Saved word: {word}",
+  "reading.marks.detail": "Saved word {word}",
+  "reading.marks.yourWords": "From your own words:",
+  "reading.marks.noSource": "The original record is not available.",
+  "reading.marks.openRecord": "Open record #{id}",
+  "reading.marks.close": "Close",
 } satisfies Record<string, string>;

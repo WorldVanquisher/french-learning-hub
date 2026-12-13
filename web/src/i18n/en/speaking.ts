@@ -1,6 +1,7 @@
 // Namespace "speaking" (en): every key starts with "speaking.". Split from the single catalog by
 // tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
 export const messages = {
+  "speaking.format.message vocal": "voice message",
   "speaking.status.region": "Take {n}: what this page has",
   "speaking.status.audioNone": "Audio: none (a typed take).",
   "speaking.status.audioHere": "Audio: in this page only, playable until you leave or reload; it is never stored.",

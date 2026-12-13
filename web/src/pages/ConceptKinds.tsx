@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { useI18n, type MessageKey } from "../i18n";
+import { codeWord } from "../i18n/codeWord";
 import type { KindConcept, KindConcepts, KindView } from "../types/notebook";
 
 // The Grammar / Vocabulary / Unclassified views (concept_kind_view_v1) over
@@ -139,7 +140,7 @@ export function ConceptKinds({
                   </span>{" "}
                   {c.kinds.map((k) => (
                     <span key={k} className="tag">
-                      {k}
+                      {codeWord(t, "notebook.mode", k)}
                     </span>
                   ))}{" "}
                   {c.reason ? (

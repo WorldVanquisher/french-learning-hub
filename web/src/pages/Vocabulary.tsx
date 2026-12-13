@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import { SectionShownContext, useFrenchVoices } from "../speech/frenchVoice";
+import { SayButton } from "../speech/SayButton";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
+import { shownLanguages, useExplanationLanguage } from "../explanationLanguage";
 import { useI18n } from "../i18n";
 import type { KindConcept } from "../types/notebook";
 import type { LibrarySource } from "../types/library";
@@ -9,8 +12,12 @@ import type {
   VocabularyItem,
   VocabularyList,
 } from "../types/vocabulary";
+import { ankiFile, ankiFileName, ankiVocabularyRows, saveTextFile } from "./anki";
 import { ConceptKinds } from "./ConceptKinds";
 import { RecallPractice } from "./RecallPractice";
+import { buildDictationRound, buildRound, type ClozeCandidate, type ClozeRound, type DictationRound } from "./cloze";
+import { VocabularyCloze } from "./VocabularyCloze";
+import { VocabularyDictation } from "./VocabularyDictation";
 import {
   setVocabularyQuery,
   setVocabularySavedOnly,
@@ -33,7 +40,9 @@ type Load<T> =
 type Screen =
   | { kind: "list" }
   | { kind: "source"; unitId: number; conceptId: number; review?: number }
-  | { kind: "review"; conceptId: number; session: number };
+  | { kind: "review"; conceptId: number; session: number }
+  | { kind: "cloze"; round: ClozeRound }
+  | { kind: "dictation"; round: DictationRound };
 type Refocus =
   | { kind: "row"; conceptId: number }
   | { kind: "after-remove"; index: number }
@@ -60,6 +69,9 @@ export function VocabularyBook({
   onOpenConcept?: (conceptId: number) => void;
 }) {
   const { t, tp, locale } = useI18n();
+  const { mode: explanationMode } = useExplanationLanguage();
+  const [ankiBusy, setAnkiBusy] = useState(false);
+  const shown = useContext(SectionShownContext);
   const [text, setText] = useState(vocabularyQuery);
   const [query, setQuery] = useState(vocabularyQuery);
   const [epoch, setEpoch] = useState(0);
@@ -80,6 +92,8 @@ export function VocabularyBook({
   const [announce, setAnnounce] = useState("");
   const [savedOnly, setSavedOnlyState] = useState(vocabularySavedOnly);
   const [screen, setScreen] = useState<Screen>({ kind: "list" });
+  // Words ticked for a cloze round: this page's memory only, never stored or sent.
+  const [picked, setPicked] = useState<Set<number>>(new Set());
   const [refocus, setRefocus] = useState<Refocus | null>(null);
   const [adding, setAdding] = useState<{
     conceptId: number;
@@ -201,7 +215,7 @@ export function VocabularyBook({
             ? t("vocabulary.exampleAddedAnnounce", { term })
             : t("vocabulary.alreadySaved", { term }),
       );
-      setAdding(null);
+      closeAdd();
       refocusEpoch.current = reread();
       setRefocus({ kind: "row", conceptId });
     } catch (e) {
@@ -251,7 +265,15 @@ export function VocabularyBook({
     }
   };
 
+  // Each open of the "add an example" panel is numbered: an answer that arrives
+  // after Cancel, a save or another term's panel is dropped, never shown.
+  const addRead = useRef(0);
+  const closeAdd = () => {
+    addRead.current++;
+    setAdding(null);
+  };
   const openAdd = async (it: VocabularyItem) => {
+    const mine = ++addRead.current;
     setAdding({ conceptId: it.concept_id, load: { status: "loading" } });
     try {
       const d = await api.getLibraryConcept(it.concept_id);
@@ -269,11 +291,13 @@ export function VocabularyBook({
           };
         }),
       );
+      if (addRead.current !== mine) return;
       setAdding({
         conceptId: it.concept_id,
         load: { status: "ready", data: rows },
       });
     } catch (e) {
+      if (addRead.current !== mine) return;
       setAdding({
         conceptId: it.concept_id,
         load: { status: "error", message: describe(e) },
@@ -291,6 +315,88 @@ export function VocabularyBook({
     setSavedOnlyState(on);
   };
 
+  const pickedItems =
+    list.status === "ready" ? list.data.items.filter((i) => picked.has(i.concept_id)) : [];
+  // The saved example sentences of the ticked words: one list for both rounds.
+  const pickedCandidates = (): ClozeCandidate[] =>
+    pickedItems.flatMap((it) =>
+      it.examples.map((ex) => ({
+        key: `${ex.unit_id}`,
+        group: `${it.concept_id}`,
+        terms: [it.concept?.target ?? "", ex.term ?? ""],
+        sentence: ex.sentence,
+      })),
+    );
+  const startCloze = () => {
+    const round = buildRound(pickedCandidates());
+    if (round.questions.length === 0) {
+      setNotice({ tone: "info", text: t("vocabulary.cloze.noneUsable", { count: round.skipped }) });
+      setRefocus({ kind: "control", id: "vocab-cloze-start" });
+      return;
+    }
+    setNotice(null);
+    setScreen({ kind: "cloze", round });
+  };
+  // Without a local French voice a dictation round cannot be heard: it is not offered.
+  const { supported: speechSupported, voices: frenchVoices } = useFrenchVoices();
+  const startDictation = () => {
+    const round = buildDictationRound(pickedCandidates());
+    if (round.sentences.length === 0) {
+      setNotice({ tone: "info", text: t("vocabulary.dictation.noneUsable", { count: round.skipped }) });
+      setRefocus({ kind: "control", id: "vocab-dictation-start" });
+      return;
+    }
+    setNotice(null);
+    setScreen({ kind: "dictation", round });
+  };
+
+  // Anki file (A1): the ticked words; with none ticked, every saved word, read fresh
+  // (the list on screen may be a search). An incomplete read gives no file at all.
+  const downloadAnki = async () => {
+    setAnkiBusy(true);
+    setNotice(null);
+    try {
+      let items: VocabularyItem[] = pickedItems;
+      if (items.length === 0) {
+        const all = await api.getVocabulary("");
+        if (!isVocabularyList(all)) throw new Error(t("vocabulary.unexpected"));
+        if (all.items.length !== all.saved)
+          throw new Error(t("vocabulary.anki.incomplete", { got: all.items.length, saved: all.saved }));
+        items = all.items;
+      }
+      const made = ankiVocabularyRows(items, shownLanguages(explanationMode), {
+        meaning: (extractor) => t("vocabulary.meaning", { extractor }),
+        example: t("vocabulary.anki.example"),
+        source: (id) => t("vocabulary.anki.source", { id }),
+      });
+      const file = ankiFile({ deck: "French::Saved words", rows: made.rows });
+      if (file.count === 0) {
+        setNotice({ tone: "info", text: t("vocabulary.anki.nothing") });
+        return;
+      }
+      const name = ankiFileName("flh-saved-words", new Date());
+      saveTextFile(name, file.text);
+      const left = made.unreadable + file.repeated + file.emptyFront;
+      setNotice({
+        tone: "info",
+        text:
+          tp("vocabulary.anki.done", file.count, { file: name }) +
+          (left > 0
+            ? " " + t("vocabulary.anki.left", { unreadable: made.unreadable + file.emptyFront, repeated: file.repeated })
+            : ""),
+      });
+    } catch (e) {
+      setNotice({
+        tone: "error",
+        text: t("vocabulary.anki.failed", { message: describe(e) }),
+        retry: () => void downloadAnki(),
+      });
+    } finally {
+      setAnkiBusy(false);
+      setRefocus({ kind: "control", id: "vocab-anki-download" });
+    }
+  };
+
   const reviewing =
     screen.kind === "review"
       ? screen
@@ -303,6 +409,7 @@ export function VocabularyBook({
   // out: data-focus-managed. display: contents keeps the parent's layout.
   return (
     <div className="vocabulary-book" data-focus-managed="">
+      <SectionShownContext.Provider value={shown && screen.kind === "list"}>
       <section
         className="panel vocabulary"
         aria-label={t("vocabulary.region")}
@@ -339,6 +446,46 @@ export function VocabularyBook({
         <p className="visually-hidden" aria-live="polite" aria-atomic="true">
           {announce}
         </p>
+        {list.status === "ready" && list.data.items.length > 0 ? (
+          <div className="actions" data-cloze="start">
+            <p className="hint">{t("vocabulary.cloze.hint")}</p>
+            <button
+              type="button"
+              id="vocab-cloze-start"
+              disabled={pickedItems.length === 0}
+              onClick={startCloze}
+            >
+              {t("vocabulary.cloze.start", { count: pickedItems.length })}
+            </button>
+            <p className="hint">{t("vocabulary.dictation.hint")}</p>
+            <button
+              type="button"
+              id="vocab-dictation-start"
+              disabled={pickedItems.length === 0 || frenchVoices.length === 0}
+              onClick={startDictation}
+            >
+              {t("vocabulary.dictation.start", { count: pickedItems.length })}
+            </button>
+            {frenchVoices.length === 0 ? (
+              <span className="hint" data-dictation="no-voice">
+                {t(speechSupported ? "dictation.noVoice" : "dictation.unsupported")}
+              </span>
+            ) : null}
+            <p className="hint">{t("vocabulary.anki.hint")}</p>
+            <button
+              type="button"
+              id="vocab-anki-download"
+              disabled={ankiBusy}
+              onClick={() => void downloadAnki()}
+            >
+              {ankiBusy
+                ? t("vocabulary.anki.working")
+                : pickedItems.length === 0
+                  ? t("vocabulary.anki.all")
+                  : tp("vocabulary.anki.picked", pickedItems.length)}
+            </button>
+          </div>
+        ) : null}
         {list.status === "loading" ? (
           <p className="hint" role="status">
             {t("vocabulary.loading")}
@@ -371,6 +518,9 @@ export function VocabularyBook({
                   })
                 : tp("vocabulary.count", list.data.saved)}
             </p>
+            {/* The page stays mounted (hidden) behind a round; a dictation round must not keep the saved
+                sentences in the document before Check, so the rows are not rendered while it runs. */}
+            {screen.kind === "dictation" ? null : (
             <ol
               className="listening-list vocabulary-list"
               ref={listRef}
@@ -391,6 +541,7 @@ export function VocabularyBook({
                             id: it.concept_id,
                           })}
                     </h3>
+                    {it.concept ? <SayButton text={it.concept.target} kind="word" /> : null}
                     <p className="hint">
                       {it.concept && it.concept.state !== "active" ? (
                         <span className="tag">
@@ -428,6 +579,22 @@ export function VocabularyBook({
                       ))}
                     </ol>
                     <div className="actions">
+                      <label className="checkbox">
+                        <input
+                          type="checkbox"
+                          checked={picked.has(it.concept_id)}
+                          aria-label={t("vocabulary.cloze.pickLabel", { term })}
+                          onChange={(e) =>
+                            setPicked((p) => {
+                              const n = new Set(p);
+                              if (e.target.checked) n.add(it.concept_id);
+                              else n.delete(it.concept_id);
+                              return n;
+                            })
+                          }
+                        />{" "}
+                        {t("vocabulary.cloze.pick")}
+                      </label>
                       {it.review_units > 0 ? (
                         <button
                           type="button"
@@ -532,7 +699,7 @@ export function VocabularyBook({
                         <button
                           type="button"
                           className="link-button"
-                          onClick={() => setAdding(null)}
+                          onClick={closeAdd}
                         >
                           {t("vocabulary.cancel")}
                         </button>
@@ -542,9 +709,11 @@ export function VocabularyBook({
                 );
               })}
             </ol>
+            )}
           </>
         )}
       </section>
+      </SectionShownContext.Provider>
       {screen.kind === "list" ? (
         <ConceptKinds
           kind="vocabulary"
@@ -614,6 +783,24 @@ export function VocabularyBook({
             }
           />
         </div>
+      ) : null}
+      {screen.kind === "cloze" ? (
+        <VocabularyCloze
+          round={screen.round}
+          onExit={() => {
+            setScreen({ kind: "list" });
+            setRefocus({ kind: "control", id: "vocab-cloze-start" });
+          }}
+        />
+      ) : null}
+      {screen.kind === "dictation" ? (
+        <VocabularyDictation
+          round={screen.round}
+          onExit={() => {
+            setScreen({ kind: "list" });
+            setRefocus({ kind: "control", id: "vocab-dictation-start" });
+          }}
+        />
       ) : null}
       {screen.kind === "source" ? (
         <VocabularySourceView
@@ -701,8 +888,11 @@ function Example({
             {ex.sentence ? (
               <>
                 <dt>{t("vocabulary.sentence")}</dt>
-                <dd lang="fr" className="french">
-                  {ex.sentence}
+                <dd>
+                  <span lang="fr" className="french">
+                    {ex.sentence}
+                  </span>{" "}
+                  <SayButton text={ex.sentence} />
                 </dd>
               </>
             ) : null}

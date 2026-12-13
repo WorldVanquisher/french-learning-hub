@@ -362,6 +362,20 @@ describe("Listening (private workbench)", () => {
     expect(screen.queryByRole("button", { name: "Prepare exercise" })).toBeNull();
   });
 
+  it("opens a lesson whose transcript and exercise have the same number without React duplicate-key warnings", async () => {
+    // Both rows are 1 in a fresh database; the page keys its two siblings by those numbers.
+    const server: Server = { lessons: [lesson({ exercises: [{ ...completed(10), transcript_id: 10 }] })], prepare: "ok", calls: [] };
+    serve(server);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await openLesson();
+      await screen.findByRole("region", { name: "Listening exercise" });
+      expect(errors.mock.calls.map((c) => String(c[0]))).not.toContainEqual(expect.stringContaining("same key"));
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it("opens the same lesson again after a reload", async () => {
     const server: Server = { lessons: [], prepare: "ok", calls: [] };
     serve(server);
@@ -534,6 +548,24 @@ describe("Listening (private workbench)", () => {
     expect(JSON.parse(posts[0].body)).toEqual({ confirm_unknown_retry: true });
     expect(posts[0].key).toMatch(/^[0-9a-f-]{36}$/);
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull(); // nothing left to retry
+  });
+
+  it("keeps what is typed in the exercise when a notification is sent again (the page is read again)", async () => {
+    const server: Server = {
+      lessons: [lesson({ exercises: [completed()], notifications: [notificationAttempt({ state: "failed", failure_code: "not_sent", finished_at: "t" })] })],
+      prepare: "ok",
+      calls: [],
+      daily: dailyOn,
+    };
+    serve(server);
+    await openLesson();
+    fireEvent.change(screen.getByLabelText("Your answer to question 2"), { target: { value: "ma réponse" } });
+    const lessonReads = () => server.calls.filter((c) => c.method === "GET" && c.path === "/api/listening/materials/1").length;
+    const before = lessonReads();
+    fireEvent.click(within(screen.getByRole("region", { name: "Notifications" })).getByRole("button", { name: /Send/ }));
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "Notifications" })).getByText("sent")).toBeInTheDocument());
+    expect(lessonReads()).toBeGreaterThan(before); // the page was read again ...
+    expect(screen.getByLabelText("Your answer to question 2")).toHaveValue("ma réponse"); // ... and the typed answer stayed
   });
 });
 

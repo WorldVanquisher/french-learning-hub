@@ -1,11 +1,15 @@
 // Exam Writing v1 in the private workbench, against a stateful fake server
 // built from the authored fixture (test/writingFixture, generated from the
 // embedded prompts and the grounded feedback testdata).
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { StrictMode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import PublicDemoApp from "../PublicDemoApp";
+import { messages as writingEn } from "../i18n/en/writing";
+import { messages as writingZh } from "../i18n/zh-CN/writing";
 import { draftV1, draftV2, feedbackV1, notice, prompts, wordsV1, wordsV2 } from "../test/writingFixture";
 import type { WritingDraft, WritingFeedback, WritingRequest, WritingTaskView } from "../types/writing";
 import { countWords, diffWords, shownAsGrounded } from "./Writing";
@@ -434,6 +438,40 @@ describe("Writing (private workbench)", () => {
     expect(screen.getByText(invitation.prompt)).toBeInTheDocument();
     expect(screen.getByLabelText("版本 1 的文本").textContent).toBe(draftV1);
   });
+
+  // The kind words the server's authored tasks carry, read from the file it serves them from (F12A).
+  it("has a word in both languages for every task kind the server can send", () => {
+    const served = JSON.parse(readFileSync(resolve(process.cwd(), "..", "internal/writing/prompts/writing_prompts_v1.json"), "utf8")) as { prompts: { format: string }[] };
+    const kinds = [...new Set(served.prompts.map((p) => p.format))];
+    expect(kinds.length).toBeGreaterThanOrEqual(2);
+    for (const k of kinds) {
+      expect(writingEn[`writing.format.${k}` as keyof typeof writingEn], k).toBe(k);
+      expect(writingZh[`writing.format.${k}` as keyof typeof writingZh], k).toMatch(/[\u4e00-\u9fff]/);
+    }
+  });
+
+  for (const loc of ["en", "zh-CN"] as const)
+    it(`shows each task's kind in words under the ${loc} interface, and an unknown kind as it came`, async () => {
+      window.localStorage.setItem("flh.ui-locale.v1", loc);
+      const odd = { set: "flh_writing_prompts_v1", notice, prompts: [...prompts, { ...prompts[0], id: "wr-odd", title: "Odd", format: "postcard" }].map((x) => ({ ...x, started_task_id: null })) };
+      const server = newServer([]);
+      serve(server);
+      const base = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) =>
+        new URL(String(input), "http://localhost").pathname === "/api/writing/prompts"
+          ? new Response(JSON.stringify(odd), { status: 200, headers: { "Content-Type": "application/json" } })
+          : base(input, init)) as unknown as typeof fetch;
+      render(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: loc === "en" ? "Writing" : "写作" }));
+      const line = (await screen.findByText("Odd")).parentElement!;
+      expect(line.textContent).toContain("postcard");
+      const first = (await screen.findByText(prompts[0].title)).parentElement!;
+      expect(first.textContent).toContain(loc === "en" ? "email ·" : "邮件 ·");
+    });
 
   it("is not part of the public demo", async () => {
     const server = newServer([taskView(1, [draftV1])]);

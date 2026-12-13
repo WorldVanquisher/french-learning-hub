@@ -1097,3 +1097,45 @@ describe("Speaking: the accent bar", () => {
     expect(JSON.parse(captures[0].body).original_input).toContain("→ « j'arriverai vers midi et demé »");
   });
 });
+
+describe("Speaking: a prompt's kind in words (F14A)", () => {
+  afterEach(() => window.localStorage.clear());
+  it("has a word in both languages for every kind the server can send", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const { messages: enS } = await import("../i18n/en/speaking");
+    const { messages: zhS } = await import("../i18n/zh-CN/speaking");
+    const set = JSON.parse(readFileSync(resolve(process.cwd(), "..", "internal/speaking/prompts/speaking_prompts_v1.json"), "utf8")) as { prompts: { format: string }[] };
+    const kinds = [...new Set(set.prompts.map((p) => p.format))];
+    expect(kinds).toEqual(["message vocal"]);
+    for (const k of kinds) {
+      expect(enS[`speaking.format.${k}` as keyof typeof enS], k).toBe("voice message");
+      expect(zhS[`speaking.format.${k}` as keyof typeof zhS], k).toMatch(/[\u4e00-\u9fff]/);
+    }
+  });
+
+  for (const loc of ["en", "zh-CN"] as const)
+    it(`${loc}: shows the kind in words, and an unknown kind as it came`, async () => {
+      window.localStorage.setItem("flh.ui-locale.v1", loc);
+      serve(newServer());
+      const base = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        if (new URL(String(input), "http://localhost").pathname !== "/api/speaking/prompts") return base(input, init);
+        const r = await base(input, init);
+        const body = (await r.json()) as { prompts: Record<string, unknown>[] };
+        body.prompts = [...body.prompts, { ...body.prompts[0], id: "sp-odd", title: "Odd", format: "postcard" }];
+        return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+      }) as unknown as typeof fetch;
+      render(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: loc === "en" ? "Speaking" : "口语" }));
+      const odd = (await screen.findByText("Odd")).parentElement!;
+      expect(odd.textContent).toContain("postcard ·");
+      const first = (await within(screen.getByRole("region", { name: loc === "en" ? "Speaking prompts" : "口语题目" })).findByText(invitation.title)).parentElement!;
+      expect(first.textContent).toContain(loc === "en" ? "voice message ·" : "语音留言 ·");
+      expect(first.textContent).not.toContain("message vocal");
+    });
+});

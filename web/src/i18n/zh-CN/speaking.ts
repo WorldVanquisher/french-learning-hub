@@ -3,6 +3,7 @@
 import type { messages as en } from "../en/speaking";
 
 export const messages: Record<keyof typeof en, string> = {
+  "speaking.format.message vocal": "语音留言",
   "speaking.status.region": "第 {n} 次录音：本页拥有的内容",
   "speaking.status.audioNone": "音频：无（打字录入）。",
   "speaking.status.audioHere": "音频：只在本页中，离开或刷新前可以播放；从不存储。",

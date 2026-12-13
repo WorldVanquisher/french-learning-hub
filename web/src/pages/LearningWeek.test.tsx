@@ -106,8 +106,9 @@ describe("This week and a traceable queue", () => {
     expect(bodies(".week-table").join()).not.toMatch(/overflow|display:\s*block/);
     expect(bodies(".week-table-scroll:focus-visible").join()).toMatch(/outline:\s*3px solid var\(--text\)/);
     // The narrow-screen rules still apply to the table.
-    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.week-table \{ display: table; table-layout: fixed; \}/);
-    expect(css).toMatch(/\.week-table th, \.week-table td \{ padding: 4px 3px; white-space: normal;/);
+    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.week-table \{ display: table; table-layout: auto; \}/);
+    // Columns size to their longest word: a header is not broken inside a word (checked in a real browser).
+    expect(css).toMatch(/\.week-table th, \.week-table td \{ padding: 4px 4px; white-space: normal; overflow-wrap: normal;/);
   });
 
   it("sends one learner zone to both reads and shows each kind of work apart, with counts only for a sparse week", async () => {
@@ -150,9 +151,9 @@ describe("This week and a traceable queue", () => {
     renderPage();
     const queue = await screen.findByRole("list", { name: "Due now" });
     const [speaking, notebook] = within(queue).getAllByRole("listitem");
-    expect(speaking.querySelector('[data-based-on="speaking"]')).toHaveTextContent("Based on: Speaking exercise #3, take 2, reason review_without_feedback, since 2026-11-18.");
+    expect(speaking.querySelector('[data-based-on="speaking"]')).toHaveTextContent("Based on: Speaking exercise #3, take 2: the checked transcript has no feedback, and feedback is off (since 2026-11-18).");
     // 23:30 UTC on the 18th is the 19th in Paris: the server's local day is shown.
-    expect(notebook.querySelector('[data-based-on="notebook"]')).toHaveTextContent("Based on: notebook record #2 (listening_item #900, item 2), marked for retry on 2026-11-19.");
+    expect(notebook.querySelector('[data-based-on="notebook"]')).toHaveTextContent("Based on: notebook record #2 (Listening item #900, item 2), marked for retry on 2026-11-19.");
   });
 
   it("hides a Speaking step for this visit without deleting anything, and shows it again", async () => {

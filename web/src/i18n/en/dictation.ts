@@ -54,4 +54,10 @@ export const messages = {
   "dictation.save.region": "Save a dictation sentence",
   "dictation.save.where": "This record goes to Learning Records, not to the Mistake Notebook.",
   "dictation.save.includeTyped": "Include what I typed: « {typed} »",
+  "dictation.say.listen": "Listen",
+  "dictation.say.stop": "Stop",
+  "dictation.say.listenLabel": "Listen to this sentence: {text}",
+  "dictation.say.stopLabel": "Stop reading: {text}",
+  "dictation.say.listenWordLabel": "Listen to this word: {text}",
+  "dictation.say.stopWordLabel": "Stop reading the word: {text}",
 };
