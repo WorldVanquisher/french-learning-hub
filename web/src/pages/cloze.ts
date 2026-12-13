@@ -11,6 +11,9 @@ export interface ClozeParts {
   after: string;
 }
 
+// Every mark a learner or a phone keyboard may use for the apostrophe.
+const APOSTROPHES = /[’‘ʼ′´`]/g;
+
 // fold: lower case, no accents, ligatures as two letters. The word and the
 // sentence are folded the same way, so they are compared on letters alone.
 const fold = (ch: string): string =>
@@ -20,7 +23,7 @@ const fold = (ch: string): string =>
     .toLocaleLowerCase("fr")
     .replace(/œ/g, "oe")
     .replace(/æ/g, "ae")
-    .replace(/[’‘ʼ′´`]/g, "'");
+    .replace(APOSTROPHES, "'");
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -143,6 +146,7 @@ const oneSpaces = (s: string): string => s.replace(/\s+/g, " ");
 export function describeAnswer(answer: string, typed: string): ClozeAnswer {
   const a = oneSpaces(answer.normalize("NFC")).trim();
   const t = oneSpaces(typed.trim().normalize("NFC"));
-  if (a === t) return "same";
+  // The kind of apostrophe is not a difference in accents or capitals (a keyboard types ', a phone ’).
+  if (a === t || a.replace(APOSTROPHES, "'") === t.replace(APOSTROPHES, "'")) return "same";
   return t !== "" && letters(a) === letters(t) ? "accentOrCase" : "different";
 }

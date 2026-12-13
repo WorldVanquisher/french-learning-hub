@@ -122,6 +122,12 @@ describe("describeAnswer", () => {
     expect(describeAnswer("maison", "!maison")).toBe("different");
     expect(describeAnswer("maison", "mai son")).toBe("different");
   });
+  it("does not call the kind of apostrophe an accent or capital difference (a keyboard types ', a phone types ’)", () => {
+    expect(describeAnswer("aujourd’hui", "aujourd'hui")).toBe("same");
+    expect(describeAnswer("l'été", "l\u02bcété")).toBe("same");
+    expect(describeAnswer("l’été", "l'ete")).toBe("accentOrCase");
+    expect(describeAnswer("aujourd’hui", "aujourdhui")).toBe("different");
+  });
   it("says different otherwise, including an empty answer", () => {
     expect(describeAnswer("apporter", "amener")).toBe("different");
     expect(describeAnswer("apporter", "apportez")).toBe("different");
