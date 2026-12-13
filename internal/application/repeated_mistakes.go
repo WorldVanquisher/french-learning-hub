@@ -174,7 +174,7 @@ func BuildRepeatedMistakes(items []MistakeItem, now time.Time, loc *time.Locatio
 				row.ModelOnly++
 			}
 		}
-		if row.Total < RepeatedMistakesMinTimes {
+		if row.Total < RepeatedMistakesMinTimes || row.ThisWeek == 0 {
 			out.Unlisted++
 			continue
 		}
