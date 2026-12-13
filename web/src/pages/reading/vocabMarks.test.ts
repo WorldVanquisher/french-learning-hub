@@ -56,4 +56,13 @@ describe("findMarks (K1)", () => {
     expect(findMarks(`mot${MAX_MARK_TERMS + 2}x`, many)).toEqual([]);
     expect(findMarks("mot3x", many)).toHaveLength(1);
   });
+  it("matches decomposed (NFD) and composed (NFC) accents alike, in text and in terms", () => {
+    expect(found("la chaudie\u0300re ici", [t("chaudière")])).toEqual(["chaudie\u0300re"]);
+    expect(found("la chaudière ici", [t("chaudie\u0300re")])).toEqual(["chaudière"]);
+    expect(found("e\u0301te\u0301", [t("été")])).toEqual(["e\u0301te\u0301"]);
+  });
+  it("treats the ligatures œ and æ as oe and ae", () => {
+    expect(found("mon cœur, un tæ", [t("coeur"), t("tae")])).toEqual(["cœur", "tæ"]);
+    expect(found("mon coeur", [t("cœur")])).toEqual(["coeur"]);
+  });
 });

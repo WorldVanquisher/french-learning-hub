@@ -4,7 +4,7 @@ import { ApiError } from "../../api/client";
 import { StoredText } from "../../components/ExplanationText";
 import { useI18n } from "../../i18n";
 import type { VocabularyItem, VocabularyList } from "../../types/vocabulary";
-import { findMarks, MAX_MARK_TERMS, type Mark, type MarkTerm } from "./vocabMarks";
+import { findMarks, MAX_MARK_TERMS, normalizePhrase, type Mark, type MarkTerm } from "./vocabMarks";
 
 // "Mark my saved words" in a Reading passage (private workbench only; the public
 // demo has no Reading). Read-only: it reads GET /vocabulary once, when the
@@ -115,6 +115,7 @@ function MarkedRange({
   marks,
   open,
   onToggle,
+  onClose,
   idPrefix,
 }: {
   text: string;
@@ -123,6 +124,7 @@ function MarkedRange({
   marks: Mark[];
   open: number | null;
   onToggle: (start: number) => void;
+  onClose: () => void;
   idPrefix: string;
 }) {
   const { t } = useI18n();
@@ -140,6 +142,7 @@ function MarkedRange({
         aria-controls={`${idPrefix}-detail`}
         aria-label={t("reading.marks.markLabel", { word: text.slice(m.start, m.end) })}
         onClick={() => onToggle(m.start)}
+        onKeyDown={(e) => e.key === "Escape" && open === m.start && onClose()}
       >
         {text.slice(m.start, m.end)}
       </button>,
@@ -173,7 +176,7 @@ export function SavedWordText({
     return findMarks(text, words.terms);
   }, [text, words]);
   const range = (from: number, to: number) => (
-    <MarkedRange text={text} from={from} to={to} marks={marks} open={open} idPrefix={idPrefix} onToggle={(s) => setOpen((o) => (o === s ? null : s))} />
+    <MarkedRange text={text} from={from} to={to} marks={marks} open={open} idPrefix={idPrefix} onToggle={(s) => setOpen((o) => (o === s ? null : s))} onClose={() => setOpen(null)} />
   );
   const shown = marks.find((m) => m.start === open);
   return (
@@ -217,7 +220,10 @@ function SavedWordDetail({
       {ids.map((cid) => {
         const item = words.items.get(cid);
         if (!item) return null;
-        const ex = item.examples.find((e) => e.status === "current") ?? item.examples[0] ?? null;
+        // The example whose own term was marked; the Concept target falls back to the first current one.
+        const key = normalizePhrase(word);
+        const current = item.examples.filter((e) => e.status === "current");
+        const ex = current.find((e) => normalizePhrase(e.term ?? "") === key) ?? current[0] ?? item.examples[0] ?? null;
         return (
           <Fragment key={cid}>
             <span className="saved-mark-card">

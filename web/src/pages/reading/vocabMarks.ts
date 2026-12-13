@@ -25,11 +25,18 @@ export interface Mark {
 
 export const MAX_MARK_TERMS = 2000;
 
-const WORD = /[\p{L}\p{N}]+/gu;
+// \p{M}: a decomposed accent (e + U+0301) stays inside its word.
+const WORD = /[\p{L}\p{N}\p{M}]+/gu;
 const SAME_LINE_GAP = /^[ \t'’\-‐‑– ]+$/u;
 
 export function normalizeWord(word: string): string {
-  return word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/œ/g, "oe").replace(/æ/g, "ae");
+}
+
+// normalizePhrase is the comparison key of a term or marked text: its words,
+// normalised, joined by one space.
+export function normalizePhrase(text: string): string {
+  return words(text).map((w) => w.norm).join(" ");
 }
 
 function words(text: string): { norm: string; start: number; end: number }[] {

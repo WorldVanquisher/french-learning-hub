@@ -110,6 +110,26 @@ describe("Reading: mark my saved words", () => {
     expect(within(passage).queryByRole("group", { name: /Saved word/ })).toBeNull();
   });
 
+  it("shows the example whose term was marked, not just the first one, and closes on Escape from the mark (review)", async () => {
+    const base = item(1, "rendez-vous");
+    const second = { ...base.examples[0], unit_id: 99, entry_id: 77, term: "chaudière", meaning: "sens deux", meanings: { en: "second meaning", zh: null }, sentence: "Phrase deux.", source: { entry_id: 77, original_input: "ma deuxième question", original_context: "", created_at: "t" } };
+    serve({ vocab: list([{ ...base, examples: [base.examples[0], second] }]) });
+    const onOpen = vi.fn();
+    const passage = await open(onOpen);
+    fireEvent.click(toggle());
+    const mark = (await within(passage).findAllByRole("button", { name: /Saved word: chaudière/ }))[0];
+    fireEvent.click(mark);
+    const detail = within(passage).getByRole("group", { name: "Saved word chaudière" });
+    expect(detail.textContent).toContain("second meaning");
+    expect(detail.textContent).toContain("ma deuxième question");
+    expect(detail.textContent).not.toContain("meaning of rendez-vous");
+    fireEvent.click(within(detail).getByRole("button", { name: "Open record #77" }));
+    expect(onOpen).toHaveBeenCalledWith(77);
+    mark.focus();
+    fireEvent.keyDown(mark, { key: "Escape" });
+    expect(within(passage).queryByRole("group", { name: /Saved word/ })).toBeNull();
+  });
+
   it("never marks questions, answers or evidence quotes, before or after reveal (K3)", async () => {
     serve({ vocab: list([item(1, "chaudière"), item(2, "Moreau"), item(3, "gardienne")]) });
     const passage = await open();
