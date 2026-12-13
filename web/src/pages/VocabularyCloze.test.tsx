@@ -269,6 +269,8 @@ describe("Vocabulary: hearing words and sentences (local French voice only)", ()
     renderBook();
     await screen.findByRole("list", { name: "Saved terms" });
     expect(screen.queryByRole("button", { name: /Listen/ })).toBeNull();
-    expect(screen.getAllByText(/No local French voice was found/)).toHaveLength(1);
+    // The Listen buttons explain once; the dictation start has its own note beside it (VocabularyDictation.test.tsx).
+    expect(document.querySelectorAll("[data-say-unavailable]")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-dictation=no-voice]")).toHaveLength(1);
   });
 });

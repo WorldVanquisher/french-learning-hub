@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
-import { SectionShownContext } from "../speech/frenchVoice";
+import { SectionShownContext, useFrenchVoices } from "../speech/frenchVoice";
 import { SayButton } from "../speech/SayButton";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
@@ -13,8 +13,9 @@ import type {
 } from "../types/vocabulary";
 import { ConceptKinds } from "./ConceptKinds";
 import { RecallPractice } from "./RecallPractice";
-import { buildRound, type ClozeRound } from "./cloze";
+import { buildDictationRound, buildRound, type ClozeCandidate, type ClozeRound, type DictationRound } from "./cloze";
 import { VocabularyCloze } from "./VocabularyCloze";
+import { VocabularyDictation } from "./VocabularyDictation";
 import {
   setVocabularyQuery,
   setVocabularySavedOnly,
@@ -38,7 +39,8 @@ type Screen =
   | { kind: "list" }
   | { kind: "source"; unitId: number; conceptId: number; review?: number }
   | { kind: "review"; conceptId: number; session: number }
-  | { kind: "cloze"; round: ClozeRound };
+  | { kind: "cloze"; round: ClozeRound }
+  | { kind: "dictation"; round: DictationRound };
 type Refocus =
   | { kind: "row"; conceptId: number }
   | { kind: "after-remove"; index: number }
@@ -301,17 +303,18 @@ export function VocabularyBook({
 
   const pickedItems =
     list.status === "ready" ? list.data.items.filter((i) => picked.has(i.concept_id)) : [];
-  const startCloze = () => {
-    const round = buildRound(
-      pickedItems.flatMap((it) =>
-        it.examples.map((ex) => ({
-          key: `${ex.unit_id}`,
-          group: `${it.concept_id}`,
-          terms: [it.concept?.target ?? "", ex.term ?? ""],
-          sentence: ex.sentence,
-        })),
-      ),
+  // The saved example sentences of the ticked words: one list for both rounds.
+  const pickedCandidates = (): ClozeCandidate[] =>
+    pickedItems.flatMap((it) =>
+      it.examples.map((ex) => ({
+        key: `${ex.unit_id}`,
+        group: `${it.concept_id}`,
+        terms: [it.concept?.target ?? "", ex.term ?? ""],
+        sentence: ex.sentence,
+      })),
     );
+  const startCloze = () => {
+    const round = buildRound(pickedCandidates());
     if (round.questions.length === 0) {
       setNotice({ tone: "info", text: t("vocabulary.cloze.noneUsable", { count: round.skipped }) });
       setRefocus({ kind: "control", id: "vocab-cloze-start" });
@@ -319,6 +322,18 @@ export function VocabularyBook({
     }
     setNotice(null);
     setScreen({ kind: "cloze", round });
+  };
+  // Without a local French voice a dictation round cannot be heard: it is not offered.
+  const { supported: speechSupported, voices: frenchVoices } = useFrenchVoices();
+  const startDictation = () => {
+    const round = buildDictationRound(pickedCandidates());
+    if (round.sentences.length === 0) {
+      setNotice({ tone: "info", text: t("vocabulary.dictation.noneUsable", { count: round.skipped }) });
+      setRefocus({ kind: "control", id: "vocab-dictation-start" });
+      return;
+    }
+    setNotice(null);
+    setScreen({ kind: "dictation", round });
   };
 
   const reviewing =
@@ -381,6 +396,20 @@ export function VocabularyBook({
             >
               {t("vocabulary.cloze.start", { count: pickedItems.length })}
             </button>
+            <p className="hint">{t("vocabulary.dictation.hint")}</p>
+            <button
+              type="button"
+              id="vocab-dictation-start"
+              disabled={pickedItems.length === 0 || frenchVoices.length === 0}
+              onClick={startDictation}
+            >
+              {t("vocabulary.dictation.start", { count: pickedItems.length })}
+            </button>
+            {frenchVoices.length === 0 ? (
+              <span className="hint" data-dictation="no-voice">
+                {t(speechSupported ? "dictation.noVoice" : "dictation.unsupported")}
+              </span>
+            ) : null}
           </div>
         ) : null}
         {list.status === "loading" ? (
@@ -683,6 +712,15 @@ export function VocabularyBook({
           onExit={() => {
             setScreen({ kind: "list" });
             setRefocus({ kind: "control", id: "vocab-cloze-start" });
+          }}
+        />
+      ) : null}
+      {screen.kind === "dictation" ? (
+        <VocabularyDictation
+          round={screen.round}
+          onExit={() => {
+            setScreen({ kind: "list" });
+            setRefocus({ kind: "control", id: "vocab-dictation-start" });
           }}
         />
       ) : null}

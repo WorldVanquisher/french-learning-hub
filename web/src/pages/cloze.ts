@@ -81,19 +81,52 @@ export function buildRound(candidates: ClozeCandidate[]): ClozeRound {
     if (!parts) skipped++;
     else usable.push({ group: c.group ?? c.key, question: { key: c.key, ...parts } });
   }
-  // Beyond ten, the saved words take turns (in list order, one sentence each
-  // per turn) so the first words of the list cannot fill the round. Fixed
-  // order, no randomness.
-  if (usable.length > MAX_CLOZE_QUESTIONS) {
-    const byGroup = new Map<string, ClozeQuestion[]>();
-    for (const u of usable) byGroup.set(u.group, [...(byGroup.get(u.group) ?? []), u.question]);
-    const queues = [...byGroup.values()];
-    const turn: ClozeQuestion[] = [];
-    for (let i = 0; turn.length < MAX_CLOZE_QUESTIONS; i++)
-      for (const q of queues) if (i < q.length && turn.length < MAX_CLOZE_QUESTIONS) turn.push(q[i]);
-    return { questions: turn, skipped, leftOut: usable.length - turn.length };
+  const turn = takeTurns(usable);
+  return { questions: turn.picked.map((u) => u.question), skipped, leftOut: turn.leftOut };
+}
+
+// takeTurns: at most ten of the usable items. Beyond ten, the saved words take
+// turns (in list order, one sentence each per turn) so the first words of the
+// list cannot fill the round. Fixed order, no randomness. The cloze round and
+// the dictation round both pick through this one function.
+export function takeTurns<T extends { group: string }>(usable: T[]): { picked: T[]; leftOut: number } {
+  if (usable.length <= MAX_CLOZE_QUESTIONS) return { picked: usable, leftOut: 0 };
+  const byGroup = new Map<string, T[]>();
+  for (const u of usable) byGroup.set(u.group, [...(byGroup.get(u.group) ?? []), u]);
+  const queues = [...byGroup.values()];
+  const picked: T[] = [];
+  for (let i = 0; picked.length < MAX_CLOZE_QUESTIONS; i++)
+    for (const q of queues) if (i < q.length && picked.length < MAX_CLOZE_QUESTIONS) picked.push(q[i]);
+  return { picked, leftOut: usable.length - picked.length };
+}
+
+export interface DictationSentence {
+  key: string;
+  text: string;
+}
+export interface DictationRound {
+  sentences: DictationSentence[];
+  skipped: number; // no sentence saved
+  leftOut: number; // usable, but beyond the ten of one round
+}
+
+// buildDictationRound: the saved sentences themselves (the word need not be
+// found in them). An empty sentence is skipped, and so is a sentence already
+// taken from another saved word's examples.
+export function buildDictationRound(candidates: ClozeCandidate[]): DictationRound {
+  const usable: { group: string; sentence: DictationSentence }[] = [];
+  const seen = new Set<string>();
+  let skipped = 0;
+  for (const c of candidates) {
+    const text = c.sentence?.trim() ?? "";
+    if (!text) skipped++;
+    else if (!seen.has(text)) {
+      seen.add(text);
+      usable.push({ group: c.group ?? c.key, sentence: { key: c.key, text } });
+    }
   }
-  return { questions: usable.map((u) => u.question), skipped, leftOut: 0 };
+  const turn = takeTurns(usable);
+  return { sentences: turn.picked.map((u) => u.sentence), skipped, leftOut: turn.leftOut };
 }
 
 export type ClozeAnswer = "same" | "accentOrCase" | "different";
