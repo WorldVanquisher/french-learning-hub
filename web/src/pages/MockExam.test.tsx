@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import PublicDemoApp from "../PublicDemoApp";
 import { LocaleProvider } from "../i18n";
+import { messages as examEn } from "../i18n/en/exam";
+import { messages as examZh } from "../i18n/zh-CN/exam";
 import type { ExamView } from "../types/exam";
 
 afterEach(() => {
@@ -315,6 +317,66 @@ describe("Mock Exam (private workbench)", () => {
     expect(within(forms).getByRole("heading", { name: "Compréhension écrite — entraînement express" })).toBeTruthy();
     fireEvent.click(within(forms).getByRole("button", { name: "开始“Compréhension écrite — entraînement express”" }));
     expect((await screen.findByRole("timer", { name: "剩余时间" })).textContent).toBe("剩余时间：1:30");
+  });
+
+  // The server's own fixed text (internal/exam/forms), read from the file it serves it from: a new form id
+  // or a reworded notice without a Chinese sentence turns this red (F12A).
+  describe("fixed text of the server's forms (F12A)", () => {
+    const served = JSON.parse(readFileSync(resolve(process.cwd(), "..", "internal/exam/forms/mock_exam_forms_v1.json"), "utf8")) as {
+      schema_version: string; notice: string; pack: string; forms: { id: string; title: string; description: string; duration_seconds: number; section: string; questions: unknown[] }[];
+    };
+    const catalogs = { en: examEn, "zh-CN": examZh } as Record<string, Record<string, string>>;
+
+    it("has an English sentence equal to the server's and a Chinese one for the notice and every form id", () => {
+      expect(served.forms.length).toBeGreaterThanOrEqual(2);
+      expect(catalogs.en["exam.notice.forms_v1"]).toBe(served.notice);
+      expect(catalogs["zh-CN"]["exam.notice.forms_v1"]).toMatch(/[\u4e00-\u9fff]/);
+      for (const f of served.forms) {
+        expect(catalogs.en[`exam.form.${f.id}.description`], f.id).toBe(f.description);
+        expect(catalogs["zh-CN"][`exam.form.${f.id}.description`], f.id).toMatch(/[\u4e00-\u9fff]/);
+      }
+    });
+
+    const open = async (forms: unknown) => {
+      serve();
+      const base = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) =>
+        new URL(String(input), "http://localhost").pathname === "/api/exam/forms"
+          ? new Response(JSON.stringify(forms), { status: 200, headers: { "Content-Type": "application/json" } })
+          : base(input, init)) as unknown as typeof fetch;
+      render(
+        <LocaleProvider>
+          <App />
+        </LocaleProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: window.localStorage.getItem("flh.ui-locale.v1") === "zh-CN" ? "模拟考试" : "Mock Exam" }));
+      return screen.findByRole("region", { name: window.localStorage.getItem("flh.ui-locale.v1") === "zh-CN" ? "开始考试" : "Start an exam" });
+    };
+    const withCounts = { ...served, forms: served.forms.map((f) => ({ ...f, question_count: f.questions.length })) };
+
+    it("shows the notice and the descriptions in Chinese, and the French titles as written", async () => {
+      window.localStorage.setItem("flh.ui-locale.v1", "zh-CN");
+      const region = await open(withCounts);
+      expect(region.textContent).toContain(examZh["exam.notice.forms_v1"]);
+      for (const f of served.forms) {
+        expect(region.textContent).toContain(examZh[`exam.form.${f.id}.description` as keyof typeof examZh]);
+        expect(within(region).getByRole("heading", { name: f.title })).toBeTruthy();
+      }
+      expect(region.textContent).not.toContain("Authored practice exam");
+      expect(region.textContent).not.toMatch(/authored (documents|announcement)/i);
+    });
+
+    it("shows the server's English under the English interface, and an unknown form or notice as it came under Chinese", async () => {
+      const en = await open(withCounts);
+      expect(en.textContent).toContain(served.notice);
+      expect(en.textContent).toContain(served.forms[0].description);
+      cleanup();
+      window.localStorage.setItem("flh.ui-locale.v1", "zh-CN");
+      const odd = { ...served, notice: "A reworded notice.", forms: [{ ...withCounts.forms[0], id: "ce-new-form", description: "A new form." }] };
+      const zh = await open(odd);
+      expect(zh.textContent).toContain("A reworded notice.");
+      expect(zh.textContent).toContain("A new form.");
+    });
   });
 
   it("is not part of the public demo", async () => {

@@ -6,6 +6,10 @@ export const messages: Record<keyof typeof en, string> = {
   "exam.loading": "加载中…",
   "exam.failed": "无法加载模拟考试：{message}",
   "exam.back": "← 全部考试",
+  // 服务器自带试卷的固定文字（internal/exam/forms）；法语标题、文章、题目和选项不翻译。
+  "exam.notice.forms_v1": "自编练习考试，只用 FLH 阅读题库 v1 的内容（原创文章、审校过的题目和自编的错误选项）。这不是官方考试：没有认证等级，没有官方分数，也没有分数换算。",
+  "exam.form.ce-examen-blanc-1.description": "三份自编文件（一则通知、一封邮件和一篇文章），九道题，二十分钟。",
+  "exam.form.ce-entrainement-express.description": "一则自编公告，三道题，九十秒。",
   "exam.forms.heading": "开始考试",
   "exam.forms.facts": "{count} 道题 · {time} 分钟",
   "exam.forms.start": "开始“{title}”",

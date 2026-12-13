@@ -4,6 +4,10 @@ export const messages = {
   "exam.loading": "Loading…",
   "exam.failed": "The mock exam could not be loaded: {message}",
   "exam.back": "← All exams",
+  // Fixed text of the server's own forms (internal/exam/forms): the English is the server's text word for word.
+  "exam.notice.forms_v1": "Authored practice exam built only from the FLH reading pack v1 (original passages, reviewed questions and authored wrong answers). It is not an official exam: there is no certified level, no official score and no score conversion.",
+  "exam.form.ce-examen-blanc-1.description": "Three authored documents (a notice, an email and an article), nine questions, twenty minutes.",
+  "exam.form.ce-entrainement-express.description": "One authored announcement, three questions, ninety seconds.",
   "exam.forms.heading": "Start an exam",
   "exam.forms.facts": "{count} questions · {time} minutes",
   "exam.forms.start": "Start “{title}”",
