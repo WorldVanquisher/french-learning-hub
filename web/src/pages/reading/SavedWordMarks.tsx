@@ -3,6 +3,7 @@ import * as api from "../../api/client";
 import { ApiError } from "../../api/client";
 import { StoredText } from "../../components/ExplanationText";
 import { useI18n } from "../../i18n";
+import { SayButton } from "../../speech/SayButton";
 import type { VocabularyItem, VocabularyList } from "../../types/vocabulary";
 import { findMarks, MAX_MARK_TERMS, normalizePhrase, type Mark, type MarkTerm } from "./vocabMarks";
 
@@ -235,7 +236,9 @@ function SavedWordDetail({
                 </>
               ) : null}
               {ex?.sentence ? (
-                <span lang="fr" className="french saved-mark-sentence">{ex.sentence}</span>
+                <span className="saved-mark-sentence">
+                  <span lang="fr" className="french">{ex.sentence}</span> <SayButton text={ex.sentence} />
+                </span>
               ) : null}
               {ex?.source ? (
                 <span className="hint saved-mark-source">

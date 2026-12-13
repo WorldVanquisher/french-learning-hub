@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
+import { installSpeech, voice } from "../test/fakeSpeech";
 import { Reading } from "./Reading";
 import { authoredExercise, lessonView, segments } from "../test/readingFixture";
 import type { VocabularyItem, VocabularyList } from "../types/vocabulary";
@@ -197,5 +198,24 @@ describe("Reading: mark my saved words", () => {
     expect(screen.getByText(/变位和复数形式可能漏标/)).toBeTruthy();
     fireEvent.click(box);
     await waitFor(() => expect(document.querySelectorAll(".saved-mark").length).toBeGreaterThan(0));
+  });
+});
+
+describe("Reading: hearing the saved example", () => {
+  it("offers Listen only inside the opened detail, reads the saved sentence, and stops when it closes", async () => {
+    const synth = installSpeech([voice("Thomas", "fr-FR", true)]);
+    serve({ vocab: list([item(1, "chaudière")]) });
+    const passage = await open();
+    fireEvent.click(toggle());
+    const mark = (await within(passage).findAllByRole("button", { name: /Saved word: chaudière/ }))[0];
+    expect(screen.queryByRole("button", { name: /Listen/ })).toBeNull();
+    fireEvent.click(mark);
+    const detail = within(passage).getByRole("group", { name: "Saved word chaudière" });
+    expect(screen.getAllByRole("button", { name: /Listen/ })).toHaveLength(1);
+    fireEvent.click(within(detail).getByRole("button", { name: "Listen to this sentence: Phrase avec chaudière." }));
+    expect(synth.spoken.map((u) => u.text)).toEqual(["Phrase avec chaudière."]);
+    fireEvent.keyDown(detail, { key: "Escape" });
+    expect(synth.spoken).toEqual([]);
+    expect(screen.queryByRole("button", { name: /Listen|Stop reading/ })).toBeNull();
   });
 });

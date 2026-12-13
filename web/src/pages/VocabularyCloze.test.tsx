@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
+import { installSpeech, voice } from "../test/fakeSpeech";
 import type { VocabularyItem } from "../types/vocabulary";
 import { VocabularyBook } from "./Vocabulary";
 import { resetVocabularyMemory } from "./vocabularyMemory";
@@ -205,5 +206,69 @@ describe("Vocabulary cloze", () => {
   it("is not part of the public demo (K4)", () => {
     const files = [resolve(process.cwd(), "src/PublicDemoApp.tsx"), ...readdirSync(resolve(process.cwd(), "src/demo")).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f)).map((f) => resolve(process.cwd(), "src/demo", f))];
     for (const f of files) expect(readFileSync(f, "utf8"), f).not.toMatch(/pages\/Vocabulary|pages\/cloze|VocabularyCloze/);
+  });
+});
+
+describe("Vocabulary: hearing words and sentences (local French voice only)", () => {
+  const thomas = voice("Thomas", "fr-FR", true);
+  const listen = (text: string) => ({ name: `Listen to this sentence: ${text}` });
+
+  it("offers Listen for each saved word and example sentence, and reads one at a time", async () => {
+    const synth = installSpeech([thomas]);
+    serve(base());
+    renderBook();
+    await screen.findByRole("list", { name: "Saved terms" });
+    fireEvent.click(screen.getByRole("button", { name: "Listen to this word: apporter" }));
+    expect(synth.spoken.map((u) => u.text)).toEqual(["apporter"]);
+    fireEvent.click(screen.getByRole("button", { name: listen("Il va apporter du pain.").name }));
+    expect(synth.spoken.map((u) => u.text)).toEqual(["Il va apporter du pain."]);
+    expect(screen.getByRole("button", { name: "Stop reading: Il va apporter du pain." })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Listen to this word: apporter" })).toBeInTheDocument();
+    for (const name of ["Listen to this word: été", "Listen to this word: amener", listen("Ils apportent du vin.").name, listen("Elle a été très contente.").name])
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Stop reading: Il va apporter du pain." }));
+    expect(synth.spoken).toEqual([]);
+  });
+
+  it("stops when a new round starts, and shows no Listen before Check", async () => {
+    const synth = installSpeech([thomas]);
+    serve(base());
+    renderBook();
+    await screen.findByRole("list", { name: "Saved terms" });
+    fireEvent.click(screen.getByRole("button", { name: listen("Elle a été très contente.").name }));
+    expect(synth.spoken).toHaveLength(1);
+    tick("été");
+    fireEvent.click(startButton());
+    const round = await screen.findByRole("region", { name: "Cloze round" });
+    expect(synth.spoken).toEqual([]);
+    expect(within(round).queryByRole("button", { name: /Listen/ })).toBeNull();
+    expect(round.innerHTML).not.toMatch(/Listen|Elle a été/);
+    answer("été");
+    const heard = within(round).getByRole("button", { name: listen("Elle a été très contente.").name });
+    fireEvent.click(heard);
+    expect(synth.spoken.map((u) => u.text)).toEqual(["Elle a été très contente."]);
+    fireEvent.click(within(round).getByRole("button", { name: /Finish/ }));
+    expect(synth.spoken).toEqual([]);
+  });
+
+  it("stops when the round is left", async () => {
+    const synth = installSpeech([thomas]);
+    serve(base());
+    renderBook();
+    const round = await startRound("été");
+    answer("été");
+    fireEvent.click(within(round).getByRole("button", { name: listen("Elle a été très contente.").name }));
+    expect(synth.spoken).toHaveLength(1);
+    fireEvent.click(within(round).getByRole("button", { name: /End the cloze round/ }));
+    expect(synth.spoken).toEqual([]);
+  });
+
+  it("explains a missing voice once for the whole list, and not at all inside the round before Check", async () => {
+    installSpeech([voice("Google français", "fr-FR", false, true)]);
+    serve(base());
+    renderBook();
+    await screen.findByRole("list", { name: "Saved terms" });
+    expect(screen.queryByRole("button", { name: /Listen/ })).toBeNull();
+    expect(screen.getAllByText(/No local French voice was found/)).toHaveLength(1);
   });
 });

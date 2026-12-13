@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useI18n } from "../i18n";
+import { SayButton } from "../speech/SayButton";
 import { describeAnswer, type ClozeAnswer, type ClozeRound } from "./cloze";
 
 // One cloze round over saved example sentences (Vocabulary, private). Local
@@ -109,7 +110,8 @@ export function VocabularyCloze({ round, onExit }: { round: ClozeRound; onExit: 
                   {q.before}
                   <strong>{q.answer}</strong>
                   {q.after}
-                </span>
+                </span>{" "}
+                <SayButton text={`${q.before}${q.answer}${q.after}`} />
               </p>
               <p className="hint">{t("vocabulary.cloze.otherWordings")}</p>
               <button type="button" className="primary" ref={nextRef} onClick={next}>

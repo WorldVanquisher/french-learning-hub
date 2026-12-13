@@ -1239,8 +1239,20 @@ the learning workflow only through §4.1.
     starting another, pressing Stop, moving to the next card, hiding the
     section or leaving the page stops it. With no local French voice, or no
     speech synthesis, the existing `dictation.noVoice` / `dictation.unsupported`
-    text appears instead of the button. Pinned by `SayButton.test.tsx` (fake
-    engine; real voices not verified).
+    text appears instead of the button. That text is shown once per page, by
+    the first unavailable button that is on screen (a hidden section does not
+    count; when it leaves, the next takes over); the other buttons render
+    nothing, so a long list is not repeated with the paragraph. Pinned by
+    `SayButton.test.tsx` (fake engine; real voices not verified).
+  - **Saved words and their sentences** (browser only; the same `SayButton`,
+    `kind="word"` names a word instead of a sentence). Vocabulary offers
+    Listen / Stop beside each saved word and each example sentence; the Reading
+    page offers it only inside the opened detail of a marked saved word (never
+    beside the passage, the questions or the evidence). The cloze round has no
+    button, and nothing that names the sentence, before Check; after Check the
+    whole original sentence can be heard. Starting a round, leaving it, closing
+    a detail or leaving the page stops the reading. Nothing is sent or stored.
+    Pinned by `VocabularyCloze.test.tsx` and `ReadingSavedWords.test.tsx`.
 - **Transcript from a subtitle file or a pasted panel** (browser only: no route,
   table or setting). `web/src/pages/listening/subtitleFile.ts` turns SRT,
   WebVTT or the text of YouTube's transcript panel into `[mm:ss] text` lines
@@ -2018,11 +2030,15 @@ approved vocabulary term, find it again, review it and remove it.
   and a term without a current supporting unit offers no review and says why.
 - **Cloze** (`web/src/pages/cloze.ts`, `VocabularyCloze.tsx`) is a typed fill-in round over the saved
   example sentences. The learner ticks words (none by default); a round has at most 10 sentences.
+  When more than 10 are usable, the ticked words take turns in list order, one sentence each per
+  turn, so the first words of the list cannot fill the round (fixed order, no randomness); the rest
+  are counted as left out.
   The saved word (or the example's wording) is blanked where it occurs as a whole word, ignoring
   case and accents; an example with no sentence, or whose sentence lacks the word as written, is
   skipped and counted, and no inflected form is guessed. The answer is revealed only after Check, and is
   described as the same as the original, differing only in accents or capitals (compared
-  letter by letter, so `ou`/`où` counts as an accent and added punctuation does not), or different, next to the original sentence and the note that other wordings
+  letter by letter, so `ou`/`où` counts as an accent and added punctuation does not; a run of spaces
+  or line breaks inside a saved phrase counts as one space), or different, next to the original sentence and the note that other wordings
   may also be right. There is no right/wrong, score or mastery. No request is made, nothing is
   written to browser storage, and the public demo does not include it.
 - **Removal** records a decision. Every example, the Concept, its units and any history stay, and

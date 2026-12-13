@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import { SectionShownContext } from "../speech/frenchVoice";
+import { SayButton } from "../speech/SayButton";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { useI18n } from "../i18n";
@@ -63,6 +65,7 @@ export function VocabularyBook({
   onOpenConcept?: (conceptId: number) => void;
 }) {
   const { t, tp, locale } = useI18n();
+  const shown = useContext(SectionShownContext);
   const [text, setText] = useState(vocabularyQuery);
   const [query, setQuery] = useState(vocabularyQuery);
   const [epoch, setEpoch] = useState(0);
@@ -330,6 +333,7 @@ export function VocabularyBook({
   // out: data-focus-managed. display: contents keeps the parent's layout.
   return (
     <div className="vocabulary-book" data-focus-managed="">
+      <SectionShownContext.Provider value={shown && screen.kind === "list"}>
       <section
         className="panel vocabulary"
         aria-label={t("vocabulary.region")}
@@ -431,6 +435,7 @@ export function VocabularyBook({
                             id: it.concept_id,
                           })}
                     </h3>
+                    {it.concept ? <SayButton text={it.concept.target} kind="word" /> : null}
                     <p className="hint">
                       {it.concept && it.concept.state !== "active" ? (
                         <span className="tag">
@@ -601,6 +606,7 @@ export function VocabularyBook({
           </>
         )}
       </section>
+      </SectionShownContext.Provider>
       {screen.kind === "list" ? (
         <ConceptKinds
           kind="vocabulary"
@@ -766,8 +772,11 @@ function Example({
             {ex.sentence ? (
               <>
                 <dt>{t("vocabulary.sentence")}</dt>
-                <dd lang="fr" className="french">
-                  {ex.sentence}
+                <dd>
+                  <span lang="fr" className="french">
+                    {ex.sentence}
+                  </span>{" "}
+                  <SayButton text={ex.sentence} />
                 </dd>
               </>
             ) : null}
