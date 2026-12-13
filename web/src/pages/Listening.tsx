@@ -608,7 +608,7 @@ function LessonScreen({
       ) : (
         <>
           <LocalPractice
-            key={transcript.id}
+            key={`transcript-${transcript.id}`}
             memory={practice}
             material={material}
             transcript={transcript}
@@ -622,7 +622,7 @@ function LessonScreen({
           ) : null}
           {current ? (
             <ExerciseView
-              key={current.id}
+              key={`exercise-${current.id}`}
               material={material}
               transcript={transcript}
               exercise={current}

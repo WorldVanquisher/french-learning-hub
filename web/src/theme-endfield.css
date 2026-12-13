@@ -55,6 +55,8 @@
   padding: 6px;
   gap: 4px;
 }
+/* The group labels sit on the dark bar; the page's --muted (#5c5c5c) is only 2.7:1 there. */
+:root[data-theme="endfield"] nav.view-tabs .ws-nav-group-label { color: #b8b8b4; }
 :root[data-theme="endfield"] nav.view-tabs button {
   background: transparent;
   color: #ededed;

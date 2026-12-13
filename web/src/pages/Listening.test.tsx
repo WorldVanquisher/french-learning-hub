@@ -362,6 +362,20 @@ describe("Listening (private workbench)", () => {
     expect(screen.queryByRole("button", { name: "Prepare exercise" })).toBeNull();
   });
 
+  it("opens a lesson whose transcript and exercise have the same number without React duplicate-key warnings", async () => {
+    // Both rows are 1 in a fresh database; the page keys its two siblings by those numbers.
+    const server: Server = { lessons: [lesson({ exercises: [{ ...completed(10), transcript_id: 10 }] })], prepare: "ok", calls: [] };
+    serve(server);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await openLesson();
+      await screen.findByRole("region", { name: "Listening exercise" });
+      expect(errors.mock.calls.map((c) => String(c[0]))).not.toContainEqual(expect.stringContaining("same key"));
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it("opens the same lesson again after a reload", async () => {
     const server: Server = { lessons: [], prepare: "ok", calls: [] };
     serve(server);

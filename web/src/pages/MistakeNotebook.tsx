@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SayButton } from "../speech/SayButton";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
@@ -646,6 +646,18 @@ function RetrySession({
   const [pos, setPos] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+  // The pressed Start / Next / Finish / Reveal button is replaced by what follows it, which would leave
+  // keyboard focus on <body>: the item heading takes focus when the item changes, the revealed
+  // reference when it is shown.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const revealRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (started) headingRef.current?.focus();
+  }, [started, pos]);
+  const revealedNow = started && pos < started.length ? revealed[started[pos].entry_id] === true : false;
+  useEffect(() => {
+    if (revealedNow) revealRef.current?.focus();
+  }, [revealedNow, pos]);
   const [checks, setChecks] = useState<Record<number, SelfCheck>>({});
   // Items had in earlier "practise only" rounds, still removable at the end.
   const [earlier, setEarlier] = useState<NotebookItem[]>([]);
@@ -717,7 +729,9 @@ function RetrySession({
     const removable = [...earlier, ...got];
     return (
       <section className="panel" aria-label={t("notebook.retry.region")}>
-        <h2>{t("notebook.retry.done")}</h2>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {t("notebook.retry.done")}
+        </h2>
         <p role="status">
           {t("notebook.retry.summary", {
             total: started.length,
@@ -782,7 +796,7 @@ function RetrySession({
   const id = it.entry_id;
   return (
     <section className="panel" aria-label={t("notebook.retry.region")}>
-      <h2>
+      <h2 ref={headingRef} tabIndex={-1}>
         {t("notebook.retry.itemHeading", { n: pos + 1, total: started.length })}
       </h2>
       <div
@@ -827,8 +841,10 @@ function RetrySession({
         />
         {revealed[id] ? (
           <>
-            <Reference item={it} />
-            <RetryDifferences item={it} typed={answers[id] ?? ""} />
+            <div ref={revealRef} tabIndex={-1}>
+              <Reference item={it} />
+              <RetryDifferences item={it} typed={answers[id] ?? ""} />
+            </div>
             <div
               className="actions"
               role="group"

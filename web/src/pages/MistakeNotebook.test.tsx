@@ -270,6 +270,31 @@ describe("Mistake Notebook (private workbench)", () => {
     expect(calls.filter((c) => c.method === "PUT").at(-1)!.body).toBe('{"marked":false}');
   });
 
+  it("keeps keyboard focus in the retry session: the button that was pressed is replaced, so focus moves to what replaced it", async () => {
+    serve(ITEMS);
+    const list = await openNotebook();
+    await within(list).findByText("4 items");
+    for (const id of [41, 39]) {
+      const item = within(list).getByRole("group", { name: `Mistake, record #${id}` });
+      fireEvent.click(within(item).getByRole("button", { name: "Mark for retry" }));
+      await within(item).findByRole("button", { name: "Marked for retry: remove" });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Retry session" }));
+    const session = await screen.findByRole("region", { name: "Retry session" });
+    fireEvent.click(await within(session).findByRole("button", { name: "Start retry session" }));
+    const card1 = await within(session).findByRole("group", { name: "Retry item 1" });
+    await waitFor(() => expect(document.activeElement).toBe(within(session).getByRole("heading", { name: "Item 1 of 2" })));
+    fireEvent.click(within(card1).getByRole("button", { name: "Reveal reference" }));
+    // The Reveal button is gone; focus lands on the revealed reference, inside the card, never on <body>.
+    await waitFor(() => expect(card1.contains(document.activeElement) && document.activeElement !== card1).toBe(true));
+    fireEvent.click(within(card1).getByRole("button", { name: "Next item" }));
+    await waitFor(() => expect(document.activeElement).toBe(within(session).getByRole("heading", { name: "Item 2 of 2" })));
+    const card2 = within(session).getByRole("group", { name: "Retry item 2" });
+    fireEvent.click(within(card2).getByRole("button", { name: "Reveal reference" }));
+    fireEvent.click(within(card2).getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(document.activeElement).toBe(within(session).getByRole("heading", { name: "Retry session finished" })));
+  });
+
   it("opens the exact source: the writing task at its draft version and the speaking take at its transcript version, with a way back", async () => {
     serve(ITEMS);
     const list = await openNotebook();
