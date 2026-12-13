@@ -429,9 +429,11 @@ func markRepeatedIDs(rep *BatchReport) {
 
 // breaksLine reports whether a rune would break a one-line report or act on the
 // terminal. Ranging over a string yields utf8.RuneError for a byte that is not
-// UTF-8, so such bytes count too (and so does a literal U+FFFD).
+// UTF-8, so such bytes count too (and so does a literal U+FFFD). Format characters
+// (Cf: zero-width characters, text direction overrides) count because they can
+// make one file name look like another.
 func breaksLine(r rune) bool {
-	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r == utf8.RuneError
+	return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == '\u2028' || r == '\u2029' || r == utf8.RuneError
 }
 
 // displayPath quotes a path only when it contains characters that would break

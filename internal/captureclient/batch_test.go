@@ -377,6 +377,8 @@ func TestDisplayPathQuotesOnlyPathsThatWouldBreakAOneLineReport(t *testing.T) {
 		{"nel\u0085.json", `"nel\u0085.json"`},
 		{"csi\u009b31m.json", `"csi\u009b31m.json"`},
 		{"raw\x9b31m.json", `"raw\x9b31m.json"`},
+		{"evil\u202egpj.json", `"evil\u202egpj.json"`},
+		{"zero\u200bwidth.json", `"zero\u200bwidth.json"`},
 		{"line\u2028sep.json", `"line\u2028sep.json"`},
 		{"para\u2029sep.json", `"para\u2029sep.json"`},
 	} {
