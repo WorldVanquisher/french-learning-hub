@@ -4,6 +4,18 @@ Contract for Exam Listening Lesson v1 and the pull/prepare/notify daily flow.
 Moved unchanged from `AGENTS.md` (lines 618–633, 798–821 before the split); only headings changed.
 The rules in `AGENTS.md` apply as well.
 
+## Dictation of saved sentences (Vocabulary, private workbench)
+
+- Vocabulary offers "Dictate these sentences" beside the cloze start: the saved example sentences
+  of the ticked words, at most 10 per round, picked by the same `takeTurns` as the cloze round.
+  It is disabled, with the Listen buttons' explanation beside it, without a local French voice.
+- Before Check a sentence has only "Listen once" / "Stop" and a box: the sentence is not on the
+  page, in a button name or in the DOM. After Check: the saved sentence, `compareDictation`'s
+  hints and Listen. No grade, score or "wrong". The end lists the sentences that differed and can
+  repeat just those within the round.
+- Browser only: no route, migration, setting or storage; nothing is sent or stored; leaving the
+  round or the page stops the reading; not in the public demo. `VocabularyDictation.test.tsx`.
+
 ## Exam Listening Lesson v1 (private workbench)
 
 - Migration 014 adds append-only `listening_materials` (YouTube link parsed as

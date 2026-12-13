@@ -2049,6 +2049,17 @@ approved vocabulary term, find it again, review it and remove it.
   or line breaks inside a saved phrase counts as one space), or different, next to the original sentence and the note that other wordings
   may also be right. There is no right/wrong, score or mastery. No request is made, nothing is
   written to browser storage, and the public demo does not include it.
+- **Dictation** (`VocabularyDictation.tsx`; the pick is `takeTurns` in `cloze.ts`, shared with the
+  cloze round) is a typed dictation round over the saved example sentences of the ticked words, at
+  most 10 per round, in the same fixed turn order. Without a local French voice the start button is
+  disabled and the explanation of the Listen buttons is shown beside it. Before Check a sentence has
+  only "Listen once" / "Stop" and a text box: the sentence is not on the page, in a button name or in
+  the DOM. After Check the saved sentence, the words that differ with their categories
+  (`compareDictation`, the same hints as Dictation) and a Listen button are shown; there is no
+  right/wrong, score or mastery. The end of the round lists the sentences whose words differed and
+  offers to go over just those again, within the same round. No request is made, nothing is written
+  to browser storage, leaving the round or the page stops the reading, and the public demo does not
+  include it. Pinned by `VocabularyDictation.test.tsx`.
 - **Removal** records a decision. Every example, the Concept, its units and any history stay, and
   saving again restores the term with its examples. Removing twice is safe.
 - **Never in the public demo:** the routes are not on its allowlist, and the tables are empty in

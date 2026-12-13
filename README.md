@@ -148,7 +148,10 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   supporting units. In Vocabulary you can save an approved term with its
   examples, search your saved terms (accents optional), open each example's
   source and review a term with Recall Practice, or fill the blanks in up to ten of your
-  saved example sentences (typed, never scored). Removing a term from your
+  saved example sentences (typed, never scored), or dictate them: with a French
+  voice installed on your device you hear each saved sentence once, type it,
+  and after Check see the saved sentence and which words differ (up to ten
+  sentences; nothing is saved, sent or scored). Removing a term from your
   list keeps its examples and history. A **Home** tab names the seven learning
   sections and the Mock Exam and opens each one.
 - See what to act on in **Review Today**: Speaking steps and the workbook
