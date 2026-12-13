@@ -54,4 +54,8 @@ export const messages = {
   "dictation.save.region": "保存听写句子",
   "dictation.save.where": "这条记录会进入“学习记录”，不会进入错题本。",
   "dictation.save.includeTyped": "附上我输入的内容：« {typed} »",
+  "dictation.say.listen": "听一遍",
+  "dictation.say.stop": "停止",
+  "dictation.say.listenLabel": "听这句话：{text}",
+  "dictation.say.stopLabel": "停止朗读：{text}",
 };
