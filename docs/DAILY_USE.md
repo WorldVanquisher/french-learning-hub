@@ -721,6 +721,16 @@ and only when `READING_PROVIDER=anthropic` (it uses your `ANTHROPIC_MODEL`) or
    what you missed, and choose **Save learning record**. The record keeps the
    lesson, question and excerpt, and links back with **← Back to Reading**.
 
+**Save a word you meet (no provider, nothing billed).** Select a word or phrase
+in the passage (at most 6 words, inside one paragraph) and press **Save word**:
+it is kept with its sentence and where it came from. **Undo** removes it at once.
+It works the same in a Listening lesson's full transcript once you have revealed
+the answers. Saved words are marked in the text, listed under **Saved from texts**
+on the Vocabulary page (remove one there), and can be practised there as a cloze
+round, a dictation round or downloaded for Anki. They are not Concepts: nothing
+is extracted or explained, and accents matter (`café` is not `cafe`). Saving the
+same word in the same sentence again changes nothing.
+
 **Limitations:**
 - A generated exercise is checked mechanically: real paragraphs, verbatim and
   unambiguous excerpts, a valid kind mix. The quality of its questions has not

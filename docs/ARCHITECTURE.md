@@ -2080,6 +2080,36 @@ approved vocabulary term, find it again, review it and remove it.
   demo artifacts.
 - Design, decisions and the persistence gate: `docs/plans/VOC-VOCABULARY.md`.
 
+#### Saved from texts (private workbench, migration 026)
+
+A learner with no extracted Concept can still keep a word: in a Reading passage, or in a Listening
+transcript once the answers are revealed, selecting a word or phrase offers **Save word** (one press, one
+request, no model). The list sits under "Saved from texts" on the Vocabulary page.
+
+- **Not a Concept.** A saved phrase takes no part in Concept identity, support or resolution
+  (`fr_l2_concept_identity_v1` is untouched). If the same word is later extracted, the two lists stay
+  side by side and are never merged automatically.
+- **What is stored** (append-only `saved_phrases`, `saved_phrase_events`): the phrase as selected (NFC),
+  the sentence it stood in, its source (`reading` with the passage id and the paragraph id, or
+  `listening` with the transcript id and the line number) and the time. Saving and removing append an
+  event; nothing is updated or deleted, so a removal keeps the phrase, its sentence and its source,
+  and saving it again brings it back under the same id.
+- **Rules** (`internal/domain/saved_phrase.go`, `phrase_key_v1`): at most 6 words and 120 characters;
+  the sentence at most 600 characters (a longer one is cut to a window around the phrase); the phrase
+  must stand in the sentence. The comparison key is NFC, lower case, `’ ‘ ʼ ′` read as `'`, whitespace
+  collapsed; **accents are kept** (`café` and `cafe` are two words). The same phrase in the same
+  sentence is one saved phrase (a repeat is `changed: false`); the same word in another sentence is
+  another.
+- **In the text:** the selection must lie in one paragraph or line (`data-phrase-unit`); the learner's
+  selection is kept until it is saved or cancelled. Saved phrases are marked where they occur with the CSS
+  Custom Highlight API (whole words only, no lemmatisation, accent- and case-blind) and the text is not
+  changed.
+- **Practice:** the cloze round, the dictation round (needs a local French voice) and the Anki file reuse
+  the saved-word code; the Anki file has one note per phrase with every sentence and source. Nothing is
+  saved or sent by a round.
+- **Not on the public demo:** no route is allowlisted; both tables are classified empty for the demo
+  artifact. No outbound request is made by any of this.
+
 ### 4.8.3 Content error reports (private workbench, migration 025)
 
 Beside every Reading passage and question and every Listening question and full transcript, a
@@ -4026,9 +4056,10 @@ forward-only; there are no down migrations.
 | `021_listening_authored_scripts` | rebuilds `listening_materials` with `source_kind` (`youtube`/`authored_script`) and a unique `pack_script_id`, keeping IDs and the AUTOINCREMENT counter (authored listening scripts; see [§4.3](#43-listening-lessons-exam-listening-lesson-v1)) |
 | `022_vocabulary` | `vocabulary_marks`, `vocabulary_examples`, both append-only (saved vocabulary; see [§4.8.2](#482-saved-vocabulary-private-workbench-migration-022)) |
 | `025_content_error_reports` | `content_error_reports`, append-only (the learner's own reports that Reading or Listening content looks wrong; see [§4.8.3](#483-content-error-reports-private-workbench-migration-025)) |
+| `026_saved_phrases` | `saved_phrases`, `saved_phrase_events`, both append-only (words and phrases saved straight from a text, not Concepts; see [§4.8.2](#482-saved-vocabulary-private-workbench-migration-022)) |
 
 <!-- doc-facts:begin migration-count -->
-`migrations/` holds 23 migrations, `001`–`025`.
+`migrations/` holds 24 migrations, `001`–`026`.
 <!-- doc-facts:end migration-count -->
 
 Migration numbers are allocated by the owner in each round's plan; a lane never takes one by
@@ -4101,7 +4132,7 @@ are not implemented.
 ## Appendix A: HTTP API reference
 
 <!-- doc-facts:begin route-count -->
-The server registers 140 routes: 53 that write and 87 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
+The server registers 143 routes: 55 that write and 88 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
 <!-- doc-facts:end route-count -->
 
 Conventions:
@@ -5113,6 +5144,9 @@ A request has `id`, `operation_id`, `take_id` (transcription) or
 | `GET /content-error-reports/export` | The same list as a JSON download (`content-error-reports.json`) |
 | `PUT /vocabulary/{concept_id}` | Body `{"unit_id": N}`. `200` `{item, changed, saved_now, example_added}`; a repeat changes nothing. `404` unknown Concept or unit; `409` `{error, code}` with `not_vocabulary`, `unit_not_supporting` or `concept_retired`; `400` bad body |
 | `DELETE /vocabulary/{concept_id}` | `200` `{concept_id, saved: false, changed}`; a repeat is `changed: false`; `404` when the Concept was never saved. Examples and history are kept |
+| `GET /saved-phrases` | `saved_phrases_v1`: `rule`, `saved`, `items` (`id`, `phrase`, `sentence`, `source_kind` `reading`/`listening`, `source_id`, `source_position`, `saved`, `saved_at`, `changed_at`), newest first; only phrases saved now. Read-only (§4.8.2) |
+| `POST /saved-phrases` | Body `{phrase, sentence, source_kind, source_id, position}`. `200` `{item, changed}`; the same phrase in the same sentence (by `phrase_key_v1`) is `changed: false`. `400` for more than 6 words or 120 characters, a phrase not in its sentence, an unknown source kind or an unknown field |
+| `DELETE /saved-phrases/{id}` | `200` `{id, saved: false, changed}`; a repeat is `changed: false`; `404` unknown id. The phrase, its sentence and its source are kept |
 | `GET /entries/{id}/source` | `{entry_id, linked: true, item}` or `{entry_id, linked: false, notice}`; `404` unknown record. Read-only |
 
 The public demo boundary does not expose these routes.
