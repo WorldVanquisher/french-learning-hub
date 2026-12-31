@@ -1,0 +1,2479 @@
+{
+ "schema_version": "flh_starter_course_v1",
+ "source": {
+  "kind": "machine_authored",
+  "notice_en": "Machine-written practice material for this app. It is not official exam material and no teacher has reviewed it. People, businesses and notices are fictional.",
+  "notice_zh": "本应用的机器编写练习材料，不是官方考试材料，也没有经过教师审核。人物、商家和通知均为虚构。"
+ },
+ "days": [
+  {
+   "day": 1,
+   "level": "A2",
+   "theme_en": "Moving in: picking up the keys",
+   "theme_zh": "搬家：领取钥匙",
+   "reading": {
+    "title": "Jour 1 · Un message de la propriétaire",
+    "paragraphs": [
+     "Bonjour Sofia, bienvenue à Montréal ! Votre appartement est prêt. Vous pouvez venir chercher les clés samedi matin, entre neuf heures et midi, au rez-de-chaussée.",
+     "Apportez votre bail signé et une pièce d'identité. Il y a deux clés : une pour la porte de l'immeuble et une pour votre appartement, au deuxième étage.",
+     "Le recyclage est ramassé le mercredi. Les bacs bleus sont derrière l'immeuble. Si vous avez une question, écrivez-moi par courriel. À samedi ! Mme Tremblay"
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Pourquoi Mme Tremblay écrit-elle à Sofia ?",
+      "reference_answer": "Pour lui dire quand et comment venir chercher les clés de son appartement.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Pour lui demander de payer le loyer.",
+        "why_wrong_en": "Rent is never mentioned.",
+        "why_wrong_zh": "信里没有提到房租。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "Vous pouvez venir chercher les clés samedi matin"
+       }
+      ],
+      "explanation_en": "The message is mainly about picking up the keys on Saturday.",
+      "explanation_zh": "这条消息主要是告诉她星期六来取钥匙。"
+     },
+     {
+      "kind": "detail",
+      "question": "Qu'est-ce que Sofia doit apporter samedi ?",
+      "reference_answer": "Son bail signé et une pièce d'identité.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Deux clés.",
+        "why_wrong_en": "The keys are what she receives, not what she brings.",
+        "why_wrong_zh": "钥匙是她要拿到的，不是要带去的。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "Apportez votre bail signé et une pièce d'identité."
+       }
+      ],
+      "explanation_en": "Paragraph 2 lists the two things to bring.",
+      "explanation_zh": "第二段列出了要带的两样东西。"
+     },
+     {
+      "kind": "detail",
+      "question": "Quel jour ramasse-t-on le recyclage ?",
+      "reference_answer": "Le mercredi.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Le samedi.",
+        "why_wrong_en": "Saturday is the day for the keys.",
+        "why_wrong_zh": "星期六是取钥匙的日子。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "Le recyclage est ramassé le mercredi."
+       }
+      ],
+      "explanation_en": "Paragraph 3 gives the recycling day.",
+      "explanation_zh": "第三段说了回收日。"
+     }
+    ],
+    "no_inference_reason": "A2 first day: direct comprehension questions only."
+   },
+   "listening": {
+    "title": "Jour 1 · Dans l'escalier avec un voisin",
+    "lines": [
+     {
+      "speaker": "Marc, voisin",
+      "text": "Bonjour ! Vous êtes la nouvelle locataire du deuxième ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Oui, c'est moi. Je m'appelle Sofia. J'arrive aujourd'hui."
+     },
+     {
+      "speaker": "Marc, voisin",
+      "text": "Enchanté, moi c'est Marc. J'habite juste en dessous, au premier."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Enchantée. Est-ce qu'il y a un dépanneur près d'ici ?"
+     },
+     {
+      "speaker": "Marc, voisin",
+      "text": "Oui, au coin de la rue. Il est ouvert jusqu'à onze heures le soir."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Super, merci. J'ai besoin de lait et de pain pour demain matin."
+     },
+     {
+      "speaker": "Marc, voisin",
+      "text": "Bonne installation, alors ! Si vous avez besoin d'aide, frappez chez moi."
+     }
+    ],
+    "items": [
+     {
+      "id": "d01-l01",
+      "kind": "main_idea",
+      "question": "Que font Marc et Sofia dans cette conversation ?",
+      "expected_answer": "Ils se présentent : Marc est le voisin de Sofia, qui arrive aujourd'hui.",
+      "rationale_en": "They meet for the first time and introduce themselves as neighbours.",
+      "rationale_zh": "两人第一次见面，作为邻居互相介绍。",
+      "segments": [
+       1,
+       3
+      ],
+      "evidence": [
+       {
+        "segment": 1,
+        "excerpt": "la nouvelle locataire"
+       },
+       {
+        "segment": 3,
+        "excerpt": "J'habite juste en dessous"
+       }
+      ]
+     },
+     {
+      "id": "d01-l02",
+      "kind": "detail",
+      "question": "Jusqu'à quelle heure le dépanneur est-il ouvert ?",
+      "expected_answer": "Jusqu'à onze heures le soir.",
+      "rationale_en": "Marc gives the closing time of the corner store.",
+      "rationale_zh": "Marc 说了街角小店的关门时间。",
+      "segments": [
+       5
+      ],
+      "evidence": [
+       {
+        "segment": 5,
+        "excerpt": "jusqu'à onze heures le soir"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 1 · Répondre à la propriétaire",
+    "prompt": "Vous répondez au courriel de Mme Tremblay. Vous confirmez votre visite de samedi et vous posez une question sur l'appartement.",
+    "requirements": [
+     "Remerciez Mme Tremblay.",
+     "Donnez l'heure de votre arrivée samedi.",
+     "Posez une question (par exemple sur le stationnement ou la buanderie)."
+    ],
+    "word_min": 50,
+    "word_max": 80
+   }
+  },
+  {
+   "day": 2,
+   "level": "A2",
+   "theme_en": "Shopping at the grocery store",
+   "theme_zh": "在超市买东西",
+   "reading": {
+    "title": "Jour 2 · La circulaire de l'épicerie",
+    "paragraphs": [
+     "Cette semaine à l'épicerie du Marché Laurier : les pommes du Québec sont à 3,99 $ le sac, et le pain de blé entier est à 2,49 $.",
+     "Avec la carte de fidélité, le fromage cheddar est à moitié prix jusqu'à dimanche. La carte est gratuite : demandez-la à la caisse.",
+     "Attention : à partir du 1er mars, les sacs de plastique ne sont plus offerts. Pensez à apporter vos sacs réutilisables. L'épicerie est ouverte tous les jours de 8 h à 21 h."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "De quoi parle ce texte ?",
+      "reference_answer": "Des prix de la semaine et des informations pratiques de l'épicerie.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "D'une recette de tarte aux pommes.",
+        "why_wrong_en": "Apples are only a price on the flyer.",
+        "why_wrong_zh": "苹果只是促销单上的一个价格。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "Cette semaine à l'épicerie du Marché Laurier"
+       }
+      ],
+      "explanation_en": "It is a weekly flyer: prices plus practical information.",
+      "explanation_zh": "这是每周的促销单：价格和实用信息。"
+     },
+     {
+      "kind": "detail",
+      "question": "Comment peut-on avoir le cheddar à moitié prix ?",
+      "reference_answer": "Avec la carte de fidélité, jusqu'à dimanche.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Il faut acheter un sac de pommes.",
+        "why_wrong_en": "No link between apples and cheese is made.",
+        "why_wrong_zh": "文中没有把苹果和奶酪联系起来。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "Avec la carte de fidélité, le fromage cheddar est à moitié prix jusqu'à dimanche."
+       }
+      ],
+      "explanation_en": "The half price needs the loyalty card and ends on Sunday.",
+      "explanation_zh": "半价需要会员卡，到星期日为止。"
+     },
+     {
+      "kind": "detail",
+      "question": "Qu'est-ce qui change le 1er mars ?",
+      "reference_answer": "Les sacs de plastique ne sont plus offerts.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "L'épicerie ferme à 21 h.",
+        "why_wrong_en": "The opening hours are not a change.",
+        "why_wrong_zh": "营业时间不是变化。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "les sacs de plastique ne sont plus offerts"
+       }
+      ],
+      "explanation_en": "From March 1, no plastic bags are given.",
+      "explanation_zh": "从三月一日起不再提供塑料袋。"
+     }
+    ],
+    "no_inference_reason": "A2: direct comprehension questions only."
+   },
+   "listening": {
+    "title": "Jour 2 · À la caisse",
+    "lines": [
+     {
+      "speaker": "Caissier",
+      "text": "Bonjour ! Avez-vous trouvé tout ce que vous cherchiez ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Oui, merci. Mais je n'ai pas de sac, est-ce que je peux en acheter un ?"
+     },
+     {
+      "speaker": "Caissier",
+      "text": "Bien sûr, un sac réutilisable coûte un dollar cinquante."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "D'accord, j'en prends un. Et je voudrais la carte de fidélité, s'il vous plaît."
+     },
+     {
+      "speaker": "Caissier",
+      "text": "Voilà, elle est gratuite. Avec la carte, votre cheddar est à moitié prix. Ça fait douze dollars quarante."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Je peux payer par carte de débit ?"
+     },
+     {
+      "speaker": "Caissier",
+      "text": "Oui, vous pouvez insérer votre carte ici. Merci et bonne journée !"
+     }
+    ],
+    "items": [
+     {
+      "id": "d02-l01",
+      "kind": "main_idea",
+      "question": "Où se passe la conversation ?",
+      "expected_answer": "À la caisse de l'épicerie, pendant que Sofia paie ses achats.",
+      "rationale_en": "A cashier greets her and gives the total: she is paying at the checkout.",
+      "rationale_zh": "收银员问候她并报出总价：她在收银台付款。",
+      "segments": [
+       1,
+       5
+      ],
+      "evidence": [
+       {
+        "segment": 1,
+        "excerpt": "Avez-vous trouvé tout ce que vous cherchiez ?"
+       },
+       {
+        "segment": 5,
+        "excerpt": "Ça fait douze dollars quarante."
+       }
+      ]
+     },
+     {
+      "id": "d02-l02",
+      "kind": "detail",
+      "question": "Combien coûte un sac réutilisable ?",
+      "expected_answer": "Un dollar cinquante.",
+      "rationale_en": "The cashier gives the price of the bag.",
+      "rationale_zh": "收银员说了袋子的价格。",
+      "segments": [
+       3
+      ],
+      "evidence": [
+       {
+        "segment": 3,
+        "excerpt": "un dollar cinquante"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 2 · Ma liste d'épicerie",
+    "prompt": "Vous préparez un souper pour deux amis samedi. Écrivez un court message à votre colocataire avec la liste des courses.",
+    "requirements": [
+     "Dites ce que vous allez cuisiner.",
+     "Donnez au moins cinq produits avec les quantités.",
+     "Demandez-lui de passer à l'épicerie avant 18 h."
+    ],
+    "word_min": 50,
+    "word_max": 80
+   }
+  },
+  {
+   "day": 3,
+   "level": "A2",
+   "theme_en": "Getting around by bus and métro",
+   "theme_zh": "坐公交和地铁",
+   "reading": {
+    "title": "Jour 3 · Avis aux usagers du transport",
+    "paragraphs": [
+     "En raison de travaux, la station de métro Jarry sera fermée les fins de semaine du 4 au 26 mai. Des autobus remplaceront le métro entre les stations Jean-Talon et Crémazie.",
+     "Les autobus de remplacement passent toutes les cinq minutes. L'arrêt se trouve sur la rue Saint-Denis, devant la pharmacie.",
+     "Votre titre de transport habituel est accepté dans ces autobus. Pendant la semaine, du lundi au vendredi, le service de métro reste normal."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Quel est le message principal de cet avis ?",
+      "reference_answer": "La station Jarry est fermée les fins de semaine en mai, et des autobus remplacent le métro.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Le métro est fermé tout le mois de mai.",
+        "why_wrong_en": "It is closed only on weekends; weekdays are normal.",
+        "why_wrong_zh": "只在周末关闭，工作日正常。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "la station de métro Jarry sera fermée les fins de semaine"
+       }
+      ],
+      "explanation_en": "The notice announces a weekend closure and the replacement buses.",
+      "explanation_zh": "通知宣布周末关站并有替代公交。"
+     },
+     {
+      "kind": "detail",
+      "question": "Où est l'arrêt des autobus de remplacement ?",
+      "reference_answer": "Sur la rue Saint-Denis, devant la pharmacie.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "À la station Jean-Talon.",
+        "why_wrong_en": "Jean-Talon is one end of the replaced section, not the stop.",
+        "why_wrong_zh": "Jean-Talon 是替代区段的一端，不是这个车站。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "L'arrêt se trouve sur la rue Saint-Denis, devant la pharmacie."
+       }
+      ],
+      "explanation_en": "Paragraph 2 gives the stop's location.",
+      "explanation_zh": "第二段说了车站的位置。"
+     },
+     {
+      "kind": "detail",
+      "question": "Faut-il acheter un billet spécial pour l'autobus de remplacement ?",
+      "reference_answer": "Non, le titre de transport habituel est accepté.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Oui, un billet à cinq dollars.",
+        "why_wrong_en": "No special ticket or price is mentioned.",
+        "why_wrong_zh": "文中没有提到特别车票或价格。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "Votre titre de transport habituel est accepté"
+       }
+      ],
+      "explanation_en": "The usual fare is accepted.",
+      "explanation_zh": "平常的车票可以使用。"
+     }
+    ],
+    "no_inference_reason": "A2: direct comprehension questions only."
+   },
+   "listening": {
+    "title": "Jour 3 · Demander son chemin",
+    "lines": [
+     {
+      "speaker": "Sofia",
+      "text": "Excusez-moi, monsieur, je cherche l'autobus pour aller au marché Jean-Talon."
+     },
+     {
+      "speaker": "Passant",
+      "text": "Ah, c'est simple. Prenez le 55, il passe sur Saint-Laurent."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Et où est l'arrêt ?"
+     },
+     {
+      "speaker": "Passant",
+      "text": "Juste là, de l'autre côté de la rue, devant la banque."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "C'est loin, le marché ?"
+     },
+     {
+      "speaker": "Passant",
+      "text": "Non, une dizaine de minutes en autobus. Descendez à l'arrêt Jean-Talon."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Merci beaucoup, bonne journée !"
+     }
+    ],
+    "items": [
+     {
+      "id": "d03-l01",
+      "kind": "main_idea",
+      "question": "Que demande Sofia au passant ?",
+      "expected_answer": "Elle demande quel autobus prendre pour aller au marché Jean-Talon.",
+      "rationale_en": "Sofia asks for directions to the market by bus.",
+      "rationale_zh": "Sofia 问坐哪路公交去市场。",
+      "segments": [
+       1
+      ],
+      "evidence": [
+       {
+        "segment": 1,
+        "excerpt": "je cherche l'autobus pour aller au marché Jean-Talon"
+       }
+      ]
+     },
+     {
+      "id": "d03-l02",
+      "kind": "detail",
+      "question": "Où se trouve l'arrêt d'autobus ?",
+      "expected_answer": "De l'autre côté de la rue, devant la banque.",
+      "rationale_en": "The passer-by points to the stop.",
+      "rationale_zh": "路人指出了车站的位置。",
+      "segments": [
+       4
+      ],
+      "evidence": [
+       {
+        "segment": 4,
+        "excerpt": "de l'autre côté de la rue, devant la banque"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 3 · Expliquer un trajet",
+    "prompt": "Une amie vient chez vous pour la première fois. Écrivez-lui un message pour expliquer comment venir en transport en commun.",
+    "requirements": [
+     "Dites quelle ligne de métro ou d'autobus prendre.",
+     "Indiquez où descendre.",
+     "Expliquez le chemin à pied jusqu'à chez vous."
+    ],
+    "word_min": 50,
+    "word_max": 90
+   }
+  },
+  {
+   "day": 4,
+   "level": "A2",
+   "theme_en": "Seeing a doctor at a walk-in clinic",
+   "theme_zh": "去免预约诊所看病",
+   "reading": {
+    "title": "Jour 4 · La clinique sans rendez-vous",
+    "paragraphs": [
+     "La clinique médicale du quartier accueille les patients sans rendez-vous du lundi au vendredi, de 8 h à 16 h. Les places sont limitées : arrivez tôt le matin.",
+     "À votre arrivée, présentez votre carte d'assurance maladie à l'accueil. Si vous n'avez pas encore de carte, apportez votre passeport et une preuve d'adresse.",
+     "Pour une fièvre légère ou un rhume, vous pouvez aussi demander conseil à un pharmacien. Il peut souvent vous aider sans que vous voyiez un médecin."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "À quoi sert ce texte ?",
+      "reference_answer": "À expliquer comment consulter à la clinique sans rendez-vous.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "À annoncer la fermeture de la clinique.",
+        "why_wrong_en": "The clinic is open; no closure is announced.",
+        "why_wrong_zh": "诊所照常开放，没有宣布关闭。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "accueille les patients sans rendez-vous"
+       }
+      ],
+      "explanation_en": "It explains how the walk-in service works.",
+      "explanation_zh": "说明免预约门诊怎么使用。"
+     },
+     {
+      "kind": "detail",
+      "question": "Pourquoi faut-il arriver tôt ?",
+      "reference_answer": "Parce que les places sont limitées.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Parce que la clinique ferme à midi.",
+        "why_wrong_en": "It closes at 4 p.m., not at noon.",
+        "why_wrong_zh": "诊所下午四点关门，不是中午。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "Les places sont limitées : arrivez tôt le matin."
+       }
+      ],
+      "explanation_en": "Limited places is the reason given.",
+      "explanation_zh": "原因是名额有限。"
+     },
+     {
+      "kind": "inference",
+      "question": "Une personne qui a seulement un petit rhume doit-elle forcément aller à la clinique ?",
+      "reference_answer": "Non, elle peut d'abord demander conseil à un pharmacien.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Oui, seul un médecin peut l'aider.",
+        "why_wrong_en": "The text says a pharmacist can often help.",
+        "why_wrong_zh": "文中说药剂师常常可以帮忙。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "vous pouvez aussi demander conseil à un pharmacien"
+       }
+      ],
+      "explanation_en": "The text suggests a pharmacist for minor problems, so the clinic is not required.",
+      "explanation_zh": "文中建议小病可以先问药剂师，所以不一定要去诊所。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 4 · À l'accueil de la clinique",
+    "lines": [
+     {
+      "speaker": "Réceptionniste",
+      "text": "Bonjour, c'est pour une consultation sans rendez-vous ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Oui. J'ai mal à la gorge depuis trois jours et un peu de fièvre."
+     },
+     {
+      "speaker": "Réceptionniste",
+      "text": "D'accord. Votre carte d'assurance maladie, s'il vous plaît."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Je viens d'arriver, je n'ai pas encore ma carte. J'ai mon passeport."
+     },
+     {
+      "speaker": "Réceptionniste",
+      "text": "Ce n'est pas grave. Remplissez ce formulaire et asseyez-vous. L'attente est d'environ une heure."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Une heure ? D'accord, je vais attendre."
+     }
+    ],
+    "items": [
+     {
+      "id": "d04-l01",
+      "kind": "main_idea",
+      "question": "Pourquoi Sofia va-t-elle à la clinique ?",
+      "expected_answer": "Elle a mal à la gorge et un peu de fièvre.",
+      "rationale_en": "She describes her symptoms at the front desk.",
+      "rationale_zh": "她在前台描述自己的症状。",
+      "segments": [
+       2
+      ],
+      "evidence": [
+       {
+        "segment": 2,
+        "excerpt": "J'ai mal à la gorge depuis trois jours"
+       }
+      ]
+     },
+     {
+      "id": "d04-l02",
+      "kind": "detail",
+      "question": "Combien de temps Sofia va-t-elle attendre ?",
+      "expected_answer": "Environ une heure.",
+      "rationale_en": "The receptionist gives the waiting time.",
+      "rationale_zh": "前台说了等待时间。",
+      "segments": [
+       5
+      ],
+      "evidence": [
+       {
+        "segment": 5,
+        "excerpt": "L'attente est d'environ une heure."
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 4 · Prévenir son travail",
+    "prompt": "Vous êtes malade et vous ne pouvez pas aller au travail aujourd'hui. Écrivez un courriel à votre responsable.",
+    "requirements": [
+     "Expliquez que vous êtes malade (symptômes simples).",
+     "Dites ce que vous allez faire (clinique, repos).",
+     "Proposez une solution pour votre travail de la journée."
+    ],
+    "word_min": 50,
+    "word_max": 80
+   }
+  },
+  {
+   "day": 5,
+   "level": "A2",
+   "theme_en": "Winter weather and clothes",
+   "theme_zh": "冬天的天气和衣服",
+   "reading": {
+    "title": "Jour 5 · Alerte de tempête",
+    "paragraphs": [
+     "Le service météo prévoit une tempête de neige mardi. On attend entre 20 et 30 centimètres de neige et des vents forts en soirée.",
+     "Les routes seront glissantes. Si possible, restez à la maison ou prenez le transport en commun plutôt que la voiture.",
+     "Avant de sortir, habillez-vous chaudement : une tuque, des mitaines et de bonnes bottes. Après la tempête, il fera très froid, jusqu'à moins 25 degrés avec le vent."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Quel est le sujet du texte ?",
+      "reference_answer": "Une tempête de neige prévue mardi et les conseils pour se préparer.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Les vacances d'hiver.",
+        "why_wrong_en": "Holidays are not mentioned.",
+        "why_wrong_zh": "没有提到寒假。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "prévoit une tempête de neige mardi"
+       }
+      ],
+      "explanation_en": "The text announces a storm and gives advice.",
+      "explanation_zh": "文章预告暴风雪并给出建议。"
+     },
+     {
+      "kind": "detail",
+      "question": "Quel moyen de transport le texte conseille-t-il ?",
+      "reference_answer": "Le transport en commun plutôt que la voiture.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "La voiture, avec de bons pneus.",
+        "why_wrong_en": "The text advises against the car.",
+        "why_wrong_zh": "文中建议不要开车。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "prenez le transport en commun plutôt que la voiture"
+       }
+      ],
+      "explanation_en": "Public transport is advised over driving.",
+      "explanation_zh": "建议坐公共交通而不是开车。"
+     },
+     {
+      "kind": "detail",
+      "question": "Quels vêtements faut-il porter ?",
+      "reference_answer": "Une tuque, des mitaines et de bonnes bottes.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Un imperméable et des sandales.",
+        "why_wrong_en": "These are not in the list.",
+        "why_wrong_zh": "这些不在清单里。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "une tuque, des mitaines et de bonnes bottes"
+       }
+      ],
+      "explanation_en": "Paragraph 3 lists the winter clothes.",
+      "explanation_zh": "第三段列出了冬衣。"
+     }
+    ],
+    "no_inference_reason": "A2: direct comprehension questions only."
+   },
+   "listening": {
+    "title": "Jour 5 · Au magasin de vêtements",
+    "lines": [
+     {
+      "speaker": "Vendeuse",
+      "text": "Bonjour, je peux vous aider ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Oui, c'est mon premier hiver ici. Je cherche un manteau très chaud."
+     },
+     {
+      "speaker": "Vendeuse",
+      "text": "Ce modèle-ci est parfait jusqu'à moins trente. Quelle est votre taille ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Je fais du moyen, normalement."
+     },
+     {
+      "speaker": "Vendeuse",
+      "text": "Voilà un moyen. La cabine d'essayage est au fond, à droite."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Il est un peu cher. Il est en solde ?"
+     },
+     {
+      "speaker": "Vendeuse",
+      "text": "Oui, cette semaine il y a vingt pour cent de rabais sur tous les manteaux."
+     }
+    ],
+    "items": [
+     {
+      "id": "d05-l01",
+      "kind": "main_idea",
+      "question": "Qu'est-ce que Sofia veut acheter ?",
+      "expected_answer": "Un manteau très chaud pour son premier hiver.",
+      "rationale_en": "She says she needs a warm coat for her first winter.",
+      "rationale_zh": "她说第一个冬天需要一件很暖和的大衣。",
+      "segments": [
+       2
+      ],
+      "evidence": [
+       {
+        "segment": 2,
+        "excerpt": "Je cherche un manteau très chaud."
+       }
+      ]
+     },
+     {
+      "id": "d05-l02",
+      "kind": "detail",
+      "question": "Quel rabais y a-t-il cette semaine ?",
+      "expected_answer": "Vingt pour cent sur tous les manteaux.",
+      "rationale_en": "The saleswoman gives the discount.",
+      "rationale_zh": "店员说了折扣。",
+      "segments": [
+       7
+      ],
+      "evidence": [
+       {
+        "segment": 7,
+        "excerpt": "vingt pour cent de rabais"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 5 · Mon premier hiver",
+    "prompt": "Écrivez un message à un ami dans votre pays d'origine pour décrire l'hiver ici.",
+    "requirements": [
+     "Décrivez le temps qu'il fait.",
+     "Dites quels vêtements vous portez.",
+     "Racontez une chose que vous aimez ou n'aimez pas en hiver."
+    ],
+    "word_min": 60,
+    "word_max": 90
+   }
+  },
+  {
+   "day": 6,
+   "level": "A2",
+   "theme_en": "Opening a bank account",
+   "theme_zh": "开银行账户",
+   "reading": {
+    "title": "Jour 6 · Ouvrir un compte",
+    "paragraphs": [
+     "Vous êtes nouvel arrivant ? Notre caisse vous offre un compte sans frais pendant la première année. Il suffit de prendre rendez-vous avec un conseiller.",
+     "Pour ouvrir le compte, apportez deux pièces d'identité, par exemple votre passeport et votre permis de travail ou d'études.",
+     "Après l'ouverture, vous recevez votre carte de débit par la poste en cinq à sept jours. Vous pouvez aussi télécharger notre application pour consulter votre solde."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Qu'est-ce que la caisse propose aux nouveaux arrivants ?",
+      "reference_answer": "Un compte sans frais la première année.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Un prêt pour acheter une voiture.",
+        "why_wrong_en": "No loan is offered.",
+        "why_wrong_zh": "没有提供贷款。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "un compte sans frais pendant la première année"
+       }
+      ],
+      "explanation_en": "The offer is a fee-free account for the first year.",
+      "explanation_zh": "优惠是第一年免手续费的账户。"
+     },
+     {
+      "kind": "detail",
+      "question": "Combien de pièces d'identité faut-il apporter ?",
+      "reference_answer": "Deux.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Une seule, le passeport.",
+        "why_wrong_en": "The passport is one example of two.",
+        "why_wrong_zh": "护照只是两种中的一个例子。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "apportez deux pièces d'identité"
+       }
+      ],
+      "explanation_en": "Two pieces of ID are required.",
+      "explanation_zh": "需要两种身份证件。"
+     },
+     {
+      "kind": "detail",
+      "question": "Comment reçoit-on la carte de débit ?",
+      "reference_answer": "Par la poste, en cinq à sept jours.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Tout de suite au comptoir.",
+        "why_wrong_en": "It comes by mail, later.",
+        "why_wrong_zh": "卡是之后邮寄的。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "vous recevez votre carte de débit par la poste en cinq à sept jours"
+       }
+      ],
+      "explanation_en": "The card is mailed within five to seven days.",
+      "explanation_zh": "卡在五到七天内邮寄。"
+     }
+    ],
+    "no_inference_reason": "A2: direct comprehension questions only."
+   },
+   "listening": {
+    "title": "Jour 6 · Rendez-vous avec un conseiller",
+    "lines": [
+     {
+      "speaker": "Conseiller",
+      "text": "Bonjour, madame. Vous avez rendez-vous pour ouvrir un compte, c'est bien ça ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Oui. J'ai apporté mon passeport et mon permis de travail."
+     },
+     {
+      "speaker": "Conseiller",
+      "text": "Parfait. Vous voulez seulement un compte chèques, ou aussi un compte épargne ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Pour l'instant, seulement un compte chèques. Mon salaire va arriver le quinze."
+     },
+     {
+      "speaker": "Conseiller",
+      "text": "Très bien. Je vous donne aussi votre numéro de compte pour votre employeur."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Merci. Et la carte, je la reçois quand ?"
+     },
+     {
+      "speaker": "Conseiller",
+      "text": "Dans une semaine environ, par la poste."
+     }
+    ],
+    "items": [
+     {
+      "id": "d06-l01",
+      "kind": "main_idea",
+      "question": "Pourquoi Sofia rencontre-t-elle le conseiller ?",
+      "expected_answer": "Pour ouvrir un compte bancaire.",
+      "rationale_en": "The adviser states the purpose of the meeting.",
+      "rationale_zh": "顾问说明了见面的目的。",
+      "segments": [
+       1
+      ],
+      "evidence": [
+       {
+        "segment": 1,
+        "excerpt": "pour ouvrir un compte"
+       }
+      ]
+     },
+     {
+      "id": "d06-l02",
+      "kind": "detail",
+      "question": "Quel type de compte Sofia choisit-elle ?",
+      "expected_answer": "Seulement un compte chèques.",
+      "rationale_en": "She chooses only a chequing account for now.",
+      "rationale_zh": "她现在只开一个支票账户。",
+      "segments": [
+       4
+      ],
+      "evidence": [
+       {
+        "segment": 4,
+        "excerpt": "seulement un compte chèques"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 6 · Donner ses informations à l'employeur",
+    "prompt": "Votre nouvel employeur vous demande vos informations pour le dépôt de votre salaire. Écrivez-lui un courriel.",
+    "requirements": [
+     "Dites que vous avez ouvert un compte.",
+     "Indiquez à partir de quand le dépôt est possible.",
+     "Posez une question sur la date de votre première paie."
+    ],
+    "word_min": 50,
+    "word_max": 80
+   }
+  },
+  {
+   "day": 7,
+   "level": "A2+",
+   "theme_en": "Getting a library card",
+   "theme_zh": "办图书馆卡",
+   "reading": {
+    "title": "Jour 7 · Votre bibliothèque de quartier",
+    "paragraphs": [
+     "L'abonnement à la bibliothèque est gratuit pour tous les résidents de la ville. Avec votre carte, vous pouvez emprunter jusqu'à dix documents pendant trois semaines.",
+     "La bibliothèque offre aussi des activités : un club de conversation en français le jeudi soir et des ateliers d'aide aux devoirs pour les enfants le samedi.",
+     "Vous ne trouvez pas un livre ? Faites une réservation sur notre site web. Nous vous enverrons un courriel quand le livre sera disponible à votre comptoir."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Que présente ce texte ?",
+      "reference_answer": "Les services de la bibliothèque de quartier.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Les horaires d'une librairie.",
+        "why_wrong_en": "It is a public library, not a bookshop.",
+        "why_wrong_zh": "这是公共图书馆，不是书店。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "L'abonnement à la bibliothèque est gratuit"
+       }
+      ],
+      "explanation_en": "It presents membership, activities and reservations.",
+      "explanation_zh": "介绍办卡、活动和预约。"
+     },
+     {
+      "kind": "detail",
+      "question": "Combien de documents peut-on emprunter ?",
+      "reference_answer": "Jusqu'à dix documents, pendant trois semaines.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Trois documents.",
+        "why_wrong_en": "Three is the number of weeks.",
+        "why_wrong_zh": "三是周数。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "jusqu'à dix documents pendant trois semaines"
+       }
+      ],
+      "explanation_en": "Ten items for three weeks.",
+      "explanation_zh": "十件资料，借三周。"
+     },
+     {
+      "kind": "inference",
+      "question": "Pourquoi le club du jeudi peut-il intéresser Sofia ?",
+      "reference_answer": "Parce qu'il permet de pratiquer la conversation en français.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Parce qu'il aide les enfants à faire leurs devoirs.",
+        "why_wrong_en": "Homework help is on Saturday and is for children.",
+        "why_wrong_zh": "作业辅导在星期六，是给孩子的。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "un club de conversation en français le jeudi soir"
+       }
+      ],
+      "explanation_en": "A French conversation club helps someone who is learning French.",
+      "explanation_zh": "法语会话俱乐部对学法语的人有帮助。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 7 · Au comptoir de prêt",
+    "lines": [
+     {
+      "speaker": "Bibliothécaire",
+      "text": "Bonjour ! Vous voulez vous abonner ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Oui, s'il vous plaît. C'est vraiment gratuit ?"
+     },
+     {
+      "speaker": "Bibliothécaire",
+      "text": "Oui, il faut seulement une preuve d'adresse, comme une facture ou votre bail."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "J'ai mon bail sur mon téléphone, ça va ?"
+     },
+     {
+      "speaker": "Bibliothécaire",
+      "text": "C'est parfait. Voici votre carte. Vous voulez emprunter quelque chose aujourd'hui ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Oui, ces deux romans faciles en français."
+     },
+     {
+      "speaker": "Bibliothécaire",
+      "text": "Très bien. Ils sont à rapporter le 12 avril."
+     }
+    ],
+    "items": [
+     {
+      "id": "d07-l01",
+      "kind": "main_idea",
+      "question": "Que fait Sofia à la bibliothèque ?",
+      "expected_answer": "Elle s'abonne et emprunte deux romans.",
+      "rationale_en": "She gets a card and borrows two books.",
+      "rationale_zh": "她办了卡，借了两本小说。",
+      "segments": [
+       1,
+       6
+      ],
+      "evidence": [
+       {
+        "segment": 1,
+        "excerpt": "Vous voulez vous abonner ?"
+       },
+       {
+        "segment": 6,
+        "excerpt": "ces deux romans faciles en français"
+       }
+      ]
+     },
+     {
+      "id": "d07-l02",
+      "kind": "detail",
+      "question": "Quel document faut-il pour s'abonner ?",
+      "expected_answer": "Une preuve d'adresse, comme une facture ou le bail.",
+      "rationale_en": "Only a proof of address is required.",
+      "rationale_zh": "只需要地址证明。",
+      "segments": [
+       3
+      ],
+      "evidence": [
+       {
+        "segment": 3,
+        "excerpt": "une preuve d'adresse"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 7 · S'inscrire au club de conversation",
+    "prompt": "Vous voulez participer au club de conversation de la bibliothèque. Écrivez un courriel à l'animatrice.",
+    "requirements": [
+     "Présentez-vous en deux ou trois phrases.",
+     "Expliquez pourquoi vous voulez participer.",
+     "Demandez s'il faut s'inscrire à l'avance."
+    ],
+    "word_min": 60,
+    "word_max": 100
+   }
+  },
+  {
+   "day": 8,
+   "level": "A2+",
+   "theme_en": "A part-time job at a café",
+   "theme_zh": "咖啡馆兼职",
+   "reading": {
+    "title": "Jour 8 · Offre d'emploi",
+    "paragraphs": [
+     "Le Café des Érables cherche un ou une commis pour la fin de semaine, le samedi et le dimanche de 7 h à 15 h. Aucune expérience n'est nécessaire : nous offrons la formation.",
+     "Tâches : préparer les cafés, servir les clients, nettoyer les tables. Vous devez pouvoir communiquer en français ; l'anglais est un atout.",
+     "Envoyez votre CV par courriel avant le 30 septembre. Les entrevues auront lieu la première semaine d'octobre."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Que cherche le Café des Érables ?",
+      "reference_answer": "Un ou une employé·e pour travailler la fin de semaine.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Un cuisinier à temps plein.",
+        "why_wrong_en": "The job is weekends only, and not as a cook.",
+        "why_wrong_zh": "只是周末工作，也不是厨师。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "cherche un ou une commis pour la fin de semaine"
+       }
+      ],
+      "explanation_en": "It is a weekend job offer.",
+      "explanation_zh": "这是一份周末工作的招聘。"
+     },
+     {
+      "kind": "detail",
+      "question": "Faut-il avoir de l'expérience ?",
+      "reference_answer": "Non, le café offre la formation.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Oui, deux ans d'expérience.",
+        "why_wrong_en": "The ad says no experience is needed.",
+        "why_wrong_zh": "广告说不需要经验。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "Aucune expérience n'est nécessaire"
+       }
+      ],
+      "explanation_en": "No experience is required; training is given.",
+      "explanation_zh": "不需要经验，提供培训。"
+     },
+     {
+      "kind": "inference",
+      "question": "Une personne qui parle seulement anglais peut-elle obtenir ce poste ?",
+      "reference_answer": "Probablement pas, car il faut pouvoir communiquer en français.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Oui, l'anglais suffit.",
+        "why_wrong_en": "English is described only as an asset.",
+        "why_wrong_zh": "英语只是加分项。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "Vous devez pouvoir communiquer en français"
+       }
+      ],
+      "explanation_en": "French is required; English is only a plus.",
+      "explanation_zh": "法语是必须的，英语只是加分项。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 8 · Un appel pour une entrevue",
+    "lines": [
+     {
+      "speaker": "Gérante",
+      "text": "Bonjour, ici Julie, du Café des Érables. J'ai bien reçu votre CV."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Ah, bonjour ! Merci de m'appeler."
+     },
+     {
+      "speaker": "Gérante",
+      "text": "J'aimerais vous rencontrer pour une entrevue. Êtes-vous libre mardi prochain à dix heures ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Mardi, je suis à mon cours de français le matin. Est-ce que mercredi serait possible ?"
+     },
+     {
+      "speaker": "Gérante",
+      "text": "Oui, mercredi à dix heures, ça me va. L'entrevue dure environ vingt minutes."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Parfait. Est-ce que je dois apporter quelque chose ?"
+     },
+     {
+      "speaker": "Gérante",
+      "text": "Non, seulement votre bonne humeur ! À mercredi."
+     }
+    ],
+    "items": [
+     {
+      "id": "d08-l01",
+      "kind": "main_idea",
+      "question": "Pourquoi la gérante appelle-t-elle Sofia ?",
+      "expected_answer": "Pour lui proposer une entrevue.",
+      "rationale_en": "She calls to set up a job interview.",
+      "rationale_zh": "她打电话安排面试。",
+      "segments": [
+       3
+      ],
+      "evidence": [
+       {
+        "segment": 3,
+        "excerpt": "J'aimerais vous rencontrer pour une entrevue."
+       }
+      ]
+     },
+     {
+      "id": "d08-l02",
+      "kind": "detail",
+      "question": "Quand l'entrevue aura-t-elle lieu ?",
+      "expected_answer": "Mercredi à dix heures.",
+      "rationale_en": "Tuesday does not work for Sofia, so they choose Wednesday at ten.",
+      "rationale_zh": "星期二 Sofia 不方便，所以定在星期三十点。",
+      "segments": [
+       5
+      ],
+      "evidence": [
+       {
+        "segment": 5,
+        "excerpt": "mercredi à dix heures, ça me va"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 8 · Lettre de motivation courte",
+    "prompt": "Vous répondez à l'offre du Café des Érables. Écrivez un court courriel de motivation.",
+    "requirements": [
+     "Dites quel poste vous intéresse.",
+     "Présentez une qualité ou une expérience utile.",
+     "Indiquez vos disponibilités."
+    ],
+    "word_min": 70,
+    "word_max": 110
+   }
+  },
+  {
+   "day": 9,
+   "level": "A2+",
+   "theme_en": "A problem with a phone plan",
+   "theme_zh": "手机套餐出了问题",
+   "reading": {
+    "title": "Jour 9 · Votre facture de cellulaire",
+    "paragraphs": [
+     "Votre forfait mensuel comprend les appels illimités au Canada et 10 Go de données. Le prix est de 45 $ par mois, taxes en sus.",
+     "Ce mois-ci, votre facture est de 68 $, parce que vous avez utilisé 3 Go de données en plus de votre forfait. Chaque gigaoctet supplémentaire coûte 7 $.",
+     "Pour éviter ces frais, vous pouvez activer une alerte : vous recevrez un texto quand vous aurez utilisé 90 % de vos données. Vous pouvez aussi changer de forfait sans frais dans votre espace client."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Pourquoi la facture est-elle plus élevée ce mois-ci ?",
+      "reference_answer": "Parce que la personne a utilisé 3 Go de données en plus de son forfait.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Parce que le prix du forfait a augmenté.",
+        "why_wrong_en": "The plan price stays at $45.",
+        "why_wrong_zh": "套餐价格仍是 45 加元。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "vous avez utilisé 3 Go de données en plus de votre forfait"
+       }
+      ],
+      "explanation_en": "Extra data usage explains the higher bill.",
+      "explanation_zh": "多用的流量导致账单变高。"
+     },
+     {
+      "kind": "detail",
+      "question": "Combien coûte chaque gigaoctet supplémentaire ?",
+      "reference_answer": "7 $.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "45 $.",
+        "why_wrong_en": "That is the monthly plan price.",
+        "why_wrong_zh": "这是每月套餐价格。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "Chaque gigaoctet supplémentaire coûte 7 $."
+       }
+      ],
+      "explanation_en": "Each extra gigabyte costs seven dollars.",
+      "explanation_zh": "每多一个 GB 收 7 加元。"
+     },
+     {
+      "kind": "inference",
+      "question": "Que peut faire la personne si elle utilise souvent plus de 10 Go ?",
+      "reference_answer": "Changer pour un forfait avec plus de données, sans frais.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Payer une pénalité pour changer de forfait.",
+        "why_wrong_en": "Changing the plan is free.",
+        "why_wrong_zh": "更换套餐是免费的。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "changer de forfait sans frais"
+       }
+      ],
+      "explanation_en": "If she often goes over, a bigger plan avoids the extra fees.",
+      "explanation_zh": "如果经常超量，换更大的套餐可以避免额外费用。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 9 · Au service à la clientèle",
+    "lines": [
+     {
+      "speaker": "Agent",
+      "text": "Service à la clientèle, bonjour. Comment puis-je vous aider ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Bonjour. Ma facture est de soixante-huit dollars, mais mon forfait coûte quarante-cinq dollars."
+     },
+     {
+      "speaker": "Agent",
+      "text": "Je regarde votre compte… Vous avez dépassé vos données de trois gigaoctets."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Ah bon ? Je n'ai pas reçu d'avertissement."
+     },
+     {
+      "speaker": "Agent",
+      "text": "L'alerte n'était pas activée. Je peux l'activer maintenant, et je vous propose un forfait de vingt gigaoctets pour cinquante dollars."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Cinquante dollars, c'est raisonnable. D'accord, je change de forfait."
+     },
+     {
+      "speaker": "Agent",
+      "text": "C'est fait. Le nouveau forfait commence le premier du mois."
+     }
+    ],
+    "items": [
+     {
+      "id": "d09-l01",
+      "kind": "main_idea",
+      "question": "Pourquoi Sofia appelle-t-elle le service à la clientèle ?",
+      "expected_answer": "Parce que sa facture est plus élevée que le prix de son forfait.",
+      "rationale_en": "She calls about a bill higher than her plan.",
+      "rationale_zh": "她因账单比套餐价格高而打电话。",
+      "segments": [
+       2
+      ],
+      "evidence": [
+       {
+        "segment": 2,
+        "excerpt": "Ma facture est de soixante-huit dollars"
+       }
+      ]
+     },
+     {
+      "id": "d09-l02",
+      "kind": "detail",
+      "question": "Quelle solution Sofia accepte-t-elle ?",
+      "expected_answer": "Un forfait de vingt gigaoctets pour cinquante dollars.",
+      "rationale_en": "She accepts the bigger plan the agent offers.",
+      "rationale_zh": "她接受了客服推荐的更大套餐。",
+      "segments": [
+       5,
+       6
+      ],
+      "evidence": [
+       {
+        "segment": 5,
+        "excerpt": "un forfait de vingt gigaoctets pour cinquante dollars"
+       },
+       {
+        "segment": 6,
+        "excerpt": "je change de forfait"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 9 · Contester une facture",
+    "prompt": "Vous avez reçu une facture trop élevée. Écrivez un courriel au service à la clientèle.",
+    "requirements": [
+     "Expliquez le problème avec des montants précis.",
+     "Dites ce que vous attendez (remboursement, changement de forfait…).",
+     "Restez poli et terminez par une formule de politesse."
+    ],
+    "word_min": 70,
+    "word_max": 110
+   }
+  },
+  {
+   "day": 10,
+   "level": "B1",
+   "theme_en": "Noise in the building",
+   "theme_zh": "楼里的噪音",
+   "reading": {
+    "title": "Jour 10 · Avis aux locataires",
+    "paragraphs": [
+     "Chers locataires, plusieurs personnes se sont plaintes du bruit dans l'immeuble, surtout tard le soir. Nous vous rappelons que le règlement demande le silence entre 22 h et 7 h.",
+     "Nous comprenons que chacun a le droit de recevoir des amis. Cependant, si vous organisez une fête, prévenez vos voisins à l'avance et baissez la musique après 22 h.",
+     "Si un problème de bruit continue, parlez d'abord calmement avec la personne concernée. Si la situation ne s'améliore pas, contactez la gestion de l'immeuble par écrit. La gestion"
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Pourquoi la gestion a-t-elle écrit cet avis ?",
+      "reference_answer": "Parce que des locataires se sont plaints du bruit, surtout tard le soir.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Pour interdire toutes les fêtes.",
+        "why_wrong_en": "Parties are allowed with some rules.",
+        "why_wrong_zh": "聚会是允许的，只是有规则。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "plusieurs personnes se sont plaintes du bruit dans l'immeuble"
+       }
+      ],
+      "explanation_en": "Complaints about noise led to the notice.",
+      "explanation_zh": "因为有人投诉噪音才发了这个通知。"
+     },
+     {
+      "kind": "detail",
+      "question": "Que faut-il faire avant d'organiser une fête ?",
+      "reference_answer": "Prévenir ses voisins à l'avance.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Demander la permission à la gestion.",
+        "why_wrong_en": "The notice does not require permission.",
+        "why_wrong_zh": "通知没有要求得到许可。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "prévenez vos voisins à l'avance"
+       }
+      ],
+      "explanation_en": "Neighbours should be told in advance.",
+      "explanation_zh": "要提前通知邻居。"
+     },
+     {
+      "kind": "inference",
+      "question": "Selon l'avis, quelle est la première chose à faire en cas de bruit ?",
+      "reference_answer": "Parler calmement avec la personne avant d'écrire à la gestion.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Appeler la police tout de suite.",
+        "why_wrong_en": "The police are not mentioned.",
+        "why_wrong_zh": "文中没有提到警察。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "parlez d'abord calmement avec la personne concernée"
+       }
+      ],
+      "explanation_en": "'D'abord' shows that talking comes before a written complaint.",
+      "explanation_zh": "“d'abord”说明先沟通，再书面投诉。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 10 · Parler avec la voisine",
+    "lines": [
+     {
+      "speaker": "Sofia",
+      "text": "Bonsoir, excusez-moi de vous déranger. J'habite juste au-dessus."
+     },
+     {
+      "speaker": "Voisine",
+      "text": "Bonsoir. Oui, il y a un problème ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Eh bien, depuis quelques soirs, j'entends de la musique assez fort après minuit, et je commence à travailler tôt."
+     },
+     {
+      "speaker": "Voisine",
+      "text": "Oh, je suis désolée, je ne savais pas que ça s'entendait autant. C'est mon fils, il joue de la guitare."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Je comprends, ce n'est pas grave. Est-ce qu'il pourrait jouer avant dix heures ?"
+     },
+     {
+      "speaker": "Voisine",
+      "text": "Bien sûr. Je vais lui en parler ce soir. Merci d'être venue me voir directement."
+     }
+    ],
+    "items": [
+     {
+      "id": "d10-l01",
+      "kind": "main_idea",
+      "question": "Pourquoi Sofia va-t-elle voir sa voisine ?",
+      "expected_answer": "Pour lui parler de la musique qu'elle entend tard le soir.",
+      "rationale_en": "She raises the late-night noise politely.",
+      "rationale_zh": "她礼貌地提出深夜噪音的问题。",
+      "segments": [
+       3
+      ],
+      "evidence": [
+       {
+        "segment": 3,
+        "excerpt": "j'entends de la musique assez fort après minuit"
+       }
+      ]
+     },
+     {
+      "id": "d10-l02",
+      "kind": "detail",
+      "question": "Qu'est-ce que Sofia propose ?",
+      "expected_answer": "Que le fils joue de la guitare avant dix heures.",
+      "rationale_en": "Her suggestion is to play before ten.",
+      "rationale_zh": "她建议十点前弹琴。",
+      "segments": [
+       5
+      ],
+      "evidence": [
+       {
+        "segment": 5,
+        "excerpt": "Est-ce qu'il pourrait jouer avant dix heures ?"
+       }
+      ]
+     },
+     {
+      "id": "d10-l03",
+      "kind": "inference",
+      "question": "Comment la voisine réagit-elle ?",
+      "expected_answer": "Elle s'excuse et accepte la demande.",
+      "rationale_en": "She apologises and agrees to talk to her son.",
+      "rationale_zh": "她道歉并同意和儿子谈。",
+      "segments": [
+       4,
+       6
+      ],
+      "evidence": [
+       {
+        "segment": 4,
+        "excerpt": "je suis désolée"
+       },
+       {
+        "segment": 6,
+        "excerpt": "Je vais lui en parler ce soir."
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 10 · Un mot pour les voisins",
+    "prompt": "Vous organisez une petite fête samedi soir. Écrivez un mot à afficher dans l'entrée de l'immeuble.",
+    "requirements": [
+     "Annoncez la date et l'heure de la fête.",
+     "Excusez-vous à l'avance pour le bruit.",
+     "Dites à quelle heure la musique va baisser et donnez votre numéro d'appartement."
+    ],
+    "word_min": 80,
+    "word_max": 120
+   }
+  },
+  {
+   "day": 11,
+   "level": "B1",
+   "theme_en": "Signing up for French classes",
+   "theme_zh": "报名法语课",
+   "reading": {
+    "title": "Jour 11 · Cours de français pour adultes",
+    "paragraphs": [
+     "Le centre communautaire offre des cours de français gratuits pour les adultes nouvellement arrivés. Les cours ont lieu le jour, de 9 h à 12 h, ou le soir, de 18 h à 21 h.",
+     "Avant de commencer, chaque personne passe un court test de classement. Ce test permet de placer les étudiants dans un groupe de leur niveau ; il ne s'agit pas d'un examen.",
+     "Les inscriptions pour la session d'hiver se terminent le 15 décembre. Les places dans les groupes du soir partent vite, car beaucoup d'étudiants travaillent pendant la journée."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Qu'annonce le centre communautaire ?",
+      "reference_answer": "Des cours de français gratuits pour les adultes nouvellement arrivés.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Des cours d'anglais pour les enfants.",
+        "why_wrong_en": "The classes are French, for adults.",
+        "why_wrong_zh": "是给成人的法语课。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "des cours de français gratuits pour les adultes nouvellement arrivés"
+       }
+      ],
+      "explanation_en": "It announces free French classes for newcomers.",
+      "explanation_zh": "宣布为新移民提供免费法语课。"
+     },
+     {
+      "kind": "detail",
+      "question": "À quoi sert le test de classement ?",
+      "reference_answer": "À placer chaque étudiant dans un groupe de son niveau.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "À obtenir un diplôme.",
+        "why_wrong_en": "The text says it is not an exam.",
+        "why_wrong_zh": "文中说这不是考试。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "Ce test permet de placer les étudiants dans un groupe de leur niveau"
+       }
+      ],
+      "explanation_en": "The test places students by level; it is not an exam.",
+      "explanation_zh": "这个测试是为了分级，不是考试。"
+     },
+     {
+      "kind": "inference",
+      "question": "Pourquoi faut-il s'inscrire vite pour un groupe du soir ?",
+      "reference_answer": "Parce que beaucoup d'étudiants travaillent le jour et choisissent le soir.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Parce que les cours du soir sont plus courts.",
+        "why_wrong_en": "Both sessions last three hours.",
+        "why_wrong_zh": "两个时段都是三小时。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "beaucoup d'étudiants travaillent pendant la journée"
+       }
+      ],
+      "explanation_en": "Evening places go quickly because many work in the daytime.",
+      "explanation_zh": "晚上的名额很快满，因为很多人白天工作。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 11 · Le test de classement",
+    "lines": [
+     {
+      "speaker": "Enseignant",
+      "text": "Bonjour, asseyez-vous. Ne vous inquiétez pas, ce n'est pas un examen. On va juste discuter un peu."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "D'accord. Je suis un peu stressée quand même."
+     },
+     {
+      "speaker": "Enseignant",
+      "text": "C'est normal. Depuis combien de temps apprenez-vous le français ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Depuis un an, à peu près. J'ai commencé avec une application, et maintenant je parle au travail."
+     },
+     {
+      "speaker": "Enseignant",
+      "text": "Très bien. Vous comprenez bien et vous faites des phrases complètes. Je pense que le groupe intermédiaire vous conviendra."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Et il y a des places le soir ?"
+     },
+     {
+      "speaker": "Enseignant",
+      "text": "Il en reste trois dans le groupe du mardi et du jeudi soir."
+     }
+    ],
+    "items": [
+     {
+      "id": "d11-l01",
+      "kind": "main_idea",
+      "question": "Quel est le but de cette conversation ?",
+      "expected_answer": "Évaluer le niveau de Sofia pour la placer dans un groupe.",
+      "rationale_en": "The teacher chats with her to decide her group.",
+      "rationale_zh": "老师和她聊天以决定她的分班。",
+      "segments": [
+       1,
+       5
+      ],
+      "evidence": [
+       {
+        "segment": 1,
+        "excerpt": "ce n'est pas un examen"
+       },
+       {
+        "segment": 5,
+        "excerpt": "le groupe intermédiaire vous conviendra"
+       }
+      ]
+     },
+     {
+      "id": "d11-l02",
+      "kind": "detail",
+      "question": "Depuis combien de temps Sofia apprend-elle le français ?",
+      "expected_answer": "Depuis environ un an.",
+      "rationale_en": "She says about one year.",
+      "rationale_zh": "她说大约一年。",
+      "segments": [
+       4
+      ],
+      "evidence": [
+       {
+        "segment": 4,
+        "excerpt": "Depuis un an, à peu près."
+       }
+      ]
+     },
+     {
+      "id": "d11-l03",
+      "kind": "detail",
+      "question": "Combien de places reste-t-il dans le groupe du soir ?",
+      "expected_answer": "Trois.",
+      "rationale_en": "Three places are left on Tuesday and Thursday evenings.",
+      "rationale_zh": "周二周四晚上还剩三个名额。",
+      "segments": [
+       7
+      ],
+      "evidence": [
+       {
+        "segment": 7,
+        "excerpt": "Il en reste trois"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 11 · Pourquoi j'apprends le français",
+    "prompt": "Le centre communautaire vous demande un court texte de présentation avant le début des cours.",
+    "requirements": [
+     "Présentez-vous (pays d'origine, travail ou études).",
+     "Expliquez pourquoi vous apprenez le français.",
+     "Décrivez une situation où le français est difficile pour vous."
+    ],
+    "word_min": 90,
+    "word_max": 130
+   }
+  },
+  {
+   "day": 12,
+   "level": "B1",
+   "theme_en": "Winter tyres and a garage appointment",
+   "theme_zh": "冬季轮胎和修车预约",
+   "reading": {
+    "title": "Jour 12 · Les pneus d'hiver",
+    "paragraphs": [
+     "Au Québec, les pneus d'hiver sont obligatoires du 1er décembre au 15 mars pour les voitures de promenade. Une voiture sans pneus d'hiver pendant cette période peut recevoir une amende.",
+     "Les garages sont très occupés en novembre, car tout le monde veut faire changer ses pneus en même temps. Il est donc conseillé de prendre rendez-vous dès la fin d'octobre.",
+     "Si vous n'avez pas de place pour ranger vos pneus d'été, certains garages offrent un service d'entreposage pour environ 80 $ par saison."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "De quoi parle principalement ce texte ?",
+      "reference_answer": "De l'obligation d'avoir des pneus d'hiver et de la façon de s'organiser.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Du prix des voitures neuves.",
+        "why_wrong_en": "New cars are not discussed.",
+        "why_wrong_zh": "没有谈新车。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "les pneus d'hiver sont obligatoires"
+       }
+      ],
+      "explanation_en": "The text explains the rule and how to plan for it.",
+      "explanation_zh": "文章说明规定以及如何安排。"
+     },
+     {
+      "kind": "detail",
+      "question": "Pendant quelle période les pneus d'hiver sont-ils obligatoires ?",
+      "reference_answer": "Du 1er décembre au 15 mars.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Tout le mois de novembre.",
+        "why_wrong_en": "November is when garages are busy.",
+        "why_wrong_zh": "十一月是修车行最忙的时候。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "du 1er décembre au 15 mars"
+       }
+      ],
+      "explanation_en": "Paragraph 1 gives the dates.",
+      "explanation_zh": "第一段给出了日期。"
+     },
+     {
+      "kind": "inference",
+      "question": "Que risque une personne qui attend la fin novembre pour appeler le garage ?",
+      "reference_answer": "De ne pas trouver de rendez-vous à temps, car les garages sont très occupés.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "De payer moins cher.",
+        "why_wrong_en": "Nothing says late appointments are cheaper.",
+        "why_wrong_zh": "文中没有说晚预约更便宜。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "Les garages sont très occupés en novembre"
+       }
+      ],
+      "explanation_en": "Busy garages in November mean late callers may wait too long.",
+      "explanation_zh": "十一月修车行很忙，晚打电话可能约不上。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 12 · Au téléphone avec le garage",
+    "lines": [
+     {
+      "speaker": "Garagiste",
+      "text": "Garage Bélanger, bonjour !"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Bonjour, je voudrais un rendez-vous pour installer mes pneus d'hiver."
+     },
+     {
+      "speaker": "Garagiste",
+      "text": "Ah, on est très occupés. Le premier rendez-vous libre, c'est le 18 novembre, à huit heures."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Le 18, ça va. Combien de temps ça prend ?"
+     },
+     {
+      "speaker": "Garagiste",
+      "text": "À peu près quarante-cinq minutes. Vous pouvez attendre ici, on a du café."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Et vous pouvez garder mes pneus d'été jusqu'au printemps ?"
+     },
+     {
+      "speaker": "Garagiste",
+      "text": "Oui, l'entreposage coûte quatre-vingts dollars pour la saison."
+     }
+    ],
+    "items": [
+     {
+      "id": "d12-l01",
+      "kind": "main_idea",
+      "question": "Pourquoi Sofia appelle-t-elle le garage ?",
+      "expected_answer": "Pour prendre rendez-vous afin d'installer ses pneus d'hiver.",
+      "rationale_en": "She wants an appointment for winter tyres.",
+      "rationale_zh": "她想预约换冬季轮胎。",
+      "segments": [
+       2
+      ],
+      "evidence": [
+       {
+        "segment": 2,
+        "excerpt": "je voudrais un rendez-vous pour installer mes pneus d'hiver"
+       }
+      ]
+     },
+     {
+      "id": "d12-l02",
+      "kind": "detail",
+      "question": "Quelle est la date du rendez-vous ?",
+      "expected_answer": "Le 18 novembre, à huit heures.",
+      "rationale_en": "She accepts the first free slot.",
+      "rationale_zh": "她接受了第一个空位。",
+      "segments": [
+       3,
+       4
+      ],
+      "evidence": [
+       {
+        "segment": 3,
+        "excerpt": "le 18 novembre, à huit heures"
+       },
+       {
+        "segment": 4,
+        "excerpt": "Le 18, ça va."
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 12 · Déplacer un rendez-vous",
+    "prompt": "Vous ne pouvez pas aller à votre rendez-vous au garage. Écrivez un courriel pour le déplacer.",
+    "requirements": [
+     "Rappelez la date et l'heure du rendez-vous prévu.",
+     "Expliquez pourquoi vous ne pouvez pas venir.",
+     "Proposez deux autres moments possibles."
+    ],
+    "word_min": 80,
+    "word_max": 120
+   }
+  },
+  {
+   "day": 13,
+   "level": "B1",
+   "theme_en": "Volunteering at a food bank",
+   "theme_zh": "在食物银行做志愿者",
+   "reading": {
+    "title": "Jour 13 · Devenir bénévole",
+    "paragraphs": [
+     "La banque alimentaire du quartier distribue chaque semaine des paniers de nourriture à plus de trois cents familles. Pour y arriver, elle compte sur une équipe de bénévoles.",
+     "Les bénévoles trient les dons, préparent les paniers et accueillent les familles le jeudi. Il n'est pas nécessaire de s'engager chaque semaine : même deux heures par mois sont utiles.",
+     "Plusieurs nouveaux arrivants nous disent que le bénévolat les a aidés à pratiquer le français et à se faire des amis. C'est aussi une expérience que vous pouvez mentionner dans votre CV."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Que cherche la banque alimentaire ?",
+      "reference_answer": "Des bénévoles pour l'aider à préparer et distribuer les paniers.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Des dons d'argent seulement.",
+        "why_wrong_en": "The text is about volunteering, not money.",
+        "why_wrong_zh": "文章讲的是志愿服务，不是捐钱。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "elle compte sur une équipe de bénévoles"
+       }
+      ],
+      "explanation_en": "The text invites people to volunteer.",
+      "explanation_zh": "文章邀请大家做志愿者。"
+     },
+     {
+      "kind": "detail",
+      "question": "Combien de temps faut-il donner, au minimum ?",
+      "reference_answer": "Même deux heures par mois sont utiles.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Chaque jeudi, toute la journée.",
+        "why_wrong_en": "Weekly commitment is not necessary.",
+        "why_wrong_zh": "不必每周参加。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "même deux heures par mois sont utiles"
+       }
+      ],
+      "explanation_en": "A small commitment is welcome.",
+      "explanation_zh": "少量时间也欢迎。"
+     },
+     {
+      "kind": "inference",
+      "question": "Pourquoi le texte parle-t-il des nouveaux arrivants ?",
+      "reference_answer": "Pour montrer que le bénévolat peut aussi les aider : français, amis et CV.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Parce que seuls les nouveaux arrivants peuvent être bénévoles.",
+        "why_wrong_en": "Nothing limits who can volunteer.",
+        "why_wrong_zh": "文中没有限制谁可以做志愿者。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "le bénévolat les a aidés à pratiquer le français"
+       }
+      ],
+      "explanation_en": "It suggests volunteering benefits the volunteer too.",
+      "explanation_zh": "文章暗示志愿服务对志愿者本人也有好处。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 13 · Le premier jeudi",
+    "lines": [
+     {
+      "speaker": "Coordonnatrice",
+      "text": "Bienvenue, Sofia ! Merci d'être là. Aujourd'hui, tu vas travailler avec Ahmed au tri des dons."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "D'accord. Qu'est-ce que je dois faire exactement ?"
+     },
+     {
+      "speaker": "Ahmed",
+      "text": "On vérifie les dates sur les boîtes de conserve. Si la date est passée, on met la boîte dans le bac gris."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Et les fruits et légumes ?"
+     },
+     {
+      "speaker": "Ahmed",
+      "text": "Ceux-là vont directement à la table de l'entrée, parce qu'on les distribue en premier."
+     },
+     {
+      "speaker": "Coordonnatrice",
+      "text": "À midi, on mange tous ensemble. C'est le meilleur moment pour faire connaissance."
+     }
+    ],
+    "items": [
+     {
+      "id": "d13-l01",
+      "kind": "main_idea",
+      "question": "Quelle tâche Sofia fait-elle aujourd'hui ?",
+      "expected_answer": "Elle trie les dons avec Ahmed.",
+      "rationale_en": "The coordinator assigns her to sorting donations.",
+      "rationale_zh": "协调员安排她分拣捐赠品。",
+      "segments": [
+       1
+      ],
+      "evidence": [
+       {
+        "segment": 1,
+        "excerpt": "tu vas travailler avec Ahmed au tri des dons"
+       }
+      ]
+     },
+     {
+      "id": "d13-l02",
+      "kind": "detail",
+      "question": "Que fait-on avec une boîte dont la date est passée ?",
+      "expected_answer": "On la met dans le bac gris.",
+      "rationale_en": "Ahmed explains where expired cans go.",
+      "rationale_zh": "Ahmed 解释了过期罐头放哪里。",
+      "segments": [
+       3
+      ],
+      "evidence": [
+       {
+        "segment": 3,
+        "excerpt": "on met la boîte dans le bac gris"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 13 · Proposer son aide",
+    "prompt": "Vous voulez devenir bénévole à la banque alimentaire. Écrivez un courriel à la coordonnatrice.",
+    "requirements": [
+     "Expliquez pourquoi vous voulez être bénévole.",
+     "Indiquez vos disponibilités.",
+     "Dites ce que vous savez faire ou ce que vous aimeriez apprendre."
+    ],
+    "word_min": 90,
+    "word_max": 130
+   }
+  },
+  {
+   "day": 14,
+   "level": "B1",
+   "theme_en": "A weekend at the sugar shack",
+   "theme_zh": "周末去枫糖屋",
+   "reading": {
+    "title": "Jour 14 · Le temps des sucres",
+    "paragraphs": [
+     "Chaque printemps, quand les nuits sont encore froides mais que les journées deviennent plus douces, la sève commence à couler dans les érables. C'est le temps des sucres.",
+     "Beaucoup de familles vont alors à la cabane à sucre. On y mange un repas traditionnel avec des fèves au lard, du jambon et des crêpes, le tout servi avec beaucoup de sirop d'érable.",
+     "Le moment préféré des enfants est la tire sur la neige : on verse du sirop chaud sur la neige propre, puis on l'enroule sur un bâton. Il vaut mieux réserver sa place, car les cabanes populaires sont souvent complètes la fin de semaine."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Quel est le sujet du texte ?",
+      "reference_answer": "La tradition du temps des sucres et de la cabane à sucre au printemps.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "La fabrication du pain.",
+        "why_wrong_en": "Bread is not mentioned.",
+        "why_wrong_zh": "没有提到面包。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "C'est le temps des sucres."
+       }
+      ],
+      "explanation_en": "The text describes a spring tradition.",
+      "explanation_zh": "文章介绍一个春天的传统。"
+     },
+     {
+      "kind": "detail",
+      "question": "Quand la sève commence-t-elle à couler ?",
+      "reference_answer": "Au printemps, quand les nuits sont froides et les journées plus douces.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "En plein été.",
+        "why_wrong_en": "The text says spring.",
+        "why_wrong_zh": "文中说的是春天。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p1",
+        "excerpt": "quand les nuits sont encore froides mais que les journées deviennent plus douces"
+       }
+      ],
+      "explanation_en": "Cold nights and milder days start the sap.",
+      "explanation_zh": "夜里冷、白天转暖时，树液开始流。"
+     },
+     {
+      "kind": "inference",
+      "question": "Pourquoi est-il conseillé de réserver ?",
+      "reference_answer": "Parce que les cabanes populaires sont souvent complètes la fin de semaine.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Parce que le repas est gratuit pour les réservations.",
+        "why_wrong_en": "No free meal is mentioned.",
+        "why_wrong_zh": "没有提到免费餐。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "les cabanes populaires sont souvent complètes la fin de semaine"
+       }
+      ],
+      "explanation_en": "Booking avoids finding the place full.",
+      "explanation_zh": "预约可以避免没位子。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 14 · On organise la sortie",
+    "lines": [
+     {
+      "speaker": "Marc",
+      "text": "Sofia, tu es déjà allée à la cabane à sucre ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Non, jamais. Mes collègues en parlent tout le temps, mais je ne sais pas vraiment ce que c'est."
+     },
+     {
+      "speaker": "Marc",
+      "text": "Il faut que tu essaies ! On y va avec ma famille le 29 mars. Tu veux venir avec nous ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Avec plaisir ! C'est loin d'ici ?"
+     },
+     {
+      "speaker": "Marc",
+      "text": "Une heure de route. Je passe te prendre à dix heures, et on revient vers seize heures."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Parfait. Qu'est-ce que je dois apporter ?"
+     },
+     {
+      "speaker": "Marc",
+      "text": "Des bottes et des vêtements chauds, parce qu'on fait une promenade dans le bois après le repas."
+     }
+    ],
+    "items": [
+     {
+      "id": "d14-l01",
+      "kind": "main_idea",
+      "question": "Qu'est-ce que Marc propose à Sofia ?",
+      "expected_answer": "De venir à la cabane à sucre avec sa famille le 29 mars.",
+      "rationale_en": "Marc invites her on the family outing.",
+      "rationale_zh": "Marc 邀请她参加家庭出游。",
+      "segments": [
+       3
+      ],
+      "evidence": [
+       {
+        "segment": 3,
+        "excerpt": "Tu veux venir avec nous ?"
+       }
+      ]
+     },
+     {
+      "id": "d14-l02",
+      "kind": "detail",
+      "question": "Pourquoi Sofia doit-elle apporter des bottes ?",
+      "expected_answer": "Parce qu'il y a une promenade dans le bois après le repas.",
+      "rationale_en": "The walk in the woods explains the boots.",
+      "rationale_zh": "因为饭后要在林中散步。",
+      "segments": [
+       7
+      ],
+      "evidence": [
+       {
+        "segment": 7,
+        "excerpt": "on fait une promenade dans le bois après le repas"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 14 · Raconter une sortie",
+    "prompt": "Vous êtes allé·e à la cabane à sucre. Écrivez un message à un ami pour raconter votre journée.",
+    "requirements": [
+     "Racontez ce que vous avez fait (au passé composé).",
+     "Décrivez ce que vous avez mangé.",
+     "Donnez votre avis et dites si vous voulez y retourner."
+    ],
+    "word_min": 100,
+    "word_max": 140
+   }
+  },
+  {
+   "day": 15,
+   "level": "B1",
+   "theme_en": "After the interview: feedback and next steps",
+   "theme_zh": "面试之后：反馈和下一步",
+   "reading": {
+    "title": "Jour 15 · Réponse après l'entrevue",
+    "paragraphs": [
+     "Bonjour Sofia, merci d'être venue à l'entrevue mercredi. Toute l'équipe a apprécié votre énergie et votre sourire avec les clients pendant l'essai.",
+     "Nous avons le plaisir de vous offrir le poste de commis la fin de semaine. Votre premier quart de travail aura lieu le samedi 7 octobre, de 7 h à 15 h. Le premier jour, vous suivrez Julie, qui vous montrera la caisse.",
+     "Pendant la période d'essai de trois mois, nous ferons un bilan avec vous chaque mois. Si vous voulez travailler plus d'heures plus tard, il sera possible d'ajouter des quarts en semaine."
+    ],
+    "items": [
+     {
+      "kind": "main_idea",
+      "question": "Quelle est la nouvelle principale de ce courriel ?",
+      "reference_answer": "Sofia obtient le poste de commis la fin de semaine.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "L'entrevue est reportée.",
+        "why_wrong_en": "The interview already took place.",
+        "why_wrong_zh": "面试已经结束了。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "Nous avons le plaisir de vous offrir le poste"
+       }
+      ],
+      "explanation_en": "The email offers her the job.",
+      "explanation_zh": "邮件通知她得到了这份工作。"
+     },
+     {
+      "kind": "detail",
+      "question": "Que fera Sofia le premier jour ?",
+      "reference_answer": "Elle suivra Julie, qui lui montrera la caisse.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Elle travaillera seule à la caisse.",
+        "why_wrong_en": "She will follow Julie.",
+        "why_wrong_zh": "她会跟着 Julie。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p2",
+        "excerpt": "vous suivrez Julie, qui vous montrera la caisse"
+       }
+      ],
+      "explanation_en": "Julie trains her on the first day.",
+      "explanation_zh": "第一天 Julie 带她学收银。"
+     },
+     {
+      "kind": "inference",
+      "question": "Qu'est-ce qui montre que Sofia pourra évoluer dans ce travail ?",
+      "reference_answer": "Il sera possible d'ajouter des quarts en semaine plus tard.",
+      "accepted_alternatives": [],
+      "wrong_answers": [
+       {
+        "answer": "Elle deviendra gérante après trois mois.",
+        "why_wrong_en": "No promotion is mentioned.",
+        "why_wrong_zh": "文中没有提到升职。"
+       }
+      ],
+      "evidence": [
+       {
+        "segment": "p3",
+        "excerpt": "il sera possible d'ajouter des quarts en semaine"
+       }
+      ],
+      "explanation_en": "More shifts later suggest room to grow.",
+      "explanation_zh": "以后可以加班次，说明有发展空间。"
+     }
+    ]
+   },
+   "listening": {
+    "title": "Jour 15 · Le bilan du premier mois",
+    "lines": [
+     {
+      "speaker": "Julie",
+      "text": "Alors, Sofia, ça fait un mois. Comment ça se passe pour toi ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "Très bien, je pense. Au début, j'avais peur de ne pas comprendre les clients, surtout quand ils parlent vite."
+     },
+     {
+      "speaker": "Julie",
+      "text": "Et maintenant ?"
+     },
+     {
+      "speaker": "Sofia",
+      "text": "C'est plus facile. J'ai appris les expressions qu'on entend tous les jours, comme « pour emporter » ou « je vais prendre un allongé »."
+     },
+     {
+      "speaker": "Julie",
+      "text": "Oui, je l'ai remarqué. Les clients t'aiment bien. Le seul point à améliorer, c'est la vitesse à la caisse le dimanche matin."
+     },
+     {
+      "speaker": "Sofia",
+      "text": "C'est vrai, il y a beaucoup de monde. Je vais m'entraîner."
+     },
+     {
+      "speaker": "Julie",
+      "text": "Parfait. Et si tu veux, tu peux faire un quart de plus le mercredi."
+     }
+    ],
+    "items": [
+     {
+      "id": "d15-l01",
+      "kind": "main_idea",
+      "question": "De quoi parlent Julie et Sofia ?",
+      "expected_answer": "Du bilan du premier mois de Sofia au travail.",
+      "rationale_en": "Julie opens a one-month review.",
+      "rationale_zh": "Julie 开始一个月的工作总结。",
+      "segments": [
+       1
+      ],
+      "evidence": [
+       {
+        "segment": 1,
+        "excerpt": "ça fait un mois"
+       }
+      ]
+     },
+     {
+      "id": "d15-l02",
+      "kind": "detail",
+      "question": "Qu'est-ce que Sofia doit améliorer ?",
+      "expected_answer": "Sa vitesse à la caisse le dimanche matin.",
+      "rationale_en": "Julie names one point to improve.",
+      "rationale_zh": "Julie 指出一个需要改进的地方。",
+      "segments": [
+       5
+      ],
+      "evidence": [
+       {
+        "segment": 5,
+        "excerpt": "la vitesse à la caisse le dimanche matin"
+       }
+      ]
+     },
+     {
+      "id": "d15-l03",
+      "kind": "inference",
+      "question": "Que montre la proposition finale de Julie ?",
+      "expected_answer": "Qu'elle est satisfaite du travail de Sofia.",
+      "rationale_en": "Offering an extra shift suggests she is happy with Sofia.",
+      "rationale_zh": "多给一个班次说明她对 Sofia 满意。",
+      "segments": [
+       5,
+       7
+      ],
+      "evidence": [
+       {
+        "segment": 5,
+        "excerpt": "Les clients t'aiment bien."
+       },
+       {
+        "segment": 7,
+        "excerpt": "tu peux faire un quart de plus le mercredi"
+       }
+      ]
+     }
+    ]
+   },
+   "writing": {
+    "title": "Jour 15 · Bilan de mes deux semaines",
+    "prompt": "Vous avez terminé ces quinze jours de pratique. Écrivez un texte pour faire le bilan de vos progrès en français.",
+    "requirements": [
+     "Dites ce qui est devenu plus facile pour vous.",
+     "Donnez un exemple d'une situation réussie en français.",
+     "Fixez-vous deux objectifs pour le mois prochain."
+    ],
+    "word_min": 100,
+    "word_max": 150
+   }
+  }
+ ]
+}
