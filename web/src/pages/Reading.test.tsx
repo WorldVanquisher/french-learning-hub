@@ -44,6 +44,11 @@ function serve(server: Server) {
     const view = (l: ReadingLessonView) => ({ ...l, generation });
     const find = (id: number) => server.lessons.find((l) => l.lesson.id === id);
     let m: RegExpExecArray | null;
+    if (p === "/api/saved-phrases" && method === "GET") return json(200, { schema_version: "saved_phrases_v1", rule: "r", saved: 0, items: [] });
+    if (p === "/api/saved-phrases" && method === "POST") {
+      const b = JSON.parse(body) as { phrase: string; sentence: string; source_kind: string; source_id: number; position: string };
+      return json(200, { changed: true, item: { id: 1, phrase: b.phrase, sentence: b.sentence, source_kind: b.source_kind, source_id: b.source_id, source_position: b.position, saved: true, saved_at: "t", changed_at: "t" } });
+    }
     if (method === "GET" && p === "/api/reading/lessons")
       return json(200, {
         generation,
@@ -152,6 +157,29 @@ describe("Reading (private workbench)", () => {
     expect(show).toHaveFocus();
     const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
     expect(css).toMatch(/\.reading-passage:focus-visible[^{}]*\{\s*outline:\s*3px solid var\(--text\);/);
+  });
+
+  it("saves a word selected in the passage with one press: the paragraph, its sentence and the passage are sent", async () => {
+    const lesson = lessonView({ passage: { ...lessonView().passage, id: 41 } });
+    const server = newServer([lesson]);
+    serve(server);
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lesson.lesson.title }));
+    const unit = (await screen.findByRole("region", { name: "Passage" })).querySelector<HTMLElement>('[data-phrase-unit][data-phrase-position="p2"]')!;
+    expect(unit).toBeTruthy();
+    const node = unit.firstChild!;
+    const word = (node.textContent ?? "").split(/\s+/).find((w) => /^[\p{L}]{5,}$/u.test(w))!;
+    const at = node.textContent!.indexOf(word);
+    window.getSelection()!.setBaseAndExtent(node, at, node, at + word.length);
+    await act(async () => void document.dispatchEvent(new Event("selectionchange")));
+    fireEvent.click(await screen.findByRole("button", { name: "Save word" }));
+    await screen.findByText(`Saved “${word}” to My vocabulary.`);
+    const posts = server.calls.filter((c) => c.method === "POST" && c.path === "/api/saved-phrases");
+    expect(posts).toHaveLength(1);
+    const sent = JSON.parse(posts[0].body);
+    expect(sent).toMatchObject({ phrase: word, source_kind: "reading", source_id: 41, position: "p2" });
+    expect(unit.textContent).toContain(sent.sentence);
+    expect(writes(server).filter((c) => c.path !== "/api/saved-phrases")).toEqual([]); // nothing else was written
   });
 
   it("imports an authored example without a provider call, keeps the passage visible and hides answers and evidence until reveal", async () => {

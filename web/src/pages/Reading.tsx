@@ -26,6 +26,7 @@ import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 import { ARTICLE_LIMITS, checkArticle, convertArticle } from "./reading/articleFile";
 import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords } from "./reading/SavedWordMarks";
+import { SavePhraseScope } from "./reading/SavePhraseScope";
 
 // Exam Reading v1 (private workbench only; never in the public demo).
 //
@@ -533,13 +534,14 @@ function PassageView({
         where={t("report.where.passage")}
       />
       <SavedWordsSwitch on={marks.on} onChange={marks.set} words={marks.words} passageEmpty={marks.empty} onRetry={marks.retry} />
+      <SavePhraseScope kind="reading" sourceId={passage.id}>
       <SavedWordsOpenScope words={marks.words}>
       {passage.segments.map((s) => {
         const hit = highlight && highlight.segment === s.id ? s.text.indexOf(highlight.excerpt) : -1;
         return (
           <p key={s.id} id={segmentDomId(lessonId, s.id)} className={hit >= 0 ? "reading-paragraph cited" : "reading-paragraph"}>
             <span className="hint reading-pid">{s.id}</span>{" "}
-            <span lang="fr" className="french">
+            <span lang="fr" className="french" data-phrase-unit="" data-phrase-position={s.id}>
               <SavedWordText
                 idPrefix={segmentDomId(lessonId, s.id)}
                 text={s.text}
@@ -552,6 +554,7 @@ function PassageView({
         );
       })}
       </SavedWordsOpenScope>
+      </SavePhraseScope>
     </section>
   );
 }

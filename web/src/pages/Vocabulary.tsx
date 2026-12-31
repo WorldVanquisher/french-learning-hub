@@ -15,6 +15,7 @@ import type {
 import { ankiFile, ankiFileName, ankiVocabularyRows, saveTextFile } from "./anki";
 import { ConceptKinds } from "./ConceptKinds";
 import { RecallPractice } from "./RecallPractice";
+import { SavedPhrases } from "./SavedPhrases";
 import { buildDictationRound, buildRound, type ClozeCandidate, type ClozeRound, type DictationRound } from "./cloze";
 import { VocabularyCloze } from "./VocabularyCloze";
 import { VocabularyDictation } from "./VocabularyDictation";
@@ -714,6 +715,7 @@ export function VocabularyBook({
         )}
       </section>
       </SectionShownContext.Provider>
+      {screen.kind === "list" ? <SavedPhrases /> : null}
       {screen.kind === "list" ? (
         <ConceptKinds
           kind="vocabulary"

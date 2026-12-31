@@ -9,6 +9,7 @@ import { ContentReports } from "../components/ContentReports";
 import { ReportIssue } from "../components/ReportIssue";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords, type SavedWords } from "./reading/SavedWordMarks";
+import { SavePhraseScope } from "./reading/SavePhraseScope";
 import { SectionShownContext } from "../speech/frenchVoice";
 import type {
   ListeningDaily,
@@ -1599,7 +1600,8 @@ function OverviewRow({
 // transcript opened after the reveal; every other place (the reader's script,
 // the cited evidence) shows the line plain.
 type LineMarks = { words: SavedWords; idPrefix: string; onOpenRecord?: (entryId: number) => void };
-function SegmentLine({ material, s, marks }: { material: ListeningMaterial; s: TranscriptSegment; marks?: LineMarks }) {
+// `savable` (the full transcript only) makes the line a unit of select-to-save: its position is the line number.
+function SegmentLine({ material, s, marks, savable }: { material: ListeningMaterial; s: TranscriptSegment; marks?: LineMarks; savable?: boolean }) {
   const { t } = useI18n();
   return (
     <p className="listening-segment">
@@ -1617,7 +1619,7 @@ function SegmentLine({ material, s, marks }: { material: ListeningMaterial; s: T
           <strong lang="fr">{s.speaker} :</strong>{" "}
         </>
       ) : null}
-      <span lang="fr" className="french">
+      <span lang="fr" className="french" {...(savable ? { "data-phrase-unit": "", "data-phrase-position": String(s.index) } : {})}>
         {marks ? <SavedWordText idPrefix={`${marks.idPrefix}-seg-${s.index}`} text={s.text} words={marks.words} onOpenRecord={marks.onOpenRecord} /> : s.text}
       </span>
     </p>
@@ -1630,11 +1632,13 @@ const TranscriptView = memo(function TranscriptView({ material, transcript, mark
   const { t } = useI18n();
   return (
     <section className="source-view" aria-label={t("listening.transcript.region")}>
-      <SavedWordsOpenScope words={marks?.words ?? { status: "off" }}>
-        {transcript.segments.map((s) => (
-          <SegmentLine key={s.index} material={material} s={s} marks={marks} />
-        ))}
-      </SavedWordsOpenScope>
+      <SavePhraseScope kind="listening" sourceId={transcript.id}>
+        <SavedWordsOpenScope words={marks?.words ?? { status: "off" }}>
+          {transcript.segments.map((s) => (
+            <SegmentLine key={s.index} material={material} s={s} marks={marks} savable />
+          ))}
+        </SavedWordsOpenScope>
+      </SavePhraseScope>
     </section>
   );
 });

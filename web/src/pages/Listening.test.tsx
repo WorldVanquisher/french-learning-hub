@@ -108,6 +108,11 @@ function serve(server: Server) {
     const view = (l: ListeningLesson) => ({ ...l, generation, notification, state: stateOf(l), current_exercise_id: currentExerciseId(l) });
     const find = (id: number) => server.lessons.find((l) => l.material.id === id);
     let m: RegExpExecArray | null;
+    if (p === "/api/saved-phrases" && method === "GET") return json(200, { schema_version: "saved_phrases_v1", rule: "r", saved: 0, items: [] });
+    if (p === "/api/saved-phrases" && method === "POST") {
+      const b = JSON.parse(body) as { phrase: string; sentence: string; source_kind: string; source_id: number; position: string };
+      return json(200, { changed: true, item: { id: 1, phrase: b.phrase, sentence: b.sentence, source_kind: b.source_kind, source_id: b.source_id, source_position: b.position, saved: true, saved_at: "t", changed_at: "t" } });
+    }
     if (method === "GET" && p === "/api/listening/materials") {
       return json(200, {
         generation,
@@ -295,6 +300,28 @@ describe("Listening (private workbench)", () => {
     for (const s of segments) expect(within(full).getByText(s.text)).toBeInTheDocument();
     expect(exercisePosts(server)).toHaveLength(1);
     expect(writes(server)).toHaveLength(1);
+  });
+
+  it("saves a word selected in the revealed transcript (line number and transcript id sent) and offers it nowhere before the reveal", async () => {
+    const server: Server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] };
+    serve(server);
+    await openLesson();
+    expect(document.querySelector("[data-phrase-unit]")).toBeNull(); // nothing to select before the reveal
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show the full transcript" }));
+    const full = screen.getByRole("region", { name: "Full transcript" });
+    const unit = full.querySelector<HTMLElement>('[data-phrase-unit][data-phrase-position="4"]')!;
+    expect(unit).toBeTruthy();
+    const node = unit.firstChild!;
+    const word = (node.textContent ?? "").split(/\s+/).find((w) => /^[\p{L}]{5,}$/u.test(w))!;
+    const at = node.textContent!.indexOf(word);
+    window.getSelection()!.setBaseAndExtent(node, at, node, at + word.length);
+    await act(async () => void document.dispatchEvent(new Event("selectionchange")));
+    fireEvent.click(await screen.findByRole("button", { name: "Save word" }));
+    await screen.findByText(`Saved “${word}” to My vocabulary.`);
+    const posts = server.calls.filter((c) => c.method === "POST" && c.path === "/api/saved-phrases");
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0].body)).toMatchObject({ phrase: word, source_kind: "listening", source_id: lesson().transcript!.id, position: "4" });
   });
 
   it("saves one missed point as a normal learning record only after explicit confirmation", async () => {

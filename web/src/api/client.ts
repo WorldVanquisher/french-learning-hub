@@ -6,6 +6,7 @@
 import type { PriorQuestions } from "../types/priorQuestions";
 import type { ContentErrorReport, ContentErrorReportInput, ContentErrorReportList } from "../types/contentReport";
 import type { VocabularyList, VocabularyRemoveResult, VocabularySaveResult } from "../types/vocabulary";
+import type { SavedPhraseList, SavedPhraseRemoveResult, SavedPhraseSaveResult, SavedPhraseSourceKind } from "../types/savedPhrases";
 import type { LearningWeek, RepeatedMistakes, ReviewToday } from "../types/reviewToday";
 import type { HistoryExportOptions, HistoryExportPreview, HistoryImportPreview } from "../types/history";
 import type { ExamForms, ExamSessionRow, ExamView } from "../types/exam";
@@ -1158,6 +1159,25 @@ export function saveVocabulary(conceptId: number, unitId: number, fetchImpl: typ
 // removeVocabulary removes a saved Concept from the list (history kept); a repeat is safe.
 export function removeVocabulary(conceptId: number, fetchImpl: typeof fetch = fetch): Promise<VocabularyRemoveResult> {
   return request<VocabularyRemoveResult>("DELETE", `/vocabulary/${conceptId}`, undefined, fetchImpl);
+}
+
+// ---- Saved phrases (private; saved straight from a text, not Concepts) ----
+
+export function getSavedPhrases(fetchImpl: typeof fetch = fetch): Promise<SavedPhraseList> {
+  return request<SavedPhraseList>("GET", "/saved-phrases", undefined, fetchImpl);
+}
+
+// saveSavedPhrase saves one selection with its sentence and source; a repeat changes nothing.
+export function saveSavedPhrase(
+  body: { phrase: string; sentence: string; source_kind: SavedPhraseSourceKind; source_id: number; position: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<SavedPhraseSaveResult> {
+  return request<SavedPhraseSaveResult>("POST", "/saved-phrases", body, fetchImpl);
+}
+
+// removeSavedPhrase removes it from the list (history kept); a repeat is safe.
+export function removeSavedPhrase(id: number, fetchImpl: typeof fetch = fetch): Promise<SavedPhraseRemoveResult> {
+  return request<SavedPhraseRemoveResult>("DELETE", `/saved-phrases/${id}`, undefined, fetchImpl);
 }
 
 // getEntrySource reads a record's structured source, or linked:false.
