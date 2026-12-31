@@ -46,6 +46,8 @@ describe("StarterCourse on Home", () => {
     expect(await screen.findByText("Added 45 starter items.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Start day 1" })).toBeTruthy();
     expect(screen.getAllByText("(machine-written, not an official exam)")).toHaveLength(15);
+    // W2A-003: the hint names the Listening button by its label.
+    expect(screen.getByText(/use “Read the whole text aloud” under Local voice/)).toBeTruthy();
   });
 
   it("starts day 1 in Reading and opens each part of a day", async () => {

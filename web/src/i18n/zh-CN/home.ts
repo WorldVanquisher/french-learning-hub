@@ -61,7 +61,7 @@ export const messages: Record<keyof typeof en, string> = {
   "home.starter.openReadingNamed": "打开第 {day} 天的阅读",
   "home.starter.openListeningNamed": "打开第 {day} 天的听力",
   "home.starter.openWritingNamed": "打开第 {day} 天的写作任务",
-  "home.starter.listeningHint": "听力脚本没有录音：请用“朗读”，它使用你设备上的法语语音。",
+  "home.starter.listeningHint": "听力脚本没有录音：请用“本机语音”下的“朗读全文”，它使用你设备上的法语语音。",
   "home.starter.remove": "移除入门课程",
   "home.starter.removeConfirm": "移除所有你还没做过的入门内容？会保留：你自己的课程、已保存的写作草稿、收藏的词和保存的错题。不保留：在入门写作任务里打了字但没保存的文字，以及只做过听写或只做过练习的那几天。",
   "home.starter.removeYes": "移除",

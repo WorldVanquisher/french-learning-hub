@@ -59,7 +59,7 @@ export const messages = {
   "home.starter.openReadingNamed": "Open the reading of day {day}",
   "home.starter.openListeningNamed": "Open the listening of day {day}",
   "home.starter.openWritingNamed": "Open the writing task of day {day}",
-  "home.starter.listeningHint": "Listening scripts have no recording: use Read aloud, which uses your device's French voice.",
+  "home.starter.listeningHint": "Listening scripts have no recording: use “Read the whole text aloud” under Local voice, which uses your device's French voice.",
   "home.starter.remove": "Remove the starter course",
   "home.starter.removeConfirm": "Remove every starter item you have not worked on? Kept: your own lessons, saved writing drafts, saved words and saved mistakes. Not kept: text you typed in a starter writing task but did not save, and the days where you only did a dictation or a practice.",
   "home.starter.removeYes": "Remove",
