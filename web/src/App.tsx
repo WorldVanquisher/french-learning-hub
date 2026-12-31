@@ -1,19 +1,20 @@
+// The deferred sections' stylesheets stay in the entry stylesheet, in the order
+// they always had (first in it), so a section's file arriving later never
+// reorders the cascade (WorkbenchBuild.test.ts).
+import "./components/AccentBar.css";
+import "./pages/Dictation.css";
+import "./components/WordLookup.css";
 import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { KnowledgeLibrary } from "./pages/KnowledgeLibrary";
-import { Listening } from "./pages/Listening";
-import { Reading } from "./pages/Reading";
-import { Writing } from "./pages/Writing";
-import { Speaking } from "./pages/Speaking";
-import { MistakeNotebook, type NotebookMode } from "./pages/MistakeNotebook";
 import { HOME_SECTIONS, LearningHome, type HomeSection, type HomeTarget } from "./pages/LearningHome";
 import { LazySection } from "./LazySection";
-import { ReviewToday } from "./pages/ReviewToday";
+import { deferredSection, prefetchWhenIdle } from "./deferredSection";
+import type { NotebookMode } from "./pages/MistakeNotebook";
+import type { ReviewResume } from "./pages/ReviewQueue";
+// Small, and shown in the same render as the click that opens them (the AI
+// suggestions tab, the inspector): kept in the entry script.
+import { ConceptSuggestions } from "./pages/ConceptSuggestions";
 import { AnnotationInspector } from "./pages/AnnotationInspector";
 import type { SourceOpen } from "./types/notebook";
-import { RecordsBrowser } from "./pages/RecordsBrowser";
-import { ReviewQueue, type ReviewResume } from "./pages/ReviewQueue";
-import { ConceptSuggestions } from "./pages/ConceptSuggestions";
-import { UnitInspection } from "./pages/UnitInspection";
 import { recordHeadingId, unitFocusId, type UnitTarget } from "./navigation";
 import { LanguageSelect, LocaleProvider, useI18n } from "./i18n";
 import { ExplanationLanguageProvider, ExplanationLanguageSelect } from "./explanationLanguage";
@@ -34,6 +35,28 @@ import { StarterCourse } from "./pages/StarterCourse";
 // record uses part of it.)
 const MockExam = lazy(() => import("./pages/MockExam").then((m) => ({ default: m.MockExam })));
 const ExperimentDashboard = lazy(() => import("./pages/ExperimentDashboard").then((m) => ({ default: m.ExperimentDashboard })));
+
+// The larger sections a first open does not show (the learning home is the
+// default) are their own files too, so a phone on mobile data downloads, parses
+// and runs less before the first screen. Unlike the two above, they are
+// prefetched once the page has loaded and the browser is idle (see the effect
+// in App), so opening one later is as immediate as before; only a section
+// opened before its file has arrived shows LazySection's loading line. Their
+// styles stay in the one entry stylesheet (WorkbenchBuild.test.ts).
+const RecordsBrowser = deferredSection(() => import("./pages/RecordsBrowser").then((m) => m.RecordsBrowser));
+const KnowledgeLibrary = deferredSection(() => import("./pages/KnowledgeLibrary").then((m) => m.KnowledgeLibrary));
+const Listening = deferredSection(() => import("./pages/Listening").then((m) => m.Listening));
+const Reading = deferredSection(() => import("./pages/Reading").then((m) => m.Reading));
+const Writing = deferredSection(() => import("./pages/Writing").then((m) => m.Writing));
+const Speaking = deferredSection(() => import("./pages/Speaking").then((m) => m.Speaking));
+const MistakeNotebook = deferredSection(() => import("./pages/MistakeNotebook").then((m) => m.MistakeNotebook));
+const ReviewQueue = deferredSection(() => import("./pages/ReviewQueue").then((m) => m.ReviewQueue));
+const UnitInspection = deferredSection(() => import("./pages/UnitInspection").then((m) => m.UnitInspection));
+const ReviewToday = deferredSection(() => import("./pages/ReviewToday").then((m) => m.ReviewToday));
+const PREFETCHED_SECTIONS = [
+  RecordsBrowser, KnowledgeLibrary, Listening, Reading, Writing, Speaking, MistakeNotebook,
+  ReviewQueue, UnitInspection, ReviewToday,
+].map((section) => section.preload);
 
 // The learning home lists the seven sections, then the Mock Exam.
 const HOME_WITH_EXAM: { target: HomeTarget | "exam"; title: HomeSection["title"]; body: HomeSection["body"]; action: HomeSection["action"] }[] = [
@@ -158,6 +181,9 @@ function Workbench() {
   useEffect(() => {
     document.title = t("app.documentTitleSection", { section: t(VIEW_COPY[view].tab) });
   }, [t, view]);
+
+  // The deferred sections' files, fetched after the first screen (see above).
+  useEffect(() => prefetchWhenIdle(PREFETCHED_SECTIONS), []);
 
   const show = (next: View) => {
     setFocus(null);
