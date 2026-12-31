@@ -507,6 +507,74 @@ describe("Reading (private workbench)", () => {
     });
   });
 
+  // F37E-006: does focus drop to the page when a save fails or its outcome is unknown? The Save button stays, but it was
+  // disabled while the request was on its way, and a browser moves focus off a focused button that becomes disabled (the
+  // focus fixup rule; jsdom does neither that nor blur a disabled element, so the test blurs it just before the click's
+  // re-render). Result: it does not. The workspace's focus rescue (workspace.tsx) gives focus back to the Save button once
+  // it is enabled again, next to the message, which is announced (role=alert). A learner who went to another field keeps
+  // their focus there.
+  describe("focus after a failed or unknown save (F37E-006)", () => {
+    const failCaptures = (how: "error" | "unknown") => {
+      const inner = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === "/api/captures" && (init?.method ?? "GET") === "POST") {
+          if (how === "unknown") throw new TypeError("Failed to fetch");
+          return new Response(JSON.stringify({ error: "database is locked" }), { status: 500, headers: { "Content-Type": "application/json" } });
+        }
+        return inner(input, init);
+      }) as typeof fetch;
+    };
+    const openQ3 = async (how: "error" | "unknown") => {
+      serve(newServer([lessonView()]));
+      failCaptures(how);
+      await openReading();
+      fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+      fireEvent.change(await screen.findByLabelText("Your answer to question 3"), { target: { value: "le mardi" } });
+      fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+      return screen.getByRole("group", { name: "Reference for question 3" });
+    };
+    const pressAndLoseFocus = (button: HTMLElement) => {
+      button.focus();
+      button.blur();
+      fireEvent.click(button);
+      expect(button).toBeDisabled();
+      expect(document.activeElement).toBe(document.body);
+    };
+    for (const how of ["error", "unknown"] as const) {
+      it(`one-click save (${how}): focus comes back to the Save button, not the page body`, async () => {
+        const q3 = await openQ3(how);
+        fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+        const save = within(q3).getByRole("button", { name: "Save to Mistake Notebook" });
+        pressAndLoseFocus(save);
+        expect(await within(q3).findByRole("alert")).toHaveTextContent(how === "error" ? /Not saved/ : /No response from the server/);
+        await waitFor(() => expect(document.activeElement).toBe(save));
+        expect(save).toBeEnabled();
+      });
+      it(`save-as-question form (${how}): focus comes back to the submit button`, async () => {
+        const q3 = await openQ3(how);
+        fireEvent.click(within(q3).getByRole("button", { name: "Save as a learning question…" }));
+        const form = screen.getByRole("form", { name: "Save a missed point from question 3" });
+        fireEvent.change(within(form).getByLabelText("What did you miss, or what do you want to ask?"), { target: { value: "Le délai m'a échappé." } });
+        const submit = within(form).getByRole("button", { name: "Save learning record" });
+        pressAndLoseFocus(submit);
+        await within(form).findByRole("alert");
+        await waitFor(() => expect(document.activeElement).toBe(submit));
+        expect(submit).toHaveTextContent(how === "unknown" ? "Send the same record again" : "Save learning record");
+      });
+    }
+    it("a learner who went to another field keeps their focus when the save fails", async () => {
+      const q3 = await openQ3("error");
+      fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+      pressAndLoseFocus(within(q3).getByRole("button", { name: "Save to Mistake Notebook" }));
+      const other = screen.getByLabelText("Your answer to question 2");
+      other.focus();
+      await within(q3).findByRole("alert");
+      await act(async () => {});
+      expect(document.activeElement).toBe(other);
+    });
+  });
+
   it("the one-click save includes the typed answer when the learner ticks it", async () => {
     const server = newServer([lessonView()]);
     serve(server);
