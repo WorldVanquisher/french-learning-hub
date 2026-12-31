@@ -1,0 +1,136 @@
+import { useEffect, useState } from "react";
+import * as starterApi from "../api/starter";
+import type { StarterCourse as Course, StarterDay } from "../api/starter";
+import { useI18n } from "../i18n";
+import type { ContinueItem } from "./ContinueLearning";
+
+// Starter course on Home: machine-written daily practice for an empty
+// instance, usable with every provider off. "Add" imports all days once (a
+// second click adds nothing); "Start day 1" opens that day's reading lesson;
+// "Remove" deletes the starter records not worked on and never the learner's
+// own. Every day is labelled machine-written, not official exam material.
+
+type Api = Pick<typeof starterApi, "getStarterCourse" | "importStarterCourse" | "removeStarterCourse">;
+
+type Notice = { key: "home.starter.added"; count: number } | { key: "home.starter.removed"; removed: number; kept: number } | { key: "home.starter.failed" };
+
+export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: ContinueItem) => void; api?: Api }) {
+  const { t, locale } = useI18n();
+  const [course, setCourse] = useState<Course | null | "failed">(null);
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api.getStarterCourse().then(
+      (c) => active && setCourse(c),
+      () => active && setCourse("failed"),
+    );
+    return () => {
+      active = false;
+    };
+  }, [api]);
+
+  // A server without the course (503), a failed read or an unexpected body
+  // shows nothing: Home keeps its sections and Continue learning.
+  if (course === null || course === "failed" || !Array.isArray(course.days)) return null;
+
+  const run = async (action: "import" | "remove") => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (action === "import") {
+        const r = await api.importStarterCourse();
+        setCourse(r);
+        setNotice({ key: "home.starter.added", count: r.added });
+      } else {
+        const r = await api.removeStarterCourse();
+        setCourse(r);
+        setNotice({ key: "home.starter.removed", removed: r.removed.length, kept: r.kept.length });
+      }
+    } catch {
+      setNotice({ key: "home.starter.failed" });
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  };
+
+  const open = (d: StarterDay, skill: "reading" | "listening" | "writing") => {
+    const id = skill === "reading" ? d.reading.lesson_id : skill === "listening" ? d.listening.material_id : d.writing.task_id;
+    const title = d[skill].title;
+    if (id !== null) onOpen({ skill, id, title, createdAt: "", detail: null });
+  };
+  const theme = (d: StarterDay) => (locale === "zh-CN" ? d.theme_zh : d.theme_en);
+  const first = course.days[0];
+  const imported = course.imported > 0;
+
+  return (
+    <section className="panel starter-course" aria-labelledby="starter-heading">
+      <h2 id="starter-heading">{t("home.starter.heading")}</h2>
+      <p>{t("home.starter.intro", { days: course.days.length })}</p>
+      <p className="hint starter-source">{t("home.starter.source")}</p>
+      {!imported ? (
+        <button type="button" disabled={busy} onClick={() => void run("import")}>
+          {t("home.starter.add", { days: course.days.length })}
+        </button>
+      ) : (
+        <>
+          {first && first.reading.lesson_id !== null ? (
+            <button type="button" className="primary" onClick={() => open(first, "reading")}>
+              {t("home.starter.start")}
+            </button>
+          ) : null}
+          {course.imported < course.total ? (
+            <button type="button" disabled={busy} onClick={() => void run("import")}>
+              {t("home.starter.addMissing")}
+            </button>
+          ) : null}
+          <ol className="starter-days">
+            {course.days.map((d) => (
+              <li key={d.day} className="starter-day">
+                <span className="tag">{d.level}</span> {t("home.starter.day", { day: d.day, theme: theme(d) })}{" "}
+                <span className="hint">{t("home.starter.machineWritten")}</span>{" "}
+                <button type="button" disabled={d.reading.lesson_id === null} onClick={() => open(d, "reading")} aria-label={t("home.starter.openReadingNamed", { day: d.day })}>
+                  {t("home.starter.reading")}
+                </button>{" "}
+                <button type="button" disabled={d.listening.material_id === null} onClick={() => open(d, "listening")} aria-label={t("home.starter.openListeningNamed", { day: d.day })}>
+                  {t("home.starter.listening")}
+                </button>{" "}
+                <button type="button" disabled={d.writing.task_id === null} onClick={() => open(d, "writing")} aria-label={t("home.starter.openWritingNamed", { day: d.day })}>
+                  {t("home.starter.writing")}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p className="hint">{t("home.starter.listeningHint")}</p>
+          {confirming ? (
+            <p>
+              {t("home.starter.removeConfirm")}{" "}
+              <button type="button" disabled={busy} onClick={() => void run("remove")}>
+                {t("home.starter.removeYes")}
+              </button>{" "}
+              <button type="button" onClick={() => setConfirming(false)}>
+                {t("home.starter.removeNo")}
+              </button>
+            </p>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => setConfirming(true)}>
+              {t("home.starter.remove")}
+            </button>
+          )}
+        </>
+      )}
+      {notice ? (
+        <p className="hint" role="status">
+          {notice.key === "home.starter.added"
+            ? t(notice.key, { count: notice.count })
+            : notice.key === "home.starter.removed"
+              ? t(notice.key, { removed: notice.removed, kept: notice.kept })
+              : t(notice.key)}
+        </p>
+      ) : null}
+    </section>
+  );
+}

@@ -90,6 +90,7 @@ export const messages = {
   "reading.exercise.revealedHint": "Compare your answers with the reference and the cited excerpts. This is a self-check, not an official exam score or a CEFR level, and your answers are not saved.",
   "reading.exercise.provenance": "Prepared by {generator}. Reference answers are generated and may be imperfect.",
   "reading.exercise.provenanceAuthored": "Authored and reviewed exercise ({generator}).",
+  "reading.exercise.provenanceStarter": "Starter course questions ({generator}): machine-written, not official exam material, not reviewed by a teacher.",
   "reading.answer.label": "Your answer to question {n}",
   "reading.reveal": "Reveal answers and evidence",
   "reading.noInference": "No inference question: {reason}",

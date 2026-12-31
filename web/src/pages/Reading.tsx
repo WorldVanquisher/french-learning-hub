@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { STARTER_GENERATOR } from "../api/starter";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
@@ -732,7 +733,13 @@ function ExerciseView({
             </button>
           </div>
           <p className="hint">
-            {tn(exercise.generator.startsWith("authored:") ? "reading.exercise.provenanceAuthored" : "reading.exercise.provenance", {
+            {tn(
+              exercise.generator === STARTER_GENERATOR
+                ? "reading.exercise.provenanceStarter"
+                : exercise.generator.startsWith("authored:")
+                  ? "reading.exercise.provenanceAuthored"
+                  : "reading.exercise.provenance",
+              {
               generator: <code>{exercise.generator}</code>,
             })}
           </p>

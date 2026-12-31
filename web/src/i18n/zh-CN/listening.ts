@@ -151,6 +151,7 @@ export const messages: Record<keyof typeof en, string> = {
   "listening.script.readerHint": "仅供朗读者查看。听的人不看文字作答；参考答案和笔记仍然隐藏。",
   "listening.exercise.hintScript": "请一边听本机语音或他人朗读脚本一边作答。参考答案、依据和笔记在你选择显示之前一直隐藏。",
   "listening.exercise.provenanceAuthored": "来自合成、未审核练习册的编写题目（{generator}）。答案是练习册自带的，没有经过教师审核。",
+  "listening.exercise.provenanceStarter": "入门课程题目（{generator}）：机器编写，不是官方考试材料，没有经过教师审核。脚本由你设备上的语音朗读，没有录音。",
   "listening.answer.choiceLabel": "你对第 {n} 题的选择",
   "listening.reveal.alsoAccepted": "也接受：",
   "listening.reveal.whyNot": "为什么不是 « {answer} »：",

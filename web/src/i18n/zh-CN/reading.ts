@@ -92,6 +92,7 @@ export const messages: Record<keyof typeof en, string> = {
   "reading.exercise.revealedHint": "把你的答案与参考答案和引用的原文对照。这只是自我检查，不是官方考试分数或 CEFR 等级，你的答案不会被保存。",
   "reading.exercise.provenance": "由 {generator} 准备。参考答案由模型生成，可能不完美。",
   "reading.exercise.provenanceAuthored": "编写并审核过的练习（{generator}）。",
+  "reading.exercise.provenanceStarter": "入门课程题目（{generator}）：机器编写，不是官方考试材料，没有经过教师审核。",
   "reading.answer.label": "你对第 {n} 题的回答",
   "reading.reveal": "显示答案和依据",
   "reading.noInference": "没有推断题：{reason}",

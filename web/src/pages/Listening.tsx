@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { STARTER_GENERATOR } from "../api/starter";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
@@ -1503,7 +1504,14 @@ function ExerciseView({
             </>
           ) : null}
           <p className="hint">
-            {tn(authored ? "listening.exercise.provenanceAuthored" : "listening.exercise.provenance", { generator: <code>{exercise.generator}</code> })}
+            {tn(
+              exercise.generator === STARTER_GENERATOR
+                ? "listening.exercise.provenanceStarter"
+                : authored
+                  ? "listening.exercise.provenanceAuthored"
+                  : "listening.exercise.provenance",
+              { generator: <code>{exercise.generator}</code> },
+            )}
           </p>
         </>
       )}

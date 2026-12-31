@@ -149,6 +149,7 @@ export const messages = {
   "listening.script.readerHint": "For the reader only. The listener answers without looking; reference answers and notes stay hidden.",
   "listening.exercise.hintScript": "Listen while the local voice or a person reads the script aloud, then answer. The reference answers, evidence and notes stay hidden until you reveal them.",
   "listening.exercise.provenanceAuthored": "Authored questions ({generator}) from the synthetic, unreviewed workbook. The key is the workbook's own; no teacher has reviewed it.",
+  "listening.exercise.provenanceStarter": "Starter course questions ({generator}): machine-written, not official exam material, not reviewed by a teacher. The script is read aloud by your device's voice; there is no recording.",
   "listening.answer.choiceLabel": "Your choice for question {n}",
   "listening.reveal.alsoAccepted": "Also accepted:",
   "listening.reveal.whyNot": "Why not « {answer} »:",
