@@ -101,7 +101,7 @@ func TestObsidianExport_DryRunPrintsTheReportOfTheRunAndWritesNothing(t *testing
 			t.Errorf("%s: a run speaks of a dry run:\n%s", stage, real)
 		}
 	}
-	compare("empty vault", []string{"written\tFLH/flh-index.md\tnew note", "written\tFLH/questions/flh-question-8.md\tnew note", "5 written, 0 unchanged, 0 kept, 0 stale, 0 leftover"}, "-include-original")
+	compare("empty vault", []string{"written\tFLH/flh-index.md\tnew note", "written\tFLH/questions/flh-question-8.md\tnew note", "7 written, 0 unchanged, 0 kept, 0 stale, 0 leftover"}, "-include-original")
 	week := filepath.Join(vault, "FLH", "flh-week.md")
 	b, err := os.ReadFile(week)
 	if err != nil {
