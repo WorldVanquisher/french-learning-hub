@@ -1473,6 +1473,33 @@ only through §4.1. Migration `016`.
   highlight stays one plain highlight. At most 2000 terms are used (the page says
   when more were saved); an empty passage disables the switch and reads nothing.
   Code: `web/src/pages/reading/vocabMarks.ts` (matcher), `SavedWordMarks.tsx`.
+- **Mark the structures I asked about** (second switch above the passage, off by
+  default; no migration, setting or stored data). Switching it on reads
+  `GET /reading/lessons/{id}/asked-marks` each time (a failed read shows an error
+  with Retry and leaves the passage as it was). The server derives the marks on
+  each read, for the lesson's latest passage: the structures are the active
+  Concepts with at least one supporting unit (CURRENT extraction, effective
+  admission active, CURRENT SAME); an orphaned or retired Concept, or one whose
+  units are all suppressed, is not marked. Each is matched by its target and by
+  the canonical wording of its supporting units, with the saved-word rules
+  (whole words and phrases, case and accents ignored, `'` `’` hyphen and space
+  equal, a line break ends a phrase, the longest match wins, then the earliest;
+  no lemmatisation, so a conjugated, plural or elided form is missed and the page
+  says so); at most 2000 terms. A mark carries its Concepts; each Concept lists
+  its supporting units' records (one per record, by entry ID, at most 5, with
+  the count before the cut): the learner's original input and context and when it
+  was asked. Clicking or pressing a mark opens them, each with a button that
+  opens the record. No exercise is read, so a mark never depends on a question
+  or its answer; until the shown exercise's answers are revealed the page draws
+  no asked mark that overlaps one of its evidence excerpts (and says so), and
+  marks are never put on questions, answers or evidence quotes. An asked mark has
+  a dashed underline and a raised "?"; a span that is both a saved word and an
+  asked structure is one button with both looks whose card shows both, so neither
+  covers the other; saved-phrase highlights are untouched. One card is open at a
+  time, and switching either set of marks closes it. Code:
+  `internal/application/reading_asked_marks.go`,
+  `internal/transport/http/reading_asked_marks.go`,
+  `web/src/pages/reading/AskedMarks.tsx`.
 - **Not in the public demo:** the routes are not allowlisted and the four
   tables must be empty in demo artifacts.
 
@@ -4238,7 +4265,7 @@ are not implemented.
 ## Appendix A: HTTP API reference
 
 <!-- doc-facts:begin route-count -->
-The server registers 145 routes: 55 that write and 90 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
+The server registers 146 routes: 55 that write and 91 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
 <!-- doc-facts:end route-count -->
 
 Conventions:
@@ -5188,6 +5215,7 @@ not expose these routes.
 | `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`, `last_activity_at` — the latest saved mistake or saved word, `null` before the first) and `generation`; `state` is the one the lesson view shows, read for all lessons in a fixed number of queries (no exercise content is read). No provider call |
 | `POST /reading/lessons` | Body `{"title", "text", "source_url"?}` (unknown fields refused, 32 KiB). `201` lesson; `422` invalid title, text or link (https only, never fetched) |
 | `GET /reading/lessons/{id}` | `lesson`, `passage` (latest: `id`, `version`, `segments` [`id`, `text`]), `versions`, `exercises` (newest first, with `content`), `preparations`, `state` (`ready_to_prepare`, `in_progress`, `prepared`, `failed`, `outcome_unknown`), `generation`. No provider call |
+| `GET /reading/lessons/{id}/asked-marks` | `reading_asked_marks_v1`, derived on each read and never stored, for the latest passage: `lesson_id`, `passage_id`, `passage_version`, `terms_used`, `terms_total`, `marks` (`segment`, `start`, `end` as UTF-16 offsets, `text`, `concept_ids`) and `concepts` (marked ones only: `concept_id`, `target`, `pedagogical_intent`, `scope`, `question_count`, `questions` [`entry_id`, `unit_id`, `unit_canonical`, `original_input`, `original_context`, `created_at`], at most 5). `Cache-Control: no-store`. No provider call, no exercise read. `400` bad id; `404`; `503` Reading or the Knowledge Library not wired (§4.5) |
 | `POST /reading/lessons/{id}/passages` | Body `{"text"}`: the next passage version (`201`); `422` for an authored example |
 | `GET /reading/examples` | `pack`, `notice`, `examples` (`id`, `title`, `format`, `style_level`, `paragraphs`, `questions`, `has_inference`, `imported_lesson_id`) |
 | `POST /reading/examples/{passage_id}` | Imports the authored passage and its reviewed exercise (no provider call). `201` new; `200` already imported (`Idempotency-Replayed: true`); `404`; `409 pack_conflict` |
