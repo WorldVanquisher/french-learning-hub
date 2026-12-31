@@ -65,6 +65,8 @@ var bodyLimits = map[string]int64{
 	"POST /listening/scripts/{script_id}":                  defaultBodyLimit,
 	"PUT /mistake-notebook/items/{id}/retry":               defaultBodyLimit,
 	"POST /reading/examples/{passage_id}":                  defaultBodyLimit,
+	"POST /starter-course/import":                          defaultBodyLimit,
+	"POST /starter-course/remove":                          defaultBodyLimit,
 	"POST /reading/lessons":                                defaultBodyLimit,
 	"POST /reading/lessons/{id}/exercises":                 defaultBodyLimit,
 	"POST /reading/lessons/{id}/passages":                  defaultBodyLimit,

@@ -22,6 +22,7 @@ import (
 	"french-learning-app/internal/listening"
 	"french-learning-app/internal/reading"
 	"french-learning-app/internal/speaking"
+	"french-learning-app/internal/starter"
 	"french-learning-app/internal/storage/sqlite"
 	"french-learning-app/internal/suggester"
 	transporthttp "french-learning-app/internal/transport/http"
@@ -208,6 +209,14 @@ func run() error {
 		return err
 	}
 	options = append(options, transporthttp.WithReading(readingSvc))
+	// Starter course: machine-written daily practice imported into the reading,
+	// listening and writing tables with no provider call. The embedded pack is
+	// validated here, so a bad pack stops startup.
+	starterSvc, err := application.NewStarterService(sqlite.NewStarterRepository(db), starter.PackJSON())
+	if err != nil {
+		log.Fatalf("starter course: %v", err)
+	}
+	options = append(options, transporthttp.WithStarterCourse(starterSvc))
 	// Exam Writing v1: feedback is opt-in (WRITING_PROVIDER); drafting and
 	// revising never call a provider. The authored prompts are validated here.
 	selectedWriting, err := writing.New(cfg.Writing)

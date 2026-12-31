@@ -94,6 +94,7 @@ type Handler struct {
 	week                LearningWeekService
 	history             HistoryExportService
 	exam                ExamService
+	starter             StarterCourseService
 	// demo is set only in the FLH-073 public demo mode.
 	demo *publicDemo
 	// readiness reports whether the backing store can serve requests. It is
@@ -234,6 +235,7 @@ func (h *Handler) Routes() http.Handler {
 	h.registerLearningWeekRoutes(mux)
 	h.registerHistoryExportRoutes(mux)
 	h.registerExamRoutes(mux)
+	h.registerStarterCourseRoutes(mux)
 	h.registerPublicDemoRoutes(mux)
 	return h.withAuth(mux)
 }
