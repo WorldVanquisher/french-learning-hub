@@ -140,3 +140,52 @@ func TestParseRefusesBadFilesWithClearErrors(t *testing.T) {
 		})
 	}
 }
+
+// TestStarterWordingFixesStay guards the four wording fixes of the content
+// review (flh-contentfix): a real metro station, an ambiguous clock time, an
+// unnamed trial period and a neighbour who contradicted day 1.
+func TestStarterWordingFixesStay(t *testing.T) {
+	p, err := Parse(PackJSON())
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := func(d Day) string {
+		var b strings.Builder
+		for _, s := range d.ReadingSegments() {
+			b.WriteString(s.Text + "\n")
+		}
+		for _, s := range d.ListeningSegments() {
+			b.WriteString(s.Text + "\n")
+		}
+		for _, it := range d.ListeningContent().Items {
+			b.WriteString(it.ExpectedAnswer + "\n" + it.RationaleEN + "\n" + it.RationaleZH + "\n")
+		}
+		return b.String()
+	}
+	for _, d := range p.Days {
+		txt := all(d)
+		if strings.Contains(txt, "Jarry") {
+			t.Errorf("day %d names the real metro station Jarry", d.Day)
+		}
+		for _, bad := range []string{"avant dix heures ?", "avant dix heures."} {
+			if d.Day == 10 && strings.Contains(txt, bad) {
+				t.Errorf("day 10 has %q without \"du soir\"", bad)
+			}
+		}
+	}
+	if !strings.Contains(all(p.Days[2]), "Valmont") {
+		t.Error("day 3 lost the invented station Valmont")
+	}
+	if !strings.Contains(all(p.Days[14]), "pendant votre essai au comptoir") {
+		t.Error("day 15 does not say which trial")
+	}
+	// Day 1: Marc lives on Sofia's floor, so day 10's voisine (below her) is
+	// someone else, not a contradiction.
+	d1, d10 := all(p.Days[0]), all(p.Days[9])
+	if strings.Contains(d1, "en dessous") || !strings.Contains(d1, "au deuxième aussi") {
+		t.Error("day 1: Marc must live on the second floor too")
+	}
+	if !strings.Contains(d10, "juste au-dessus, au deuxième") {
+		t.Error("day 10: Sofia must say she lives above, on the second floor")
+	}
+}

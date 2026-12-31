@@ -1587,8 +1587,8 @@
       "kind": "detail",
       "question": "Qu'est-ce que Sofia propose ?",
       "expected_answer": "Que le fils joue de la guitare avant dix heures du soir.",
-      "rationale_en": "Her suggestion is to play before ten.",
-      "rationale_zh": "她建议十点前弹琴。",
+      "rationale_en": "Her suggestion is to play before ten in the evening.",
+      "rationale_zh": "她建议晚上十点前弹琴。",
       "segments": [
        5
       ],
