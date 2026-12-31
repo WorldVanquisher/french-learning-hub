@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as api from "../../api/client";
 import { ApiError } from "../../api/client";
+import { ensureStickyRoom } from "../../components/stickyRoom";
 import { useI18n } from "../../i18n";
 import type { SavedPhrase, SavedPhraseSourceKind } from "../../types/savedPhrases";
 import { markRanges, MAX_PHRASE_WORDS, phraseKey, phraseProblem, pickSelection, wordCount, type Picked } from "./phraseSelection";
@@ -39,6 +40,7 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
   const undoRef = useRef<HTMLButtonElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -84,6 +86,21 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
   }, [status]);
 
   const picked = pending?.kind === "picked" ? pending.picked : null;
+
+  // The bar is stuck to the bottom edge only while it has something to show (CSS class "idle" otherwise): an idle bar stuck
+  // there lay over the first lines of a text that starts at the fold of a phone. The dictionary panel (a later sibling) is
+  // stuck below it, and the bar's `bottom` is the panel's published height (components/WordLookup.tsx, styles.css).
+  const barActive = Boolean(picked || pending?.kind === "several" || status);
+
+  // The bar is sticky inside this scope, so when the text starts near the bottom of the screen the bar lies below the
+  // fold and the Save button cannot be seen. A new selection brings it into view by the smallest scroll ("nearest").
+  const pickedKey = picked ? `${picked.phrase}\u0000${picked.sentence}` : null;
+  useEffect(() => {
+    if (pickedKey === null) return;
+    barRef.current?.scrollIntoView?.({ block: "nearest" });
+    ensureStickyRoom(root.current?.parentElement); // an answer may already be open under the bar: both must fit
+
+  }, [pickedKey]);
   const problem = picked ? phraseProblem(picked.phrase) : null;
   const existing = picked ? saved.find((p) => phraseKey(p.phrase) === phraseKey(picked.phrase) && phraseKey(p.sentence) === phraseKey(picked.sentence)) : undefined;
 
@@ -126,7 +143,7 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
   return (
     <div ref={root} className="save-phrase-scope">
       {children}
-      <div className="save-phrase-bar" role="region" aria-label={t("vocabulary.phrase.region")} onKeyDown={(e) => e.key === "Escape" && cancel()}>
+      <div ref={barRef} className={barActive ? "save-phrase-bar" : "save-phrase-bar idle"} role="region" aria-label={t("vocabulary.phrase.region")} onKeyDown={(e) => e.key === "Escape" && cancel()}>
         <p className="hint" role="status" aria-live="polite" aria-atomic="true">
           {status?.kind === "saved"
             ? t("vocabulary.phrase.saved", { phrase: status.item.phrase })

@@ -1,7 +1,8 @@
 // Click-a-word lookup (docs/DICTIONARY.md): the dictionary is the server's; here
 // it is a fake. Covers the states (no file, bad file, ready), click and tap,
 // phrases by selection, the keyboard path, and what must not be clickable.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider, LOCALE_STORAGE_KEY } from "../i18n";
 import type { DictionaryLookup, DictionaryStatus } from "../types/dictionary";
@@ -69,6 +70,56 @@ function caretAt(needle: string, delta = 1) {
 }
 
 describe("WordLookup", () => {
+  // The panel is sticky to the bottom edge. Where the text starts at the fold of a phone that clamps it onto the text's first
+  // lines (a tap there hit the panel or the save bar, not the word), so it only sticks once it has something to show, and a
+  // result is scrolled into view.
+  it("is not sticky until it shows a result, and brings the result into view", async () => {
+    serve(status("ready"));
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    page();
+    const panel = await screen.findByRole("region", { name: "Look up a word" });
+    await screen.findByText(/Click or tap a word/);
+    expect(panel.classList.contains("idle")).toBe(true);
+    expect(into).not.toHaveBeenCalled();
+    // An answer that is already on screen must not move the page: a double-click's second click would land elsewhere
+    // (the first-use walk saw "Click" of the panel's own text selected instead of the word).
+    const rect = vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({ top: 100 } as DOMRect);
+    caretAt("rendre");
+    fireEvent.click(screen.getByTestId("fr"));
+    await screen.findByText("to give back");
+    expect(panel.classList.contains("idle")).toBe(false);
+    expect(into).not.toHaveBeenCalled();
+    // An answer wholly below the screen is brought in.
+    rect.mockReturnValue({ top: window.innerHeight + 50 } as DOMRect);
+    caretAt("l’eau");
+    fireEvent.click(screen.getByTestId("fr"));
+    await screen.findByText("water");
+    expect(into).toHaveBeenCalledWith({ block: "nearest" });
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+  // Near the bottom edge the first click of a double-click opens the answer, and the panel (now sticky) lies over that line:
+  // the second click then hit the panel and the word was never selected (found by the first-use walk, dictionary file on).
+  it("lets clicks through the new answer for a moment, so the second click of a double-click reaches the word", async () => {
+    serve(status("ready"));
+    page();
+    const panel = await screen.findByRole("region", { name: "Look up a word" });
+    await screen.findByText(/Click or tap a word/);
+    expect(panel.classList.contains("settling")).toBe(false);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      caretAt("rendre");
+      fireEvent.click(screen.getByTestId("fr"));
+      await vi.waitFor(() => expect(panel.classList.contains("settling")).toBe(true));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+      expect(panel.classList.contains("settling")).toBe(false);
+      expect(panel.classList.contains("idle")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+    const css = readFileSync("src/components/WordLookup.css", "utf8");
+    expect(css).toMatch(/\.word-lookup-panel\.settling\s*\{[^}]*pointer-events:\s*none/);
+  });
   it("with no dictionary file says so and points at the document; a click asks nothing", async () => {
     const calls = serve(status("disabled", "", 0));
     page();

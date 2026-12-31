@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { ensureStickyRoom } from "./stickyRoom";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { useI18n } from "../i18n";
@@ -14,6 +15,7 @@ import "./WordLookup.css";
 // usable dictionary the panel says so and clicking does nothing.
 
 const MAX_QUERY = 100;
+const SETTLE_MS = 600;
 
 const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
 
@@ -83,20 +85,44 @@ export function WordLookup({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // The panel sticks to the bottom of the screen, and so does a select-to-save bar inside
-  // the text: on a phone the panel would cover the bar's Save button. The panel's height
-  // is published as --word-lookup-h and the bar sits above it (styles.css).
+  // One phone layout with the save bar (SavePhraseScope, styles.css): both stick to the bottom edge, the panel last and the
+  // save bar just above it, so the Save word button and the answer are both on the screen. The panel publishes its height as
+  // --word-lookup-h for the bar's `bottom`. The panel sticks only once it has an answer to show (CSS class "idle"
+  // otherwise, published as 0): an idle panel stuck there lay over the first lines of a text that starts at the fold of a
+  // phone, and the bar floated above an empty strip. An answer wholly below the screen is brought into view by the smallest
+  // scroll.
+  const idle = shown.kind === "idle";
   useLayoutEffect(() => {
     const el = box.current;
     const p = panel.current;
     if (!el) return;
-    const publish = () => el.style.setProperty("--word-lookup-h", `${p ? p.offsetHeight : 0}px`);
+    const publish = () => el.style.setProperty("--word-lookup-h", idle || !p ? "0px" : `${p.offsetHeight}px`);
     publish();
     if (!p || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(publish);
     ro.observe(p);
     return () => ro.disconnect();
-  });
+  }, [idle]);
+  useEffect(() => {
+    // Only when it is wholly below the screen: moving the page for an answer already in view breaks a double-click.
+    const top = panel.current?.getBoundingClientRect().top;
+    if (!idle && top !== undefined && top >= window.innerHeight) panel.current?.scrollIntoView?.({ block: "nearest" });
+    if (!idle) ensureStickyRoom(box.current); // a selection may already have the save bar up: both must fit
+  }, [idle, shown]);
+
+  // A double-click on a word near the bottom edge: the first click opens the answer, the panel is stuck over that very line,
+  // and the second click would land on the panel (the word never got selected). For a moment after it appears the panel lets
+  // clicks through to the text. It is set in the same update that shows the panel (in look()), not in an effect after it: the
+  // second click can follow the first within a millisecond, before an effect would have run.
+  const [settling, setSettling] = useState(false);
+  useEffect(() => {
+    if (idle) {
+      setSettling(false);
+      return;
+    }
+    const id = window.setTimeout(() => setSettling(false), SETTLE_MS);
+    return () => window.clearTimeout(id);
+  }, [idle]);
 
   const ready = status.kind === "ok" && status.status.state === "ready";
 
@@ -106,6 +132,7 @@ export function WordLookup({ children }: { children: ReactNode }) {
     const mine = ++seq.current;
     setTyped(word);
     setNote(null);
+    if (idle) setSettling(true);
     setShown({ kind: "loading", word });
     api.lookupWord(word).then(
       (result) => mine === seq.current && setShown({ kind: "done", word, result }),
@@ -147,7 +174,7 @@ export function WordLookup({ children }: { children: ReactNode }) {
   return (
     <div className="word-lookup" ref={box} onClick={onClick}>
       {children}
-      <section className="word-lookup-panel" ref={panel} aria-label={t("lookup.region")}>
+      <section ref={panel} className={idle ? "word-lookup-panel idle" : settling ? "word-lookup-panel settling" : "word-lookup-panel"} aria-label={t("lookup.region")}>
         {status.kind === "failed" ? (
           <p className="hint">{t("lookup.statusFailed", { message: status.message })}</p>
         ) : status.kind === "ok" && status.status.state === "disabled" ? (

@@ -11,6 +11,8 @@
   max-height: 50vh;
   overflow-y: auto;
 }
+.word-lookup-panel.idle { position: static; }
+.word-lookup-panel.settling { pointer-events: none; } /* the second click of a double-click goes to the word under the new panel */
 .word-lookup [lang="fr"] { cursor: help; }
 .word-lookup-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .word-lookup-form input { flex: 1 1 10rem; min-width: 0; font-size: 16px; }

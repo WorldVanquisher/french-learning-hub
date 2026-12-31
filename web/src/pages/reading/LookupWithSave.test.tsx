@@ -125,7 +125,11 @@ describe("lookup and select-to-save together", () => {
 });
 
 describe("two sticky bars on a phone", () => {
-  it("publishes the lookup panel's height so the save bar can sit above it, not under it", async () => {
+  // One layout, in DOM order: text, save bar, answer panel. The panel is the bottom-most thing and the bar sits just above it
+  // (bar bottom = the panel's height), so the Save word button and the answer are both on the screen. (The reverse, panel
+  // above bar, cannot work: the bar is stuck inside its own scope, so at the end of the page the panel's offset lies over it.)
+  // Neither is stuck to the edge while it has nothing to show, so neither lies over the text, and an idle panel publishes 0.
+  const sized = () => {
     const orig = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
     Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
       configurable: true,
@@ -133,17 +137,92 @@ describe("two sticky bars on a phone", () => {
         return (this as HTMLElement).classList.contains("word-lookup-panel") ? 120 : 0;
       },
     });
+    return () => orig && Object.defineProperty(HTMLElement.prototype, "offsetHeight", orig);
+  };
+
+  it("the idle panel publishes 0; with an answer it publishes its height, for the save bar to sit above it", async () => {
+    const restore = sized();
     try {
       const { container } = mount();
       await screen.findByText(/3 entries/);
-      expect((container.querySelector(".word-lookup") as HTMLElement).style.getPropertyValue("--word-lookup-h")).toBe("120px");
+      const host = container.querySelector(".word-lookup") as HTMLElement;
+      expect(host.style.getPropertyValue("--word-lookup-h")).toBe("0px");
+      const node = await select("jeudi");
+      fireEvent.click(node.parentElement!);
+      await screen.findByRole("group", { name: /Meaning of jeudi/ });
+      expect(host.style.getPropertyValue("--word-lookup-h")).toBe("120px");
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(host.style.getPropertyValue("--word-lookup-h")).toBe("0px"));
     } finally {
-      if (orig) Object.defineProperty(HTMLElement.prototype, "offsetHeight", orig);
+      restore();
     }
   });
 
-  it("the stylesheet puts the save bar above the published panel height (inside .word-lookup)", () => {
+  it("with the text at the fold the page scrolls so that the answer and the Save word button fit (selection first)", async () => {
+    const restore = sized();
+    const by = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    Object.defineProperty(window, "innerHeight", { value: 812, configurable: true });
+    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 743, bottom: 800, height: 57, left: 0, right: 0, width: 0, x: 0, y: 743 } as DOMRect);
+    const barH = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("word-lookup-panel") ? 276 : this.classList.contains("save-phrase-bar") ? 61 : 0;
+    });
+    try {
+      mount();
+      await screen.findByText(/3 entries/);
+      // a word is selected (the bar is up), then looked up (a double-click ends this way)
+      const node = await select("jeudi");
+      by.mockClear();
+      fireEvent.click(node.parentElement!);
+      await screen.findByRole("group", { name: /Meaning of jeudi/ });
+      await waitFor(() => expect(by).toHaveBeenCalledWith(0, 337 + 16 - (812 - 743)));
+    } finally {
+      barH.mockRestore();
+      rectSpy.mockRestore();
+      restore();
+    }
+  });
+
+  it("with the answer open first and a word selected after, the same room is made", async () => {
+    const by = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    Object.defineProperty(window, "innerHeight", { value: 812, configurable: true });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 743, bottom: 800, height: 57, left: 0, right: 0, width: 0, x: 0, y: 743 } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("word-lookup-panel") ? 276 : this.classList.contains("save-phrase-bar") ? 61 : 0;
+    });
+    mount();
+    await screen.findByText(/3 entries/);
+    const node = document.querySelector("[data-phrase-unit]")!.firstChild!;
+    (document as unknown as Record<string, unknown>).caretPositionFromPoint = () => ({ offsetNode: node, offset: TEXT.indexOf("pris") + 1 });
+    fireEvent.click(node.parentElement!);
+    await screen.findByRole("group", { name: /Meaning of pris/ });
+    expect(by).not.toHaveBeenCalled(); // the bar is idle: nothing to make room for, and a double-click must not be disturbed
+    await select("rendez-vous");
+    await waitFor(() => expect(by).toHaveBeenCalledWith(0, 337 + 16 - (812 - 743)));
+  });
+
+  it("the stylesheet puts the save bar above the published panel height and the panel at the edge", () => {
     const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+    const lookupCss = readFileSync(resolve(process.cwd(), "src/components/WordLookup.css"), "utf8");
     expect(css).toMatch(/\.word-lookup \.save-phrase-bar\s*\{[^}]*bottom:\s*var\(--word-lookup-h/);
+    expect(css).not.toMatch(/--save-bar-height/);
+    expect(lookupCss).toMatch(/\.word-lookup-panel\s*\{[^}]*bottom:\s*0;/);
+  });
+
+  it("the panel comes after the save bar in the page, so it is the bottom-most of the two when the page ends", async () => {
+    mount();
+    await screen.findByText(/3 entries/);
+    const bar = document.querySelector(".save-phrase-bar")!;
+    const panel = document.querySelector(".word-lookup-panel")!;
+    expect(bar.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("Escape inside the save bar still cancels the selection", async () => {
+    mount();
+    await screen.findByText(/3 entries/);
+    await select("pris un rendez-vous");
+    const bar = document.querySelector(".save-phrase-bar") as HTMLElement;
+    expect(screen.getByRole("button", { name: /^Save/ })).toBeTruthy();
+    fireEvent.keyDown(bar, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
   });
 });

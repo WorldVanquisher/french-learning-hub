@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../../i18n";
 import type { SavedPhrase } from "../../types/savedPhrases";
+import { readFileSync } from "node:fs";
 import { SavePhraseScope } from "./SavePhraseScope";
 
 type Call = { method: string; path: string; body: string };
@@ -67,6 +68,36 @@ async function pick(text: string, unit = 0) {
 const posts = () => calls.filter((c) => c.method === "POST");
 
 describe("select to save", () => {
+  // The bar is sticky inside the text's own box: when the text starts near the bottom of the screen (a phone, the first
+  // screen of a lesson) the bar lies below the fold, so a learner who has just selected a word cannot see the button.
+  // The first-use walk measured the button at y=811 of an 812 px viewport and y=810 of 800.
+  it("is not sticky while nothing is selected, so it never lies over the first lines of the text", async () => {
+    renderScope();
+    const bar = document.querySelector(".save-phrase-bar")!;
+    expect(bar.classList.contains("idle")).toBe(true);
+    await pick("rendez-vous");
+    expect(bar.classList.contains("idle")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(bar.classList.contains("idle")).toBe(true);
+    const css = readFileSync("src/styles.css", "utf8") + readFileSync("src/components/WordLookup.css", "utf8");
+    expect(css).toMatch(/\.save-phrase-bar\.idle\s*\{[^}]*position:\s*static/);
+    expect(css).toMatch(/\.word-lookup-panel\.idle\s*\{[^}]*position:\s*static/);
+  });
+  it("brings the save bar into view when a word is selected, once per selection", async () => {
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    renderScope();
+    await pick("rendez-vous");
+    await waitFor(() => expect(into).toHaveBeenCalledTimes(1));
+    expect(into.mock.instances[0]).toBe(document.querySelector(".save-phrase-bar"));
+    expect(into.mock.calls[0][0]).toEqual({ block: "nearest" });
+    await pick("rendez-vous"); // the same selection reported again: no second jump
+    expect(into).toHaveBeenCalledTimes(1);
+    await pick("hiver", 1); // another word: the bar is brought in view again
+    await waitFor(() => expect(into).toHaveBeenCalledTimes(2));
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
   it("shows a hint first, then the selection, and saves it with one press (one POST)", async () => {
     renderScope();
     expect(screen.getByText("Select a word or phrase in the text to save it to your list.")).toBeTruthy();
