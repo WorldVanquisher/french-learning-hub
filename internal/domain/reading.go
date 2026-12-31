@@ -187,6 +187,16 @@ const (
 )
 
 // ReadingRepository stores reading records.
+// ReadingLessonOverview is one lesson as the lesson list reads it in one pass:
+// its latest passage, the exercises on that passage (newest first, Content not
+// read) and its latest preparation (nil: none).
+type ReadingLessonOverview struct {
+	Lesson      ReadingLesson
+	Passage     ReadingPassage
+	Exercises   []ReadingExercise
+	Preparation *ReadingPreparation
+}
+
 type ReadingRepository interface {
 	// LessonActivity maps a lesson ID to the time of the learner's latest action
 	// on it: a saved mistake from one of its exercises, or a word saved (not
@@ -200,6 +210,9 @@ type ReadingRepository interface {
 	ImportAuthored(ctx context.Context, l ReadingLesson, segments []ReadingSegment, content ReadingExerciseContent, now time.Time) (ReadingLesson, bool, error)
 	GetLesson(ctx context.Context, id int64) (ReadingLesson, error)
 	ListLessons(ctx context.Context) ([]ReadingLesson, error)
+	// ListLessonOverviews reads every lesson (newest first) with what the list
+	// needs: see ReadingLessonOverview. A lesson without a passage is ErrNotFound.
+	ListLessonOverviews(ctx context.Context) ([]ReadingLessonOverview, error)
 	LatestPassage(ctx context.Context, lessonID int64) (ReadingPassage, error)
 	ListPassages(ctx context.Context, lessonID int64) ([]ReadingPassage, error)
 	ListExercises(ctx context.Context, lessonID int64) ([]ReadingExercise, error)

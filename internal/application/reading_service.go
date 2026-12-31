@@ -186,8 +186,9 @@ func readingState(p domain.ReadingPassage, ex []domain.ReadingExercise, preps []
 }
 
 // ListLessons lists every lesson, newest first. It never calls the generator.
+// The state is GetLesson's, read for all lessons at once (F37E-005).
 func (s *ReadingService) ListLessons(ctx context.Context) ([]ReadingLessonSummary, error) {
-	ls, err := s.repo.ListLessons(ctx)
+	ls, err := s.repo.ListLessonOverviews(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -195,13 +196,15 @@ func (s *ReadingService) ListLessons(ctx context.Context) ([]ReadingLessonSummar
 	if err != nil {
 		return nil, err
 	}
+	now := s.now()
 	out := make([]ReadingLessonSummary, 0, len(ls))
-	for _, l := range ls {
-		v, err := s.GetLesson(ctx, l.ID)
-		if err != nil {
-			return nil, err
+	for _, o := range ls {
+		var preps []domain.ReadingPreparation
+		if o.Preparation != nil {
+			preps = []domain.ReadingPreparation{*o.Preparation}
 		}
-		row := ReadingLessonSummary{Lesson: l, PassageVersion: v.Passage.Version, Paragraphs: len(v.Passage.Segments), State: v.State}
+		l := o.Lesson
+		row := ReadingLessonSummary{Lesson: l, PassageVersion: o.Passage.Version, Paragraphs: len(o.Passage.Segments), State: readingState(o.Passage, o.Exercises, preps, now)}
 		if at, ok := activity[l.ID]; ok {
 			row.LastActivity = &at
 		}

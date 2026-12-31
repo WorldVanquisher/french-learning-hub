@@ -5185,7 +5185,7 @@ not expose these routes.
 
 | Endpoint (also under `/api`) | Behaviour |
 | --- | --- |
-| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`, `last_activity_at` — the latest saved mistake or saved word, `null` before the first) and `generation`. No provider call |
+| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`, `last_activity_at` — the latest saved mistake or saved word, `null` before the first) and `generation`; `state` is the one the lesson view shows, read for all lessons in a fixed number of queries (no exercise content is read). No provider call |
 | `POST /reading/lessons` | Body `{"title", "text", "source_url"?}` (unknown fields refused, 32 KiB). `201` lesson; `422` invalid title, text or link (https only, never fetched) |
 | `GET /reading/lessons/{id}` | `lesson`, `passage` (latest: `id`, `version`, `segments` [`id`, `text`]), `versions`, `exercises` (newest first, with `content`), `preparations`, `state` (`ready_to_prepare`, `in_progress`, `prepared`, `failed`, `outcome_unknown`), `generation`. No provider call |
 | `POST /reading/lessons/{id}/passages` | Body `{"text"}`: the next passage version (`201`); `422` for an authored example |
