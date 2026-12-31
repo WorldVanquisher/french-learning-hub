@@ -1,18 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LocaleProvider, loadCatalog } from "../i18n";
 import type { StarterCourse as Course } from "../api/starter";
 import { StarterCourse } from "./StarterCourse";
 
-function course(imported: boolean): Course {
+function course(imported: boolean, done: number[] = []): Course {
+  const at = (day: number) => (done.includes(day) ? `2026-12-${String(10 + day).padStart(2, "0")}T09:00:00Z` : null);
   const days = Array.from({ length: 15 }, (_, i) => ({
     day: i + 1,
     level: i < 6 ? "A2" : "B1",
     theme_en: `Theme ${i + 1}`,
     theme_zh: `主题 ${i + 1}`,
-    reading: { title: `Jour ${i + 1} · Lecture`, lesson_id: imported ? 100 - i : null },
-    listening: { title: `Jour ${i + 1} · Écoute`, material_id: imported ? 200 - i : null },
-    writing: { title: `Jour ${i + 1} · Écrire`, task_id: imported ? 300 - i : null },
+    done: done.includes(i + 1),
+    reading: { title: `Jour ${i + 1} · Lecture`, lesson_id: imported ? 100 - i : null, last_activity_at: null },
+    listening: { title: `Jour ${i + 1} · Écoute`, material_id: imported ? 200 - i : null, last_activity_at: null },
+    writing: { title: `Jour ${i + 1} · Écrire`, task_id: imported ? 300 - i : null, last_activity_at: at(i + 1) },
   }));
   return { pack: "flh_starter_course_v1", source: { kind: "machine_authored", notice_en: "", notice_zh: "" }, imported: imported ? 45 : 0, total: 45, days };
 }
@@ -93,6 +95,47 @@ describe("StarterCourse on Home", () => {
     expect(await screen.findByText(/不是官方考试材料/)).toBeTruthy();
     expect(screen.getByText(/第 2 天：主题 2/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "开始第 1 天" })).toBeTruthy();
+  });
+
+  // D4: Home remembers the day. N is the first day the learner has not worked on yet
+  // (derived by the server from saved rows: a writing version, a saved mistake, a saved word).
+  it("continues with the first day not worked on yet and ticks the days worked on", async () => {
+    const { onOpen } = setup(course(true, [1, 2, 4]));
+    const go = await screen.findByRole("button", { name: "Continue with day 3" });
+    expect(screen.queryByRole("button", { name: "Start day 1" })).toBeNull();
+    fireEvent.click(go);
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ skill: "reading", id: 98 }));
+    const days = screen.getAllByRole("listitem");
+    const ticked = days.filter((li) => li.querySelector(".starter-done")).map((li) => li.textContent?.match(/Day (\d+)/)?.[1]);
+    expect(ticked).toEqual(["1", "2", "4"]);
+    expect(days[0]).toHaveTextContent("✓ worked on");
+    expect(screen.getByText(/✓ = on that day you saved a writing version, saved a mistake or saved a word/)).toBeTruthy();
+  });
+
+  it("before any work says Start day 1 and ticks nothing", async () => {
+    setup(course(true));
+    expect(await screen.findByRole("button", { name: "Start day 1" })).toBeTruthy();
+    expect(document.querySelector(".starter-done")).toBeNull();
+  });
+
+  it("skips a day whose records were removed, and says when every day was worked on", async () => {
+    const removed = course(true, [1]);
+    removed.days[1] = { ...removed.days[1], reading: { ...removed.days[1].reading, lesson_id: null }, listening: { ...removed.days[1].listening, material_id: null }, writing: { ...removed.days[1].writing, task_id: null } };
+    const { onOpen } = setup(removed);
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with day 3" }));
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ skill: "reading", id: 98 }));
+    cleanup();
+    setup(course(true, Array.from({ length: 15 }, (_, i) => i + 1)));
+    expect(await screen.findByText("You have worked on all 15 days. Open any day below to go back to it.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Continue with day/ })).toBeNull();
+  });
+
+  it("says the same in Chinese", async () => {
+    await loadCatalog("zh-CN");
+    setup(course(true, [1, 2]), "zh-CN");
+    expect(await screen.findByRole("button", { name: "继续第 3 天" })).toBeTruthy();
+    expect(screen.getByText(/✓ = 这一天你保存过写作版本、存过错题或收藏过词/)).toBeTruthy();
+    expect(screen.getAllByText("✓ 做过")).toHaveLength(2);
   });
 
   it("shows nothing when the server has no starter course", async () => {

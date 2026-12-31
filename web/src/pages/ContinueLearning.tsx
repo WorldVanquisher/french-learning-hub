@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import * as api from "../api/client";
+import { getStarterCourse } from "../api/starter";
 import { useI18n, type MessageKey } from "../i18n";
 
 // Continue learning (learning home): the most recent item the learner started
@@ -11,6 +12,13 @@ import { useI18n, type MessageKey } from "../i18n";
 // learner's start), a Reading lesson, Writing task or Speaking exercise as
 // soon as it exists. Each section is read separately, so one that fails to
 // load is named and the others are still shown.
+//
+// Starter course records all exist from the moment the course is imported,
+// which is not the learner's start. For them the time is the learner's latest
+// action on the record (GET /starter-course last_activity_at: a saved writing
+// version, a saved mistake or a saved word), the line says "Last worked on",
+// and a record with no action is left out. When the course cannot be read,
+// the lists are shown as they are.
 
 export type ContinueSkill = "listening" | "reading" | "writing" | "speaking";
 
@@ -18,7 +26,9 @@ export interface ContinueItem {
   skill: ContinueSkill;
   id: number;
   title: string;
+  // When the learner started it, or, with lastWorked, their latest action on it.
   createdAt: string;
+  lastWorked?: boolean;
   // Extra context for the line: a counted message (plural forms in both catalogs).
   detail: { key: "home.continue.writingVersions" | "home.continue.speakingTakes"; count: number } | null;
 }
@@ -28,12 +38,28 @@ export interface ContinueResult {
   failed: ContinueSkill[];
 }
 
+// StarterActivity maps "skill:id" of every stored starter record to the
+// learner's latest action on it (null: none yet).
+export type StarterActivity = Map<string, string | null>;
+
 type Fetchers = {
   listening: () => Promise<ContinueItem[]>;
   reading: () => Promise<ContinueItem[]>;
   writing: () => Promise<ContinueItem[]>;
   speaking: () => Promise<ContinueItem[]>;
+  starter?: () => Promise<StarterActivity>;
 };
+
+export async function starterActivity(): Promise<StarterActivity> {
+  const course = await getStarterCourse();
+  const out: StarterActivity = new Map();
+  for (const d of course.days ?? []) {
+    if (d.reading.lesson_id !== null) out.set(`reading:${d.reading.lesson_id}`, d.reading.last_activity_at ?? null);
+    if (d.listening.material_id !== null) out.set(`listening:${d.listening.material_id}`, d.listening.last_activity_at ?? null);
+    if (d.writing.task_id !== null) out.set(`writing:${d.writing.task_id}`, d.writing.last_activity_at ?? null);
+  }
+  return out;
+}
 
 export const defaultFetchers: Fetchers = {
   listening: async () =>
@@ -58,7 +84,24 @@ export const defaultFetchers: Fetchers = {
       createdAt: s.exercise.created_at,
       detail: { key: "home.continue.speakingTakes", count: s.takes },
     })),
+  starter: starterActivity,
 };
+
+// withStarterActivity dates starter records by the learner's latest action and
+// drops those with none; other records are unchanged.
+function withStarterActivity(items: ContinueItem[], activity: StarterActivity | null): ContinueItem[] {
+  if (!activity) return items;
+  const out: ContinueItem[] = [];
+  for (const it of items) {
+    const key = `${it.skill}:${it.id}`;
+    if (!activity.has(key)) out.push(it);
+    else {
+      const at = activity.get(key);
+      if (at) out.push({ ...it, createdAt: at, lastWorked: true });
+    }
+  }
+  return out;
+}
 
 const SKILLS: readonly ContinueSkill[] = ["listening", "reading", "writing", "speaking"];
 
@@ -72,13 +115,16 @@ function newest(items: ContinueItem[]): ContinueItem | null {
 }
 
 export async function loadContinue(fetchers: Fetchers = defaultFetchers): Promise<ContinueResult> {
-  const settled = await Promise.allSettled(SKILLS.map((s) => fetchers[s]()));
+  const [settled, starter] = await Promise.all([
+    Promise.allSettled(SKILLS.map((s) => fetchers[s]())),
+    fetchers.starter ? fetchers.starter().catch(() => null) : Promise.resolve(null),
+  ]);
   const items: ContinueItem[] = [];
   const failed: ContinueSkill[] = [];
   settled.forEach((r, i) => {
     if (r.status === "rejected") failed.push(SKILLS[i]);
     else {
-      const n = newest(r.value);
+      const n = newest(withStarterActivity(r.value, starter));
       if (n) items.push(n);
     }
   });
@@ -126,7 +172,7 @@ export function ContinueLearning({ onContinue, fetchers }: { onContinue: (item: 
                     {it.title}
                   </span>
                   <span className="hint continue-meta">
-                    {t("home.continue.started", { date: date(it.createdAt) })}
+                    {t(it.lastWorked ? "home.continue.lastWorked" : "home.continue.started", { date: date(it.createdAt) })}
                     {it.detail ? ` · ${tp(it.detail.key, it.detail.count)}` : ""}
                   </span>
                   <button type="button" onClick={() => onContinue(it)} aria-label={t("home.continue.openNamed", { section: t(SKILL_NAME[it.skill]), title: it.title })}>

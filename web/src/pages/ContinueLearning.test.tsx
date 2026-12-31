@@ -25,6 +25,53 @@ describe("loadContinue", () => {
   });
 });
 
+// D5: a starter course record exists from the import, which is not the learner's start.
+// It is ordered and dated by the learner's latest action on it (GET /starter-course
+// last_activity_at), and left out while the learner has done nothing on it.
+describe("loadContinue with the starter course", () => {
+  const imported = "2026-12-01T08:00:00Z"; // every starter record, same import time
+  const lists = {
+    listening: ok([item("listening", 201, imported, "Jour 1 · Écoute"), item("listening", 200, imported, "Jour 2 · Écoute")]),
+    reading: ok([item("reading", 101, imported, "Jour 1 · Lecture"), item("reading", 100, imported, "Jour 2 · Lecture"), item("reading", 7, "2026-11-20T08:00:00Z", "Mon article")]),
+    writing: ok([item("writing", 301, imported, "Jour 1 · Écrire"), item("writing", 300, imported, "Jour 2 · Écrire")]),
+    speaking: ok([]),
+  };
+  it("orders starter records by the learner's last action and drops the untouched ones", async () => {
+    const starter = () =>
+      Promise.resolve(
+        new Map<string, string | null>([
+          ["listening:201", null],
+          ["listening:200", null],
+          ["reading:101", "2026-12-02T09:00:00Z"],
+          ["reading:100", "2026-12-03T09:00:00Z"],
+          ["writing:301", null],
+          ["writing:300", "2026-12-03T10:00:00Z"],
+        ]),
+      );
+    const r = await loadContinue({ ...lists, starter });
+    expect(r.items.map((i) => `${i.skill}#${i.id}@${i.createdAt}`)).toEqual(["writing#300@2026-12-03T10:00:00Z", "reading#100@2026-12-03T09:00:00Z"]);
+    expect(r.items.every((i) => i.lastWorked)).toBe(true);
+    expect(r.failed).toEqual([]);
+  });
+  it("shows nothing for a course nobody has worked on, but keeps the learner's own lesson", async () => {
+    const none = () => Promise.resolve(new Map<string, string | null>(["listening:201", "listening:200", "reading:101", "reading:100", "writing:301", "writing:300"].map((k) => [k, null])));
+    const r = await loadContinue({ ...lists, starter: none });
+    expect(r.items.map((i) => `${i.skill}#${i.id}`)).toEqual(["reading#7"]);
+    expect(r.items[0].lastWorked).toBeFalsy();
+  });
+  it("says Last worked on, never Started, for a starter record", async () => {
+    render(
+      <LocaleProvider>
+        <ContinueLearning onContinue={() => {}} fetchers={{ ...lists, starter: () => Promise.resolve(new Map([["reading:100", "2026-12-03T09:00:00Z"]])) }} />
+      </LocaleProvider>,
+    );
+    await screen.findByRole("button", { name: "Continue Reading: Jour 2 · Lecture" });
+    const line = screen.getByText("Jour 2 · Lecture").closest("li")!;
+    expect(line).toHaveTextContent(/Last worked on Dec 3, 2026/);
+    expect(line).not.toHaveTextContent(/Started/);
+  });
+});
+
 describe("ContinueLearning", () => {
   it("lists what was started and opens the chosen item", async () => {
     const onContinue = vi.fn();

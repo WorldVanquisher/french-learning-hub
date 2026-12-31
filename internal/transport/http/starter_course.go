@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"french-learning-app/internal/application"
 	"french-learning-app/internal/domain"
@@ -39,14 +40,22 @@ func (h *Handler) starterUnavailable(w http.ResponseWriter) bool {
 func starterOverviewJSON(ov *application.StarterOverview) map[string]any {
 	days := make([]map[string]any, 0, len(ov.Days))
 	for _, d := range ov.Days {
-		days = append(days, map[string]any{"day": d.Day, "level": d.Level, "theme_en": d.ThemeEN, "theme_zh": d.ThemeZH,
-			"reading":   map[string]any{"title": d.ReadingTitle, "lesson_id": d.ReadingLessonID},
-			"listening": map[string]any{"title": d.ListeningTitle, "material_id": d.ListeningMaterialID},
-			"writing":   map[string]any{"title": d.WritingTitle, "task_id": d.WritingTaskID}})
+		days = append(days, map[string]any{"day": d.Day, "level": d.Level, "theme_en": d.ThemeEN, "theme_zh": d.ThemeZH, "done": d.Done,
+			"reading":   map[string]any{"title": d.ReadingTitle, "lesson_id": d.ReadingLessonID, "last_activity_at": activityJSON(d.ReadingActivity)},
+			"listening": map[string]any{"title": d.ListeningTitle, "material_id": d.ListeningMaterialID, "last_activity_at": activityJSON(d.ListeningActivity)},
+			"writing":   map[string]any{"title": d.WritingTitle, "task_id": d.WritingTaskID, "last_activity_at": activityJSON(d.WritingActivity)}})
 	}
 	return map[string]any{"pack": ov.Pack,
 		"source":   map[string]any{"kind": ov.Source.Kind, "notice_en": ov.Source.NoticeEN, "notice_zh": ov.Source.NoticeZH},
 		"imported": ov.Imported, "total": ov.Total, "days": days}
+}
+
+// activityJSON is a learner action time in RFC 3339 (UTC), or null for none.
+func activityJSON(t *time.Time) any {
+	if t == nil {
+		return nil
+	}
+	return t.UTC().Format(time.RFC3339Nano)
 }
 
 // handleGetStarterCourse lists the days and what is imported. Read only.
