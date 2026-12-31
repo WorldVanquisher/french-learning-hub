@@ -105,11 +105,25 @@ function withStarterActivity(items: ContinueItem[], activity: StarterActivity | 
 
 const SKILLS: readonly ContinueSkill[] = ["listening", "reading", "writing", "speaking"];
 
-// newest returns the item started last (ties: the higher ID, i.e. created later).
+// The instant of an RFC 3339 time, so fractional seconds and offsets order correctly
+// (as text "…00.5Z" sorts before "…00Z"). An unreadable time sorts last.
+const instant = (iso: string): number => {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
+};
+
+// later is above zero when a is later than b (ties: the higher ID, i.e. created later).
+const later = (a: ContinueItem, b: ContinueItem): number => {
+  const ta = instant(a.createdAt);
+  const tb = instant(b.createdAt);
+  return ta === tb ? a.id - b.id : ta > tb ? 1 : -1;
+};
+
+// newest returns the item started last.
 function newest(items: ContinueItem[]): ContinueItem | null {
   let best: ContinueItem | null = null;
   for (const it of items) {
-    if (!best || it.createdAt > best.createdAt || (it.createdAt === best.createdAt && it.id > best.id)) best = it;
+    if (!best || later(it, best) > 0) best = it;
   }
   return best;
 }
@@ -128,7 +142,7 @@ export async function loadContinue(fetchers: Fetchers = defaultFetchers): Promis
       if (n) items.push(n);
     }
   });
-  items.sort((a, b) => (a.createdAt === b.createdAt ? b.id - a.id : a.createdAt < b.createdAt ? 1 : -1));
+  items.sort((a, b) => later(b, a));
   return { items, failed };
 }
 

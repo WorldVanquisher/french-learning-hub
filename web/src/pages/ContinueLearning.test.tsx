@@ -23,6 +23,17 @@ describe("loadContinue", () => {
     expect(r.items.map((i) => `${i.skill}#${i.id}`)).toEqual(["speaking#3", "reading#4"]);
     expect(r.failed).toEqual(["listening"]);
   });
+  // The server writes RFC 3339 with fractional seconds and may write an offset; as text
+  // "…10:00:00.250Z" sorts before "…10:00:00Z" and "06:00:00-05:00" before "10:30:00Z".
+  it("compares times as instants, not as text (fractional seconds, offsets)", async () => {
+    const r = await loadContinue({
+      listening: ok([]),
+      reading: ok([item("reading", 5, "2026-12-03T10:00:00Z"), item("reading", 4, "2026-12-03T10:00:00.250Z")]),
+      writing: ok([item("writing", 1, "2026-12-03T10:00:00.5Z")]),
+      speaking: ok([item("speaking", 2, "2026-12-03T06:00:00-05:00")]),
+    });
+    expect(r.items.map((i) => `${i.skill}#${i.id}`)).toEqual(["speaking#2", "writing#1", "reading#4"]);
+  });
 });
 
 // D5: a starter course record exists from the import, which is not the learner's start.
