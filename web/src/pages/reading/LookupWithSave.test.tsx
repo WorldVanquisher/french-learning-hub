@@ -5,6 +5,8 @@
 //   open a dictionary lookup (the "Look up the selected text" button stays for that);
 // - a double-click (one word selected) is a lookup of that word.
 // Synthetic French only; both servers are fakes.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WordLookup } from "../../components/WordLookup";
@@ -70,6 +72,30 @@ describe("lookup and select-to-save together", () => {
     expect(screen.queryByRole("group", { name: /Meaning of/ })).toBeNull();
   });
 
+  it("a long drag (over 100 characters, too long to look up) is still not a lookup of the word under the pointer", async () => {
+    const LONGER = "Extraordinairement incompréhensibles circonstances accompagnaient immédiatement l'anticonstitutionnellement";
+    const text = `${LONGER} fin.`;
+    render(
+      <LocaleProvider>
+        <WordLookup>
+          <SavePhraseScope kind="reading" sourceId={1}>
+            <p>
+              <span lang="fr" data-phrase-unit="" data-phrase-position="p1">{text}</span>
+            </p>
+          </SavePhraseScope>
+        </WordLookup>
+      </LocaleProvider>,
+    );
+    await screen.findByText(/3 entries/);
+    const node = document.querySelector("[data-phrase-unit]")!.firstChild!;
+    expect([...LONGER].length).toBeGreaterThan(100);
+    window.getSelection()!.setBaseAndExtent(node, 0, node, LONGER.length);
+    await act(async () => void document.dispatchEvent(new Event("selectionchange")));
+    fireEvent.click(node.parentElement!);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(lookups).toEqual([]);
+  });
+
   it("a double-click (one word selected) still looks that word up", async () => {
     mount();
     await screen.findByText(/3 entries/);
@@ -114,5 +140,10 @@ describe("two sticky bars on a phone", () => {
     } finally {
       if (orig) Object.defineProperty(HTMLElement.prototype, "offsetHeight", orig);
     }
+  });
+
+  it("the stylesheet puts the save bar above the published panel height (inside .word-lookup)", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+    expect(css).toMatch(/\.word-lookup \.save-phrase-bar\s*\{[^}]*bottom:\s*var\(--word-lookup-h/);
   });
 });

@@ -30,12 +30,12 @@ type CaretDoc = Document & {
   caretRangeFromPoint?: (x: number, y: number) => Range | null;
 };
 
-function selectedText(box: HTMLElement): string | null {
+function selectedText(box: HTMLElement, capped = true): string | null {
   const sel = window.getSelection?.();
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
   if (!sel.anchorNode || !sel.focusNode || !box.contains(sel.anchorNode) || !box.contains(sel.focusNode)) return null;
   const text = sel.toString().replace(/\s+/g, " ").trim();
-  return text !== "" && [...text].length <= MAX_QUERY ? text : null;
+  return text !== "" && (!capped || [...text].length <= MAX_QUERY) ? text : null;
 }
 
 function wordFromPoint(box: HTMLElement, x: number, y: number): string | null {
@@ -120,7 +120,8 @@ export function WordLookup({ children }: { children: ReactNode }) {
     if (!target.closest("[lang='fr']")) return;
     // A drag over several words is a phrase being chosen (to save it, where the page
     // offers that): it is not a lookup. The button below still looks a phrase up.
-    const picked = selectedText(box.current);
+    // (Not capped: a drag too long to look up must not fall through to the word under it.)
+    const picked = selectedText(box.current, false);
     if (picked !== null && /\s/.test(picked)) return;
     const word = picked ?? wordFromPoint(box.current, e.clientX, e.clientY);
     if (word) look(word);
