@@ -27,6 +27,7 @@ import { alreadySaved, sourceRef } from "./notebookLink";
 import { ARTICLE_LIMITS, checkArticle, convertArticle } from "./reading/articleFile";
 import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords } from "./reading/SavedWordMarks";
 import { SavePhraseScope } from "./reading/SavePhraseScope";
+import { WordLookup } from "../components/WordLookup";
 
 // Exam Reading v1 (private workbench only; never in the public demo).
 //
@@ -534,6 +535,7 @@ function PassageView({
         where={t("report.where.passage")}
       />
       <SavedWordsSwitch on={marks.on} onChange={marks.set} words={marks.words} passageEmpty={marks.empty} onRetry={marks.retry} />
+      <WordLookup>
       <SavePhraseScope kind="reading" sourceId={passage.id}>
       <SavedWordsOpenScope words={marks.words}>
       {passage.segments.map((s) => {
@@ -555,6 +557,7 @@ function PassageView({
       })}
       </SavedWordsOpenScope>
       </SavePhraseScope>
+      </WordLookup>
     </section>
   );
 }

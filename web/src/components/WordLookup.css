@@ -1,0 +1,18 @@
+/* Click-a-word lookup. The panel sticks to the bottom of its text so that a tap
+   far down a long passage still shows the answer on a phone. */
+.word-lookup-panel {
+  position: sticky;
+  bottom: 0;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border, #bbb);
+  border-radius: 4px;
+  background: var(--panel-bg, Canvas);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.word-lookup [lang="fr"] { cursor: help; }
+.word-lookup-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.word-lookup-form input { flex: 1 1 10rem; min-width: 0; font-size: 16px; }
+.word-lookup-form button { min-height: 40px; }
+.word-lookup-entry ol { margin: 2px 0 6px 1.2em; padding: 0; }

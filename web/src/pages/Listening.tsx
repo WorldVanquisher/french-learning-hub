@@ -36,6 +36,7 @@ import { DailyPanel, NotificationsSection } from "./ListeningDaily";
 import { NextScript, ScriptsPanel } from "./ListeningScripts";
 import { checkTranscript, convertSubtitles, mergeTimedLines, TRANSCRIPT_LIMITS, type SubtitleError, type SubtitleResult } from "./listening/subtitleFile";
 import { RevisionStudio } from "./RevisionStudio";
+import { WordLookup } from "../components/WordLookup";
 
 // Exam Listening Lesson v1 (private workbench only; never in the public demo).
 //
@@ -1632,13 +1633,15 @@ const TranscriptView = memo(function TranscriptView({ material, transcript, mark
   const { t } = useI18n();
   return (
     <section className="source-view" aria-label={t("listening.transcript.region")}>
-      <SavePhraseScope kind="listening" sourceId={transcript.id}>
-        <SavedWordsOpenScope words={marks?.words ?? { status: "off" }}>
-          {transcript.segments.map((s) => (
-            <SegmentLine key={s.index} material={material} s={s} marks={marks} savable />
-          ))}
-        </SavedWordsOpenScope>
-      </SavePhraseScope>
+      <WordLookup>
+        <SavePhraseScope kind="listening" sourceId={transcript.id}>
+          <SavedWordsOpenScope words={marks?.words ?? { status: "off" }}>
+            {transcript.segments.map((s) => (
+              <SegmentLine key={s.index} material={material} s={s} marks={marks} savable />
+            ))}
+          </SavedWordsOpenScope>
+        </SavePhraseScope>
+      </WordLookup>
     </section>
   );
 });

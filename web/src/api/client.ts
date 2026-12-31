@@ -3,6 +3,7 @@
 // in one file. All calls go through the "/api" prefix, which Vite proxies to the Go
 // backend in development (see vite.config.ts).
 
+import type { DictionaryLookup, DictionaryStatus } from "../types/dictionary";
 import type { PriorQuestions } from "../types/priorQuestions";
 import type { ContentErrorReport, ContentErrorReportInput, ContentErrorReportList } from "../types/contentReport";
 import type { VocabularyList, VocabularyRemoveResult, VocabularySaveResult } from "../types/vocabulary";
@@ -1237,3 +1238,13 @@ export function listContentErrorReports(fetchImpl: typeof fetch = fetch): Promis
 
 // contentErrorReportsExportUrl is the JSON download of the same list.
 export const contentErrorReportsExportUrl = (): string => `${BASE}/content-error-reports/export`;
+
+// ---- Local dictionary (private; read-only; docs/DICTIONARY.md) ----
+
+export function getDictionaryStatus(fetchImpl: typeof fetch = fetch): Promise<DictionaryStatus> {
+  return request<DictionaryStatus>("GET", "/dictionary/status", undefined, fetchImpl);
+}
+
+export function lookupWord(word: string, fetchImpl: typeof fetch = fetch): Promise<DictionaryLookup> {
+  return request<DictionaryLookup>("GET", `/dictionary/lookup?${new URLSearchParams({ word }).toString()}`, undefined, fetchImpl);
+}
