@@ -52,6 +52,13 @@ describe("Saved from texts", () => {
     expect(await screen.findByText("Reading #12, p2")).toBeTruthy();
     expect(screen.getByText("Listening #7, line 2")).toBeTruthy();
   });
+  it("does not show a passage id as a lesson number when the text is gone (source_lesson_id null)", async () => {
+    store = [p(5, "hiver", "Il aime l'hiver.", { source_id: 31, source_lesson_id: null })];
+    renderList();
+    expect(await screen.findByText("Reading #?, p2")).toBeTruthy();
+    expect(screen.queryByText(/#31/)).toBeNull();
+  });
+
   it("says what to do when nothing is saved", async () => {
     store = [];
     renderList();

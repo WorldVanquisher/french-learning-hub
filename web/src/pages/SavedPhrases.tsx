@@ -55,10 +55,13 @@ export function SavedPhrases({ hidden }: { hidden?: boolean }) {
 
   // The lesson (Reading) or material (Listening) number, as My reports shows it; the passage or
   // transcript row id only when the server does not say (older server, text gone).
-  const label = (p: SavedPhrase) =>
-    p.source_kind === "reading"
-      ? t("vocabulary.phrase.sourceReading", { id: p.source_lesson_id ?? p.source_id, position: p.source_position })
-      : t("vocabulary.phrase.sourceListening", { id: p.source_lesson_id ?? p.source_id, position: p.source_position });
+  // An explicit null means the text is gone: the passage id is not a lesson number, so show "?".
+  const label = (p: SavedPhrase) => {
+    const id = p.source_lesson_id === undefined ? p.source_id : (p.source_lesson_id ?? "?");
+    return p.source_kind === "reading"
+      ? t("vocabulary.phrase.sourceReading", { id, position: p.source_position })
+      : t("vocabulary.phrase.sourceListening", { id, position: p.source_position });
+  };
 
   const remove = async (p: SavedPhrase) => {
     try {
