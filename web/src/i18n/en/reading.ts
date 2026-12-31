@@ -115,7 +115,7 @@ export const messages = {
   "reading.save.label": "What did you miss, or what do you want to ask?",
   "reading.save.attached": "Attached as the record's context:",
   "reading.save.hint": "This creates one new learning record, like any other question. It does not create a Concept, change any decision, or record mastery.",
-  "reading.save.unknown": "No response from the server: the record may or may not be saved. Sending again uses the same capture ID, so it can never create a duplicate.",
+  "reading.save.unknown": "No response from the server: the record may or may not be saved. Sending again can never create a duplicate: if it was saved, the server finds that record.",
   "reading.save.failed": "Not saved: {message}",
   "reading.save.confirm": "Save learning record",
   "reading.save.retrySame": "Send the same record again",

@@ -31,7 +31,7 @@ import type {
 } from "../types/listening";
 import { randomOperationId } from "./annotationOperation";
 import { LocalPractice, usePracticeMemory } from "./Dictation";
-import { alreadySaved, sourceRef } from "./notebookLink";
+import { alreadySaved, sourceRef, useCaptureBody, useFocusWhen } from "./notebookLink";
 import { DailyPanel, NotificationsSection } from "./ListeningDaily";
 import { NextScript, ScriptsPanel } from "./ListeningScripts";
 import { checkTranscript, convertSubtitles, mergeTimedLines, TRANSCRIPT_LIMITS, type SubtitleError, type SubtitleResult } from "./listening/subtitleFile";
@@ -1818,16 +1818,15 @@ function QuickSaveMissed({
   onOpenRecord?: (entryId: number) => void;
 }) {
   const { t } = useI18n();
-  const [captureId] = useState(() => `listening-${material.id}-${exercise.id}-${index + 1}-${randomOperationId()}`);
+  const captureBody = useCaptureBody(() => `listening-${material.id}-${exercise.id}-${index + 1}-${randomOperationId()}`);
   const [state, setState] = useState<SaveState>({ status: "editing" });
+  const savedRef = useFocusWhen<HTMLDivElement>(state.status === "saved");
   const [includeAnswer, setIncludeAnswer] = useState(false);
   const send = async () => {
     setState({ status: "saving" });
     try {
       const result = await api.importCapture(
-        JSON.stringify({
-          schema_version: "learning_capture_v1",
-          capture_id: captureId,
+        captureBody({
           source: "manual",
           original_input: item.question,
           original_context: missedPointContext(material, item, segments),
@@ -1846,7 +1845,7 @@ function QuickSaveMissed({
   };
   if (state.status === "saved")
     return (
-      <div className="banner success" role="status">
+      <div className="banner success" role="status" ref={savedRef} tabIndex={-1}>
         {t(state.duplicate ? "notebook.save.duplicate" : "listening.quick.saved", { id: state.entryId })}{" "}
         {onOpenRecord ? (
           <button type="button" className="ghost" onClick={() => onOpenRecord(state.entryId)}>
@@ -1902,9 +1901,11 @@ function SaveMissedPoint({
   const { t } = useI18n();
   const [text, setText] = useState("");
   // One capture ID per form: resending after a lost response replays the same
-  // capture on the server instead of creating a second record.
-  const [captureId] = useState(() => `listening-${material.id}-${exercise.id}-${index + 1}-${randomOperationId()}`);
+  // capture on the server instead of creating a second record (a new ID only when
+  // what is sent changed, see useCaptureBody).
+  const captureBody = useCaptureBody(() => `listening-${material.id}-${exercise.id}-${index + 1}-${randomOperationId()}`);
   const [state, setState] = useState<SaveState>({ status: "editing" });
+  const savedRef = useFocusWhen<HTMLDivElement>(state.status === "saved");
   const [includeAnswer, setIncludeAnswer] = useState(false);
   const context = missedPointContext(material, item, segments);
   const send = async (event?: FormEvent) => {
@@ -1913,9 +1914,7 @@ function SaveMissedPoint({
     setState({ status: "saving" });
     try {
       const result = await api.importCapture(
-        JSON.stringify({
-          schema_version: "learning_capture_v1",
-          capture_id: captureId,
+        captureBody({
           source: "manual",
           original_input: text,
           original_context: context,
@@ -1932,7 +1931,7 @@ function SaveMissedPoint({
   const fieldId = `listening-missed-${exercise.id}-${index}`;
   if (state.status === "saved")
     return (
-      <div className="banner success" role="status">
+      <div className="banner success" role="status" ref={savedRef} tabIndex={-1}>
         {t(state.duplicate ? "notebook.save.duplicate" : state.created ? "listening.save.saved" : "listening.save.replayed", { id: state.entryId })}{" "}
         {onOpenRecord ? (
           <button type="button" className="ghost" onClick={() => onOpenRecord(state.entryId)}>

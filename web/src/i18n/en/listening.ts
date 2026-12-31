@@ -110,7 +110,7 @@ export const messages = {
   "listening.save.confirm": "Save learning record",
   "listening.save.retrySame": "Send the same record again",
   "listening.save.cancel": "Cancel",
-  "listening.save.unknown": "No response from the server: the record may or may not be saved. Sending again uses the same capture ID and the same words, so it can never create a duplicate; your question is locked until then.",
+  "listening.save.unknown": "No response from the server: the record may or may not be saved. Sending again can never create a duplicate: unchanged words replay the same capture, and changed ones find the record already saved. Your question is locked until then.",
   "listening.save.failed": "Not saved: {message}",
   "listening.save.saved": "Saved as learning record #{id}.",
   "listening.save.replayed": "Already saved as learning record #{id}.",

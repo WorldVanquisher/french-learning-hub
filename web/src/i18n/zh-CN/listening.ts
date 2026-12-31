@@ -112,7 +112,7 @@ export const messages: Record<keyof typeof en, string> = {
   "listening.save.confirm": "保存学习记录",
   "listening.save.retrySame": "再次发送同一条记录",
   "listening.save.cancel": "取消",
-  "listening.save.unknown": "服务器没有响应：记录可能已保存，也可能没有。再次发送会使用同一个 capture ID 和同样的文字，因此绝不会产生重复记录；在此之前你的问题会被锁定。",
+  "listening.save.unknown": "服务器没有响应：记录可能已保存，也可能没有。再次发送绝不会产生重复记录：文字没变就重放同一次保存，变了也会找到已经存下的记录。在此之前你的问题会被锁定。",
   "listening.save.failed": "未保存：{message}",
   "listening.save.saved": "已保存为学习记录 #{id}。",
   "listening.save.replayed": "此前已保存为学习记录 #{id}。",

@@ -117,7 +117,7 @@ export const messages: Record<keyof typeof en, string> = {
   "reading.save.label": "你漏掉了什么，或者想问什么？",
   "reading.save.attached": "作为记录上下文附上：",
   "reading.save.hint": "这会创建一条新的学习记录，和其他问题一样。它不会创建 Concept，不会改变任何决定，也不会记录掌握程度。",
-  "reading.save.unknown": "服务器没有响应：记录可能已保存，也可能没有。再次发送使用同一个 capture ID，因此不会产生重复记录。",
+  "reading.save.unknown": "服务器没有响应：记录可能已保存，也可能没有。再次发送不会产生重复记录：如果已经存过，服务器会找到那条记录。",
   "reading.save.failed": "未保存：{message}",
   "reading.save.confirm": "保存学习记录",
   "reading.save.retrySame": "重新发送同一条记录",
