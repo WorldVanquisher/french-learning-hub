@@ -73,6 +73,8 @@ type WritingTaskSummary struct {
 	Task     domain.WritingTask
 	Versions int
 	Feedback int
+	// LastActivity is when the latest version was saved (nil: none yet).
+	LastActivity *time.Time
 }
 
 // WritingPromptView is one authored prompt and the task started from it, if any.
@@ -169,7 +171,14 @@ func (s *WritingService) ListTasks(ctx context.Context) ([]WritingTaskSummary, e
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, WritingTaskSummary{Task: t, Versions: len(v.Drafts), Feedback: len(v.Feedback)})
+		row := WritingTaskSummary{Task: t, Versions: len(v.Drafts), Feedback: len(v.Feedback)}
+		for _, d := range v.Drafts {
+			if row.LastActivity == nil || d.CreatedAt.After(*row.LastActivity) {
+				at := d.CreatedAt
+				row.LastActivity = &at
+			}
+		}
+		out = append(out, row)
 	}
 	return out, nil
 }

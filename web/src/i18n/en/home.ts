@@ -4,7 +4,7 @@ export const messages = {
   "home.heading": "What would you like to practise?",
   "home.continue.heading": "Continue where you left off",
   "home.continue.loading": "Looking for what you started…",
-  "home.continue.empty": "Nothing started yet. Choose a section below to begin.",
+  "home.continue.empty": "Nothing to continue yet. What you save, and a lesson or task you add yourself, appears here. Choose a section below.",
   "home.continue.started": "Started {date}",
   "home.continue.lastWorked": "Last worked on {date}",
   "home.continue.writingVersions.one": "{count} saved version",

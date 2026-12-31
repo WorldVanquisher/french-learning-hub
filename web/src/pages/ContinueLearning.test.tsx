@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
-import { ContinueLearning, loadContinue, type ContinueItem } from "./ContinueLearning";
+import { ContinueLearning, defaultFetchers, loadContinue, type ContinueItem } from "./ContinueLearning";
 
 afterEach(() => {
   cleanup();
@@ -103,6 +103,49 @@ describe("loadContinue with the starter course", () => {
   });
 });
 
+// F35A finding 2: the learner's own record is ordered by their latest action on it
+// too (a saved writing version, a speaking take), not by when it was created, so a
+// starter day worked on earlier does not hide the learner's own task saved since.
+describe("loadContinue with the learner's own work", () => {
+  it("puts the learner's own task, saved last, ahead of a starter day saved before it", async () => {
+    const r = await loadContinue({
+      listening: ok([]),
+      reading: ok([]),
+      writing: ok([
+        item("writing", 300, "2026-12-01T08:00:00Z", "Jour 2 · Écrire"),
+        { ...item("writing", 9, "2026-12-02T08:00:00Z", "Ma lettre"), lastActivityAt: "2026-12-03T11:00:00Z" },
+      ]),
+      speaking: ok([]),
+      starter: () => Promise.resolve(new Map([["writing:300", "2026-12-03T10:00:00Z"]])),
+    });
+    expect(r.items.map((i) => `${i.skill}#${i.id}@${i.createdAt}`)).toEqual(["writing#9@2026-12-03T11:00:00Z"]);
+    expect(r.items[0].lastWorked).toBe(true);
+  });
+  it("orders sections by the latest action too, and keeps Started for an own record with none", async () => {
+    const r = await loadContinue({
+      listening: ok([]),
+      reading: ok([item("reading", 7, "2026-12-04T08:00:00Z", "Mon article")]),
+      writing: ok([{ ...item("writing", 9, "2026-12-02T08:00:00Z", "Ma lettre"), lastActivityAt: "2026-12-05T08:00:00Z" }]),
+      speaking: ok([{ ...item("speaking", 4, "2026-12-01T08:00:00Z", "Se présenter"), lastActivityAt: null }]),
+    });
+    expect(r.items.map((i) => `${i.skill}#${i.id}`)).toEqual(["writing#9", "reading#7", "speaking#4"]);
+    expect(r.items.map((i) => Boolean(i.lastWorked))).toEqual([true, false, false]);
+  });
+  it("reads last_activity_at from the writing and speaking lists", async () => {
+    const body = (url: string) =>
+      url.includes("/writing/tasks")
+        ? { tasks: [{ task: { id: 9, title: "Ma lettre", created_at: "2026-12-02T08:00:00Z" }, versions: 2, feedback: 0, last_activity_at: "2026-12-03T11:00:00Z" }] }
+        : { exercises: [{ exercise: { id: 4, title: "Se présenter", created_at: "2026-12-01T08:00:00Z" }, takes: 0, last_activity_at: null }] };
+    vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(body(String(url))), { status: 200, headers: { "Content-Type": "application/json" } }))));
+    try {
+      expect((await defaultFetchers.writing())[0]).toMatchObject({ id: 9, createdAt: "2026-12-02T08:00:00Z", lastActivityAt: "2026-12-03T11:00:00Z" });
+      expect((await defaultFetchers.speaking())[0]).toMatchObject({ id: 4, lastActivityAt: null });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("ContinueLearning", () => {
   it("lists what was started and opens the chosen item", async () => {
     const onContinue = vi.fn();
@@ -134,7 +177,10 @@ describe("ContinueLearning", () => {
         <ContinueLearning onContinue={() => {}} fetchers={{ listening: ok([]), reading: ok([]), writing: ok([]), speaking: ok([]) }} />
       </LocaleProvider>,
     );
-    expect(await screen.findByText("Nothing started yet. Choose a section below to begin.")).toBeInTheDocument();
+    // F35A finding 4: the server cannot know that nothing was started (an answer typed,
+    // a reveal, a self-check store nothing), so the empty list asserts nothing about it.
+    expect(await screen.findByText("Nothing to continue yet. What you save, and a lesson or task you add yourself, appears here. Choose a section below.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing started/)).toBeNull();
     unmount();
     render(
       <LocaleProvider>

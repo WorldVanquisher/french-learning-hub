@@ -19,6 +19,14 @@ import { useI18n, type MessageKey } from "../i18n";
 // version, a saved mistake or a saved word), the line says "Last worked on",
 // and a record with no action is left out. When the course cannot be read,
 // the lists are shown as they are.
+//
+// The learner's own record is ordered by their latest action on it as well,
+// so a starter day worked on earlier never hides the learner's own work saved
+// since: a Writing task by its latest saved version, a Speaking exercise by
+// its latest take (last_activity_at on GET /writing/tasks and
+// GET /speaking/exercises), and "Started" otherwise. Reading and Listening
+// lessons of the learner's own keep their start time (their lists carry no
+// action time).
 
 export type ContinueSkill = "listening" | "reading" | "writing" | "speaking";
 
@@ -29,6 +37,8 @@ export interface ContinueItem {
   // When the learner started it, or, with lastWorked, their latest action on it.
   createdAt: string;
   lastWorked?: boolean;
+  // The learner's latest action on their own record (null: none), when the list gives it.
+  lastActivityAt?: string | null;
   // Extra context for the line: a counted message (plural forms in both catalogs).
   detail: { key: "home.continue.writingVersions" | "home.continue.speakingTakes"; count: number } | null;
 }
@@ -74,6 +84,7 @@ export const defaultFetchers: Fetchers = {
       id: w.task.id,
       title: w.task.title,
       createdAt: w.task.created_at,
+      lastActivityAt: w.last_activity_at ?? null,
       detail: { key: "home.continue.writingVersions", count: w.versions },
     })),
   speaking: async () =>
@@ -82,20 +93,23 @@ export const defaultFetchers: Fetchers = {
       id: s.exercise.id,
       title: s.exercise.title,
       createdAt: s.exercise.created_at,
+      lastActivityAt: s.last_activity_at ?? null,
       detail: { key: "home.continue.speakingTakes", count: s.takes },
     })),
   starter: starterActivity,
 };
 
 // withStarterActivity dates starter records by the learner's latest action and
-// drops those with none; other records are unchanged.
+// drops those with none; the learner's own records are dated by their latest
+// action when it is later than their start.
 function withStarterActivity(items: ContinueItem[], activity: StarterActivity | null): ContinueItem[] {
-  if (!activity) return items;
   const out: ContinueItem[] = [];
   for (const it of items) {
     const key = `${it.skill}:${it.id}`;
-    if (!activity.has(key)) out.push(it);
-    else {
+    if (!activity || !activity.has(key)) {
+      const at = it.lastActivityAt;
+      out.push(at && cmpInstant(at, it.createdAt) > 0 ? { ...it, createdAt: at, lastWorked: true } : it);
+    } else {
       const at = activity.get(key);
       if (at) out.push({ ...it, createdAt: at, lastWorked: true });
     }
@@ -116,14 +130,17 @@ const instant = (iso: string): [number, number] => {
   return [ms, Number(frac.slice(3, 9).padEnd(6, "0"))];
 };
 
-// later is above zero when a is later than b (ties: the higher ID, i.e. created later).
-const later = (a: ContinueItem, b: ContinueItem): number => {
-  const [ma, na] = instant(a.createdAt);
-  const [mb, nb] = instant(b.createdAt);
+// cmpInstant is above zero when time a is later than time b, zero when equal.
+const cmpInstant = (a: string, b: string): number => {
+  const [ma, na] = instant(a);
+  const [mb, nb] = instant(b);
   if (ma !== mb) return ma > mb ? 1 : -1;
   if (na !== nb) return na > nb ? 1 : -1;
-  return a.id - b.id;
+  return 0;
 };
+
+// later is above zero when a is later than b (ties: the higher ID, i.e. created later).
+const later = (a: ContinueItem, b: ContinueItem): number => cmpInstant(a.createdAt, b.createdAt) || a.id - b.id;
 
 // newest returns the item started last.
 function newest(items: ContinueItem[]): ContinueItem | null {

@@ -183,6 +183,8 @@ export interface SpeakingPrompts {
 export interface SpeakingExerciseSummary {
   exercise: SpeakingExercise;
   takes: number;
+  // When the latest take was saved (null: none yet).
+  last_activity_at?: string | null;
 }
 
 export interface SpeakingTranscriptionResult {

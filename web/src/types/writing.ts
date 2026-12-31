@@ -79,6 +79,8 @@ export interface WritingTaskSummary {
   task: WritingTask;
   versions: number;
   feedback: number;
+  // When the latest version was saved (null: none yet).
+  last_activity_at?: string | null;
 }
 
 export interface WritingPrompt {

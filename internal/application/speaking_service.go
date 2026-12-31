@@ -95,6 +95,8 @@ type SpeakingExerciseSummary struct {
 	Exercise   domain.SpeakingExercise
 	PackStatus string
 	Takes      int
+	// LastActivity is when the latest take was saved (nil: none yet).
+	LastActivity *time.Time
 }
 
 // SpeakingPromptView is one authored prompt and the exercise started from it, if any.
@@ -203,7 +205,14 @@ func (s *SpeakingService) ListExercises(ctx context.Context) ([]SpeakingExercise
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, SpeakingExerciseSummary{Exercise: e, PackStatus: s.PackStatus(e), Takes: len(takes)})
+		row := SpeakingExerciseSummary{Exercise: e, PackStatus: s.PackStatus(e), Takes: len(takes)}
+		for _, tk := range takes {
+			if row.LastActivity == nil || tk.CreatedAt.After(*row.LastActivity) {
+				at := tk.CreatedAt
+				row.LastActivity = &at
+			}
+		}
+		out = append(out, row)
 	}
 	return out, nil
 }
