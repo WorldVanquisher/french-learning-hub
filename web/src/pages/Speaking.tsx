@@ -393,6 +393,8 @@ function ExerciseList({ epoch, onOpen }: { epoch: number; onOpen: (id: number, t
               <li key={p.id}>
                 <span className="reading-example-title">{p.title}</span>{" "}
                 <span className="hint">{t("speaking.prompts.meta", { format: codeWord(t, "speaking.format", p.format), min: p.seconds_min, max: p.seconds_max })}</span>{" "}
+                <span className="hint">{t("speaking.prompts.level", { level: p.style_level })}</span>{" "}
+                <PromptOrigin authorship={p.authorship} briefEn={p.brief_en} briefZh={p.brief_zh} />
                 {p.started_exercise_id !== null ? (
                   <>
                     <button type="button" className="ghost" onClick={() => onOpen(p.started_exercise_id!)}>
@@ -450,6 +452,22 @@ function ExerciseList({ epoch, onOpen }: { epoch: number; onOpen: (id: number, t
         )}
       </section>
     </>
+  );
+}
+
+// PromptOrigin says that a prompt is machine-written and unreviewed (like the
+// starter course) and gives its English or Chinese brief in the page language.
+// An authored prompt, or a view without these fields, shows nothing.
+export function PromptOrigin({ authorship, briefEn, briefZh }: { authorship?: string | null; briefEn?: string | null; briefZh?: string | null }) {
+  const { t, locale } = useI18n();
+  const brief = locale === "zh-CN" ? briefZh : briefEn;
+  if (authorship !== "machine_unreviewed" && !brief) return null;
+  return (
+    <p className="hint speaking-prompt-origin">
+      {authorship === "machine_unreviewed" ? <strong>{t("speaking.prompts.machineWritten")}</strong> : null}
+      {authorship === "machine_unreviewed" && brief ? " " : null}
+      {brief ? <span>{brief}</span> : null}
+    </p>
   );
 }
 
@@ -519,6 +537,7 @@ function ExerciseScreen({
         {v.exercise.pack_status !== "current" ? (
           <p className="hint">{t("speaking.pack.answered", { revision: revisionOf(v.exercise.content_fingerprint) })}</p>
         ) : null}
+        <PromptOrigin authorship={v.authorship} briefEn={v.brief_en} briefZh={v.brief_zh} />
         <p lang="fr" className="french">
           {v.exercise.situation}
         </p>

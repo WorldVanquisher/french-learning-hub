@@ -2,6 +2,7 @@
 // tools/workbooks i18n_split (R6-WB-032); add keys here and in the other language's file.
 export const messages = {
   "speaking.format.message vocal": "voice message",
+  "speaking.format.prise de parole": "short talk",
   "speaking.status.region": "Take {n}: what this page has",
   "speaking.status.audioNone": "Audio: none (a typed take).",
   "speaking.status.audioHere": "Audio: in this page only, playable until you leave or reload; it is never stored.",
@@ -37,8 +38,10 @@ export const messages = {
   "speaking.practiceNotice": "Practice feedback on the words of a transcript you checked. It cannot judge pronunciation, and there is no score, mark or level.",
   "speaking.prompts.region": "Speaking prompts",
   "speaking.prompts.heading": "Practice prompts",
-  "speaking.prompts.hint": "Original practice prompts for short spoken messages. They are not official exam items.",
+  "speaking.prompts.hint": "Original practice prompts for short voice messages and short talks. They are not official exam items.",
   "speaking.prompts.meta": "{format} · {min}–{max} s",
+  "speaking.prompts.level": "aimed at {level}",
+  "speaking.prompts.machineWritten": "Machine-written; no teacher has reviewed it.",
   "speaking.prompts.start": "Start",
   "speaking.prompts.open": "Open",
   "speaking.prompts.failed": "Could not load the prompts: {message}",

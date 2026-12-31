@@ -10,7 +10,7 @@ import App from "../App";
 import PublicDemoApp from "../PublicDemoApp";
 import { exampleTranscript, feedbackV1, machineTranscript, notice, prompts, transcriptV1, transcriptV2 } from "../test/speakingFixture";
 import { practiceFromWalk } from "../test/speakingPracticeFixture";
-import type { SpeakingExerciseView, SpeakingFeedback, SpeakingPractice, SpeakingQueueItem, SpeakingRequest, SpeakingTranscript, SpeakingTranscription } from "../types/speaking";
+import type { SpeakingExerciseView, SpeakingFeedback, SpeakingPractice, SpeakingPrompt, SpeakingQueueItem, SpeakingRequest, SpeakingTranscript, SpeakingTranscription } from "../types/speaking";
 import { followThrough, shownAsGrounded } from "./Speaking";
 import { canonicalAudioType, classifyRecordingError } from "./speakingRecorder";
 import { countWords } from "./Writing";
@@ -34,6 +34,8 @@ type Server = {
   ids: number;
   // The practice overview to answer; by default a minimal one built from the exercises.
   practice?: SpeakingPractice;
+  // The prompt list to answer (default: the fixture's); starting one builds its view.
+  promptList?: SpeakingPrompt[];
   // Failure injection for the next POST whose path matches: `lose` handles it,
   // then the answer never arrives; `drop` never reaches the server.
   lose?: RegExp;
@@ -51,16 +53,18 @@ const limits = {
   max_transcript_versions: 10,
 };
 
-function exerciseView(id: number): SpeakingExerciseView {
+function exerciseView(id: number, prompt: SpeakingPrompt = invitation, example: string = exampleTranscript): SpeakingExerciseView {
+  const extra = prompt.authorship ? { authorship: prompt.authorship, brief_en: prompt.brief_en ?? null, brief_zh: prompt.brief_zh ?? null } : {};
   return {
+    ...extra,
     exercise: {
       id,
-      prompt_id: invitation.id,
-      title: invitation.title,
-      situation: invitation.situation,
-      requirements: invitation.requirements,
-      seconds_min: invitation.seconds_min,
-      seconds_max: invitation.seconds_max,
+      prompt_id: prompt.id,
+      title: prompt.title,
+      situation: prompt.situation,
+      requirements: prompt.requirements,
+      seconds_min: prompt.seconds_min,
+      seconds_max: prompt.seconds_max,
       created_at: "t",
       prompt_set: "flh_speaking_prompts_v1",
       content_fingerprint: "f".repeat(64),
@@ -72,7 +76,7 @@ function exerciseView(id: number): SpeakingExerciseView {
     transcripts: [],
     feedback: [],
     feedback_requests: [],
-    example_transcript: exampleTranscript,
+    example_transcript: example,
     providers: { transcription: { enabled: true, name: TRANSCRIBER }, feedback: { enabled: true, name: GENERATOR } },
     limits,
     word_convention: "w",
@@ -109,14 +113,15 @@ function serve(server: Server) {
       return json(200, {
         set: "flh_speaking_prompts_v1",
         notice,
-        prompts: prompts.map((x) => ({ ...x, started_exercise_id: server.exercises.find((v) => v.exercise.prompt_id === x.id)?.exercise.id ?? null })),
+        prompts: (server.promptList ?? prompts).map((x) => ({ ...x, started_exercise_id: server.exercises.find((v) => v.exercise.prompt_id === x.id)?.exercise.id ?? null })),
         providers: providers(),
         limits,
       });
     if ((m = /^\/api\/speaking\/prompts\/(.+)$/.exec(p)) && method === "POST") {
       const existing = server.exercises.find((v) => v.exercise.prompt_id === m![1]);
       if (existing) return json(200, view(existing));
-      const v = exerciseView(server.exercises.length + 1);
+      const chosen = (server.promptList ?? prompts).find((x) => x.id === m![1]) ?? invitation;
+      const v = exerciseView(server.exercises.length + 1, chosen, (chosen as SpeakingPrompt & { example_transcript?: string }).example_transcript ?? exampleTranscript);
       server.exercises.push(v);
       return json(201, view(v));
     }
@@ -1107,9 +1112,10 @@ describe("Speaking: a prompt's kind in words (F14A)", () => {
     const { messages: zhS } = await import("../i18n/zh-CN/speaking");
     const set = JSON.parse(readFileSync(resolve(process.cwd(), "..", "internal/speaking/prompts/speaking_prompts_v1.json"), "utf8")) as { prompts: { format: string }[] };
     const kinds = [...new Set(set.prompts.map((p) => p.format))];
-    expect(kinds).toEqual(["message vocal"]);
+    expect(kinds).toEqual(["message vocal", "prise de parole"]);
+    const words: Record<string, string> = { "message vocal": "voice message", "prise de parole": "short talk" };
     for (const k of kinds) {
-      expect(enS[`speaking.format.${k}` as keyof typeof enS], k).toBe("voice message");
+      expect(enS[`speaking.format.${k}` as keyof typeof enS], k).toBe(words[k]);
       expect(zhS[`speaking.format.${k}` as keyof typeof zhS], k).toMatch(/[\u4e00-\u9fff]/);
     }
   });
@@ -1138,4 +1144,79 @@ describe("Speaking: a prompt's kind in words (F14A)", () => {
       expect(first.textContent).toContain(loc === "en" ? "voice message ·" : "语音留言 ·");
       expect(first.textContent).not.toContain("message vocal");
     });
+});
+
+// F38C-002/003: the embedded set's machine-written prompts, read from the real
+// file, are labelled as such in the list and on the exercise, with the brief in
+// the page language, and can be started, given a typed take and saved.
+describe("Speaking: machine-written prompts", () => {
+  afterEach(() => window.localStorage.clear());
+  type SetPrompt = Omit<SpeakingPrompt, "started_exercise_id" | "started_pack_status"> & { example_transcript: string };
+  const embedded = async (): Promise<SetPrompt[]> => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    return (JSON.parse(readFileSync(resolve(process.cwd(), "..", "internal/speaking/prompts/speaking_prompts_v1.json"), "utf8")) as { prompts: SetPrompt[] }).prompts;
+  };
+  const listed = (set: SetPrompt[]): SpeakingPrompt[] =>
+    set.map((p) => ({ ...p, authorship: p.authorship ?? "authored", brief_en: p.brief_en ?? null, brief_zh: p.brief_zh ?? null, started_exercise_id: null, started_pack_status: null }));
+
+  it("labels only the machine-written prompts, and a new one can be started, typed and saved", async () => {
+    installMedia("deny");
+    const set = await embedded();
+    const machine = set.filter((p) => p.authorship === "machine_unreviewed");
+    expect(machine.length).toBeGreaterThanOrEqual(12);
+    const server = newServer({ promptList: listed(set) });
+    serve(server);
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Speaking" }));
+    const region = await screen.findByRole("region", { name: "Speaking prompts" });
+    const rows = await within(region).findAllByRole("listitem");
+    expect(rows).toHaveLength(set.length);
+    rows.forEach((row, i) => {
+      const label = within(row).queryByText("Machine-written; no teacher has reviewed it.");
+      if (set[i].authorship === "machine_unreviewed") {
+        expect(label, set[i].id).not.toBeNull();
+        expect(row).toHaveTextContent(set[i].brief_en!);
+        expect(row).toHaveTextContent(`aimed at ${set[i].style_level}`);
+      } else expect(label, set[i].id).toBeNull();
+    });
+
+    const chosen = machine.find((p) => p.style_level === "B2")!;
+    const row = within(region).getByText(chosen.title).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Start" }));
+    await screen.findByRole("heading", { name: chosen.title });
+    const exercise = screen.getByRole("region", { name: "Speaking exercise" });
+    expect(within(exercise).getByText("Machine-written; no teacher has reviewed it.")).toBeInTheDocument();
+    expect(exercise).toHaveTextContent(chosen.brief_en!);
+    expect(exercise).toHaveTextContent(chosen.situation);
+
+    const panel = screen.getByRole("region", { name: "New take" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Type what you said instead" }));
+    const editor = await screen.findByRole("form", { name: "Transcript of take 1" });
+    fireEvent.click(within(editor).getByRole("button", { name: "Use the example transcript" }));
+    fireEvent.click(within(editor).getByRole("button", { name: "Confirm as version 1" }));
+    expect(await screen.findByLabelText("Take 1, transcript version 1")).toHaveTextContent(chosen.example_transcript);
+    expect(speakingWrites(server).map((c) => c.path)).toEqual([`/api/speaking/prompts/${chosen.id}`, "/api/speaking/exercises/1/takes", "/api/speaking/takes/1001/transcripts"]);
+  });
+
+  it("zh-CN: shows the Chinese label and brief", async () => {
+    window.localStorage.setItem("flh.ui-locale.v1", "zh-CN");
+    const set = await embedded();
+    const first = set.find((p) => p.authorship === "machine_unreviewed")!;
+    serve(newServer({ promptList: listed(set) }));
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "口语" }));
+    const row = (await screen.findByText(first.title)).closest("li")!;
+    expect(row).toHaveTextContent("机器编写，未经教师审核。");
+    expect(row).toHaveTextContent(first.brief_zh!);
+    expect(row).not.toHaveTextContent(first.brief_en!);
+  });
 });

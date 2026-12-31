@@ -4,6 +4,7 @@ import type { messages as en } from "../en/speaking";
 
 export const messages: Record<keyof typeof en, string> = {
   "speaking.format.message vocal": "语音留言",
+  "speaking.format.prise de parole": "简短发言",
   "speaking.status.region": "第 {n} 次录音：本页拥有的内容",
   "speaking.status.audioNone": "音频：无（打字录入）。",
   "speaking.status.audioHere": "音频：只在本页中，离开或刷新前可以播放；从不存储。",
@@ -39,8 +40,10 @@ export const messages: Record<keyof typeof en, string> = {
   "speaking.practiceNotice": "练习反馈只针对你核对过的文字稿中的词句。它无法评判发音，也没有分数、评分或等级。",
   "speaking.prompts.region": "口语题目",
   "speaking.prompts.heading": "练习题目",
-  "speaking.prompts.hint": "为简短口头留言编写的原创练习题，不是官方考试题。",
+  "speaking.prompts.hint": "为简短语音留言和简短发言编写的原创练习题，不是官方考试题。",
   "speaking.prompts.meta": "{format} · {min}–{max} 秒",
+  "speaking.prompts.level": "面向 {level}",
+  "speaking.prompts.machineWritten": "机器编写，未经教师审核。",
   "speaking.prompts.start": "开始",
   "speaking.prompts.open": "打开",
   "speaking.prompts.failed": "无法加载题目：{message}",
