@@ -120,7 +120,7 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   appear only when you reveal them, one opt-in request (`READING_PROVIDER`)
   prepares questions for your own text, and a missed point can be saved as a
   normal learning record (after "I missed it", one click on Save to Mistake
-  Notebook does it; pressing again adds no second record).
+  Notebook does it; a miss already saved is not saved twice).
   Your article can also be loaded from a `.txt` or `.md` file, read in the
   browser.
   An optional switch marks your saved words in the passage (off by default;
