@@ -13,6 +13,7 @@ set -euo pipefail
 [ $# -ge 6 ] || { sed -n 2,11p "$0" >&2; exit 2; }
 OLD_SERVER=$1 OLD_MIGRATE=$2 NEW_SERVER=$3 NEW_MIGRATE=$4 SEED=$5 WORK=$6 PORT=${7:-18680}
 HERE=$(cd "$(dirname "$0")" && pwd -P)
+[ ! -e "$SEED-wal" ] || { echo "SEED has a -wal file; checkpoint it (sqlite3 SEED 'PRAGMA wal_checkpoint(TRUNCATE)') first: cp copies only app.db" >&2; exit 2; }
 [ ! -e "$WORK" ] || { echo "WORK exists: $WORK" >&2; exit 2; }
 mkdir -m 700 "$WORK" "$WORK/data"
 D="$WORK/data"
@@ -40,7 +41,8 @@ py snapshot.py compare "$WORK/before.db" "$D/app.db" | tail -1
 
 step "2. new server WITHOUT a backup record must refuse (the gate)"
 cp -a "$D/app.db" "$WORK/gate.db"
-if py serve_probe.py "$NEW_SERVER" "$WORK/gate.db" "$((PORT+1))"; then echo "FAIL  new server migrated without a backup"; fail=1; else echo "PASS  refused"; fi
+gate_out=$(py serve_probe.py "$NEW_SERVER" "$WORK/gate.db" "$((PORT+1))" || true); echo "$gate_out"
+if grep -q '/readyz: 503.*migration_backup_required' <<< "$gate_out"; then echo "PASS  refused (503 migration_backup_required)"; else echo "FAIL  new server did not refuse with migration_backup_required"; fail=1; fi
 check "refused database unchanged (ledger still 22)" test "$(sqlite3 -readonly "$WORK/gate.db" 'SELECT COUNT(*) FROM schema_migrations')" = 22
 "$NEW_MIGRATE" status -db "$WORK/gate.db" || true
 
@@ -73,8 +75,8 @@ echo "saved_phrases rows: $(sqlite3 -readonly "$D/app.db" 'SELECT COUNT(*) FROM 
 step "6. ROLLBACK QUESTION: can the OLD server open the database the new one already migrated?"
 cp -a "$D/app.db" "$WORK/oldonnew.db"
 "$OLD_MIGRATE" status -db "$WORK/oldonnew.db" || true
-py serve_probe.py "$OLD_SERVER" "$WORK/oldonnew.db" "$((PORT+2))" || true
-py snapshot.py compare "$WORK/before.db" "$WORK/oldonnew.db" | tail -1
+if py serve_probe.py "$OLD_SERVER" "$WORK/oldonnew.db" "$((PORT+2))"; then echo "ROLLBACK VERDICT: the old server opens a migrated database (/readyz 200)"; else echo "ROLLBACK VERDICT: the old server does NOT open a migrated database; restore the backup"; fi
+check "old tables unchanged after the old server ran on the migrated database" py snapshot.py compare "$WORK/before.db" "$WORK/oldonnew.db"
 echo "ledger after the old server ran on it: $(ledger "$WORK/oldonnew.db")"
 echo "extra tables the old server left alone: $(sqlite3 -readonly "$WORK/oldonnew.db" "SELECT group_concat(name) FROM sqlite_master WHERE type='table' AND name IN ('content_error_reports','saved_phrases','saved_phrase_events')")"
 
@@ -91,7 +93,8 @@ check "the replaced data directory kept the post-upgrade write" test "$(sqlite3 
 
 step "8. upgrade again after the restore (the stale-marker rule)"
 ls "$D"/app.db.migrate-backup.json 2>/dev/null && echo "marker present after restore" || echo "no marker in the restored directory"
-if py serve_probe.py "$NEW_SERVER" "$D/app.db" "$((PORT+3))"; then echo "new server migrated without a fresh backup record"; else echo "PASS  refused again until backed up (migration_backup_required)"; fi
+again_out=$(py serve_probe.py "$NEW_SERVER" "$D/app.db" "$((PORT+3))" || true); echo "$again_out"
+if grep -q '/readyz: 503.*migration_backup_required' <<< "$again_out"; then echo "PASS  refused again until backed up (503 migration_backup_required)"; else echo "FAIL  new server was not refused after the restore"; fail=1; fi
 
 echo; [ "$fail" = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"
 exit "$fail"

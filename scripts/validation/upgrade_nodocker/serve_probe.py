@@ -8,6 +8,7 @@ that mention migrations. The process is always terminated. Exit 0 when /readyz i
 Environment is minimal (PATH, PORT, DB_PATH, rule-based providers) plus the ENV=VALUE arguments.
 """
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,10 @@ def get(url):
 
 def main():
     binary, db, port = sys.argv[1], sys.argv[2], sys.argv[3]
+    with socket.socket() as probe_sock:  # a listener already on the port would answer /readyz in the server's place
+        if probe_sock.connect_ex(("127.0.0.1", int(port))) == 0:
+            print(f"port {port} is already in use; not starting {binary}")
+            sys.exit(1)
     env = {"PATH": os.environ.get("PATH", ""), "PORT": port, "DB_PATH": db, "AI_PROVIDER": "rule-based", "EXTRACTOR_PROVIDER": "disabled"}
     env.update(a.split("=", 1) for a in sys.argv[4:])
     log = tempfile.TemporaryFile()
@@ -39,6 +44,8 @@ def main():
                 break
             status, body = get(f"http://127.0.0.1:{port}/readyz")
             if status is not None:
+                if p.poll() is not None:  # answered, but not by our (already exited) process
+                    status = None
                 break
             time.sleep(0.25)
         print(f"process: {'exited ' + str(p.returncode) if p.poll() is not None else 'running'}")
