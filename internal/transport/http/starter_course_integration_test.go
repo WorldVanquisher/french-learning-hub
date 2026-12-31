@@ -64,6 +64,7 @@ func newStarterFixture(t *testing.T) *starterFixture {
 		transporthttp.WithWriting(writingSvc),
 		transporthttp.WithListening(application.NewListeningService(sqlite.NewListeningRepository(db), nil)),
 		transporthttp.WithStarterCourse(starterSvc),
+		transporthttp.WithSavedPhrases(application.NewSavedPhraseService(sqlite.NewSavedPhraseRepository(db))),
 	)
 	return &starterFixture{db: db, routes: handler.Routes()}
 }

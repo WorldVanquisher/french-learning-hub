@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -31,6 +32,11 @@ const (
 	SavedPhraseMaxSentence   = 600
 	savedPhraseMaxPositionCh = 60
 )
+
+// ErrSavedPhraseSourceGone: the Reading passage or Listening transcript a phrase
+// was selected in no longer exists (a starter course removed while its page stayed
+// open). The save is refused; nothing is written.
+var ErrSavedPhraseSourceGone = errors.New("the text this phrase was selected in no longer exists")
 
 // Where a saved phrase came from.
 const (
@@ -62,6 +68,10 @@ type SavedPhrase struct {
 	SourceKind     string
 	SourceID       int64
 	SourcePosition string
+	// SourceLessonID is read, never stored: the Reading lesson or Listening material the
+	// passage or transcript belongs to (0 when it no longer exists). It is the number
+	// My reports shows for the same lesson.
+	SourceLessonID int64
 	CreatedAt      time.Time // first save
 	Saved          bool      // current state
 	ChangedAt      time.Time // when the current state was recorded

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -117,5 +118,36 @@ func TestStarterCourseRemoveKeepsDaysNamedBySavedPhrasesAndReports(t *testing.T)
 	}
 	if got := f.count(t, `SELECT COUNT(*) FROM saved_phrases WHERE source_kind = 'reading' AND source_id NOT IN (SELECT id FROM reading_passages)`); got != 0 {
 		t.Fatalf("%d saved phrases point at a removed passage", got)
+	}
+}
+
+// A starter passage or transcript removed while its page is still open on screen: a word
+// selected there cannot be saved any more. The server refuses it with 410 and says why,
+// instead of keeping a saved phrase whose text no longer exists.
+func TestStarterCourseRemovedTextRefusesNewSavedPhrases(t *testing.T) {
+	f := newStarterFixture(t)
+	_, imp := f.do(t, http.MethodPost, "/starter-course/import", nil)
+	days := starterDays(t, imp)
+	lesson, _ := partID(t, days[0], "reading", "lesson_id")
+	material, _ := partID(t, days[0], "listening", "material_id")
+	var passage, transcript int64
+	if err := f.db.QueryRow(`SELECT id FROM reading_passages WHERE lesson_id = ?`, lesson).Scan(&passage); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.QueryRow(`SELECT id FROM listening_transcripts WHERE material_id = ?`, material).Scan(&transcript); err != nil {
+		t.Fatal(err)
+	}
+	if code, rem := f.do(t, http.MethodPost, "/starter-course/remove", nil); code != http.StatusOK {
+		t.Fatalf("remove = %d %v", code, rem)
+	}
+	for kind, id := range map[string]int64{"reading": passage, "listening": transcript} {
+		code, body := f.do(t, http.MethodPost, "/saved-phrases", map[string]any{"phrase": "mot", "sentence": "Un mot.", "source_kind": kind, "source_id": id, "position": "p1"})
+		msg, _ := body["error"].(string)
+		if code != http.StatusGone || !strings.Contains(msg, "no longer exists") {
+			t.Fatalf("%s save after removal = %d %v, want 410 naming the removed text", kind, code, body)
+		}
+	}
+	if got := f.count(t, `SELECT COUNT(*) FROM saved_phrases`); got != 0 {
+		t.Fatalf("%d saved phrases written for removed texts", got)
 	}
 }

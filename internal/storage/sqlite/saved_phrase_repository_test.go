@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,7 @@ func newPhraseRepo(t *testing.T) (*SavedPhraseRepository, func(q string) int) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
+	seedPhraseSources(t, db)
 	count := func(q string) int {
 		var n int
 		if err := db.QueryRow(q).Scan(&n); err != nil {
@@ -26,6 +28,52 @@ func newPhraseRepo(t *testing.T) (*SavedPhraseRepository, func(q string) int) {
 		return n
 	}
 	return NewSavedPhraseRepository(db), count
+}
+
+// seedPhraseSources adds reading passages and listening transcripts with ids 1..10: a phrase can
+// be saved only from a text that exists.
+func seedPhraseSources(t *testing.T, db *sql.DB) {
+	t.Helper()
+	const ts = "2026-12-30T00:00:00Z"
+	for _, q := range []string{
+		`INSERT INTO reading_lessons (title, origin, created_at) VALUES ('t', 'learner', '` + ts + `')`,
+		`INSERT INTO listening_materials (source_kind, pack_script_id, title, created_at) VALUES ('authored_script', 'test/s1', 't', '` + ts + `')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	for v := 1; v <= 10; v++ {
+		if _, err := db.Exec(`INSERT INTO reading_passages (lesson_id, version, segments, created_at) VALUES (1, ?, '[]', ?)`, v, ts); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO listening_transcripts (material_id, version, segments, has_timestamps, created_at) VALUES (1, ?, '[]', 0, ?)`, v, ts); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A phrase cannot be saved from a text that no longer exists (a starter course removed while
+// its page stayed open): the save is refused with ErrSavedPhraseSourceGone and nothing is written.
+func TestSavedPhrase_RefusesASourceThatIsGone(t *testing.T) {
+	ctx := context.Background()
+	repo, count := newPhraseRepo(t)
+	for kind, sentence := range map[string]string{domain.SavedPhraseFromReading: "Il aime l'hiver.", domain.SavedPhraseFromListening: "Elle aime l'hiver."} {
+		p, err := domain.NewSavedPhrase("hiver", sentence, kind, 99, "p1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := repo.Save(ctx, p, time.Now()); !errors.Is(err, domain.ErrSavedPhraseSourceGone) {
+			t.Fatalf("%s source 99: err = %v, want ErrSavedPhraseSourceGone", kind, err)
+		}
+		p.SourceID = 10
+		if _, changed, err := repo.Save(ctx, p, time.Now()); err != nil || !changed {
+			t.Fatalf("%s source 10: changed=%v err=%v", kind, changed, err)
+		}
+	}
+	if n := count(`SELECT COUNT(*) FROM saved_phrases WHERE source_id = 99`); n != 0 {
+		t.Fatalf("%d rows written for a missing source", n)
+	}
 }
 
 func mustPhrase(t *testing.T, phrase, sentence string) domain.SavedPhrase {

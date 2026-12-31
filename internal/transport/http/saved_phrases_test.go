@@ -20,6 +20,15 @@ func newPhraseServer(t *testing.T, wired bool) *httptest.Server {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
+	// A phrase can be saved only from a text that exists: reading passage 3.
+	for _, q := range []string{
+		`INSERT INTO reading_lessons (title, origin, created_at) VALUES ('t', 'learner', '2026-12-30T00:00:00Z')`,
+		`INSERT INTO reading_passages (lesson_id, version, segments, created_at) VALUES (1, 1, '[]', '2026-12-30T00:00:00Z'), (1, 2, '[]', '2026-12-30T00:00:00Z'), (1, 3, '[]', '2026-12-30T00:00:00Z')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
 	var opts []transporthttp.HandlerOption
 	if wired {
 		opts = append(opts, transporthttp.WithSavedPhrases(application.NewSavedPhraseService(sqlite.NewSavedPhraseRepository(db))))
@@ -44,6 +53,10 @@ func TestSavedPhrasesRoutes(t *testing.T) {
 		t.Fatalf("save: %d %v", code, out)
 	}
 	id := int64(path(out, "item", "id").(float64))
+	// the lesson the passage belongs to: the number My reports shows for the same lesson
+	if path(out, "item", "source_lesson_id") != float64(1) {
+		t.Fatalf("source_lesson_id = %v, want 1 (passage 3 is in lesson 1)", path(out, "item", "source_lesson_id"))
+	}
 	// repeat, spelled with another case: same item, no change
 	code, out = doJSON(t, http.MethodPost, u, strings.Replace(phraseBody, `"rendez-vous"`, `"Rendez-Vous"`, 1))
 	if code != 200 || out["changed"] != false || int64(path(out, "item", "id").(float64)) != id {

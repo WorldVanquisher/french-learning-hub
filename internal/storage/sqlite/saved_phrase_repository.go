@@ -24,16 +24,20 @@ func NewSavedPhraseRepository(db *sql.DB) *SavedPhraseRepository {
 }
 
 const savedPhraseSelect = `SELECT p.id, p.phrase, p.phrase_key, p.sentence, p.sentence_key, p.source_kind, p.source_id,
-	p.source_position, p.created_at, e.saved, e.created_at
+	p.source_position, p.created_at, e.saved, e.created_at,
+	CASE p.source_kind WHEN 'reading' THEN (SELECT lesson_id FROM reading_passages WHERE id = p.source_id)
+		ELSE (SELECT material_id FROM listening_transcripts WHERE id = p.source_id) END
 	FROM saved_phrases p JOIN saved_phrase_events e ON e.id = (SELECT max(id) FROM saved_phrase_events WHERE phrase_id = p.id)`
 
 func scanSavedPhrase(r rowScanner) (domain.SavedPhrase, error) {
 	var p domain.SavedPhrase
 	var created, changed string
 	var saved int
-	if err := r.Scan(&p.ID, &p.Phrase, &p.Key, &p.Sentence, &p.SentenceKey, &p.SourceKind, &p.SourceID, &p.SourcePosition, &created, &saved, &changed); err != nil {
+	var lesson sql.NullInt64
+	if err := r.Scan(&p.ID, &p.Phrase, &p.Key, &p.Sentence, &p.SentenceKey, &p.SourceKind, &p.SourceID, &p.SourcePosition, &created, &saved, &changed, &lesson); err != nil {
 		return p, err
 	}
+	p.SourceLessonID = lesson.Int64
 	p.CreatedAt, p.Saved, p.ChangedAt = parseTime(created), saved == 1, parseTime(changed)
 	return p, nil
 }
@@ -59,6 +63,19 @@ func (r *SavedPhraseRepository) Save(ctx context.Context, p domain.SavedPhrase, 
 		return p, false, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	// The text it was selected in must still exist: a starter course removed while its
+	// page stayed open on screen must not leave a phrase pointing at nothing.
+	sourceTable := map[string]string{domain.SavedPhraseFromReading: "reading_passages", domain.SavedPhraseFromListening: "listening_transcripts"}[p.SourceKind]
+	if sourceTable == "" {
+		return p, false, fmt.Errorf("%w: unknown source kind", domain.ErrValidation)
+	}
+	var exists int
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM `+sourceTable+` WHERE id = ?)`, p.SourceID).Scan(&exists); err != nil {
+		return p, false, err
+	}
+	if exists == 0 {
+		return p, false, domain.ErrSavedPhraseSourceGone
+	}
 	var id int64
 	err = tx.QueryRowContext(ctx, `SELECT id FROM saved_phrases WHERE phrase_key = ? AND sentence_key = ?`, p.Key, p.SentenceKey).Scan(&id)
 	changed := false

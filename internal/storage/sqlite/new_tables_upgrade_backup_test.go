@@ -89,6 +89,7 @@ func TestBackupCopyCarriesReportsAndSavedPhrases(t *testing.T) {
 		ContentID: "3", Title: "t", Location: "l", Category: "typo", Note: "n", Excerpt: "e"}, now); err != nil {
 		t.Fatal(err)
 	}
+	seedPhraseSources(t, db)
 	p, err := domain.NewSavedPhrase("l’hiver", "Il aime l'hiver.", "reading", 3, "p2")
 	if err != nil {
 		t.Fatal(err)

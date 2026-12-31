@@ -18,7 +18,9 @@ import (
 //
 // A saved phrase is the learner's own selection, never a Concept. Saving the
 // same phrase in the same sentence again is 200 with changed false. Errors: 400
-// bad input, 404 unknown id on DELETE, 503 when not wired.
+// bad input, 404 unknown id on DELETE, 410 on POST when the passage or transcript
+// named by source_id no longer exists (a starter course removed while its page
+// stayed open), 503 when not wired.
 
 // SavedPhraseService is the transport's view of application.SavedPhraseService.
 type SavedPhraseService interface {
@@ -45,13 +47,18 @@ type savedPhraseJSON struct {
 	SourceKind     string `json:"source_kind"`
 	SourceID       int64  `json:"source_id"`
 	SourcePosition string `json:"source_position"`
+	SourceLessonID *int64 `json:"source_lesson_id"` // reading lesson / listening material; null when gone
 	Saved          bool   `json:"saved"`
 	SavedAt        string `json:"saved_at"`
 	ChangedAt      string `json:"changed_at"`
 }
 
 func toSavedPhrase(p domain.SavedPhrase) savedPhraseJSON {
-	return savedPhraseJSON{ID: p.ID, Phrase: p.Phrase, Sentence: p.Sentence, SourceKind: p.SourceKind, SourceID: p.SourceID,
+	var lesson *int64
+	if p.SourceLessonID > 0 {
+		lesson = &p.SourceLessonID
+	}
+	return savedPhraseJSON{SourceLessonID: lesson, ID: p.ID, Phrase: p.Phrase, Sentence: p.Sentence, SourceKind: p.SourceKind, SourceID: p.SourceID,
 		SourcePosition: p.SourcePosition, Saved: p.Saved, SavedAt: ts(p.CreatedAt), ChangedAt: ts(p.ChangedAt)}
 }
 
@@ -65,6 +72,8 @@ func (h *Handler) savedPhrasesUnavailable(w http.ResponseWriter) bool {
 
 func writeSavedPhraseError(w http.ResponseWriter, err error, action string) {
 	switch {
+	case errors.Is(err, domain.ErrSavedPhraseSourceGone):
+		writeError(w, http.StatusGone, "the text this was selected in no longer exists (it may have been removed with the starter course): reload the page to see the current texts")
 	case errors.Is(err, domain.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found: no such saved phrase")
 	case errors.Is(err, domain.ErrValidation):
