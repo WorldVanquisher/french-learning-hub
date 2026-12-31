@@ -40,10 +40,17 @@ export function useCaptureBody(makeId: () => string): (fields: Record<string, un
 // useFocusWhen moves keyboard focus to the element once `when` becomes true: the
 // saved message that replaces a Save button, so focus never drops to the page body.
 // The element needs tabIndex={-1}.
+//
+// Only when the learner is still where the save left them: on the pressed button,
+// which went with the form it was in (so focus is on the page body, or on the
+// removed button), or on the body itself. A learner who went on to another field
+// while the response was on its way keeps their focus there.
 export function useFocusWhen<T extends HTMLElement>(when: boolean) {
   const ref = useRef<T>(null);
   useEffect(() => {
-    if (when) ref.current?.focus();
+    if (!when) return;
+    const active = document.activeElement;
+    if (active === null || active === document.body || !active.isConnected) ref.current?.focus();
   }, [when]);
   return ref;
 }

@@ -243,6 +243,20 @@ async function openLesson(title = material.title) {
 const exerciseRegion = () => screen.getByRole("region", { name: "Listening exercise" });
 
 
+// holdCaptures holds every capture POST until release() is called: a slow
+// response, so the test can act while the save is on its way (F36A-001).
+function holdCaptures() {
+  const inner = globalThis.fetch;
+  let open: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input), "http://localhost");
+    if (url.pathname === "/api/captures" && (init?.method ?? "GET") === "POST") await gate;
+    return inner(input, init);
+  }) as typeof fetch;
+  return () => open();
+}
+
 // lostFirstCapture stands for the capture endpoint as the server keeps it
 // (internal/transport/http/handler.go handleCreateCapture), with the first
 // response lost: the record is stored, the browser hears nothing. Then a
@@ -447,6 +461,81 @@ describe("Listening (private workbench)", () => {
     const saved = await within(group).findByText(/Saved to your Mistake Notebook as learning record #77/);
     await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     expect(saved.closest("[role=status]")).toBe(document.activeElement);
+  });
+
+  // F36A-001: the response is held back (as a slow network would); while it is on
+  // its way the learner goes on to another answer box and types. The saved message
+  // must not take the focus away from that box. When the learner stayed on the
+  // pressed button, focus still goes to the message.
+  describe("focus after a slow save (F36A-001)", () => {
+    const openQ2 = async () => {
+      const server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] } as Server;
+      serve(server);
+      const release = holdCaptures();
+      await openLesson();
+      fireEvent.change(await screen.findByLabelText("Your answer to question 2"), { target: { value: "dix minutes" } });
+      fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+      const q2 = screen.getByRole("group", { name: "Reference for question 2" });
+      return { q2, release };
+    };
+    const openForm = async () => {
+      const { q2, release } = await openQ2();
+      fireEvent.click(within(q2).getByRole("button", { name: "Save as a learning question…" }));
+      const form = screen.getByRole("form", { name: "Save a missed point from question 2" });
+      fireEvent.change(within(form).getByLabelText("What did you miss, or what do you want to ask?"), { target: { value: "Le délai m'a échappé." } });
+      return { form, release };
+    };
+    const typeElsewhere = () => {
+      const other = screen.getByLabelText("Your answer to question 1");
+      other.focus();
+      fireEvent.change(other, { target: { value: "le samedi" } });
+      return other;
+    };
+
+    it("the one-click save leaves focus in the answer box the learner went to", async () => {
+      const { q2, release } = await openQ2();
+      fireEvent.click(within(q2).getByRole("button", { name: "I missed it" }));
+      const save = within(q2).getByRole("button", { name: "Save to Mistake Notebook" });
+      save.focus();
+      fireEvent.click(save);
+      const other = typeElsewhere();
+      release();
+      await within(q2).findByText(/Saved to your Mistake Notebook as learning record #77/);
+      await act(async () => {});
+      expect(document.activeElement).toBe(other);
+      expect(other).toHaveValue("le samedi");
+    });
+
+    it("the save-as-question form leaves focus in the answer box the learner went to", async () => {
+      const { form, release } = await openForm();
+      const save = within(form).getByRole("button", { name: "Save learning record" });
+      save.focus();
+      fireEvent.click(save);
+      const other = typeElsewhere();
+      release();
+      await screen.findByText("Saved as learning record #77.");
+      await act(async () => {});
+      expect(document.activeElement).toBe(other);
+    });
+
+    it("when the learner stayed on the button, focus goes to the saved message (one-click and form)", async () => {
+      const { q2, release } = await openQ2();
+      fireEvent.click(within(q2).getByRole("button", { name: "I missed it" }));
+      const save = within(q2).getByRole("button", { name: "Save to Mistake Notebook" });
+      save.focus();
+      fireEvent.click(save);
+      release();
+      const saved = await within(q2).findByText(/Saved to your Mistake Notebook as learning record #77/);
+      await waitFor(() => expect(saved.closest("[role=status]")).toBe(document.activeElement));
+      cleanup();
+      const f = await openForm();
+      const confirm = within(f.form).getByRole("button", { name: "Save learning record" });
+      confirm.focus();
+      fireEvent.click(confirm);
+      f.release();
+      const message = await screen.findByText("Saved as learning record #77.");
+      await waitFor(() => expect(message.closest("[role=status]")).toBe(document.activeElement));
+    });
   });
 
   it("the one-click save includes the typed answer when the learner ticks it", async () => {
