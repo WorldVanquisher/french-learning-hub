@@ -8,13 +8,13 @@
 export type Access = "ok" | "never-signed-in" | "session-ended";
 
 let access: Access = "ok";
-let answered = false; // this page has loaded or saved something, so it may hold drafts
+let answered = false; // this page has loaded something or tried to save, so it may hold drafts
 const listeners = new Set<() => void>();
 
-export function noteAccess(status: number): void {
+export function noteAccess(status: number, method = "GET"): void {
   const ok = status >= 200 && status < 300;
   if (!ok && status !== 401) return;
-  if (ok) answered = true;
+  if (ok || method !== "GET") answered = true; // a save that answered 401 leaves the typed text on the page
   const next: Access = ok ? "ok" : answered ? "session-ended" : "never-signed-in";
   if (next === access) return;
   access = next;

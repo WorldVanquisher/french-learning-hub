@@ -142,7 +142,7 @@ async function request<T>(
   } catch {
     throw new NetworkError(method);
   }
-  noteAccess(res.status);
+  noteAccess(res.status, method);
 
   // 204 or empty body: return undefined as T.
   const text = await res.text();
