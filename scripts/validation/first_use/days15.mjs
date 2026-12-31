@@ -7,6 +7,14 @@
 //   transcript, save a word -> Writing task of day N from Home: type a draft and save it as version 1 ->
 //   Mistake Notebook: mark today's misses for retry, run the retry session to the end -> Review Today: work it to
 //   "All done" with "Done for today" -> (the end of the day: every stored date moves one day back).
+// F35A steps (the outside check's findings 1, 2, 3 and 5, each its own step and screenshot "dayNN-<size>-f35a…"):
+//   day 2: the learner adds their own writing task before day 2's writing, and saves a version of it after: Continue's
+//     first item is that task (finding 2); day 3: Listening's one-click save with "Include my answer" ticked, the first
+//     response dropped in the browser (the request reaches the server, the page hears nothing), the answer changed and
+//     Save pressed again: the page says saved, never "Not saved" (finding 3); day 5: after Grammar, the Home card
+//     "Open the Mistake Notebook" and Review Today's two notebook links each open Mistakes (finding 5); day 9: the word
+//     saved on day 1 removed from Vocabulary, then Continue still points at Jour 9, never Jour 1 (finding 1).
+//   A check that does not hold is a finding of kind "wrong". With DAYS below a step's day the step is not run.
 // Each step records what is on the screen, whether the next control was on the first screen, the script seconds,
 // whether the page scrolls sideways, clipped/overlapping controls it found, and a screenshot
 // dayNN-<size>-<step>.png in OUT. A missing control is "blocked", not "failed", so the script can be re-run unchanged.
@@ -331,6 +339,50 @@ const expected = { words: 0, notebook: 0, records: 0, writing: 0 };
 const savedWords = [];
 const todayISO = () => page.evaluate(() => new Date().toLocaleDateString("en-CA"));
 
+// ---- F35A steps (see the header)
+const F35 = { ownTask: 2, lostResponse: 3, notebook: 5, unsave: 9 };
+const OWN_TITLE = "Ma lettre à Camille";
+let firstWord = null; // the word saved from day 1's reading
+// The titles "Continue where you left off" lists, in order.
+async function continueTitles() {
+  await goHome();
+  await vis(page.locator(".continue-item")).first().waitFor({ timeout: 8000 }).catch(() => {});
+  // The step's screenshot shows the list (it is a few screens down on a phone).
+  await page.locator(".continue-learning").first().evaluate((e) => e.scrollIntoView({ block: "start" })).catch(() => {});
+  return page.locator(".continue-item .continue-title").allInnerTexts();
+}
+const jour = (title) => Number(title.match(/Jour (\d+)/)?.[1] || 0);
+// The notebook tabs (Mistakes, Retry, …) that are pressed now, waiting up to 6 s for one to be.
+const NOTEBOOK_MODES = ["mistakes", "retry", "practice", "grammar", "vocabulary", "unclassified"].map((k) => T("notebook.mode." + k));
+async function notebookTab() {
+  let pressed = [];
+  for (let i = 0; i < 30; i++) {
+    await sleep(200);
+    pressed = await page.evaluate((names) => [...document.querySelectorAll("button[aria-pressed=true]")]
+      .filter((b) => b.getBoundingClientRect().height > 0).map((b) => (b.textContent || "").trim()).filter((t) => names.includes(t)), NOTEBOOK_MODES);
+    if (pressed.length) break;
+  }
+  return pressed;
+}
+// Open Grammar from Home, so the notebook was last left on another tab.
+async function leaveNotebookAtGrammar() {
+  await goHome();
+  await vis(btn(R("home.grammar.action", {}, { exact: true }))).first().click();
+  const pressed = await notebookTab();
+  return pressed.includes(T("notebook.mode.grammar")) ? "" : `Grammar did not open (pressed: ${pressed.join(", ") || "none"})`;
+}
+async function f35Notebook(key, title, enter) {
+  await step(key, title, async (find) => {
+    const g = await leaveNotebookAtGrammar();
+    if (g) return { blocked: g };
+    const how = await enter();
+    if (how && how.blocked) return how;
+    const pressed = await notebookTab();
+    if (!pressed.some((x) => R("notebook.mode.mistakes", {}, { exact: true }).test(x))) find("wrong", `the notebook opened at “${pressed.join(", ")}”`, "Mistakes");
+    return { note: `pressed tab: ${pressed.join(", ")}` };
+  }, null);
+}
+
 for (let day = 1; day <= DAYS; day++) {
   curDay = day;
   dayRec = { day, steps: [], shifted: null };
@@ -428,6 +480,7 @@ for (let day = 1; day <= DAYS; day++) {
     const r = await saveWordFrom("main", 3, 0, find);
     if (!r) return { blocked: "no word could be saved from the passage" };
     readingWord = r.word; savedWords.push(r.word); expected.words++;
+    if (day === 1) firstWord = r.word;
     return { note: `headings: ${h.slice(0, 3).join(" | ")}; saved “${r.word}” (${r.how})` };
   }, btn(R("reading.reveal")));
 
@@ -480,6 +533,20 @@ for (let day = 1; day <= DAYS; day++) {
     if (await quick.count()) {
       const inc = vis(page.locator("main.listening").getByRole("checkbox", { name: R("notebook.save.includeAnswer", {}, { prefix: true }) }));
       if (await inc.count()) await inc.first().check();
+      if (day === F35.lostResponse) {
+        // F35A-3: the request reaches the server and is stored; its response is dropped, so the page hears nothing.
+        let dropped = 0;
+        await page.route("**/api/captures", async (route) => {
+          if (dropped++) return route.continue();
+          await route.fetch();
+          return route.abort("failed");
+        });
+        await quick.first().click();
+        await vis(page.getByText(R("listening.save.unknown", {}, { prefix: true }))).first().waitFor({ timeout: 6000 });
+        await page.unroute("**/api/captures");
+        expected.notebook++; expected.records++;
+        return { note: "first save's response dropped (stored on the server): the page says the outcome is unknown" };
+      }
       await quick.first().click();
       await vis(page.getByText(RA(["listening.quick.saved", "listening.save.saved"], { id: /\d+/ }, { prefix: true }))).first().waitFor({ timeout: 6000 });
       expected.notebook++; expected.records++;
@@ -498,6 +565,24 @@ for (let day = 1; day <= DAYS; day++) {
     return { note: "saved as a learning question, record #" + id };
   }, btn(R("listening.transcript.show")));
 
+  if (day === F35.lostResponse) {
+    await step("f35a3-resend", `Day ${day}: F35A-3 change my answer and press Save again after the lost response`, async (find) => {
+      const tb = vis(page.locator("main.listening textarea, main.listening input[type=text]"));
+      await tb.first().fill("Je ne sais vraiment pas.");
+      await vis(page.locator("main.listening").getByRole("button", { name: R("listening.quick.save") })).first().click();
+      const ok = vis(page.getByText(RA(["listening.quick.saved", "notebook.save.duplicate"], { id: /\d+/ }, { prefix: true }))).first();
+      await ok.waitFor({ timeout: 6000 }).catch(() => {});
+      const said = (await ok.innerText().catch(() => "")) || "";
+      const notSaved = await vis(page.getByText(R("listening.save.failed", {}, { prefix: true }))).count();
+      if (!said) find("wrong", "no saved message after Save again", "saved (or already saved as record #N)");
+      if (notSaved) find("wrong", "the page says “Not saved” after Save again", "saved");
+      const focused = await page.evaluate(() => (document.activeElement === document.body ? "body" : (document.activeElement?.getAttribute("role") || document.activeElement?.tagName || "")));
+      if (focused === "body") find("minor", "keyboard focus is on the page body after the save", "the saved message");
+      const nb = await api("/api/mistake-notebook/items");
+      return { note: `said: “${said.slice(0, 120)}”; Not saved shown: ${notSaved}; focus: ${focused}; notebook items: ${Array.isArray(nb.items) ? nb.items.length : "?"}` };
+    }, null);
+  }
+
   await step("listening-word", `Day ${day}: Listening transcript, save a word`, async (find) => {
     const show = vis(btn(R("listening.transcript.show")));
     if (await show.count()) await show.first().click();
@@ -507,6 +592,19 @@ for (let day = 1; day <= DAYS; day++) {
     savedWords.push(r.word); expected.words++;
     return { note: `saved “${r.word}” (${r.how})` };
   }, null);
+
+  if (day === F35.ownTask) {
+    await step("f35a2-own-task", `Day ${day}: F35A-2 add my own writing task “${OWN_TITLE}” (no version yet)`, async () => {
+      await page.goto(BASE + "?own=" + Date.now() + "#/writing");
+      const titleBox = vis(page.getByLabel(R("writing.own.title", {}, { exact: true })));
+      await titleBox.first().waitFor({ timeout: 8000 });
+      await titleBox.first().fill(OWN_TITLE);
+      await vis(page.getByLabel(R("writing.own.prompt", {}, { exact: true }))).first().fill("Écrivez à Camille pour lui raconter votre semaine.");
+      await vis(btn(R("writing.own.save", {}, { exact: true }))).first().click();
+      await vis(page.getByRole("textbox", { name: R("writing.editor.label", { version: "1" }) })).first().waitFor({ timeout: 8000 });
+      return { note: "task saved; its editor is open, nothing typed" };
+    }, null);
+  }
 
   // ---- Writing
   await step("writing", `Day ${day}: Writing task of day ${day} from Home, type a draft, save version 1`, async (find) => {
@@ -537,6 +635,23 @@ for (let day = 1; day <= DAYS; day++) {
     expected.writing++;
     return { note: `heading “${head}”; counter said ${count} words; editor ${label}` };
   }, null);
+
+  if (day === F35.ownTask) {
+    await step("f35a2-own-draft", `Day ${day}: F35A-2 save version 1 of my own task after day ${day}'s draft; Continue points at my task`, async (find) => {
+      await page.goto(BASE + "?own=" + Date.now() + "#/writing");
+      const open = vis(page.getByRole("button", { name: OWN_TITLE, exact: true }));
+      await open.first().waitFor({ timeout: 8000 });
+      await open.first().click();
+      const ed = vis(page.getByRole("textbox", { name: R("writing.editor.label", { version: "1" }) }));
+      await ed.first().waitFor({ timeout: 8000 });
+      await ed.first().fill(DRAFT(day).replace("Madame", "Camille"));
+      await vis(btn(R("writing.editor.save", { version: "1" }, { exact: true }))).first().click();
+      await vis(page.getByText(RA(["writing.versions.item", "writing.versions.shown"], { version: "1" }, { prefix: true }))).first().waitFor({ timeout: 6000 });
+      const titles = await continueTitles();
+      if (titles[0] !== OWN_TITLE) find("wrong", `Continue lists “${titles[0]}” first (${titles.join(" / ")})`, `my own task “${OWN_TITLE}”, saved last`);
+      return { note: `Continue: ${titles.join(" / ")}` };
+    }, null);
+  }
 
   // ---- Mistake Notebook: mark for retry and retry
   await step("notebook", `Day ${day}: Mistake Notebook, mark today's miss for retry`, async (find) => {
@@ -625,6 +740,52 @@ for (let day = 1; day <= DAYS; day++) {
     if (!R("today.allDone").test(after)) find("stuck", "after Done for today on every item Review Today does not say All done: " + after.slice(0, 100), "All done for now");
     return { note: `${listed} listed; reasons dated ${[...new Set(dates)].join(", ") || "(none)"}; browser today ${today}; pressed Done ${done}×; schedule: ${(body.match(RA(["today.schedule.ifCompleted.one", "today.schedule.ifCompleted.other"], {}, { prefix: true })) || [""])[0]}` };
   }, null);
+
+  if (day === F35.notebook) {
+    await f35Notebook("f35a5-home-card", `Day ${day}: F35A-5 after Grammar, Home card “Open the Mistake Notebook” opens Mistakes`, async () => {
+      await goHome();
+      await vis(btn(R("home.notebook.action", {}, { exact: true }))).first().click();
+    });
+    await f35Notebook("f35a5-today-open", `Day ${day}: F35A-5 after Grammar, Review Today “Open the Mistake Notebook” opens Mistakes`, async () => {
+      await page.goto(BASE + "#/today");
+      const b = vis(btn(R("today.openNotebook", {}, { exact: true })));
+      await b.first().waitFor({ timeout: 8000 }).catch(() => {});
+      if (!(await b.count())) return { blocked: "no “Open the Mistake Notebook” on Review Today" };
+      await b.first().click();
+    });
+    await f35Notebook("f35a5-today-history", `Day ${day}: F35A-5 after Grammar, Review Today history link “Mistake Notebook” opens Mistakes`, async () => {
+      await page.goto(BASE + "#/today");
+      const b = vis(page.locator(".today-history").getByRole("button", { name: R("today.historyNotebook", {}, { exact: true }) }));
+      await b.first().waitFor({ timeout: 8000 }).catch(() => {});
+      if (!(await b.count())) return { blocked: "no history link “Mistake Notebook” on Review Today" };
+      await b.first().click();
+    });
+  }
+
+  if (day === F35.unsave) {
+    await step("f35a1-unsave", `Day ${day}: F35A-1 remove the word saved on day 1 (“${firstWord}”) from Vocabulary`, async () => {
+      if (!firstWord) return { blocked: "no word was saved on day 1" };
+      await goHome();
+      await vis(btn(R("home.vocabulary.action"))).first().click();
+      const end = vis(btn(R("vocabulary.cloze.exit")));
+      if (await end.count()) await end.first().click();
+      const rm = vis(btn(R("vocabulary.phrase.removeLabel", { phrase: firstWord }, { exact: true, flags: "i" })));
+      await rm.first().waitFor({ timeout: 8000 }).catch(() => {});
+      if (!(await rm.count())) return { blocked: `no “Remove ${firstWord} from my list” on Vocabulary` };
+      await rm.first().scrollIntoViewIfNeeded();
+      await rm.first().click();
+      await vis(page.getByText(R("vocabulary.phrase.removed", { phrase: /.+/ }, { prefix: true }))).first().waitFor({ timeout: 6000 });
+      expected.words--;
+      return { note: `removed “${firstWord}”` };
+    }, null);
+    await step("f35a1-continue", `Day ${day}: F35A-1 Continue still points at Jour ${day}, not Jour 1`, async (find) => {
+      const titles = await continueTitles();
+      const days = titles.map(jour).filter(Boolean);
+      if (days[0] !== day) find("wrong", `Continue lists Jour ${days[0]} first (${titles.join(" / ")})`, `Jour ${day} (removing a word is not the latest work)`);
+      if (days.includes(1)) find("wrong", "Continue lists Jour 1 after its word was removed", `only Jour ${day}`);
+      return { note: `Continue: ${titles.join(" / ")}` };
+    }, null);
+  }
 
   // ---- the end of the day
   if (day < DAYS) {

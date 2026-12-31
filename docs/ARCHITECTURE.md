@@ -2229,9 +2229,11 @@ provider off. No migration: it uses only the Reading, Listening and Writing tabl
   `GET /starter-course` gives each part `last_activity_at`, the time of the
   learner's latest action on it, or `null` — for a writing task its latest saved
   version (`writing_drafts`); for a reading or listening lesson its latest saved
-  mistake (`learning_capture_sources` naming one of its exercises) or saved or
-  unsaved word (`saved_phrase_events` from one of its passage or transcript
-  versions). A day is `done` when any part has one. Import, re-import and removal
+  mistake (`learning_capture_sources` naming one of its exercises) or saved
+  word (`saved_phrase_events` with `saved = 1` from one of its passage or
+  transcript versions; removing a word is not an action, so it never moves a
+  lesson ahead of one worked on later). A day is `done` when any part has one
+  (a removed word was saved first, so its day stays `done`). Import, re-import and removal
   write none of these rows, so they are never an action. Dictation, a practice,
   a reveal or a self-check store nothing and do not count.
 - **Pack corrections:** import adds missing rows only and never rewrites a
@@ -4081,7 +4083,12 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   exists from the import, not from the learner's start) is dated and ordered by
   its `last_activity_at` from `GET /starter-course` and labelled "Last worked
   on"; one with no action is left out. If the course cannot be read, the lists
-  are used as they are.
+  are used as they are. The learner's own Writing task and Speaking exercise
+  are dated by their latest action too (`last_activity_at` on `GET
+  /writing/tasks` and `GET /speaking/exercises`: the latest saved version or
+  take) when it is later than the start, so a starter day worked on earlier
+  never hides the learner's own work saved since. The learner's own Reading and
+  Listening lessons keep their start time (their lists give no action time).
 - **Recent searches:** up to 5 submitted keyword searches (`q` and the status
   filter) are kept in `localStorage` (`flh.library.recent.v1`). They are never
   sent, and each can be removed or the list cleared. No audio, transcript or
@@ -5164,7 +5171,7 @@ The public demo boundary does not expose these routes.
 | --- | --- |
 | `GET /writing/prompts` | `set`, `notice`, `prompts` (`id`, `format`, `style_level`, `title`, `prompt`, `requirements`, `word_min`, `word_max`, `example_draft`, `started_task_id`). No provider call |
 | `POST /writing/prompts/{prompt_id}` | Starts the task for an authored prompt, without a draft. `201` new; `200` already started (`Idempotency-Replayed: true`); `404`; `409 prompt_conflict` |
-| `GET /writing/tasks` | `tasks` (newest first: `task`, `versions`, `feedback`) and `generation` |
+| `GET /writing/tasks` | `tasks` (newest first: `task`, `versions`, `feedback`, `last_activity_at` — when the latest version was saved, `null` before the first) and `generation` |
 | `POST /writing/tasks` | Body `{"title", "prompt", "requirements"?, "word_min"?, "word_max"?}` (unknown fields refused). `201` task view; `422` invalid |
 | `GET /writing/tasks/{id}` | `task`, `drafts` (oldest first: `id`, `version`, `text`, `word_count`), `feedback` (newest first: `id`, `draft_id`, `status`, `failure_code`, `generator`, `content`), `requests` (newest first, with derived `state`), `generation`, `word_convention`. No provider call |
 | `POST /writing/tasks/{id}/drafts` | Body `{"text"}`: the next immutable version (`201`). `409` `{code}`: `unchanged` (identical to the latest), `too_many_versions` (20); `422`; `404` |
@@ -5182,7 +5189,7 @@ routes.
 | --- | --- |
 | `GET /speaking/prompts` | `set`, `notice`, `prompts` (`id`, `format`, `style_level`, `title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `started_exercise_id`), `providers`, `limits`. No provider call; `started_pack_status` (`current`/`changed`/`removed`, null when not started) |
 | `POST /speaking/prompts/{prompt_id}` | Starts the exercise for an authored prompt. `201` new; `200` already started (`Idempotency-Replayed: true`); `404`; `409 prompt_conflict` |
-| `GET /speaking/exercises` | `exercises` (newest first: `exercise`, `takes`) and `providers` |
+| `GET /speaking/exercises` | `exercises` (newest first: `exercise`, `takes`, `last_activity_at` — when the latest take was saved, `null` before the first) and `providers` |
 | `GET /speaking/exercises/{id}` | `exercise`, `takes` (`id`, `number`, `audio_source`, `audio_mime`, `audio_bytes`, `audio_sha256`, `duration_ms`), `transcriptions` (`status`, `failure_code`, `transcriber`, `text`), `transcription_requests`, `transcripts` (`take_id`, `version`, `text`, `word_count`, `origin`, `transcription_id`), `feedback` (`transcript_id`, `status`, `failure_code`, `generator`, `content`), `feedback_requests`, `example_transcript`, `providers`, `limits`, `word_convention`. No provider call. `exercise` also has `prompt_set`, `content_fingerprint` and `pack_status`; each take has its derived `state`; `example_transcript` is null unless `pack_status` is `current`; `current_prompt` (`title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `content_fingerprint`) is the set's corrected wording when `pack_status` is `changed`, else null |
 | `POST /speaking/exercises/{id}/takes` | Body `{"audio_source": "recording"\|"file"\|"none", "audio_mime"?, "audio_bytes"?, "audio_sha256"?, "duration_ms"?}`: metadata only, never audio (`201`). `409 too_many_takes` (20); `422`; `404`. The response adds `take_id` and `replayed`: the same audio (SHA-256) for the same exercise returns the existing take (`200`, `Idempotency-Replayed: true`); the same SHA-256 with other metadata is `409 take_conflict`; a typed save while the latest take is a typed take with no transcript returns that take (`200`, replayed) |
 | `POST /speaking/takes/{id}/transcriptions` | Body `{"audio_base64", "audio_mime", "confirm_unknown_retry"?}` (at most 8 MiB of audio), optional UUID `Idempotency-Key`. One provider call; the audio is not stored. `201` `{request, transcription}`; `200` same-key replay; `502`/`504` stored failure or unknown outcome; `409` `{code}`: `request_in_progress`, `outcome_unknown`, `key_conflict`, `no_audio`; `413`; `422` refused before any call (type, size, magic bytes, not this take's audio); `503` disabled (before the body is read); `404` |

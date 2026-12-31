@@ -163,3 +163,26 @@ fractional seconds or an offset could be ordered wrongly; it now compares instan
 Not exercised: a real phone, Safari or Firefox, audio, Speaking, feedback requests, a dictionary file, and the
 1280×800 run on the base build.
 
+
+## Re-run after the outside check's findings (F35A, 2026-12-31)
+
+`days15.mjs` now also walks four of the outside check's findings, each as its own step with its own screenshot
+(`dayNN-phone-f35a…png`); a check that does not hold is a finding of kind `wrong`:
+
+| Finding | Day | Step | What the run showed |
+| --- | --- | --- | --- |
+| 1: removing a saved word moved Continue back to Jour 1 | 9 | `f35a1-unsave`, `f35a1-continue` | the word saved from day 1's reading (“Montréal”) removed from Vocabulary; Continue then listed Jour 9 · Contester une facture / Jour 9 · Au service à la clientèle / Jour 9 · Votre facture de cellulaire |
+| 2: the learner's own task lost to the course | 2 | `f35a2-own-task`, `f35a2-own-draft` | own task “Ma lettre à Camille” added before day 2's writing, its version 1 saved after day 2's draft; Continue listed Ma lettre à Camille / Jour 2 · À la caisse / Jour 2 · La circulaire de l'épicerie |
+| 3: a false “Not saved” after a lost response | 3 | `listening` (day 3), `f35a3-resend` | Listening one-click save with “Include my answer” ticked; the first response dropped in the browser (`page.route`: the request is sent with `route.fetch()`, so the server stores it, then the page gets `route.abort("failed")`); the page said the outcome is unknown. The answer changed and Save pressed again: “This item is already saved as learning record #6 (in your Mistake Notebook). Nothing new was saved.”, no “Not saved”, keyboard focus on the saved message (`role="status"`) |
+| 5: the notebook opened at Grammar from other entries | 5 | `f35a5-home-card`, `f35a5-today-open`, `f35a5-today-history` | each after Home → Open Grammar: the Home card “Open the Mistake Notebook”, Review Today's “Open the Mistake Notebook” and its history link “Mistake Notebook” each opened the notebook with Mistakes pressed |
+
+Run: phone 375×812 (touch emulation), locale `en`, 15 days, a new empty database, the same headless shell, Node
+22.23.5 and `playwright-core` 1.49.1 as above, every provider disabled, server and browser on 127.0.0.1 only. Result:
+157/157 steps ok, 0 foreign requests, exit 0. Two console errors, both on day 3 and both caused by the step: the dropped
+request (`net::ERR_FAILED`) and the second save's `409` (`source_already_saved`, shown as already saved).
+`shift_days.py` moved 118 timestamps after day 1 and 289 after day 14. The only other finding (days 2–15): Review
+Today is empty at the start of each day (scheduling, not changed). An earlier run of the same build stopped on day 5
+because the script read the Grammar tab's state before it was set (fixed in the script, then the run above).
+
+Not exercised in the browser: finding 4 (the Continue empty-state sentence; a unit test covers it) and finding 6
+on Reading (a unit test covers Listening and Reading; the run checked focus on Listening only); desktop size; zh-CN.
