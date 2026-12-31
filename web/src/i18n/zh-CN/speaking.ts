@@ -141,7 +141,7 @@ export const messages: Record<keyof typeof en, string> = {
   "speaking.editor.machineHint": "这是机器转写。请更正转写听错的地方，但保留你自己的说法，包括其中的错误：反馈针对的是你说了什么。",
   "speaking.editor.typedHint": "请准确输入你说的话，包括其中的错误：反馈针对的是你说了什么。",
   "speaking.editor.correctHint": "已确认的版本不会被修改。对版本 {version} 的更正会保存为新版本。",
-  "speaking.editor.useExample": "使用示例文字稿",
+  "speaking.editor.useExample": "使用示例文字稿（故意含有错误）",
   "speaking.editor.label": "第 {n} 段录音的文字稿，版本 {version}",
   "speaking.editor.count": "{words} 个词",
   "speaking.editor.confirm": "确认为版本 {version}",

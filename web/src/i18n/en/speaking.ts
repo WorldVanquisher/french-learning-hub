@@ -139,7 +139,7 @@ export const messages = {
   "speaking.editor.machineHint": "This is the machine transcript. Correct anything the transcriber misheard, but keep your own words, mistakes included: feedback is about what you said.",
   "speaking.editor.typedHint": "Type exactly what you said, mistakes included: feedback is about what you said.",
   "speaking.editor.correctHint": "Confirmed versions are never changed. A correction of version {version} is saved as a new version.",
-  "speaking.editor.useExample": "Use the example transcript",
+  "speaking.editor.useExample": "Use the example transcript (it contains mistakes on purpose)",
   "speaking.editor.label": "Transcript of take {n}, version {version}",
   "speaking.editor.count": "{words} words",
   "speaking.editor.confirm": "Confirm as version {version}",

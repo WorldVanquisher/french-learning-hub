@@ -380,7 +380,7 @@ describe("Speaking (private workbench)", () => {
     expect(JSON.parse(speakingWrites(server)[1].body)).toEqual({ audio_source: "none" });
     expect(screen.getByText("Typed take: no audio.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /for transcription/ })).toBeNull();
-    fireEvent.click(within(editor).getByRole("button", { name: "Use the example transcript" }));
+    fireEvent.click(within(editor).getByRole("button", { name: /^Use the example transcript/ }));
     fireEvent.click(within(editor).getByRole("button", { name: "Confirm as version 1" }));
     expect(await screen.findByLabelText("Take 1, transcript version 1")).toHaveTextContent(exampleTranscript);
     expect(screen.getByRole("button", { name: "v1 · typed" })).toHaveAttribute("aria-pressed", "true");
@@ -754,7 +754,7 @@ describe("Speaking practice overview and attempt history", () => {
     expect(rows[1]).toHaveTextContent("waiting for a transcript");
     expect(rows[1]).toHaveTextContent("typed");
     // Take 2 has no transcript: the set's example is not offered for an older wording.
-    expect(screen.queryByRole("button", { name: "Use the example transcript" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Use the example transcript/ })).toBeNull();
   });
 
   it("takes back a take's audio after a reload only from a file with the same SHA-256, and sends nothing", async () => {
@@ -1197,7 +1197,7 @@ describe("Speaking: machine-written prompts", () => {
     const panel = screen.getByRole("region", { name: "New take" });
     fireEvent.click(within(panel).getByRole("button", { name: "Type what you said instead" }));
     const editor = await screen.findByRole("form", { name: "Transcript of take 1" });
-    fireEvent.click(within(editor).getByRole("button", { name: "Use the example transcript" }));
+    fireEvent.click(within(editor).getByRole("button", { name: /^Use the example transcript/ }));
     fireEvent.click(within(editor).getByRole("button", { name: "Confirm as version 1" }));
     expect(await screen.findByLabelText("Take 1, transcript version 1")).toHaveTextContent(chosen.example_transcript);
     expect(speakingWrites(server).map((c) => c.path)).toEqual([`/api/speaking/prompts/${chosen.id}`, "/api/speaking/exercises/1/takes", "/api/speaking/takes/1001/transcripts"]);
