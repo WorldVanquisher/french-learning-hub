@@ -6,7 +6,7 @@ export const messages: Record<keyof typeof en, string> = {
   "home.heading": "你想练习什么？",
   "home.continue.heading": "从上次的地方继续",
   "home.continue.loading": "正在查找你开始过的内容…",
-  "home.continue.empty": "还没有可以接着做的内容。你保存的东西，以及你自己添加的课或任务，会出现在这里。请在下面选择一个部分。",
+  "home.continue.empty": "还没有可以接着做的内容。你做过的阅读课、听力课和写作、口语任务，之后可以在这里接着做。请在下面选择一个部分。",
   "home.continue.started": "开始于 {date}",
   "home.continue.lastWorked": "上次做：{date}",
   "home.continue.writingVersions.one": "已保存 {count} 个版本",

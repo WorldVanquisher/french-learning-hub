@@ -219,7 +219,7 @@ describe("ContinueLearning", () => {
     );
     // F35A finding 4: the server cannot know that nothing was started (an answer typed,
     // a reveal, a self-check store nothing), so the empty list asserts nothing about it.
-    expect(await screen.findByText("Nothing to continue yet. What you save, and a lesson or task you add yourself, appears here. Choose a section below.")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing to continue yet. Reading and listening lessons and writing and speaking tasks you work on can appear here. Choose a section below.")).toBeInTheDocument();
     expect(screen.queryByText(/Nothing started/)).toBeNull();
     unmount();
     render(
