@@ -18,3 +18,7 @@
 .word-lookup-form input { flex: 1 1 10rem; min-width: 0; font-size: 16px; }
 .word-lookup-form button { min-height: 40px; }
 .word-lookup-entry ol { margin: 2px 0 6px 1.2em; padding: 0; }
+/* one base word found by the word-form rules (match "inflected", or "may also be") */
+.word-lookup-base { margin: 4px 0; padding-left: 6px; border-left: 3px solid var(--border, #bbb); }
+.word-lookup-base p { margin: 2px 0; }
+.word-lookup-base .tag { margin-right: 4px; }

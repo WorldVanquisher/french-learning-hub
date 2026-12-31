@@ -17,7 +17,29 @@ export interface DictionaryEntry {
   meanings: string[];
 }
 
-export type DictionaryMatch = "" | "exact" | "accent_folded" | "after_elision";
+export type DictionaryMatch = "" | "exact" | "accent_folded" | "after_elision" | "inflected";
+
+// The local word-form rules that lead from a form to a base word (docs/DICTIONARY.md "Word forms").
+export type DictionaryFormRule =
+  | "plural"
+  | "feminine"
+  | "feminine_plural"
+  | "verb_er"
+  | "verb_ir"
+  | "verb_re"
+  | "irregular_verb"
+  | "irregular_adjective"
+  | "elision"
+  | "hyphen";
+
+// One base word a form may come from. With match "inflected" these are the answer (every
+// one the rules found, none picked); with another match, other words the form may also be.
+export interface DictionaryForm {
+  lemma: string;
+  of: string;
+  rules: DictionaryFormRule[];
+  entries: DictionaryEntry[];
+}
 
 export interface DictionaryLookup {
   schema_version: string;
@@ -26,4 +48,6 @@ export interface DictionaryLookup {
   found: boolean;
   match: DictionaryMatch;
   entries: DictionaryEntry[];
+  // Never null from this server; an older server may leave it out.
+  forms?: DictionaryForm[];
 }

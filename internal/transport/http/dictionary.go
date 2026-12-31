@@ -11,7 +11,8 @@ import (
 // Local dictionary (private workbench; docs/DICTIONARY.md):
 //
 //	GET /dictionary/status       {state: disabled|ready|error, entries, message}
-//	GET /dictionary/lookup?word= the entries for one word
+//	GET /dictionary/lookup?word= the entries for one word, and the base words a
+//	                             form may come from (forms; docs/DICTIONARY.md "Word forms")
 //
 // Both are read-only. The file is read once at startup; a lookup reads memory,
 // stores nothing and calls nobody. Lookup answers 400 for an empty or too long
@@ -71,5 +72,5 @@ func (h *Handler) handleDictionaryLookup(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"schema_version": dictionaryVersion, "word": res.Query, "normalized": res.Normalized,
-		"found": len(res.Entries) > 0, "match": string(res.Match), "entries": res.Entries})
+		"found": len(res.Entries) > 0, "match": string(res.Match), "entries": res.Entries, "forms": res.Forms})
 }

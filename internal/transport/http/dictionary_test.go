@@ -78,13 +78,26 @@ func TestDictionaryRoutes_Ready(t *testing.T) {
 	if code != 200 || body["match"] != "exact" || body["normalized"] != "aujourd'hui" {
 		t.Fatalf("apostrophe: %d %v", code, body)
 	}
-	// Not in the file: 200, found=false, an empty list (not null), nothing guessed.
-	code, body = dictGet(t, h, lookupURL("rendus"))
+	// Not in the file and no rule leads to an entry: 200, found=false, empty lists (not null).
+	code, body = dictGet(t, h, lookupURL("inconnus"))
 	if code != 200 || body["found"] != false || body["match"] != "" {
 		t.Fatalf("missing: %d %v", code, body)
 	}
 	if list, ok := body["entries"].([]any); !ok || len(list) != 0 {
 		t.Fatalf("entries must be an empty list: %v", body["entries"])
+	}
+	if list, ok := body["forms"].([]any); !ok || len(list) != 0 {
+		t.Fatalf("forms must be an empty list: %v", body["forms"])
+	}
+	// A form of an entry: match inflected, the base word and its rule named.
+	code, body = dictGet(t, h, lookupURL("rendus"))
+	forms, _ := body["forms"].([]any)
+	if code != 200 || body["found"] != true || body["match"] != "inflected" || len(forms) != 1 {
+		t.Fatalf("form: %d %v", code, body)
+	}
+	f, _ := forms[0].(map[string]any)
+	if rules, _ := f["rules"].([]any); f["lemma"] != "rendre" || f["of"] != "rendus" || len(rules) != 1 || rules[0] != "verb_re" {
+		t.Fatalf("form detail: %v", f)
 	}
 }
 

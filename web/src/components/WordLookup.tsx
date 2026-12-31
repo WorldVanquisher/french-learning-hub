@@ -2,8 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, ty
 import { ensureStickyRoom } from "./stickyRoom";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
-import { useI18n } from "../i18n";
-import type { DictionaryLookup, DictionaryStatus } from "../types/dictionary";
+import { useI18n, type MessageKey } from "../i18n";
+import type { DictionaryEntry, DictionaryForm, DictionaryFormRule, DictionaryLookup, DictionaryStatus } from "../types/dictionary";
 import { wordAt } from "./wordAt";
 import "./WordLookup.css";
 
@@ -224,25 +224,35 @@ function Result({ shown, onClose }: { shown: Shown; onClose: () => void }) {
   if (shown.kind === "loading") return <p className="hint" role="status">{t("lookup.searching", { word: shown.word })}</p>;
   if (shown.kind === "error") return <p className="banner error" role="alert">{t("lookup.failed", { message: shown.message })}</p>;
   const r = shown.result;
+  const forms = r.forms ?? [];
   return (
     <div className="word-lookup-card" role="group" aria-label={t("lookup.result", { word: shown.word })}>
       {r.found ? (
         <>
           {r.match === "accent_folded" ? <p className="hint">{t("lookup.folded", { entry: r.entries[0].word })}</p> : null}
           {r.match === "after_elision" ? <p className="hint">{t("lookup.elision", { entry: r.entries[0].word, word: shown.word })}</p> : null}
-          {r.entries.map((e, i) => (
-            <div key={i} className="word-lookup-entry">
-              <strong lang="fr" className="french">
-                {e.word}
-              </strong>
-              {e.pos ? <span className="tag">{e.pos}</span> : null}
-              <ol>
-                {e.meanings.map((m, j) => (
-                  <li key={j}>{m}</li>
-                ))}
-              </ol>
-            </div>
-          ))}
+          {r.match === "inflected" ? (
+            <>
+              <p className="hint">{forms.length > 1 ? t("lookup.inflectedSeveral", { word: shown.word, count: forms.length }) : t("lookup.inflected", { word: shown.word })}</p>
+              {forms.map((f, i) => (
+                <FormBlock key={i} form={f} />
+              ))}
+            </>
+          ) : (
+            <>
+              {r.entries.map((e, i) => (
+                <EntryBlock key={i} entry={e} />
+              ))}
+              {forms.length > 0 ? (
+                <>
+                  <p className="hint">{t("lookup.alsoForm", { word: shown.word })}</p>
+                  {forms.map((f, i) => (
+                    <FormBlock key={i} form={f} />
+                  ))}
+                </>
+              ) : null}
+            </>
+          )}
         </>
       ) : (
         <p>{t("lookup.notFound", { word: shown.word })}</p>
@@ -250,6 +260,58 @@ function Result({ shown, onClose }: { shown: Shown; onClose: () => void }) {
       <button type="button" className="ghost" onClick={onClose}>
         {t("lookup.close")}
       </button>
+    </div>
+  );
+}
+
+function EntryBlock({ entry }: { entry: DictionaryEntry }) {
+  return (
+    <div className="word-lookup-entry">
+      <strong lang="fr" className="french">
+        {entry.word}
+      </strong>
+      {entry.pos ? <span className="tag">{entry.pos}</span> : null}
+      <ol>
+        {entry.meanings.map((m, j) => (
+          <li key={j}>{m}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+const RULE_LABEL: Record<DictionaryFormRule, MessageKey> = {
+  plural: "lookup.rule.plural",
+  feminine: "lookup.rule.feminine",
+  feminine_plural: "lookup.rule.feminine_plural",
+  verb_er: "lookup.rule.verb_er",
+  verb_ir: "lookup.rule.verb_ir",
+  verb_re: "lookup.rule.verb_re",
+  irregular_verb: "lookup.rule.irregular_verb",
+  irregular_adjective: "lookup.rule.irregular_adjective",
+  elision: "lookup.rule.elision",
+  hyphen: "lookup.rule.hyphen",
+};
+
+// One base word the word-form rules found, the rules that lead to it, and its entries.
+function FormBlock({ form }: { form: DictionaryForm }) {
+  const { t } = useI18n();
+  return (
+    <div className="word-lookup-base">
+      <p>
+        <strong>{t("lookup.formOf", { lemma: form.lemma })}</strong>
+      </p>
+      <p className="hint">
+        <span>{t("lookup.formRules")}</span>{" "}
+        {form.rules.map((rule) => (
+          <span key={rule} className="tag">
+            {rule in RULE_LABEL ? t(RULE_LABEL[rule]) : rule}
+          </span>
+        ))}
+      </p>
+      {form.entries.map((e, i) => (
+        <EntryBlock key={i} entry={e} />
+      ))}
     </div>
   );
 }
