@@ -181,7 +181,7 @@ func TestMigrationGate_PopulatedWithoutBackupIsRefused(t *testing.T) {
 	if refused.ReadinessReason() != "migration_backup_required" {
 		t.Fatalf("reason %q", refused.ReadinessReason())
 	}
-	if len(refused.Pending) != 1 || refused.Pending[0] != "022_vocabulary.sql" {
+	if len(refused.Pending) != 2 || refused.Pending[0] != "022_vocabulary.sql" || refused.Pending[1] != "025_content_error_reports.sql" {
 		t.Fatalf("pending %v", refused.Pending)
 	}
 	msg := err.Error()
@@ -342,7 +342,7 @@ func TestInspectGate_Decisions(t *testing.T) {
 	buildAt(t, path, at021, 1)
 	before, _ := fileSHA256(path)
 	st, err := InspectGate(path, t.TempDir(), MigrateGate)
-	if err != nil || st.Decision != "refused: migration_backup_required" || !st.LearnerData || st.LedgerLast != at021 || len(st.Pending) != 1 {
+	if err != nil || st.Decision != "refused: migration_backup_required" || !st.LearnerData || st.LedgerLast != at021 || len(st.Pending) != 2 {
 		t.Fatalf("refused: %+v %v", st, err)
 	}
 	if after, _ := fileSHA256(path); after != before {

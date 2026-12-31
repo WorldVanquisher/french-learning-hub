@@ -4,6 +4,7 @@ import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
+import { ContentReports } from "../components/ContentReports";
 import { ReportIssue } from "../components/ReportIssue";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords, type SavedWords } from "./reading/SavedWordMarks";
@@ -241,6 +242,7 @@ function MaterialList({ epoch, onOpen, onSaved }: { epoch: number; onOpen: (id: 
           </ul>
         )}
       </section>
+      <ContentReports />
       <ScriptsPanel epoch={epoch} onOpen={onOpen} />
     </>
   );

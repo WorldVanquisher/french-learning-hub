@@ -5,6 +5,7 @@ import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
 import { codeWord } from "../i18n/codeWord";
+import { ContentReports } from "../components/ContentReports";
 import { ReportIssue } from "../components/ReportIssue";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import type {
@@ -153,6 +154,7 @@ function LessonList({ epoch, onOpen }: { epoch: number; onOpen: (id: number) => 
           </ul>
         )}
       </section>
+      <ContentReports />
     </>
   );
 }

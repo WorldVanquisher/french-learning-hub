@@ -4,6 +4,7 @@
 // backend in development (see vite.config.ts).
 
 import type { PriorQuestions } from "../types/priorQuestions";
+import type { ContentErrorReport, ContentErrorReportInput, ContentErrorReportList } from "../types/contentReport";
 import type { VocabularyList, VocabularyRemoveResult, VocabularySaveResult } from "../types/vocabulary";
 import type { LearningWeek, RepeatedMistakes, ReviewToday } from "../types/reviewToday";
 import type { HistoryExportOptions, HistoryExportPreview, HistoryImportPreview } from "../types/history";
@@ -1201,3 +1202,18 @@ export function submitExam(id: number, answers: Record<string, number | null>, f
 export function startExamRetry(id: number, position: number, operationId: string, fetchImpl: typeof fetch = fetch): Promise<ExamView> {
   return request<ExamView>("POST", `/exam/sessions/${id}/retries`, { position }, fetchImpl, operationId);
 }
+
+// ---- Content error reports (private, never on the public demo) ----
+
+// saveContentErrorReport stores a report; the same report_id again returns the stored one.
+export function saveContentErrorReport(body: ContentErrorReportInput, fetchImpl: typeof fetch = fetch): Promise<{ report: ContentErrorReport; created: boolean }> {
+  return request<{ report: ContentErrorReport; created: boolean }>("POST", "/content-error-reports", body, fetchImpl);
+}
+
+// listContentErrorReports reads the learner's reports, newest first.
+export function listContentErrorReports(fetchImpl: typeof fetch = fetch): Promise<ContentErrorReportList> {
+  return request<ContentErrorReportList>("GET", "/content-error-reports", undefined, fetchImpl);
+}
+
+// contentErrorReportsExportUrl is the JSON download of the same list.
+export const contentErrorReportsExportUrl = (): string => `${BASE}/content-error-reports/export`;

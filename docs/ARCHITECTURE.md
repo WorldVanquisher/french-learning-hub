@@ -2079,6 +2079,21 @@ approved vocabulary term, find it again, review it and remove it.
   demo artifacts.
 - Design, decisions and the persistence gate: `docs/plans/VOC-VOCABULARY.md`.
 
+### 4.8.3 Content error reports (private workbench, migration 025)
+
+Beside every Reading passage and question and every Listening question and full transcript, a
+"Report an error" button opens a small form (what is wrong, one sentence). Two actions: **Copy report**
+puts a plain-text report (the content's id, source title, place, category, the learner's words and an
+excerpt) on the clipboard, with a select-and-copy box when the browser refuses; **Save report** stores
+it (`POST /content-error-reports`), once per `report_id`. "My reports" on the Reading and Listening
+lists reads the saved reports back (nothing is requested until it is opened) and offers the JSON export.
+
+`content_error_reports` is append-only (triggers refuse an update or a delete). A report records the
+learner's words and where they were looking; it never changes a lesson, an answer, a score, the Mistake
+Notebook or a Concept, is never sent anywhere, and is not on the public demo. The server validates the
+fields but does not look the content up: the title, place and excerpt are what the page showed
+(a recorded limit; the proposal's server-side source lookup is not built).
+
 ### 4.8.3 Obsidian export (FLH-159)
 
 `cmd/obsidian-export` (`internal/obsidianexport`) writes part of the learning record as Markdown notes
@@ -3979,9 +3994,10 @@ forward-only; there are no down migrations.
 | `020_mock_exams` | `exam_sessions`, `exam_session_items` (frozen authored questions with content hashes), `exam_answers` (append-only), `exam_submissions` (at most one per session) (Mock Exam v1; see [§4.9](#49-mock-exam-v1)) |
 | `021_listening_authored_scripts` | rebuilds `listening_materials` with `source_kind` (`youtube`/`authored_script`) and a unique `pack_script_id`, keeping IDs and the AUTOINCREMENT counter (authored listening scripts; see [§4.3](#43-listening-lessons-exam-listening-lesson-v1)) |
 | `022_vocabulary` | `vocabulary_marks`, `vocabulary_examples`, both append-only (saved vocabulary; see [§4.8.2](#482-saved-vocabulary-private-workbench-migration-022)) |
+| `025_content_error_reports` | `content_error_reports`, append-only (the learner's own reports that Reading or Listening content looks wrong; see [§4.8.3](#483-content-error-reports-private-workbench-migration-025)) |
 
 <!-- doc-facts:begin migration-count -->
-`migrations/` holds 22 migrations, `001`–`022`.
+`migrations/` holds 23 migrations, `001`–`025`.
 <!-- doc-facts:end migration-count -->
 
 Migration numbers are allocated by the owner in each round's plan; a lane never takes one by
@@ -4054,7 +4070,7 @@ are not implemented.
 ## Appendix A: HTTP API reference
 
 <!-- doc-facts:begin route-count -->
-The server registers 134 routes: 50 that write and 84 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
+The server registers 137 routes: 51 that write and 86 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
 <!-- doc-facts:end route-count -->
 
 Conventions:
@@ -5061,6 +5077,9 @@ A request has `id`, `operation_id`, `take_id` (transcription) or
 | `PUT /mistake-notebook/items/{entry_id}/retry` | Body `{"marked": true\|false}`. `200` `{item, changed}` (a row is appended only on a change); `404` not a notebook record; `422` missing `marked` |
 | `GET /mistake-notebook/concepts` | `kind` = `grammar`, `vocabulary` or `unclassified`, optional `q` (library search syntax). `rule` (`concept_kind_view_v1`), `classified`, `truncated`, `concepts` (`concept_id`, `target`, `pedagogical_intent`, `scope`, `state`, `class`, `reason`, `kinds`, `supporting_unit_count`, `match_tier`). `400` for an unknown kind or an unsearchable query. Read-only |
 | `GET /vocabulary` | Optional `q`. `vocabulary_v1`: `rule`, `query`, `tokens`, `saved` (every saved term), `items` (`concept_id`, `saved`, `saved_at`, `first_saved_at`, `concept` [identity and `state`, or null], `review_units`, `examples` [`unit_id`, `entry_id`, `extraction_id`, `extraction_version`, `saved_at`, `status` `current`/`not_current`/`missing`, `newer_extraction`, `term`, `kind`, `meaning`, `meanings` {`en`, `zh`}, `sentence`, `extractor`, `source` {`entry_id`, `original_input`, `original_context`, `created_at`}]). `400` for an unsearchable query. Read-only (§4.8.2) |
+| `POST /content-error-reports` | `report_id` (8–80 characters, the client's idempotency key), `kind` (`reading`/`listening`), `content_id`, `title`, `location`, `category` (`wrong_answer`/`ambiguous`/`not_in_text`/`typo`/`bad_explanation`/`other`), `note` (at most 1000 characters), `excerpt`. `201` stored; `200` the same `report_id` with the same content again (`created` false); `409` the `report_id` with other content; `400` invalid. §4.8.3 |
+| `GET /content-error-reports` | `content_error_reports_v1`: `count`, `reports` (newest first; the stored fields plus `id`, `created_at`). Read-only (§4.8.3) |
+| `GET /content-error-reports/export` | The same list as a JSON download (`content-error-reports.json`) |
 | `PUT /vocabulary/{concept_id}` | Body `{"unit_id": N}`. `200` `{item, changed, saved_now, example_added}`; a repeat changes nothing. `404` unknown Concept or unit; `409` `{error, code}` with `not_vocabulary`, `unit_not_supporting` or `concept_retired`; `400` bad body |
 | `DELETE /vocabulary/{concept_id}` | `200` `{concept_id, saved: false, changed}`; a repeat is `changed: false`; `404` when the Concept was never saved. Examples and history are kept |
 | `GET /entries/{id}/source` | `{entry_id, linked: true, item}` or `{entry_id, linked: false, notice}`; `404` unknown record. Read-only |

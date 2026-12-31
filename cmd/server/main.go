@@ -178,6 +178,7 @@ func run() error {
 		// Grammar/Vocabulary views reuse the library search and support rules.
 		transporthttp.WithMistakeNotebook(application.NewMistakeNotebookService(sqlite.NewNotebookRepository(db), sourceResolver, entryRepo, libraryService)),
 		transporthttp.WithVocabulary(application.NewVocabularyService(sqlite.NewVocabularyRepository(db), libraryService)),
+		transporthttp.WithContentErrorReports(application.NewContentErrorReportService(sqlite.NewContentErrorReportRepository(db))),
 		// FLH-158 "have I asked this before?": read-only keyword lookup over the
 		// stored questions; no provider is involved.
 		transporthttp.WithPriorQuestions(application.NewPriorQuestionService(entryRepo, analysisRepo, feedbackRepo, knowledgeRepo, conceptRepo)),

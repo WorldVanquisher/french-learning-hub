@@ -2,23 +2,23 @@
  "format": "flh-route-inventory/v1",
  "generator": "go run ./scripts/release/routeinventory",
  "counts": {
-  "total": 134,
+  "total": 137,
   "by_method": {
    "DELETE": 2,
-   "GET": 84,
-   "POST": 43,
+   "GET": 86,
+   "POST": 44,
    "PUT": 5
   },
   "by_registered_when": {
-   "always": 127,
+   "always": 130,
    "auth_session_mode": 4,
    "public_demo_mode": 3
   },
   "public_get": 3,
-  "private_get": 81,
-  "private_get_normal_mode": 77,
+  "private_get": 83,
+  "private_get_normal_mode": 79,
   "public_demo_allowed": 8,
-  "write": 50,
+  "write": 51,
   "private_get_note": "GET routes that are not public, in any mode (the demo-only routes included): the set the 2026-11-22 count of 79 used",
   "private_get_normal_mode_note": "private GET routes a normal (non-demo) server registers with authentication off"
  },
@@ -217,6 +217,33 @@
    "path": "/concepts/{id}/preferred-unit",
    "file": "internal/transport/http/handler.go",
    "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/content-error-reports",
+   "file": "internal/transport/http/content_error_reports.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/content-error-reports",
+   "file": "internal/transport/http/content_error_reports.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/content-error-reports/export",
+   "file": "internal/transport/http/content_error_reports.go",
+   "write": false,
    "public_demo_allowed": false,
    "registered_when": "always",
    "public": false

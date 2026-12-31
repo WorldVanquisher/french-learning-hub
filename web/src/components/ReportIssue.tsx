@@ -1,10 +1,14 @@
 import { useId, useRef, useState } from "react";
+import * as api from "../api/client";
 import { useI18n, type MessageKey } from "../i18n";
+import { randomOperationId } from "../pages/annotationOperation";
 import { buildReportText, MAX_NOTE, REPORT_CATEGORIES, type ReportCategory, type ReportTarget } from "./reportText";
 
-// "Report an error" beside a Reading or Listening text or question (F22D-001). It opens a small form
-// (what is wrong, one sentence) and copies a plain-text report to the clipboard. It stores and sends
-// nothing, never reads the answer the learner typed, and changes nothing in the lesson. It is
+// "Report an error" beside a Reading or Listening text or question (F22D-001, F22D-002). It opens a
+// small form (what is wrong, one sentence); "Copy report" puts a plain-text report on the clipboard
+// and "Save report" stores it (POST /content-error-reports, idempotent by report_id) for the learner's
+// own list. It sends nothing elsewhere, never reads the answer the learner typed, and changes nothing
+// in the lesson. It is
 // closed until asked; a button, radios and a textarea are all it needs, so the keyboard works as is,
 // and Escape closes it and returns focus to the button.
 
@@ -15,6 +19,9 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
   const [category, setCategory] = useState<ReportCategory>("wrong_answer");
   const [note, setNote] = useState("");
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
+  // One id per opening of the form: a double click or a retry after a lost answer saves once.
+  const [reportId, setReportId] = useState(() => randomOperationId());
+  const [save, setSave] = useState<{ status: "idle" | "saving" | "saved" } | { status: "failed"; message: string }>({ status: "idle" });
   const opener = useRef<HTMLButtonElement>(null);
   const text = buildReportText(target, category, note);
   const place = where ?? target.location;
@@ -22,6 +29,7 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
   const close = () => {
     setOpen(false);
     setState("idle");
+    setSave({ status: "idle" });
     opener.current?.focus();
   };
   const copy = async () => {
@@ -31,6 +39,20 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
       setState("copied");
     } catch {
       setState("manual");
+    }
+  };
+
+  const store = async () => {
+    setSave({ status: "saving" });
+    try {
+      await api.saveContentErrorReport({
+        report_id: reportId, kind: target.kind, content_id: target.contentId, title: target.title, location: target.location,
+        category, note, excerpt: target.excerpt ?? "",
+      });
+      setSave({ status: "saved" });
+      setReportId(randomOperationId());
+    } catch (e) {
+      setSave({ status: "failed", message: e instanceof Error ? e.message : String(e) });
     }
   };
 
@@ -62,14 +84,17 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
           <p className="label">{t("report.category")}</p>
           {REPORT_CATEGORIES.map((c) => (
             <label key={c} className="report-choice">
-              <input type="radio" name={`${id}-cat`} value={c} checked={category === c} onChange={() => setCategory(c)} />{" "}
+              <input type="radio" name={`${id}-cat`} value={c} checked={category === c} onChange={() => { setCategory(c); if (save.status === "saved") setSave({ status: "idle" }); }} />{" "}
               {t(`report.cat_${c}` as MessageKey)}
             </label>
           ))}
           <label htmlFor={`${id}-note`}>{t("report.note", { max: MAX_NOTE })}</label>
-          <textarea id={`${id}-note`} rows={2} maxLength={MAX_NOTE} autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea id={`${id}-note`} rows={2} maxLength={MAX_NOTE} autoComplete="off" value={note} onChange={(e) => { setNote(e.target.value); if (save.status === "saved") setSave({ status: "idle" }); }} />
           <div className="actions">
-            <button type="button" onClick={copy}>
+            <button type="button" onClick={store} disabled={save.status === "saving"}>
+              {t(save.status === "saving" ? "report.saving" : "report.save")}
+            </button>
+            <button type="button" className="ghost" onClick={copy}>
               {t("report.copy")}
             </button>
             <button type="button" className="ghost" onClick={close}>
@@ -77,6 +102,16 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
             </button>
           </div>
           <p className="hint">{t("report.hint")}</p>
+          {save.status === "saved" ? (
+            <p className="hint" role="status">
+              {t("report.saved")}
+            </p>
+          ) : null}
+          {save.status === "failed" ? (
+            <p className="banner error" role="alert">
+              {t("report.saveFailed", { message: save.message })}
+            </p>
+          ) : null}
           {state === "copied" ? (
             <p className="hint" role="status">
               {t("report.copied")}

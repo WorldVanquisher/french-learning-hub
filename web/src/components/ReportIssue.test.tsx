@@ -88,3 +88,34 @@ describe("ReportIssue (F22D-001)", () => {
     expect(await screen.findByRole("button", { name: /报告错误/ })).toBeInTheDocument();
   });
 });
+
+describe("ReportIssue: Save report (F22D-002)", () => {
+  const body = (call: unknown[]) => JSON.parse(String((call[1] as RequestInit).body));
+  it("POSTs the report with a stable report_id, shows it saved, and saves a second one under a new id", async () => {
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => new Response(JSON.stringify({ report: {}, created: true }), { status: 201, headers: { "Content-Type": "application/json" } }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /report an error/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /ambiguous/i }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Deux réponses possibles" } });
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/saved/i));
+    const sent = body(fetchMock.mock.calls[0]);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/content-error-reports");
+    expect(sent).toMatchObject({ kind: "listening", content_id: "12", category: "ambiguous", note: "Deux réponses possibles", location: "question 4", excerpt: "Où est Paul ?" });
+    expect(sent.report_id).toMatch(/^[0-9a-f-]{36}$/);
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(body(fetchMock.mock.calls[1]).report_id).not.toBe(sent.report_id);
+  });
+
+  it("tells the learner when saving failed and keeps Copy report working", async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ error: "boom" }), { status: 500, headers: { "Content-Type": "application/json" } })) as unknown as typeof fetch;
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /report an error/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/not saved/i);
+    fireEvent.click(screen.getByRole("button", { name: /copy report/i }));
+    await waitFor(() => expect(written).toHaveLength(1));
+  });
+});

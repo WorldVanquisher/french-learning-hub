@@ -73,6 +73,7 @@ var bodyLimits = map[string]int64{
 	"POST /speaking/takes/{id}/transcriptions":             speakingAudioBodyLimit,
 	"POST /speaking/takes/{id}/transcripts":                defaultBodyLimit,
 	"POST /speaking/transcripts/{id}/feedback":             defaultBodyLimit,
+	"POST /content-error-reports":                          defaultBodyLimit,
 	"DELETE /vocabulary/{concept_id}":                      defaultBodyLimit,
 	"PUT /vocabulary/{concept_id}":                         defaultBodyLimit,
 	"POST /writing/drafts/{id}/feedback":                   defaultBodyLimit,

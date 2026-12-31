@@ -233,8 +233,8 @@ func TestFLHXOps004_OpeningANewerDatabaseWarnsOnce(t *testing.T) {
 		flhxRecord(t, path, flhxFutureA, flhxFutureB)
 		lines, err := open(t, path, MigrateGate)
 		var refused *MigrationRefusedError
-		if !errors.As(err, &refused) || len(refused.Pending) != 1 {
-			t.Fatalf("want a refusal for 022, got %v", err)
+		if !errors.As(err, &refused) || len(refused.Pending) != 2 {
+			t.Fatalf("want a refusal for 022 and 025, got %v", err)
 		}
 		if len(lines) != 1 {
 			t.Fatalf("want one line, got %q", lines)
