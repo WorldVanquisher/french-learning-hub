@@ -36,6 +36,18 @@ const dateIn = (locale: string) => (iso: string) => {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(locale);
 };
 
+// browserDay is today's calendar day in zone (YYYY-MM-DD, as review_today_v1
+// names it), or null when the browser cannot format that zone.
+function browserDay(zone: string): string | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  } catch {
+    return null;
+  }
+}
+
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: ReviewTodayData };
 
 export function ReviewToday({
@@ -89,6 +101,28 @@ export function ReviewToday({
       live = false;
     };
   }, [epoch]);
+
+  // A tab left open past the learner's midnight, or on a device whose zone has
+  // just changed (a laptop moved from Tokyo to Toronto), would keep the day it
+  // was read for. Shown again with another browser day or zone than the one
+  // the server answered for, the page reads again (the week under it too);
+  // otherwise it reads nothing more. Not while a save is running.
+  useEffect(() => {
+    if (load.status !== "ready" || busy !== null) return;
+    const { today, zone } = load.data;
+    const recheck = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = api.learnerZone() || "UTC";
+      const day = browserDay(now);
+      if ((zone !== undefined && zone !== now) || (today !== undefined && day !== null && day !== today)) setEpoch((e) => e + 1);
+    };
+    document.addEventListener("visibilitychange", recheck);
+    window.addEventListener("pageshow", recheck);
+    return () => {
+      document.removeEventListener("visibilitychange", recheck);
+      window.removeEventListener("pageshow", recheck);
+    };
+  }, [load, busy]);
 
   // Coming back from an item's lesson or take (the BackBanner): focus goes to
   // that item's first button, or, when it has left the queue, to the heading.
