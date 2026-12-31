@@ -1,12 +1,14 @@
-// Review Today across midnight and zone changes.
+// Review Today across midnight and zone changes (docs/TIMEZONE.md, T1 and T2).
 // A tab left open overnight, or on a device whose zone has just changed (a
 // laptop moved from Tokyo to Toronto), keeps the day it was read for. When the
 // tab is shown again and the browser's day or zone is no longer the one the
 // server answered for, the page reads again; otherwise it reads nothing more.
-// The clock and the zone are fixed (TZ and a faked Date only); synthetic data only.
+// "Last 8 weeks" reads each round in the zone of that moment. The clock and
+// the zone are fixed (TZ and a faked Date only); synthetic data only.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
+import { LearningWeekRecent } from "./LearningWeekRecent";
 import { ReviewToday } from "./ReviewToday";
 
 beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
@@ -98,3 +100,23 @@ describe("Review Today across days and zones", () => {
   });
 });
 
+describe("Last 8 weeks across a zone change", () => {
+  it("reads each round in the zone of that moment, all eight weeks of a round in one zone", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const reads = serve();
+    const ui = (epoch: number) => (
+      <LocaleProvider>
+        <LearningWeekRecent epoch={epoch} />
+      </LocaleProvider>
+    );
+    const view = render(ui(0));
+    fireEvent.click(screen.getByRole("button", { name: /Last 8 weeks/ }));
+    await waitFor(() => expect(reads).toHaveLength(8));
+    expect(new Set(reads.map((r) => r.split(" ")[1]))).toEqual(new Set(["Asia/Tokyo"]));
+
+    vi.stubEnv("TZ", "America/Toronto");
+    view.rerender(ui(1));
+    await waitFor(() => expect(reads).toHaveLength(16));
+    expect(new Set(reads.slice(8).map((r) => r.split(" ")[1]))).toEqual(new Set(["America/Toronto"]));
+  });
+});
