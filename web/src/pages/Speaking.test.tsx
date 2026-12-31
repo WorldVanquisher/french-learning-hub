@@ -828,7 +828,7 @@ describe("Speaking: lost answers and retries never stack a second attempt", () =
       server.lose = /\/transcripts$/;
       fireEvent.click(within(take).getByRole("button", { name: "Confirm as version 1" }));
       const alert = await within(take).findByRole("alert");
-      expect(alert).toHaveTextContent("No answer arrived, so this version may or may not have been saved. Check before confirming it again.");
+      expect(alert).toHaveTextContent("No answer arrived (your phone may be offline), so this version may or may not have been saved. Your text is kept on this device. Check before confirming it again.");
       if (how === "check") fireEvent.click(within(alert).getByRole("button", { name: "Check whether it was saved" }));
       else fireEvent.click(within(take).getByRole("button", { name: "Confirm as version 1" }));
       expect(await within(screen.getByRole("region", { name: "Take 1" })).findByLabelText("Take 1, transcript version 1")).toHaveTextContent(transcriptV1);
@@ -897,6 +897,47 @@ describe("Speaking: lost answers and retries never stack a second attempt", () =
       expect(zhCN[`speaking.failure.local.${code}`]).toMatch(zh);
     });
   }
+
+  // W2D-003: the computer running the local transcription service is off.
+  it("when the local transcription service is off, says it cannot transcribe now, what happened to the audio, and when it can", async () => {
+    installMedia("grant");
+    const v = exerciseView(1);
+    v.takes.push({ id: 11, number: 1, audio_source: "recording", audio_mime: "audio/webm", audio_bytes: WEBM.length, audio_sha256: "a".repeat(64), duration_ms: 1500, created_at: "t", state: "transcription_failed" });
+    v.transcriptions.push({ id: 31, take_id: 11, status: "failed", failure_code: "provider_unavailable", transcriber: LOCAL, text: null, created_at: "t" });
+    v.transcription_requests.push({ id: 32, operation_id: "k", take_id: 11, after_unknown: false, started_at: "t", deadline_at: "t", finished_at: "t", state: "failed", result_id: 31 });
+    const server = newServer({ exercises: [v] });
+    serve(server);
+    await openExercise(server);
+    const take = screen.getByRole("region", { name: "Take 1" });
+    expect(within(take).getByText(/Transcription cannot be done right now: the local transcription service is not answering \(for example, the computer it runs on is off or asleep\)/)).toBeInTheDocument();
+    expect(within(take).getByText(/The audio of this take is no longer in this tab \(it is never stored\)/)).toBeInTheDocument();
+    expect(within(take).getByText(/You do not have to wait: type what you said below/)).toBeInTheDocument();
+    expect(zhCN["speaking.transcribe.unavailableLocal"]).toMatch(/运行它的电脑关机或睡眠了/);
+    expect(speakingWrites(server)).toEqual([]);
+  });
+
+  it("with transcription off, says so in words, and a typed transcript survives a reload until it is confirmed", async () => {
+    installMedia("grant");
+    const v = exerciseView(1);
+    v.takes.push({ id: 11, number: 1, audio_source: "recording", audio_mime: "audio/webm", audio_bytes: WEBM.length, audio_sha256: "a".repeat(64), duration_ms: 1500, created_at: "t", state: "awaiting_transcript" });
+    const server = newServer({ exercises: [v], transcription: "disabled" });
+    serve(server);
+    await openExercise(server);
+    const take = screen.getByRole("region", { name: "Take 1" });
+    expect(within(take).getByText(/Transcription is not available on this server, so this take cannot be turned into text here/)).toBeInTheDocument();
+    expect(within(take).getByText(/The audio of this take is no longer in this tab/)).toBeInTheDocument();
+    expect(within(take).queryByText(/^Transcription is off/)).toBeNull();
+    fireEvent.change(within(take).getByLabelText("Transcript of take 1, version 1"), { target: { value: "Salut Léa, je viens samedi" } });
+    cleanup();
+    await openExercise(server);
+    const again = screen.getByRole("region", { name: "Take 1" });
+    expect(within(again).getByLabelText("Transcript of take 1, version 1")).toHaveValue("Salut Léa, je viens samedi");
+    expect(within(again).getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
+    expect(speakingWrites(server).filter((c) => c.path.includes("/transcripts"))).toEqual([]);
+    fireEvent.click(within(again).getByRole("button", { name: "Confirm as version 1" }));
+    await waitFor(() => expect(server.exercises[0].transcripts).toHaveLength(1));
+    await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.startsWith("flh.kept.v1:speaking:"))).toEqual([]));
+  });
 
   it("an OpenAI transcription failure keeps the provider wording", async () => {
     installMedia("grant");
