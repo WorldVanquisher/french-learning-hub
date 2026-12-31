@@ -209,8 +209,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   `#/library?q=…`), and Back and Forward move between sections. A page left
   open across an upgrade says when a newer version is on the server and offers
   a reload.
-- Pick up where you left off from the learning home, which opens the newest
-  item you started in each section. The Knowledge Library marks the words that
+- Pick up where you left off from the learning home, which opens the item
+  you last worked on in each section. The Knowledge Library marks the words that
   matched and remembers your last five searches in this browser only.
 
 ## What it is not
