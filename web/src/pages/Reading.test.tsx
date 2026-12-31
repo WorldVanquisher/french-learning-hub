@@ -266,6 +266,68 @@ describe("Reading (private workbench)", () => {
     expect(within(q1).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
   });
 
+  it("the quick-save confirmation survives switching the self-check, and a repeat save says it is already saved", async () => {
+    const server = newServer([lessonView()]);
+    serve(server);
+    const first = globalThis.fetch;
+    let dup = false;
+    globalThis.fetch = vi.fn(async (i: string | URL | Request, init?: RequestInit) => {
+      if (dup && String(i).includes("/api/captures"))
+        return new Response(JSON.stringify({ code: "source_already_saved", entry_id: 41, error: "saved" }), { status: 409, headers: { "Content-Type": "application/json" } });
+      return first(i, init);
+    }) as unknown as typeof fetch;
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    fireEvent.change(await screen.findByLabelText("Your answer to question 3"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const q3 = screen.getByRole("group", { name: "Reference for question 3" });
+    fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+    fireEvent.click(within(q3).getByRole("button", { name: "Save to Mistake Notebook" }));
+    await within(q3).findByText(/Saved to your Mistake Notebook as learning record #88/);
+    fireEvent.click(within(q3).getByRole("button", { name: "I got it" }));
+    fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+    expect(within(q3).getByText(/Saved to your Mistake Notebook as learning record #88/)).toBeInTheDocument();
+    expect(within(q3).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+    expect(within(q3).queryByRole("button", { name: "Save as a learning question…" })).toBeNull();
+    expect(writes(server).length).toBe(1);
+  });
+
+  it("a fast double click on Save to Mistake Notebook sends one capture", async () => {
+    const server = newServer([lessonView()]);
+    serve(server);
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    fireEvent.change(await screen.findByLabelText("Your answer to question 3"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const q3 = screen.getByRole("group", { name: "Reference for question 3" });
+    fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+    const save = within(q3).getByRole("button", { name: "Save to Mistake Notebook" });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await within(q3).findByText(/Saved to your Mistake Notebook as learning record #88/);
+    expect(writes(server).length).toBe(1);
+  });
+
+  it("a quick save that finds the question already saved shows the existing record, not a second one", async () => {
+    const server = newServer([lessonView()]);
+    serve(server);
+    const first = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (i: string | URL | Request, init?: RequestInit) => {
+      if (String(i).includes("/api/captures"))
+        return new Response(JSON.stringify({ code: "source_already_saved", entry_id: 41, error: "saved" }), { status: 409, headers: { "Content-Type": "application/json" } });
+      return first(i, init);
+    }) as unknown as typeof fetch;
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    fireEvent.change(await screen.findByLabelText("Your answer to question 3"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const q3 = screen.getByRole("group", { name: "Reference for question 3" });
+    fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+    fireEvent.click(within(q3).getByRole("button", { name: "Save to Mistake Notebook" }));
+    expect(await within(q3).findByText(/already saved as learning record #41/)).toBeInTheDocument();
+    expect(within(q3).queryByText(/as learning record #88/)).toBeNull();
+  });
+
   it("sends the typed answer with the record only when the learner ticks it (Mistake Notebook)", async () => {
     const server = newServer([lessonView()]);
     serve(server);

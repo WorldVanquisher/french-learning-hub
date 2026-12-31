@@ -105,7 +105,7 @@ export const messages = {
   "reading.check.got": "I got it",
   "reading.check.missed": "I missed it",
   "reading.quick.region": "Save question {n} to the Mistake Notebook",
-  "reading.quick.hint": "Not saved yet: marking a question only helps you on this page. To keep it, save it to your Mistake Notebook (one click; the question and its source are stored, nothing else).",
+  "reading.quick.hint": "Not saved yet: marking a question only helps you on this page. To keep it, save it to your Mistake Notebook (one click; the question, its source excerpts and the reference answer are stored, not your typed answer).",
   "reading.quick.save": "Save to Mistake Notebook",
   "reading.quick.saved": "Saved to your Mistake Notebook as learning record #{id}. Find it under Mistake Notebook → Mistakes.",
   "reading.save.open": "Save as a learning question…",

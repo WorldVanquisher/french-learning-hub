@@ -828,7 +828,7 @@ function Revealed({
           </button>
         ) : null}
       </div>
-      {check === "missed" && !saving ? (
+      {(check === "missed" || quickSaved) && !saving ? (
         <QuickSaveMissed view={view} exercise={exercise} item={item} index={index} onSaved={() => setQuickSaved(true)} onOpenRecord={onOpenRecord} />
       ) : null}
       {saving ? (
