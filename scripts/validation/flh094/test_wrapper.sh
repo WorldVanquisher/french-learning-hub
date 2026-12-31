@@ -472,6 +472,18 @@ if [ "$(id -u)" = 0 ]; then
 else
   run "a dictionary file FLH_UID cannot read is refused and named" 2 "FLH_DICTIONARY_FILE cannot be read by FLH_UID $(id -u): $DICT/unreadable.jsonl" "$WORK/dictunreadable.env" check
 fi
+# The owner's bits decide for the owner: a private (0600) file FLH_UID owns is readable,
+# one whose owner bits forbid reading (0044) is not, whatever the group and other bits say.
+cp "$DICT/good.jsonl" "$DICT/private.jsonl"; chmod 600 "$DICT/private.jsonl"
+good "$WORK/dictprivate.env"; echo "FLH_DICTIONARY_FILE=$DICT/private.jsonl" >> "$WORK/dictprivate.env"
+run "a private (0600) dictionary file FLH_UID owns passes" 0 "dictionary: on" "$WORK/dictprivate.env" check
+cp "$DICT/good.jsonl" "$DICT/ownerdenied.jsonl"; chmod 044 "$DICT/ownerdenied.jsonl"
+good "$WORK/dictownerdenied.env"; echo "FLH_DICTIONARY_FILE=$DICT/ownerdenied.jsonl" >> "$WORK/dictownerdenied.env"
+if [ "$(id -u)" = 0 ]; then
+  pass "a dictionary file whose owner bits forbid FLH_UID is refused (not exercised: FLH_UID is root here)"
+else
+  run "a dictionary file whose owner bits forbid FLH_UID is refused, even if others may read it" 2 "FLH_DICTIONARY_FILE cannot be read by FLH_UID $(id -u): $DICT/ownerdenied.jsonl" "$WORK/dictownerdenied.env" check
+fi
 
 # ---- Daily Listening pull: only inside the running container, never started here. ----
 rm -f "$WORK/state/running"; : > "$WORK/shim.log"

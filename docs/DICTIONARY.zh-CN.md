@@ -22,8 +22,10 @@
    挂到 `/run/flh-dictionary/dictionary.jsonl`，`compose.yaml` 让服务读这个路径。手动运行：
    `docker compose -f compose.yaml -f scripts/daily/compose.dictionary.yaml --env-file SETTINGS up -d`。
    没设这个设置时什么都不挂载，服务什么都不读。路径不存在时 Compose 报错停下（不会自动创建文件）；
-   设了但没叠加这一层时，服务照常启动，面板会说词典文件不存在。`flh-daily.sh check`（以及每个会启动服务的命令）
-   会查这个文件在不在、`FLH_UID` 读不读得了；不行就写出是哪个路径，什么都不停。
+   设了但没叠加这一层时，服务照常启动，面板会说词典文件不存在。`flh-daily.sh check`
+   会查这个文件在不在、`FLH_UID` 读不读得了；不行就写出是哪个路径。除了 `stop` 和 `logs`，
+   `flh-daily.sh` 的其他命令都会先做同样的检查，不通过就拒绝，什么都不停、不启动；服务正在运行时也一样
+   （包括 `status`、`backup` 和每天的听力拉取）。
 4. 重启服务。启动日志会写 `dictionary: N entries ...`、`dictionary: off ...` 或
    `dictionary: not usable: <原因>`。
 
