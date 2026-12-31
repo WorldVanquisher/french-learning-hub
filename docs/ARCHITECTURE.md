@@ -104,6 +104,7 @@ internal/publicdemo                   implements the FLH-073 read-only public de
 internal/reading                      the Exam Reading v1 exercise generator
 internal/speaking                     the Speaking v1 providers
 internal/speaking/speakingfake        a local stand-in for the OpenAI transcription endpoint
+internal/starter                      the embedded starter course
 internal/storage/sqlite               a SQLite-backed implementation of the domain repository, plus helpers to open the database and …
 internal/suggester                    the FLH-097 Concept membership suggester
 internal/tenancy                      an unwired accounts experiment: one SQLite database per account, served by one process
@@ -2123,6 +2124,36 @@ only through its CURRENT supporting units.
   the same vault and answers its report lines are those of a run that succeeds. Nothing in the vault
   is created or changed, and what only writing shows (permissions, hard links, space) is not checked.
 
+### 4.8.4 Starter course (flh_starter_course_v1)
+
+Fourteen-plus days of ready-made practice for an empty instance, usable with every
+provider off. No migration: it uses only the Reading, Listening and Writing tables.
+- **Pack** (`internal/starter/pack/starter_course_v1.json`, built by
+  `python3 -B content/starter/authoring/build.py`; `--check` fails when stale):
+  15 days from A2 towards B1 about daily life in Québec and Canada. Each day has a
+  reading passage with an authored exercise, a listening script with an authored
+  exercise and a writing task. The pack's `source` is `machine_authored` with an
+  English and a Chinese notice ("not official exam material, not reviewed by a
+  teacher"); nothing in it is adapted from an exam or other published text.
+  `starter.Parse` validates every day with the authored Reading, Listening-script
+  and Writing rules and refuses fewer than 14 days, so a bad pack stops startup.
+- **Import** (`POST /starter-course/import`) writes, in one transaction, the
+  missing rows under unique keys `flh_starter_course_v1/dNN-reading|listening|writing`
+  (`reading_lessons.pack_passage_id`, `listening_materials.pack_script_id`,
+  `writing_tasks.prompt_id`). Exercises carry the generator
+  `authored:flh_starter_course_v1`. A second import adds nothing. Day 1 is inserted
+  last, so lists that show newest first start with it.
+- **Removal** (`POST /starter-course/remove`) deletes a starter row with its starter
+  passage, transcript and exercise only when the learner has not worked on it (no
+  writing draft, no new passage or transcript version, no generated exercise or
+  preparation, no playlist item or notification, no saved mistake); the others are
+  kept and listed. The learner's own records are never touched.
+- **Home** shows the course with its source notice, "Start day 1" and each day's
+  three parts; Reading and Listening label a starter exercise as machine-written.
+  A starter script has no recording: Listening reads it with the device voice
+  (`listening.md`). A script's `script_revision.pack_status` is `not_in_pack`
+  (the workbook pack cannot update it).
+
 ### 4.9 Mock Exam v1
 
 A private, timed reading-comprehension exam built only from authored material
@@ -4070,7 +4101,7 @@ are not implemented.
 ## Appendix A: HTTP API reference
 
 <!-- doc-facts:begin route-count -->
-The server registers 137 routes: 51 that write and 86 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
+The server registers 140 routes: 53 that write and 87 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
 <!-- doc-facts:end route-count -->
 
 Conventions:
@@ -5158,3 +5189,25 @@ curl 'localhost:8080/prior-questions?q=pourquoi+depuis'
 is `null` when the analysis was rejected. A text with no searchable term answers
 `200` with empty `terms` and `results`. A blank, over-long or non-UTF-8 `q` is
 `400`; an unwired server answers `503`. The response is `Cache-Control: no-store`.
+
+### A.25 Starter course
+
+Rules are in [§4.8.4](#484-starter-course-flh_starter_course_v1). Private workbench
+only; it is not on the public demo allowlist. No route calls a provider.
+
+```bash
+curl localhost:8080/starter-course
+# 200 -> {"pack":"flh_starter_course_v1","source":{"kind":"machine_authored",
+#         "notice_en":"...","notice_zh":"..."},"imported":0,"total":45,
+#         "days":[{"day":1,"level":"A2","theme_en":"...","theme_zh":"...",
+#         "reading":{"title":"...","lesson_id":null},
+#         "listening":{"title":"...","material_id":null},
+#         "writing":{"title":"...","task_id":null}}, ...]}
+curl -X POST localhost:8080/starter-course/import
+# 201 when rows were added, 200 when all were present; the body above plus
+# "added" and "already_present"
+curl -X POST localhost:8080/starter-course/remove
+# 200 -> the body above plus "removed" and "kept" (starter keys)
+```
+
+An unwired server answers `503`.
