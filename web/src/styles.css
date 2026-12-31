@@ -1280,6 +1280,14 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 .reading-paragraph .saved-mark-detail { display: block; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--border, #bbb); border-radius: 4px; font-weight: normal; }
 .saved-mark-card { display: block; margin-bottom: 4px; }
 .saved-mark-sentence, .saved-mark-source { display: block; }
+/* Structures the learner asked about (Reading only): a dashed underline in another colour and a raised "?", so they are
+   told apart from saved words (dotted underline, green tint) and from saved phrases (CSS highlight). A span that is
+   both is one button with both looks. */
+.reading-paragraph .asked-mark:not(.saved-mark) { all: unset; cursor: pointer; border-radius: 3px; padding: 0 1px; }
+.reading-paragraph .asked-mark { border-bottom: 2px dashed var(--asked-mark, #7b4fa6); }
+.reading-paragraph .asked-mark::after { content: "?"; font-size: 0.7em; vertical-align: super; margin-left: 1px; color: var(--asked-mark, #7b4fa6); }
+.reading-paragraph .asked-mark:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.asked-mark-question { white-space: pre-wrap; }
 
 /* Content error report (F22D-001): a small form under a text or question; wraps on phones. */
 .report-issue { margin-top: 8px; }

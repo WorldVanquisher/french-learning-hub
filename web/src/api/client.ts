@@ -61,7 +61,7 @@ import type {
   LearningRecordState,
 } from "../types/learning";
 import type { SuggestionConfirmResult, SuggestionOverview, SuggestionRun } from "../types/suggestion";
-import type { ReadingExamples, ReadingList, ReadingLessonView, ReadingPreparationResult } from "../types/reading";
+import type { ReadingAskedMarks, ReadingExamples, ReadingList, ReadingLessonView, ReadingPreparationResult } from "../types/reading";
 import type { WritingFeedbackResult, WritingPrompts, WritingTaskSummary, WritingTaskView } from "../types/writing";
 import type { EntrySource, KindConcepts, KindView, NotebookItem, NotebookList, Skill } from "../types/notebook";
 import type {
@@ -897,6 +897,13 @@ export function listReading(fetchImpl: typeof fetch = fetch): Promise<ReadingLis
 // getReading reads one lesson: the latest passage version, every exercise and attempt.
 export function getReading(lessonId: number, fetchImpl: typeof fetch = fetch): Promise<ReadingLessonView> {
   return request<ReadingLessonView>("GET", `/reading/lessons/${lessonId}`, undefined, fetchImpl);
+}
+
+// getReadingAskedMarks reads the structures the learner asked about, marked in the
+// lesson's latest passage. Read-only; requested only once the learner turns the
+// switch on.
+export function getReadingAskedMarks(lessonId: number, fetchImpl: typeof fetch = fetch): Promise<ReadingAskedMarks> {
+  return request<ReadingAskedMarks>("GET", `/reading/lessons/${lessonId}/asked-marks`, undefined, fetchImpl);
 }
 
 // createReading saves a title, a French passage and an optional https link (never fetched).

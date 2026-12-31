@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
@@ -10,6 +10,7 @@ import { ContentReports } from "../components/ContentReports";
 import { ReportIssue } from "../components/ReportIssue";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import type {
+  ReadingAskedConcept,
   ReadingEvidence,
   ReadingExamples,
   ReadingExercise,
@@ -25,6 +26,7 @@ import type {
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef, useCaptureBody, useFocusWhen } from "./notebookLink";
 import { ARTICLE_LIMITS, checkArticle, convertArticle } from "./reading/articleFile";
+import { AskedMarksSwitch, useAskedMarks, withoutEvidence } from "./reading/AskedMarks";
 import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords } from "./reading/SavedWordMarks";
 import { SavePhraseScope } from "./reading/SavePhraseScope";
 import { WordLookup } from "../components/WordLookup";
@@ -408,6 +410,18 @@ function LessonScreen({
   const [marksRetry, setMarksRetry] = useState(0);
   const passageEmpty = lesson.status === "ready" && lesson.data.passage.segments.every((s) => !s.text.trim());
   const words = useSavedWords(marksOn && !passageEmpty, marksRetry);
+  // "Mark the structures I asked about": off by default, read only once it is on.
+  // Until the shown exercise's answers are revealed, its evidence stays unmarked.
+  const [askedOn, setAskedOn] = useState(false);
+  const [askedRetry, setAskedRetry] = useState(0);
+  const [revealedId, setRevealedId] = useState<number | null>(null);
+  const passageId = lesson.status === "ready" ? lesson.data.passage.id : 0;
+  const asked = useAskedMarks(id, passageId, askedOn && lesson.status === "ready" && !passageEmpty, askedRetry);
+  const shownExercise = lesson.status === "ready" ? (lesson.data.exercises.find((e) => e.passage_id === lesson.data.passage.id && e.status === "completed") ?? null) : null;
+  const hiddenEvidence = useMemo(
+    () => (shownExercise && revealedId !== shownExercise.id ? (shownExercise.content?.items.flatMap((i) => i.evidence) ?? []) : []),
+    [shownExercise, revealedId],
+  );
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), [lesson.status]);
   const back = (
@@ -475,6 +489,7 @@ function LessonScreen({
           passage={v.passage}
           highlight={highlight}
           marks={{ on: marksOn, set: setMarksOn, words, empty: passageEmpty, retry: () => setMarksRetry((n) => n + 1), onOpenRecord }}
+          asked={{ on: askedOn, set: setAskedOn, state: asked, hidden: hiddenEvidence, retry: () => setAskedRetry((n) => n + 1) }}
         />
         <div>
           {lastFailed && !current ? (
@@ -489,6 +504,7 @@ function LessonScreen({
               exercise={current}
               onShow={showIn}
               onHide={() => setHighlight(null)}
+              onReveal={() => setRevealedId(current.id)}
               onOpenRecord={onOpenRecord}
               targetItem={target && target.exerciseId === current.id ? target.item : null}
             />
@@ -518,14 +534,26 @@ function PassageView({
   passage,
   highlight,
   marks,
+  asked,
 }: {
   lessonId: number;
   title: string;
   passage: ReadingPassage;
   highlight: Highlight;
   marks: { on: boolean; set: (on: boolean) => void; words: ReturnType<typeof useSavedWords>; empty: boolean; retry: () => void; onOpenRecord?: (entryId: number) => void };
+  asked: { on: boolean; set: (on: boolean) => void; state: ReturnType<typeof useAskedMarks>; hidden: ReadingEvidence[]; retry: () => void };
 }) {
   const { t } = useI18n();
+  // Each paragraph's asked spans, without the evidence still hidden; stable while
+  // nothing changes, so the paragraphs' marks are not recomputed on every render.
+  const askedBySegment = useMemo(() => {
+    const out = new Map<string, { spans: ReturnType<typeof withoutEvidence>; concepts: Map<number, ReadingAskedConcept> }>();
+    if (asked.state.status !== "ready") return out;
+    for (const s of passage.segments) {
+      out.set(s.id, { spans: withoutEvidence(asked.state.bySegment.get(s.id) ?? [], s.text, s.id, asked.hidden), concepts: asked.state.concepts });
+    }
+    return out;
+  }, [asked.state, asked.hidden, passage]);
   // At wide widths the passage scrolls by itself and holds nothing focusable.
   return (
     <section className="panel reading-passage" aria-label={t("reading.passage.region")} tabIndex={0}>
@@ -535,9 +563,10 @@ function PassageView({
         where={t("report.where.passage")}
       />
       <SavedWordsSwitch on={marks.on} onChange={marks.set} words={marks.words} passageEmpty={marks.empty} onRetry={marks.retry} />
+      <AskedMarksSwitch on={asked.on} onChange={asked.set} asked={asked.state} passageEmpty={marks.empty} evidenceHidden={asked.hidden.length > 0} onRetry={asked.retry} />
       <WordLookup>
       <SavePhraseScope kind="reading" sourceId={passage.id}>
-      <SavedWordsOpenScope words={marks.words}>
+      <SavedWordsOpenScope words={marks.words} askedOn={asked.state.status === "ready"}>
       {passage.segments.map((s) => {
         const hit = highlight && highlight.segment === s.id ? s.text.indexOf(highlight.excerpt) : -1;
         return (
@@ -549,6 +578,7 @@ function PassageView({
                 text={s.text}
                 words={marks.words}
                 cut={hit >= 0 && highlight ? { start: hit, end: hit + highlight.excerpt.length } : null}
+                asked={askedBySegment.get(s.id) ?? null}
                 onOpenRecord={marks.onOpenRecord}
               />
             </span>
@@ -666,6 +696,7 @@ function ExerciseView({
   exercise,
   onShow,
   onHide,
+  onReveal,
   onOpenRecord,
   targetItem = null,
 }: {
@@ -673,6 +704,7 @@ function ExerciseView({
   exercise: ReadingExercise;
   onShow: (e: ReadingEvidence) => void;
   onHide: () => void;
+  onReveal?: () => void;
   onOpenRecord?: (entryId: number) => void;
   targetItem?: number | null;
 }) {
@@ -726,7 +758,14 @@ function ExerciseView({
       </ol>
       {!revealed ? (
         <div className="actions">
-          <button type="button" className="primary" onClick={() => setRevealed(true)}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setRevealed(true);
+              onReveal?.();
+            }}
+          >
             {t("reading.reveal")}
           </button>
         </div>

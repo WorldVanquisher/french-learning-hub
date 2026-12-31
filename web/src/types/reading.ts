@@ -136,3 +136,44 @@ export interface ReadingPreparationResult {
   preparation: ReadingPreparation | null;
   exercise: ReadingExercise | null;
 }
+
+// GET /reading/lessons/{id}/asked-marks (reading_asked_marks_v1): the structures
+// the learner asked about, marked in the lesson's latest passage. Derived on each
+// read from active Concepts with supporting units; no exercise is involved.
+export interface ReadingAskedQuestion {
+  entry_id: number;
+  unit_id: number;
+  unit_canonical: string;
+  original_input: string;
+  original_context: string;
+  created_at: string;
+}
+
+export interface ReadingAskedConcept {
+  concept_id: number;
+  target: string;
+  pedagogical_intent: string;
+  scope: string;
+  question_count: number;
+  questions: ReadingAskedQuestion[];
+}
+
+export interface ReadingAskedMark {
+  segment: string;
+  // UTF-16 offsets into the paragraph text.
+  start: number;
+  end: number;
+  text: string;
+  concept_ids: number[];
+}
+
+export interface ReadingAskedMarks {
+  schema_version: string;
+  lesson_id: number;
+  passage_id: number;
+  passage_version: number;
+  terms_used: number;
+  terms_total: number;
+  marks: ReadingAskedMark[];
+  concepts: ReadingAskedConcept[];
+}
