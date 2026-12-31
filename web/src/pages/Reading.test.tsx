@@ -192,6 +192,16 @@ describe("Reading (private workbench)", () => {
     expect(writes(server)).toHaveLength(1); // reading, answering, revealing and highlighting sent nothing
   });
 
+  it("does not call a starter course passage a reviewed exercise", async () => {
+    const base = lessonView();
+    serve(newServer([lessonView({ lesson: { ...base.lesson, pack_passage_id: "flh_starter_course_v1/d01-reading" } })]));
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: base.lesson.title }));
+    await screen.findByRole("region", { name: "Reading exercise" });
+    expect(screen.getByText("Starter course passage: machine-written, not reviewed by a teacher.")).toBeInTheDocument();
+    expect(screen.queryByText("Authored example with a reviewed exercise.")).toBeNull();
+  });
+
   it("follows the explanation-language preference", async () => {
     window.localStorage.setItem("flh.explanation-language.v1", "zh");
     serve(newServer([lessonView()]));

@@ -5,6 +5,8 @@ import { ApiError, NetworkError } from "./client";
 
 // STARTER_GENERATOR is the provenance of a starter reading or listening exercise.
 export const STARTER_GENERATOR = "authored:flh_starter_course_v1";
+// Prefix of every starter pack key (reading pack_passage_id, listening pack_script_id).
+export const STARTER_PACK_PREFIX = "flh_starter_course_v1/";
 
 export interface StarterDay {
   day: number;

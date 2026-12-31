@@ -127,6 +127,7 @@ export const messages: Record<keyof typeof en, string> = {
   "listening.scripts.importFailed": "未导入：{message}",
   "listening.scripts.importUnknown": "服务器没有响应：不确定这篇脚本是否已导入。再次导入是安全的：它会打开同一课，不会重复保存。",
   "listening.source.scriptOnly": "仅脚本 · 无音频",
+  "listening.script.hintStarter": "没有音频：这一课是入门课程里的书面脚本（机器编写，没有经过教师审核），没有视频，没有时间戳，也没有录音。可以用下面的本机语音收听（机器合成），请他人为你朗读（朗读者可以在下面的练习中显示脚本），或自己录音；然后在不看文字的情况下作答。",
   "listening.script.hint": "没有音频：这一课是来自合成、未审核练习册的书面脚本，没有视频，没有时间戳，也没有录音。可以用下面的本机语音收听（机器合成），请他人为你朗读（朗读者可以在下面的练习中显示脚本），或自己录音；然后在不看文字的情况下作答。",
   "listening.script.summary": "脚本：{count} 行，没有时间戳。",
   "listening.script.showForReader": "向朗读的人显示脚本",

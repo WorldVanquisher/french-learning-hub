@@ -125,6 +125,7 @@ export const messages = {
   "listening.scripts.importFailed": "Not imported: {message}",
   "listening.scripts.importUnknown": "No response from the server: it is unknown whether this script was imported. Importing again is safe: it opens the same lesson and stores nothing twice.",
   "listening.source.scriptOnly": "Script only · no audio",
+  "listening.script.hintStarter": "No audio: this lesson is a written script from the starter course (machine-written, not reviewed by a teacher), with no video, no timestamp and no recording. Listen with the local voice below (machine-synthesised), have someone read it aloud (they can show it in the exercise below), or record it yourself; then answer without looking.",
   "listening.script.hint": "No audio: this lesson is a written script from the synthetic, unreviewed workbook, with no video, no timestamp and no recording. Listen with the local voice below (machine-synthesised), have someone read it aloud (they can show it in the exercise below), or record it yourself; then answer without looking.",
   "listening.script.summary": "Script: {count} lines, without timestamps.",
   "listening.script.showForReader": "Show the script to the person reading it aloud",

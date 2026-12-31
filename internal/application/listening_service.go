@@ -182,7 +182,9 @@ func (s *ListeningService) GetLesson(ctx context.Context, materialID int64) (*Li
 		return nil, err
 	}
 	lesson := &ListeningLesson{Material: m, Transcript: tr, Exercises: ex, Current: domain.CurrentListeningExercise(m, tr, ex), Status: st, Now: now}
-	if m.IsAuthoredScript() {
+	// A starter script (flh_starter_course_v1) has no workbook pack to compare
+	// with: it carries no revision state, so the page offers no pack update.
+	if m.IsAuthoredScript() && !domain.IsStarterKey(m.PackScriptID) {
 		rev, err := s.repo.ScriptRevision(ctx, m.ID, 0)
 		if err != nil {
 			return nil, err

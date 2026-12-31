@@ -65,6 +65,7 @@ export const messages = {
   "reading.lesson.loading": "Loading the lesson…",
   "reading.lesson.failed": "Could not load the lesson: {message}",
   "reading.lesson.authored": "Authored example with a reviewed exercise.",
+  "reading.lesson.starter": "Starter course passage: machine-written, not reviewed by a teacher.",
   "reading.lesson.version": "Passage version {version}: {count} paragraphs.",
   "reading.source.open": "Open the source ↗",
   "reading.practiceNotice": "Practice material: this is not an official exam assessment, and there is no score or level.",

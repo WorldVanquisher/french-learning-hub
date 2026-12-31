@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { STARTER_GENERATOR } from "../api/starter";
+import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
@@ -457,7 +457,9 @@ function LessonScreen({
           ) : null}
         </div>
         <p className="hint">
-          {v.lesson.origin === "authored"
+          {v.lesson.pack_passage_id?.startsWith(STARTER_PACK_PREFIX)
+            ? t("reading.lesson.starter")
+            : v.lesson.origin === "authored"
             ? t("reading.lesson.authored")
             : t("reading.lesson.version", { version: v.passage.version, count: v.passage.segments.length })}
         </p>

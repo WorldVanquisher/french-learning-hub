@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { STARTER_GENERATOR } from "../api/starter";
+import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
@@ -548,7 +548,7 @@ function LessonScreen({
               ) : null}
             </p>
             <div className="banner info" role="note">
-              {t("listening.script.hint")}
+              {t(material.pack_script_id?.startsWith(STARTER_PACK_PREFIX) ? "listening.script.hintStarter" : "listening.script.hint")}
             </div>
           </>
         ) : (

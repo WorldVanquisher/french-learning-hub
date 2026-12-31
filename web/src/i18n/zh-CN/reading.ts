@@ -67,6 +67,7 @@ export const messages: Record<keyof typeof en, string> = {
   "reading.lesson.loading": "正在加载练习…",
   "reading.lesson.failed": "无法加载练习：{message}",
   "reading.lesson.authored": "编写示例，附审核过的练习。",
+  "reading.lesson.starter": "入门课程短文：机器编写，没有经过教师审核。",
   "reading.lesson.version": "文章第 {version} 版：{count} 段。",
   "reading.source.open": "打开来源 ↗",
   "reading.practiceNotice": "练习材料：这不是官方考试评估，没有分数，也不代表水平。",
