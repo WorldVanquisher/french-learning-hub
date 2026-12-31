@@ -747,11 +747,11 @@
      },
      {
       "speaker": "Sofia",
-      "text": "Je fais du moyen, normalement."
+      "text": "Normalement, je prends la taille moyenne."
      },
      {
       "speaker": "Vendeuse",
-      "text": "Voilà un moyen. La cabine d'essayage est au fond, à droite."
+      "text": "Voici la taille moyenne. La cabine d'essayage est au fond, à droite."
      },
      {
       "speaker": "Sofia",
@@ -903,7 +903,7 @@
      },
      {
       "speaker": "Conseiller",
-      "text": "Parfait. Vous voulez seulement un compte chèques, ou aussi un compte épargne ?"
+      "text": "Parfait. Vous voulez seulement un compte chèques, ou aussi un compte d'épargne ?"
      },
      {
       "speaker": "Sofia",
@@ -981,7 +981,7 @@
     "paragraphs": [
      "L'abonnement à la bibliothèque est gratuit pour tous les résidents de la ville. Avec votre carte, vous pouvez emprunter jusqu'à dix documents pendant trois semaines.",
      "La bibliothèque offre aussi des activités : un club de conversation en français le jeudi soir et des ateliers d'aide aux devoirs pour les enfants le samedi.",
-     "Vous ne trouvez pas un livre ? Faites une réservation sur notre site web. Nous vous enverrons un courriel quand le livre sera disponible à votre comptoir."
+     "Vous ne trouvez pas le livre que vous cherchez ? Faites une réservation sur notre site web. Nous vous enverrons un courriel quand le livre sera disponible au comptoir de votre bibliothèque."
     ],
     "items": [
      {
@@ -1151,7 +1151,7 @@
      {
       "kind": "main_idea",
       "question": "Que cherche le Café des Érables ?",
-      "reference_answer": "Un ou une employé·e pour travailler la fin de semaine.",
+      "reference_answer": "Un ou une commis pour travailler la fin de semaine.",
       "accepted_alternatives": [],
       "wrong_answers": [
        {
@@ -1303,7 +1303,7 @@
     "title": "Jour 9 · Votre facture de cellulaire",
     "paragraphs": [
      "Votre forfait mensuel comprend les appels illimités au Canada et 10 Go de données. Le prix est de 45 $ par mois, taxes en sus.",
-     "Ce mois-ci, votre facture est de 68 $, parce que vous avez utilisé 3 Go de données en plus de votre forfait. Chaque gigaoctet supplémentaire coûte 7 $.",
+     "Ce mois-ci, votre facture est de 66 $ avant taxes, parce que vous avez utilisé 3 Go de données en plus de votre forfait. Chaque gigaoctet supplémentaire coûte 7 $.",
      "Pour éviter ces frais, vous pouvez activer une alerte : vous recevrez un texto quand vous aurez utilisé 90 % de vos données. Vous pouvez aussi changer de forfait sans frais dans votre espace client."
     ],
     "items": [
@@ -1381,11 +1381,11 @@
      },
      {
       "speaker": "Sofia",
-      "text": "Bonjour. Ma facture est de soixante-huit dollars, mais mon forfait coûte quarante-cinq dollars."
+      "text": "Bonjour. Ma facture est de soixante-six dollars, mais mon forfait coûte quarante-cinq dollars."
      },
      {
       "speaker": "Agent",
-      "text": "Je regarde votre compte… Vous avez dépassé vos données de trois gigaoctets."
+      "text": "Je regarde votre compte… Vous avez dépassé votre limite de données de trois gigaoctets."
      },
      {
       "speaker": "Sofia",
@@ -1418,7 +1418,7 @@
       "evidence": [
        {
         "segment": 2,
-        "excerpt": "Ma facture est de soixante-huit dollars"
+        "excerpt": "Ma facture est de soixante-six dollars"
        }
       ]
      },
@@ -1730,7 +1730,7 @@
      },
      {
       "speaker": "Sofia",
-      "text": "Depuis un an, à peu près. J'ai commencé avec une application, et maintenant je parle au travail."
+      "text": "Depuis un an, à peu près. J'ai commencé avec une application, et maintenant je le parle au travail."
      },
      {
       "speaker": "Enseignant",
@@ -1903,7 +1903,7 @@
      },
      {
       "speaker": "Sofia",
-      "text": "Bonjour, je voudrais un rendez-vous pour installer mes pneus d'hiver."
+      "text": "Bonjour, je voudrais un rendez-vous pour faire installer mes pneus d'hiver."
      },
      {
       "speaker": "Garagiste",
@@ -1931,7 +1931,7 @@
       "id": "d12-l01",
       "kind": "main_idea",
       "question": "Pourquoi Sofia appelle-t-elle le garage ?",
-      "expected_answer": "Pour prendre rendez-vous afin d'installer ses pneus d'hiver.",
+      "expected_answer": "Pour prendre rendez-vous afin de faire installer ses pneus d'hiver.",
       "rationale_en": "She wants an appointment for winter tyres.",
       "rationale_zh": "她想预约换冬季轮胎。",
       "segments": [
@@ -1940,7 +1940,7 @@
       "evidence": [
        {
         "segment": 2,
-        "excerpt": "je voudrais un rendez-vous pour installer mes pneus d'hiver"
+        "excerpt": "je voudrais un rendez-vous pour faire installer mes pneus d'hiver"
        }
       ]
      },
@@ -2145,7 +2145,7 @@
     "paragraphs": [
      "Chaque printemps, quand les nuits sont encore froides mais que les journées deviennent plus douces, la sève commence à couler dans les érables. C'est le temps des sucres.",
      "Beaucoup de familles vont alors à la cabane à sucre. On y mange un repas traditionnel avec des fèves au lard, du jambon et des crêpes, le tout servi avec beaucoup de sirop d'érable.",
-     "Le moment préféré des enfants est la tire sur la neige : on verse du sirop chaud sur la neige propre, puis on l'enroule sur un bâton. Il vaut mieux réserver sa place, car les cabanes populaires sont souvent complètes la fin de semaine."
+     "Le moment préféré des enfants est la tire sur la neige : on verse du sirop chaud sur la neige propre, puis on l'enroule autour d'un bâton. Il vaut mieux réserver sa place, car les cabanes populaires sont souvent complètes la fin de semaine."
     ],
     "items": [
      {
@@ -2303,14 +2303,14 @@
     "title": "Jour 15 · Réponse après l'entrevue",
     "paragraphs": [
      "Bonjour Sofia, merci d'être venue à l'entrevue mercredi. Toute l'équipe a apprécié votre énergie et votre sourire avec les clients pendant l'essai.",
-     "Nous avons le plaisir de vous offrir le poste de commis la fin de semaine. Votre premier quart de travail aura lieu le samedi 7 octobre, de 7 h à 15 h. Le premier jour, vous suivrez Julie, qui vous montrera la caisse.",
-     "Pendant la période d'essai de trois mois, nous ferons un bilan avec vous chaque mois. Si vous voulez travailler plus d'heures plus tard, il sera possible d'ajouter des quarts en semaine."
+     "Nous avons le plaisir de vous offrir le poste de commis de fin de semaine. Votre premier quart de travail aura lieu le samedi 7 octobre, de 7 h à 15 h. Le premier jour, vous suivrez Julie, qui vous montrera la caisse.",
+     "Pendant la période d'essai de trois mois, nous ferons un bilan avec vous chaque mois. Si, plus tard, vous voulez travailler plus d'heures, il sera possible d'ajouter des quarts en semaine."
     ],
     "items": [
      {
       "kind": "main_idea",
       "question": "Quelle est la nouvelle principale de ce courriel ?",
-      "reference_answer": "Sofia obtient le poste de commis la fin de semaine.",
+      "reference_answer": "Sofia obtient le poste de commis de fin de semaine.",
       "accepted_alternatives": [],
       "wrong_answers": [
        {

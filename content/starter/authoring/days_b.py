@@ -7,7 +7,7 @@ DAYS.append(day(9, "A2+", "A problem with a phone plan", "手机套餐出了问�
   reading=dict(title="Jour 9 · Votre facture de cellulaire",
     paragraphs=[
       "Votre forfait mensuel comprend les appels illimités au Canada et 10 Go de données. Le prix est de 45 $ par mois, taxes en sus.",
-      "Ce mois-ci, votre facture est de 68 $, parce que vous avez utilisé 3 Go de données en plus de votre forfait. Chaque gigaoctet supplémentaire coûte 7 $.",
+      "Ce mois-ci, votre facture est de 66 $ avant taxes, parce que vous avez utilisé 3 Go de données en plus de votre forfait. Chaque gigaoctet supplémentaire coûte 7 $.",
       "Pour éviter ces frais, vous pouvez activer une alerte : vous recevrez un texto quand vous aurez utilisé 90 % de vos données. Vous pouvez aussi changer de forfait sans frais dans votre espace client.",
     ],
     items=[
@@ -27,8 +27,8 @@ DAYS.append(day(9, "A2+", "A problem with a phone plan", "手机套餐出了问�
   listening=dict(title="Jour 9 · Au service à la clientèle",
     lines=[
       ("Agent", "Service à la clientèle, bonjour. Comment puis-je vous aider ?"),
-      ("Sofia", "Bonjour. Ma facture est de soixante-huit dollars, mais mon forfait coûte quarante-cinq dollars."),
-      ("Agent", "Je regarde votre compte… Vous avez dépassé vos données de trois gigaoctets."),
+      ("Sofia", "Bonjour. Ma facture est de soixante-six dollars, mais mon forfait coûte quarante-cinq dollars."),
+      ("Agent", "Je regarde votre compte… Vous avez dépassé votre limite de données de trois gigaoctets."),
       ("Sofia", "Ah bon ? Je n'ai pas reçu d'avertissement."),
       ("Agent", "L'alerte n'était pas activée. Je peux l'activer maintenant, et je vous propose un forfait de vingt gigaoctets pour cinquante dollars."),
       ("Sofia", "Cinquante dollars, c'est raisonnable. D'accord, je change de forfait."),
@@ -36,7 +36,7 @@ DAYS.append(day(9, "A2+", "A problem with a phone plan", "手机套餐出了问�
     ],
     items=[
       L("d09-l01", "main_idea", "Pourquoi Sofia appelle-t-elle le service à la clientèle ?", "Parce que sa facture est plus élevée que le prix de son forfait.",
-        [2], [(2, "Ma facture est de soixante-huit dollars")],
+        [2], [(2, "Ma facture est de soixante-six dollars")],
         "She calls about a bill higher than her plan.", "她因账单比套餐价格高而打电话。"),
       L("d09-l02", "detail", "Quelle solution Sofia accepte-t-elle ?", "Un forfait de vingt gigaoctets pour cinquante dollars.",
         [5, 6], [(5, "un forfait de vingt gigaoctets pour cinquante dollars"), (6, "je change de forfait")],
@@ -119,7 +119,7 @@ DAYS.append(day(11, "B1", "Signing up for French classes", "报名法语课",
       ("Enseignant", "Bonjour, asseyez-vous. Ne vous inquiétez pas, ce n'est pas un examen. On va juste discuter un peu."),
       ("Sofia", "D'accord. Je suis un peu stressée quand même."),
       ("Enseignant", "C'est normal. Depuis combien de temps apprenez-vous le français ?"),
-      ("Sofia", "Depuis un an, à peu près. J'ai commencé avec une application, et maintenant je parle au travail."),
+      ("Sofia", "Depuis un an, à peu près. J'ai commencé avec une application, et maintenant je le parle au travail."),
       ("Enseignant", "Très bien. Vous comprenez bien et vous faites des phrases complètes. Je pense que le groupe intermédiaire vous conviendra."),
       ("Sofia", "Et il y a des places le soir ?"),
       ("Enseignant", "Il en reste trois dans le groupe du mardi et du jeudi soir."),
@@ -164,7 +164,7 @@ DAYS.append(day(12, "B1", "Winter tyres and a garage appointment", "冬季轮胎
   listening=dict(title="Jour 12 · Au téléphone avec le garage",
     lines=[
       ("Garagiste", "Garage Bélanger, bonjour !"),
-      ("Sofia", "Bonjour, je voudrais un rendez-vous pour installer mes pneus d'hiver."),
+      ("Sofia", "Bonjour, je voudrais un rendez-vous pour faire installer mes pneus d'hiver."),
       ("Garagiste", "Ah, on est très occupés. Le premier rendez-vous libre, c'est le 18 novembre, à huit heures."),
       ("Sofia", "Le 18, ça va. Combien de temps ça prend ?"),
       ("Garagiste", "À peu près quarante-cinq minutes. Vous pouvez attendre ici, on a du café."),
@@ -172,8 +172,8 @@ DAYS.append(day(12, "B1", "Winter tyres and a garage appointment", "冬季轮胎
       ("Garagiste", "Oui, l'entreposage coûte quatre-vingts dollars pour la saison."),
     ],
     items=[
-      L("d12-l01", "main_idea", "Pourquoi Sofia appelle-t-elle le garage ?", "Pour prendre rendez-vous afin d'installer ses pneus d'hiver.",
-        [2], [(2, "je voudrais un rendez-vous pour installer mes pneus d'hiver")],
+      L("d12-l01", "main_idea", "Pourquoi Sofia appelle-t-elle le garage ?", "Pour prendre rendez-vous afin de faire installer ses pneus d'hiver.",
+        [2], [(2, "je voudrais un rendez-vous pour faire installer mes pneus d'hiver")],
         "She wants an appointment for winter tyres.", "她想预约换冬季轮胎。"),
       L("d12-l02", "detail", "Quelle est la date du rendez-vous ?", "Le 18 novembre, à huit heures.",
         [3, 4], [(3, "le 18 novembre, à huit heures"), (4, "Le 18, ça va.")],
@@ -232,7 +232,7 @@ DAYS.append(day(14, "B1", "A weekend at the sugar shack", "周末去枫糖屋",
     paragraphs=[
       "Chaque printemps, quand les nuits sont encore froides mais que les journées deviennent plus douces, la sève commence à couler dans les érables. C'est le temps des sucres.",
       "Beaucoup de familles vont alors à la cabane à sucre. On y mange un repas traditionnel avec des fèves au lard, du jambon et des crêpes, le tout servi avec beaucoup de sirop d'érable.",
-      "Le moment préféré des enfants est la tire sur la neige : on verse du sirop chaud sur la neige propre, puis on l'enroule sur un bâton. Il vaut mieux réserver sa place, car les cabanes populaires sont souvent complètes la fin de semaine.",
+      "Le moment préféré des enfants est la tire sur la neige : on verse du sirop chaud sur la neige propre, puis on l'enroule autour d'un bâton. Il vaut mieux réserver sa place, car les cabanes populaires sont souvent complètes la fin de semaine.",
     ],
     items=[
       R("main_idea", "Quel est le sujet du texte ?", "La tradition du temps des sucres et de la cabane à sucre au printemps.",
@@ -275,11 +275,11 @@ DAYS.append(day(15, "B1", "After the interview: feedback and next steps", "面�
   reading=dict(title="Jour 15 · Réponse après l'entrevue",
     paragraphs=[
       "Bonjour Sofia, merci d'être venue à l'entrevue mercredi. Toute l'équipe a apprécié votre énergie et votre sourire avec les clients pendant l'essai.",
-      "Nous avons le plaisir de vous offrir le poste de commis la fin de semaine. Votre premier quart de travail aura lieu le samedi 7 octobre, de 7 h à 15 h. Le premier jour, vous suivrez Julie, qui vous montrera la caisse.",
-      "Pendant la période d'essai de trois mois, nous ferons un bilan avec vous chaque mois. Si vous voulez travailler plus d'heures plus tard, il sera possible d'ajouter des quarts en semaine.",
+      "Nous avons le plaisir de vous offrir le poste de commis de fin de semaine. Votre premier quart de travail aura lieu le samedi 7 octobre, de 7 h à 15 h. Le premier jour, vous suivrez Julie, qui vous montrera la caisse.",
+      "Pendant la période d'essai de trois mois, nous ferons un bilan avec vous chaque mois. Si, plus tard, vous voulez travailler plus d'heures, il sera possible d'ajouter des quarts en semaine.",
     ],
     items=[
-      R("main_idea", "Quelle est la nouvelle principale de ce courriel ?", "Sofia obtient le poste de commis la fin de semaine.",
+      R("main_idea", "Quelle est la nouvelle principale de ce courriel ?", "Sofia obtient le poste de commis de fin de semaine.",
         [("p2", "Nous avons le plaisir de vous offrir le poste")],
         "The email offers her the job.", "邮件通知她得到了这份工作。",
         [("L'entrevue est reportée.", "The interview already took place.", "面试已经结束了。")]),
