@@ -90,6 +90,7 @@ export const messages = {
   "notebook.kinds.searchButton": "Search",
   "notebook.kinds.failed": "Could not load this view: {message}",
   "notebook.kinds.empty": "No Concept in this view.",
+  "notebook.kinds.emptyNone": "No Concepts of this kind yet. A Concept appears here after units from a Learning Record are filed under it in Concept Review; a new database has none.",
   "notebook.kinds.count.one": "{count} Concept.",
   "notebook.kinds.count.other": "{count} Concepts.",
   "notebook.kinds.classified": "({n} active Concepts classified.)",
