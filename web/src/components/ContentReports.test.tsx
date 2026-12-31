@@ -35,4 +35,14 @@ describe("ContentReports (F22D-002)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("You have not saved any report yet.")).toBeInTheDocument();
   });
+
+  it("does not ask again when the list is hidden", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ schema_version: "content_error_reports_v1", count: 0, reports: [] }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    render(<LocaleProvider><ContentReports /></LocaleProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Show my reports" }));
+    await screen.findByText(/not saved any report/i);
+    fireEvent.click(screen.getByRole("button", { name: "Hide my reports" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

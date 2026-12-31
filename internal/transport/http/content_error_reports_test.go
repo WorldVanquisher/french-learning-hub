@@ -98,3 +98,17 @@ func TestContentErrorReportsExportAndUnavailable(t *testing.T) {
 		}
 	}
 }
+
+// report_id length counts characters, as the table's CHECK does: a short id in a multibyte script is
+// a 400, never a 500, and eight accented letters are a valid id.
+func TestContentErrorReportIDLengthCountsCharacters(t *testing.T) {
+	h := reportServer(t)
+	for _, id := range []string{"报告报告", "ééééééé"} {
+		if rec := do(h, "POST", "/content-error-reports", strings.Replace(reportBody, "rep-0001-abcd", id, 1)); rec.Code != 400 {
+			t.Errorf("report_id %q: POST = %d %s, want 400", id, rec.Code, rec.Body)
+		}
+	}
+	if rec := do(h, "POST", "/content-error-reports", strings.Replace(reportBody, "rep-0001-abcd", "éééééééé", 1)); rec.Code != 201 {
+		t.Errorf("8-character accented report_id: POST = %d %s, want 201", rec.Code, rec.Body)
+	}
+}

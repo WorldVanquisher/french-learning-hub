@@ -118,4 +118,21 @@ describe("ReportIssue: Save report (F22D-002)", () => {
     fireEvent.click(screen.getByRole("button", { name: /copy report/i }));
     await waitFor(() => expect(written).toHaveLength(1));
   });
+
+  it("retries a failed save under the same report_id, so a lost answer cannot make a duplicate", async () => {
+    let n = 0;
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) =>
+      n++ === 0
+        ? new Response(JSON.stringify({ error: "boom" }), { status: 500, headers: { "Content-Type": "application/json" } })
+        : new Response(JSON.stringify({ report: {}, created: false }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /report an error/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/not saved/i);
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(body(fetchMock.mock.calls[1]).report_id).toBe(body(fetchMock.mock.calls[0]).report_id);
+  });
 });

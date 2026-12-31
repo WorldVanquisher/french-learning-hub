@@ -41,14 +41,14 @@ func cleanLine(s string, max int) string {
 // own words are never silently cut) and cut for the excerpt (context only).
 func (s *ContentErrorReportService) validate(in domain.ContentErrorReport) (domain.ContentErrorReport, error) {
 	in.ReportID = strings.TrimSpace(in.ReportID)
-	if n := len(in.ReportID); n < 8 || n > 80 {
+	if n := utf8.RuneCountInString(in.ReportID); n < 8 || n > 80 {
 		return in, fmt.Errorf("%w: report_id must be 8 to 80 characters", domain.ErrValidation)
 	}
 	if in.Kind != domain.ReportKindReading && in.Kind != domain.ReportKindListening {
 		return in, fmt.Errorf("%w: kind must be reading or listening", domain.ErrValidation)
 	}
 	in.ContentID = strings.TrimSpace(in.ContentID)
-	if in.ContentID == "" || len(in.ContentID) > 40 {
+	if in.ContentID == "" || utf8.RuneCountInString(in.ContentID) > 40 {
 		return in, fmt.Errorf("%w: content_id is required (at most 40 characters)", domain.ErrValidation)
 	}
 	ok := false
