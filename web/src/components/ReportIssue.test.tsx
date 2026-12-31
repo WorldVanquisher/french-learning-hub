@@ -165,6 +165,37 @@ describe("ReportIssue: Save report (F22D-002)", () => {
     expect(body(fetchMock.mock.calls[1]).note).toBe("Deux réponses possibles");
   });
 
+  // F32AR-001: the id is kept after a save, so the same id must never go out with another target:
+  // the server answers the same id with other content as a 409 on every retry.
+  it("the same words for another target after a save take a new report_id", async () => {
+    const stored = new Map<string, string>();
+    const fetchMock = vi.fn(async (_input: string, init?: RequestInit) => {
+      const b = JSON.parse(String(init?.body));
+      const sig = `${b.kind}|${b.content_id}|${b.title}|${b.location}|${b.excerpt}|${b.category}|${b.note}`;
+      if (stored.has(b.report_id) && stored.get(b.report_id) !== sig) return new Response(JSON.stringify({ error: "conflict" }), { status: 409, headers: { "Content-Type": "application/json" } });
+      const created = !stored.has(b.report_id);
+      stored.set(b.report_id, sig);
+      return new Response(JSON.stringify({ report: {}, created }), { status: created ? 201 : 200, headers: { "Content-Type": "application/json" } });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const ui = (tg: typeof target) => (
+      <LocaleProvider>
+        <ReportIssue target={tg} />
+      </LocaleProvider>
+    );
+    const { rerender } = render(ui(target));
+    fireEvent.click(screen.getByRole("button", { name: /report an error/i }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Deux réponses" } });
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/saved/i));
+    rerender(ui({ ...target, location: "question 5", excerpt: "Où est Marie ?" }));
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/saved/i));
+    expect(body(fetchMock.mock.calls[1]).report_id).not.toBe(body(fetchMock.mock.calls[0]).report_id);
+    expect(stored.size).toBe(2);
+  });
+
   it("tells the learner when saving failed and keeps Copy report working", async () => {
     globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ error: "boom" }), { status: 500, headers: { "Content-Type": "application/json" } })) as unknown as typeof fetch;
     show();
