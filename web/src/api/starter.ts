@@ -1,3 +1,4 @@
+import { noteAccess } from "./access";
 import { ApiError, NetworkError } from "./client";
 
 // Starter course (flh_starter_course_v1): machine-written daily practice the
@@ -49,6 +50,7 @@ async function call<T>(method: string, path: string, fetchImpl: typeof fetch): P
   } catch {
     throw new NetworkError(method);
   }
+  noteAccess(res.status);
   const text = await res.text();
   let parsed: unknown = undefined;
   try {

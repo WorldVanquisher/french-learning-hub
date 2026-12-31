@@ -24,6 +24,7 @@ import { useFocusRescue, useWorkspaceShell, WorkspaceBrand, WorkspaceNav, Worksp
 import { isPortalPreview, PortalPreview } from "./portal";
 import { addressFor, DEFAULT_VIEW, NO_LIBRARY_SEARCH, parseAddress, sameLibrarySearch, sectionHash, type Address, type LibraryAddress } from "./sectionAddress";
 import { useNewerVersion, VersionNotice } from "./freshness";
+import { SignedOutNotice } from "./signedOut";
 import { ContinueLearning, type ContinueItem } from "./pages/ContinueLearning";
 import { StarterCourse } from "./pages/StarterCourse";
 
@@ -422,6 +423,7 @@ function Workbench() {
             <p className="subtitle">{copy.subtitle}</p>
           </div>
         </header>
+        <SignedOutNotice />
         <VersionNotice newer={newer} keepsDrafts />
         {origin && origin.on === view && !focus ? <BackBanner origin={origin.from} onBack={() => goBack(origin.from)} /> : null}
         <Kept view="records" shown={view} mounted={mounted}>

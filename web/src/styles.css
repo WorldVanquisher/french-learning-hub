@@ -264,6 +264,8 @@ button:focus-visible {
 .banner.error { background: #fef3f2; border: 1px solid var(--invalid); color: var(--invalid); }
 .banner.success { background: #ecfdf3; border: 1px solid var(--same); color: var(--same); }
 .banner.info { background: var(--warn-bg); border: 1px solid var(--warn-border); color: #93370d; }
+/* A line of its own, tall enough for a thumb. */
+.signed-out-notice a { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; }
 
 .identity-editor label {
   display: block;

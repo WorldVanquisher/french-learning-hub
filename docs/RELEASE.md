@@ -250,9 +250,9 @@ owner's confirmation.
 4. In the browser open `/api/auth/login`, sign in, and you are sent to the
    workbench. Sign out with `POST /api/auth/logout`; `GET /api/auth/session`
    shows how the request is signed in and when the session ends. The workbench
-   offers no control for signing in or out: after a session ends its requests answer
-   `401` until you open `/api/auth/login` again, and a wrong password there
-   shows the JSON error.
+   has no control for signing out. While its requests answer `401` it shows one
+   notice with a link to `/api/auth/login` (in a new tab when the page was in
+   use, so unsaved text stays); a wrong password there shows the JSON error.
 
 To turn it off again, remove `FLH_AUTH_MODE` (or set `off`) and the other
 `FLH_AUTH_*` lines, then `flh-daily.sh up`. `check` refuses `FLH_AUTH_*` values

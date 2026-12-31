@@ -203,10 +203,10 @@ the tunnel, turn on sign-in first (full rules:
    `FLH_AUTH_TOKEN_FILE=/run/flh-auth/token`). Run `flh-daily.sh check`, then `up`.
 3. In the browser open `/api/auth/login`, sign in, and you land on the
    workbench. The session lasts 12 hours (`FLH_AUTH_SESSION_TTL`) and ends when
-   the service restarts (`up`, `restart`, `backup`, `restore`). The workbench
-   offers no control for signing in or out and does not take you to that page: after
-   the session ends it shows errors until you open `/api/auth/login` again. A
-   wrong password shows the server's JSON error. Five wrong
+   the service restarts (`up`, `restart`, `backup`, `restore`). Without a
+   session the workbench shows a notice with a **Sign in** link to that page (in a
+   new tab when the page was in use, so unsaved text stays; then come back and try
+   again). It has no control for signing out. A wrong password shows the server's JSON error. Five wrong
    passwords from one machine within a minute make that machine wait a minute;
    other machines are not affected.
 

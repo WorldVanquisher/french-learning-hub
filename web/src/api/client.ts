@@ -3,6 +3,7 @@
 // in one file. All calls go through the "/api" prefix, which Vite proxies to the Go
 // backend in development (see vite.config.ts).
 
+import { noteAccess } from "./access";
 import type { DictionaryLookup, DictionaryStatus } from "../types/dictionary";
 import type { PriorQuestions } from "../types/priorQuestions";
 import type { ContentErrorReport, ContentErrorReportInput, ContentErrorReportList } from "../types/contentReport";
@@ -141,6 +142,7 @@ async function request<T>(
   } catch {
     throw new NetworkError(method);
   }
+  noteAccess(res.status);
 
   // 204 or empty body: return undefined as T.
   const text = await res.text();
