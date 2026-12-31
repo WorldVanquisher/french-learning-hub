@@ -1,20 +1,23 @@
 # First use on an empty database, in a real browser
 
-Two walks are recorded here. Both used `scripts/validation/first_use/walk.mjs` on a new, empty database.
+Three walks are recorded here. All used `scripts/validation/first_use/walk.mjs` on a new, empty database.
 
 1. **2026-12-30, round FLHR22, lane `flh-firstuse`.** Base v1.4.1 (`d26e037`), none of the first-wave lanes merged.
 2. **2026-12-31, round FLHR26, lane `flh-firstuse2`.** Base `686f311`, with the first-wave work merged: the starter
    course on Home, saving a selected word (migration 026), content error reports (025), one-click save of a missed
    Reading question, click-a-word lookup. The walk follows acceptance item A1.
+3. **2026-12-31, round FLHR30, lane `flh-phonebars`.** Base `317e893`. One phone layout for the save bar and the
+   lookup panel, walked with a synthetic dictionary file (see "Walk 3" below).
 
-## Browser and instance (both walks)
+## Browser and instance (all walks)
 
 - Browser: Chrome for Testing headless shell, `--version`: Google Chrome for Testing 159.0.8154.6, driven by
   `playwright-core` 1.49.1 on Node 22.23.5. No Safari, no Firefox, no real phone.
 - Instance: `go build ./cmd/server` of the tree, a new empty SQLite file per run, `LISTEN_HOST=127.0.0.1`, a free
   port above 18600, `READING_PROVIDER`, `WRITING_PROVIDER` and `LISTENING_PROVIDER` set to `disabled`, the
   workbench built with `vite build` and served by the server (`-web-dir`). Every request to a host other than the
-  instance is blocked and counted: 0 in the runs reported here. No dictionary file was configured. The daily
+  instance is blocked and counted: 0 in the runs reported here. No dictionary file was configured in walks 1 and 2
+  (`WITH_DICTIONARY=1` in walk 3 only). The daily
   instance, its data and its Docker container were not touched.
 
 ## How it was run
@@ -84,12 +87,9 @@ Found by the walk, fixed with a failing test first, each test shown red before t
    `web/src/pages/reading/SavePhraseScope.tsx`, test in `SavePhraseScope.test.tsx` (red before, red again with the
    call removed).
 2. **The dictionary panel covered the Save word button on a phone.** Both are sticky to the bottom edge, the panel
-   comes later in the page and was painted on top: `elementFromPoint` at the button returned the panel's text. The
-   save bar now publishes its height as `--save-bar-height` on the box around it, the panel's `bottom` uses it, and
-   the bar has `z-index: 2` for the case where both are clamped to the top of a text that starts at the fold.
-   `SavePhraseScope.tsx`, `components/WordLookup.css`, `styles.css`; tests in `SavePhraseScope.test.tsx` (red before,
-   red again with the change reverted). With the dictionary file configured the panel is taller; that case was not
-   walked, and in the clamped case the panel's lower part is under the bar until the page is scrolled.
+   comes later in the page and was painted on top. *Superseded in walk 3:* the layout chosen then (panel above the
+   bar) did not hold at the end of a page; see "Walk 3".
+
 3. **Blank page on "Reveal answers and evidence" in every starter-course listening lesson.** Authored scripts were
    stored with `"annotations":null`, and the Listening page reads `.length` of it. The API now always sends an
    array (`internal/storage/sqlite/listening_repository.go`, `scanExercise`), which also repairs databases written
@@ -104,19 +104,68 @@ Found by the walk, fixed with a failing test first, each test shown red before t
    line, so a tap on the first word hit the bar (`elementFromPoint` returned `DIV.save-phrase-bar`) and looked
    nothing up. Both are now `position: static` while idle (class `idle`) and sticky only once there is a selection or
    an answer; an answer wholly below the screen is scrolled in (not one already visible: moving the page broke the
-   second click of a double-click). Tests in `SavePhraseScope.test.tsx` and `WordLookup.test.tsx` (red before, red
-   again with the change reverted). With a dictionary file (`WITH_DICTIONARY=1`, 13 synthetic entries), phone 375×812:
-   the walk's first-screen tap now shows the meaning (before: no answer).
+   second click of a double-click). This part is kept in walk 3.
 
-**Known remaining limit, seen with a dictionary file on the desktop:** in Listening, after "Reveal" and "Show the
-full transcript", a double-click on line 1 (which sits near the bottom of the screen) makes the first click open the
-lookup panel; the panel, now sticky, is clamped onto that line and the second click lands on the panel's own text
-("Click" selected instead of the word), so no Save word button appears (step 18 blocked in that run only; phone and
-no-dictionary runs pass). Not fixed.
+The "known remaining limit" of walk 2 (a double-click on a transcript line at the bottom of the screen, dictionary
+file on, did not select the word) is fixed in walk 3.
 
 Not fixed, recorded in the lane handoff for their owners: Review Today has no source for saved words; Home →
 Open Vocabulary lands on a page titled "Mistake Notebook"; on the phone the first screen of that page is the empty
 "My vocabulary" card, and the "Saved from texts" card with the word is below it.
+
+## Walk 3 (FLHR30): one phone layout for the save bar and the lookup panel
+
+Two lanes had fixed the same phone problem in opposite ways (panel at the bottom with the bar above it; bar at the
+bottom with the panel above it). Walk 3 chose one and walked it with a dictionary file.
+
+**Dictionary file.** `FLH_DICTIONARY_FILE` pointed at a synthetic `dictionary_v1` file of 85 entries (every word of
+three or more letters in the day-1 Reading and Listening texts, each meaning `synthetic meaning of <word>`), kept
+outside the repository. The walk enables two more steps with `WITH_DICTIONARY=1`:
+
+- *step 19*: in the revealed Listening transcript, scroll so the **last word of the last line** is 24 px above the
+  bottom edge, then desktop: a real double-click; phone: a tap (the answer opens), then the long-press method of
+  walk 2 (script-set selection here, see above). Expected: the word is the selection, Save word is on the screen and
+  not covered, Save works. The page is reopened first, so no "Saved … Undo" bar from an earlier step is up.
+- *step 20*: tap a word (its meaning must be on the screen), then select another word: the meaning and the Save word
+  button must both be inside the screen and must not overlap; Save works.
+
+**Result** (final build; one run per size and mode; 0 foreign requests, 0 console errors, no horizontal scroll in any
+step; automation seconds, not a person's):
+
+| Run | Steps | ok | Blocked |
+|---|---|---|---|
+| desktop 1280×800, dictionary | 22 | 21 | step 22 (saved word not on Review Today, unchanged) |
+| phone 375×812, dictionary | 22 | 21 | step 22 (same) |
+| desktop, no dictionary | 20 | 19 | step 20 (same) |
+| phone, no dictionary | 20 | 19 | step 20 (same) |
+
+Desktop step 19 was also run three times in a row on the final build: ok each time. In step 20 the desktop button
+was at y=567 and the answer at y=619–800 (of 800); on the phone y=476 and y=528–812 (of 812).
+
+**What the real browser found that the jsdom tests could not** (each now has a test; the first two were found
+by the walk before the final layout):
+
+1. *The "panel above the bar" layout fails at the end of a page.* The bar is sticky only inside its own box, which
+   ends before the panel; the panel's `bottom: var(--save-bar-height)` then lifts it over the bar, which sits at its
+   natural place (screenshot `desktop-20` of the first dictionary run: the Save word row drawn through the answer).
+   Chosen layout: the page order text → save bar → answer panel is kept, the panel sticks at the edge, the bar sticks
+   just above it (`--word-lookup-h`, published by the panel, `0px` while the panel is idle).
+2. *Text at the fold, answer open, then a selection:* both sticky boxes are clamped to the top of the lookup box, which is
+   about 60 px above the fold, so the 276 px answer lay over the Save word button (found with a probe on the phone;
+   walk step 5 reported "covered by P.hint"). `components/stickyRoom.ts` scrolls the page by what the two lack (plus
+   16 px) when both are showing; after it the probe measured bar 475–536 and answer 536–812 of 812.
+3. *The second click of a double-click came before the effect that marked the panel "settling".* The class is now set in
+   the same update that shows the panel. With `pointer-events: auto` instead of `none` the walk's step 19 is blocked
+   again in the real browser (selection spread into the answer text).
+
+**Reverting experiments in the real browser:** settling disabled → desktop step 19 blocked; `stickyRoom` disabled →
+phone step 5 blocked ("covered by P.hint").
+
+**Known limits.** Once a word is saved, the bar stays at the bottom edge ("Saved … Undo") until the next selection or
+Cancel, and covers the bottom strip of the text; the learner scrolls the text up a little (step 19 therefore reopens
+the lesson first). Phone selection is still script-set (see above): no real long-press, handles or touch keyboard.
+Only the one Chrome for Testing build was used; nothing was run in Safari or Firefox. Review Today still has no
+source for saved words (owner decision, unchanged).
 
 ## Walk 1 (FLHR22, base v1.4.1): result
 
@@ -131,5 +180,5 @@ a Concept comes from (`web/src/pages/ConceptKinds.tsx`, test `ConceptKindsEmpty.
 Reading and Listening with a provider on; Writing, Speaking and Mock Exam beyond their first screen; the sign-in
 mode; the zh-CN interface and the light colour scheme; a real French voice (none in this environment: Listening says
 so and dictation is unavailable); a real phone, a finger long-press selection and touch keyboard; "I missed it" in
-Listening (only the Reading quick save was walked); the dictionary with a real file; content error reports; Anki
+Listening (only the Reading quick save was walked); the dictionary with a real file (walk 3 used a synthetic one); content error reports; Anki
 export; the Docker image and compose files; a second real day.
