@@ -119,7 +119,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   French article: the passage stays visible, answers and highlighted evidence
   appear only when you reveal them, one opt-in request (`READING_PROVIDER`)
   prepares questions for your own text, and a missed point can be saved as a
-  normal learning record.
+  normal learning record (after "I missed it", one click on Save to Mistake
+  Notebook does it; pressing again adds no second record).
   Your article can also be loaded from a `.txt` or `.md` file, read in the
   browser.
   An optional switch marks your saved words in the passage (off by default;

@@ -1451,6 +1451,11 @@ only through §4.1. Migration `016`.
   - A missed point becomes a `learning_capture_v1` (`source: manual`) only on
     **Save learning record**; its context names the lesson, passage version,
     question and excerpts.
+  - After "I missed it" the question also offers **Save to Mistake Notebook**,
+    a one-click save of the same kind of capture: the question as the original
+    input, the same context and `source_ref`, no typed answer. The self-check
+    itself stores nothing. A second press (or a `409 source_already_saved`)
+    adds no second record and reports it as saved.
 - **Mark my saved words** (switch above the passage, off by default; no route,
   migration, setting or stored data of its own). Switching it on reads
   `GET /vocabulary` each time (a failed read shows an error with Retry and leaves the
