@@ -23,11 +23,18 @@
 //   DB_PATH=<dir>/app.db LISTEN_HOST=127.0.0.1 PORT=<port> READING_PROVIDER=disabled WRITING_PROVIDER=disabled \
 //     LISTENING_PROVIDER=disabled SPEAKING_PROVIDER=disabled <go-built server> -web-dir <vite build output>
 //   BASE=http://127.0.0.1:<port>/ DB=<dir>/app.db CHROMIUM=<chrome or headless shell> PW=<dir containing node_modules/playwright-core> \
-//   OUT=<dir> SIZE=desktop|phone [DAYS=15] node days15.mjs
+//   OUT=<dir> SIZE=desktop|phone [DAYS=15] [LOCALE=en|zh-CN] node days15.mjs
+// LOCALE (default en): the interface language. zh-CN chooses 简体中文 in the Language menu on day 1, as a learner
+// would, and runs with browser locale zh-CN; en leaves the default (English) and runs with en-US. Every control and
+// message the script looks for is built from the workbench's own catalogs (web/src/i18n/<locale>/*.ts, read at start),
+// so the same steps run in either language. With zh-CN, screenshots and the JSON are prefixed "zh-", and each step
+// also lists the interface text it saw that looks untranslated (English words outside French content) or badly
+// joined (double spaces, half-width punctuation next to Chinese, an unfilled {placeholder}).
 // DB is required (the day change). The database is modified: it is the walk. BASE must be 127.0.0.1 and not 8080/5173;
 // any request to another host is blocked and counted.
-// Output: JSON {size, days:[{day, shifted, steps:[...]}], foreignRequests, consoleErrors} on stdout and OUT/days15-<size>.json.
-// Exit 0: every step ok, 1: some step blocked or failed, 2: refused arguments (BASE, DB, OUT, SIZE, DAYS), 3: no browser
+// Output: JSON {size, locale, days:[{day, shifted, steps:[...]}], copy, foreignRequests, consoleErrors} on stdout and
+// OUT/[zh-]days15-<size>.json.
+// Exit 0: every step ok, 1: some step blocked or failed, 2: refused arguments (BASE, DB, OUT, SIZE, DAYS, LOCALE), 3: no browser
 // or no playwright-core under PW.
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
@@ -53,6 +60,52 @@ const SIZE = [
   { name: "phone", width: 375, height: 812 },
 ].find((s) => s.name === process.env.SIZE);
 if (!SIZE) { console.error("SIZE must be desktop or phone"); process.exit(2); }
+const LOCALE = process.env.LOCALE || "en";
+if (LOCALE !== "en" && LOCALE !== "zh-CN") { console.error("LOCALE must be en or zh-CN"); process.exit(2); }
+const ZH = LOCALE === "zh-CN";
+const PREFIX = ZH ? "zh-" : "";
+
+// The workbench's message catalog for LOCALE: every web/src/i18n/<locale>/*.ts is `export const messages… = { "key": "text", … };`.
+function loadCatalog(locale) {
+  const dir = path.join(HERE, "..", "..", "..", "web", "src", "i18n", locale);
+  const all = {};
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".ts")).sort()) {
+    const src = fs.readFileSync(path.join(dir, f), "utf8");
+    const at = src.indexOf("{", src.indexOf("export const messages"));
+    const end = src.lastIndexOf("}");
+    Object.assign(all, Function(`"use strict"; return (${src.slice(at, end + 1)});`)());
+  }
+  return all;
+}
+const CAT = loadCatalog(LOCALE);
+const EN = ZH ? loadCatalog("en") : CAT;
+// T: the text of a message, {placeholders} filled from vars (left as they are otherwise).
+const T = (key, vars = {}) => {
+  if (!(key in CAT)) throw new Error("no message " + key);
+  return CAT[key].replace(/\{(\w+)\}/g, (w, n) => (n in vars ? String(vars[n]) : w));
+};
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// R: a RegExp for a message. A placeholder becomes vars[name] (a string: literal; a RegExp: its source) or "(.+?)".
+// opts.exact anchors it; opts.prefix keeps only the text before the first unfilled placeholder.
+const Rsrc = (key, vars = {}, opts = {}) => {
+  if (!(key in CAT)) throw new Error("no message " + key);
+  let src = "";
+  let last = 0;
+  const tpl = CAT[key];
+  for (const m of tpl.matchAll(/\{(\w+)\}/g)) {
+    src += esc(tpl.slice(last, m.index));
+    const v = vars[m[1]];
+    if (v === undefined && opts.prefix) return opts.exact ? "^" + src : src;
+    src += v instanceof RegExp ? `(?:${v.source})` : v !== undefined ? esc(String(v)) : "(.+?)";
+    last = m.index + m[0].length;
+  }
+  src += esc(tpl.slice(last));
+  return opts.exact ? `^${src}$` : src;
+};
+const R = (key, vars, opts) => new RegExp(Rsrc(key, vars, opts), opts?.flags || "");
+const RA = (keys, vars, opts) => new RegExp(keys.map((k) => Rsrc(k, vars, opts)).join("|"), opts?.flags || "");
+// A date as Intl formats it in LOCALE with dateStyle "medium" (Mistake Notebook "Saved <date>").
+const MEDIUM_DATE = ZH ? /\d{4}年\d{1,2}月\d{1,2}日/ : /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}/;
 const require = createRequire((process.env.PW || ".") + "/");
 let chromium;
 try {
@@ -73,7 +126,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const foreign = [];
 const consoleErrors = [];
 const ctx = await browser.newContext({
-  viewport: { width: SIZE.width, height: SIZE.height }, reducedMotion: "reduce", locale: "en-US", timezoneId: "America/Toronto",
+  viewport: { width: SIZE.width, height: SIZE.height }, reducedMotion: "reduce", locale: ZH ? "zh-CN" : "en-US", timezoneId: "America/Toronto",
   ...(SIZE.name === "phone" ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
 });
 await ctx.route("**/*", (route) => {
@@ -119,6 +172,46 @@ async function layoutProblems() {
   }).catch(() => []);
 }
 
+// zh-CN only: interface text on the screen that looks untranslated or badly joined. French learner content is left
+// out (the reading passage and transcript units, anything under lang="fr", stored English explanations shown under
+// lang="en", text fields, and lines with no English function word). Visible text nodes plus aria-label, placeholder and title of visible elements are read.
+async function copyProblems() {
+  if (!ZH) return [];
+  return page.evaluate(() => {
+    const out = [];
+    const english = /\b(the|you|your|with|this|that|from|and|are|was|were|has|have|will|what|which|saved|save|open|show|not|for|day|days|item|items|word|words|version|record|records|retry|mistakes?|review|today|reading|listening|writing|speaking|loading)\b/i;
+    const cjk = /[\u3400-\u9fff]/;
+    const skip = (el) => !!el?.closest?.('[data-phrase-unit], [lang^="fr"], [lang="en"], textarea, input, script, style, code, pre, .notebook-answer, .passage, .transcript');
+    const shown = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); const st = getComputedStyle(el); return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none"; };
+    const check = (text, where) => {
+      const t = text.replace(/\u00a0/g, " ");
+      const one = t.replace(/\s+/g, " ").trim();
+      if (!one) return;
+      if (/\{\w+\}/.test(one)) out.push(`placeholder: “${one.slice(0, 80)}”${where}`);
+      if (/\S {2,}\S/.test(t.trim()) && !/\n/.test(t)) out.push(`double space: “${one.slice(0, 80)}”${where}`);
+      if (/[\u3400-\u9fff][,;:!?](?:\s|$)|[，。：；！？] [\u3400-\u9fff]|\s[，。：；！？]/.test(one)) out.push(`punctuation: “${one.slice(0, 80)}”${where}`);
+      // English: an English function word, and the words around it are not French (French lines are content).
+      if (english.test(one) && !/\b(le|la|les|des|une|est|pour|avec|dans|vous|nous|je|pas|qui|que|du|au|aux|et)\b/i.test(one)) {
+        const latin = one.replace(/[^A-Za-z ]+/g, " ").trim();
+        if (!cjk.test(one) || /[A-Za-z]{3,}(\s+[A-Za-z]{2,}){2,}/.test(latin)) out.push(`english: “${one.slice(0, 80)}”${where}`);
+      }
+    };
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      const el = n.parentElement;
+      if (!n.data.trim() || skip(el) || !shown(el)) continue;
+      check(n.data, "");
+    }
+    for (const el of document.querySelectorAll("[aria-label], [placeholder], [title]")) {
+      if (skip(el.parentElement) || !shown(el)) continue;
+      for (const a of ["aria-label", "placeholder", "title"]) { const v = el.getAttribute(a); if (v) check(v, ` (${a} of ${el.tagName.toLowerCase()})`); }
+    }
+    return [...new Set(out)].slice(0, 20);
+  }).catch(() => []);
+}
+const copySeen = new Map(); // problem -> first {day, step, screenshot}
+
 async function nextState(next) {
   if (!next) return "n/a";
   const loc = vis(next).first();
@@ -144,14 +237,16 @@ async function step(key, title, fn, next) {
   }
   await sleep(500);
   const seconds = Math.round((Date.now() - t0) / 100) / 10;
-  const shot = `day${String(curDay).padStart(2, "0")}-${SIZE.name}-${key}.png`;
+  const shot = `${PREFIX}day${String(curDay).padStart(2, "0")}-${SIZE.name}-${key}.png`;
   await page.screenshot({ path: path.join(OUT, shot) }).catch(() => {});
   const horizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth).catch(() => false);
   const layout = await layoutProblems();
+  const copy = await copyProblems();
+  for (const c of copy) if (!copySeen.has(c)) copySeen.set(c, { day: curDay, step: key, screenshot: shot });
   const h = await vis(page.getByRole("heading")).first().innerText().catch(() => "");
-  const rec = { key, title, status, note, saw: `${h.trim()} :: ${(await bodyText()).trim().slice(0, 240)}`, nextControl: await nextState(next), seconds, horizontalScroll, layout, findings, screenshot: shot };
+  const rec = { key, title, status, note, saw: `${h.trim()} :: ${(await bodyText()).trim().slice(0, 240)}`, nextControl: await nextState(next), seconds, horizontalScroll, layout, copy, findings, screenshot: shot };
   dayRec.steps.push(rec);
-  console.error(`[d${String(curDay).padStart(2, "0")} ${SIZE.name}] ${status.toUpperCase().padEnd(7)} ${title} (${seconds}s)${note ? " — " + note : ""}${findings.length ? " FINDINGS: " + findings.map((f) => f.kind + ": " + f.saw).join(" | ") : ""}${layout.length ? " LAYOUT: " + layout.join(" | ") : ""}`);
+  console.error(`[d${String(curDay).padStart(2, "0")} ${SIZE.name}] ${status.toUpperCase().padEnd(7)} ${title} (${seconds}s)${note ? " — " + note : ""}${findings.length ? " FINDINGS: " + findings.map((f) => f.kind + ": " + f.saw).join(" | ") : ""}${layout.length ? " LAYOUT: " + layout.join(" | ") : ""}${copy.length ? " COPY: " + copy.length : ""}`);
   return rec;
 }
 
@@ -205,7 +300,7 @@ async function saveWordFrom(scope, index, unitIndex, find) {
       await page.evaluate(() => getSelection()?.removeAllRanges());
       const how = await selectWord(wb);
       await sleep(400);
-      const b = vis(btn(/^Save word$/));
+      const b = vis(btn(R("vocabulary.phrase.save", {}, { exact: true })));
       if (!(await b.count())) continue; // already saved, or no save bar
       const covered = await b.first().evaluate((el) => {
         const r = el.getBoundingClientRect();
@@ -215,7 +310,7 @@ async function saveWordFrom(scope, index, unitIndex, find) {
       });
       if (covered) find("stuck", `Save word button ${covered} after selecting “${wb.word}”`, "Save word visible and clickable");
       await b.first().click({ force: !!covered });
-      await vis(page.getByText(/Saved “.+” to My vocabulary/)).first().waitFor({ timeout: 5000 });
+      await vis(page.getByText(R("vocabulary.phrase.saved", { phrase: /.+/ }))).first().waitFor({ timeout: 5000 });
       return { word: wb.word, how, unit: ui, index: k };
     }
   }
@@ -224,7 +319,7 @@ async function saveWordFrom(scope, index, unitIndex, find) {
 
 async function goHome() {
   await page.goto(BASE + "#/home");
-  await vis(page.getByRole("heading", { name: /Starter course/ })).first().waitFor({ timeout: 10000 });
+  await vis(page.getByRole("heading", { name: R("home.starter.heading") })).first().waitFor({ timeout: 10000 });
   await sleep(300);
 }
 
@@ -245,45 +340,52 @@ for (let day = 1; day <= DAYS; day++) {
   await step("home", `Day ${day}: open Home`, async (find) => {
     await page.goto(BASE);
     await page.getByRole("heading").first().waitFor({ timeout: 10000 });
+    if (day === 1 && ZH) {
+      // The learner's explicit choice in the Language menu (kept in this browser profile for the other days).
+      const sel = page.locator(".language-select select").first();
+      await sel.waitFor({ timeout: 8000 });
+      await sel.selectOption("zh-CN");
+      await page.getByRole("heading", { name: R("home.heading") }).first().waitFor({ timeout: 8000 });
+    }
     if (day === 1) {
-      const add = vis(btn(/Add the \d+-day starter course/));
+      const add = vis(btn(R("home.starter.add", { days: /\d+/ })));
       await add.first().waitFor({ timeout: 8000 }).catch(() => {});
       if (!(await add.count())) return { blocked: "no 'Add the N-day starter course' button on Home" };
       await add.first().click();
-      await vis(btn(/Start day 1/)).first().waitFor({ timeout: 15000 });
+      await vis(btn(R("home.starter.start"))).first().waitFor({ timeout: 15000 });
     }
     await goHome();
     const body = await bodyText();
     // Does Home say which day is today, or what is done?
-    const start = await vis(btn(/^Start day \d+$/)).allInnerTexts().catch(() => []);
+    const start = await vis(btn(R("home.starter.start", {}, { exact: true }))).allInnerTexts().catch(() => []);
     // F33A: from day 2 Home offers "Continue with day N" (N the first day not worked on), on the first screen.
-    const goOn = vis(btn(new RegExp(`^Continue with day ${day}$`)));
+    const goOn = vis(btn(R("home.starter.continue", { day }, { exact: true })));
     const goOnTop = (await goOn.count()) ? await goOn.first().evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight) : null;
     if (day > 1 && goOnTop === null) find("lost-place", `no “Continue with day ${day}” button on Home`, `“Continue with day ${day}”`);
     if (goOnTop === false) find("minor", `“Continue with day ${day}” is below the first screen`, "on the first screen");
     if (await goOn.count()) start.push((await goOn.first().innerText()) + (goOnTop ? " (first screen)" : " (below the first screen)"));
-    if (day > 1 && start.some((s) => /Start day 1$/.test(s))) find("lost-place", `Home still offers “${start.join(", ")}” on day ${day}`, `Home offers day ${day} (or “Continue with day ${day}”)`);
+    if (day > 1 && start.some((s) => R("home.starter.start").test(s))) find("lost-place", `Home still offers “${start.join(", ")}” on day ${day}`, `Home offers day ${day} (or “Continue with day ${day}”)`);
     const doneMarks = await page.locator(".starter-day").evaluateAll((els) => els.map((e) => /done|completed|✓|finished/i.test(e.textContent || "")));
     if (day > 1 && !doneMarks.slice(0, day - 1).every(Boolean)) find("lost-place", `the starter day list ticks ${doneMarks.slice(0, day - 1).filter(Boolean).length} of days 1–${day - 1}`, "every day practised is ticked");
     if (doneMarks.slice(day - 1).some(Boolean)) find("wrong", `a day not practised yet (from day ${day}) is ticked`, "no tick before the learner works on a day");
     if (day > 1 && !doneMarks.slice(0, day - 1).some(Boolean)) find("lost-place", `the starter day list shows no done mark for days 1–${day - 1}`, "days already practised are marked");
     // "Continue where you left off": what does it point at, and how far down the page is it?
-    const cont = await page.evaluate(() => {
-      const h = [...document.querySelectorAll("h2, h3")].find((e) => /continue where you left off/i.test(e.textContent || ""));
+    const cont = await page.evaluate(([headSrc, startedSrc]) => {
+      const h = [...document.querySelectorAll("h2, h3")].find((e) => new RegExp(headSrc, "i").test(e.textContent || ""));
       if (!h) return null;
       const sec = h.closest("section") || h.parentElement;
       const titles = [...sec.querySelectorAll(".continue-item")].map((li) => (li.textContent || "").replace(/\s+/g, " ").trim());
-      return { screens: Math.round(((h.getBoundingClientRect().top + scrollY) / innerHeight) * 10) / 10, titles, started: /Started /.test(sec.textContent || "") };
-    });
+      return { screens: Math.round(((h.getBoundingClientRect().top + scrollY) / innerHeight) * 10) / 10, titles, started: new RegExp(startedSrc).test(sec.textContent || "") };
+    }, [Rsrc("home.continue.heading"), Rsrc("home.continue.started", {}, { prefix: true })]);
     if (cont) {
       const days = cont.titles.map((t) => Number(t.match(/Jour (\d+)/)?.[1] || 0)).filter(Boolean);
       if (day === 1 && days.length) find("wrong", `right after adding the course, before any practice, Continue lists ${cont.titles.length} items as started: ${cont.titles.join(" / ").slice(0, 160)}`, "nothing started yet (or only what the learner opened)");
-      if (cont.started && cont.titles.some((t) => /Jour \d+/.test(t) && /Started /.test(t))) find("wrong", "Continue says “Started …” for a starter day", "“Last worked on …” (the learner's last action), or not listed");
+      if (cont.started && cont.titles.some((t) => /Jour \d+/.test(t) && R("home.continue.started", {}, { prefix: true }).test(t))) find("wrong", "Continue says “Started …” for a starter day", "“Last worked on …” (the learner's last action), or not listed");
       if (day > 1 && days.length && days[0] !== day - 1) find("lost-place", `Continue lists Jour ${days[0]} first`, `the day the learner worked on last (Jour ${day - 1}) first`);
       if (day > 1 && days.length && !days.includes(day - 1)) find("lost-place", `Continue points at Jour ${[...new Set(days)].join(", ")} (“${cont.titles[0].slice(0, 80)}”)`, `the day the learner worked on last (Jour ${day - 1})`);
     }
     return { note: "Home buttons: " + start.join(", ") + "; Continue section " + (cont ? `${cont.screens} screens down: ${cont.titles.join(" / ").slice(0, 200)}` : "not found") };
-  }, btn(new RegExp(`Open the reading of day ${day}$`)));
+  }, btn(R("home.starter.openReadingNamed", { day }, { exact: true })));
 
   if (day > 1) {
     await step("carry-over", `Day ${day}: yesterday's work is where it should be (counts from the server and the pages)`, async (find) => {
@@ -293,12 +395,12 @@ for (let day = 1; day <= DAYS; day++) {
       notes.push("saved words: server " + sp.saved + ", expected ≥ " + expected.words);
       if (typeof sp.saved === "number" && sp.saved < expected.words) find("wrong", `server lists ${sp.saved} saved words`, `at least ${expected.words} (saved on days 1–${day - 1})`);
       // Vocabulary page count
-      await vis(btn(/Open Vocabulary/)).first().click();
-      const end = vis(btn(/End the cloze round/));
+      await vis(btn(R("home.vocabulary.action"))).first().click();
+      const end = vis(btn(R("vocabulary.cloze.exit")));
       if (await end.count()) await end.first().click();
-      await page.getByRole("heading", { name: /Saved from texts/ }).first().waitFor({ timeout: 5000 }).catch(() => {});
+      await page.getByRole("heading", { name: R("vocabulary.phrase.listHeading", {}, { prefix: true }) }).first().waitFor({ timeout: 5000 }).catch(() => {});
       await sleep(400);
-      const m = (await bodyText()).match(/Saved from texts \((\d+)\)/i);
+      const m = (await bodyText()).match(new RegExp(Rsrc("vocabulary.phrase.listHeading", { count: /(\d+)/ }), "i"));
       const shown = m ? Number(m[1]) : -1;
       notes.push("Vocabulary page shows " + shown);
       if (shown !== sp.saved) find("wrong", `Vocabulary shows “Saved from texts (${shown})”`, `${sp.saved} (the server's count)`);
@@ -318,7 +420,7 @@ for (let day = 1; day <= DAYS; day++) {
   let readingWord = null;
   await step("reading", `Day ${day}: Reading of day ${day} from Home, save a word`, async (find) => {
     await goHome();
-    const open = vis(btn(new RegExp(`^Open the reading of day ${day}$`)));
+    const open = vis(btn(R("home.starter.openReadingNamed", { day }, { exact: true })));
     if (!(await open.count())) return { blocked: `no 'Open the reading of day ${day}' on Home` };
     await open.first().click();
     await vis(page.locator("main [data-phrase-unit]")).first().waitFor({ timeout: 10000 });
@@ -327,28 +429,28 @@ for (let day = 1; day <= DAYS; day++) {
     if (!r) return { blocked: "no word could be saved from the passage" };
     readingWord = r.word; savedWords.push(r.word); expected.words++;
     return { note: `headings: ${h.slice(0, 3).join(" | ")}; saved “${r.word}” (${r.how})` };
-  }, btn(/Reveal answers/));
+  }, btn(R("reading.reveal")));
 
   await step("reading-miss", `Day ${day}: answer question 1 wrongly, reveal, I missed it, Save to Mistake Notebook`, async (find) => {
     const tb = vis(page.locator("main textarea, main input[type=text]"));
     if (await tb.count()) await tb.first().fill("Je ne sais pas.");
-    const rev = vis(btn(/Reveal answers/));
+    const rev = vis(btn(R("reading.reveal")));
     if (!(await rev.count())) return { blocked: "no Reveal answers button" };
     await rev.first().scrollIntoViewIfNeeded();
     await rev.first().click();
-    await page.getByText(/Reference answer/).first().waitFor({ timeout: 5000 });
-    const miss = vis(btn(/I missed it/));
+    await page.getByText(R("reading.reveal.expected")).first().waitFor({ timeout: 5000 });
+    const miss = vis(btn(R("reading.check.missed")));
     if (!(await miss.count())) return { blocked: "no 'I missed it' after reveal" };
     await miss.first().click();
-    const save = vis(btn(/Save to Mistake Notebook/));
+    const save = vis(btn(R("reading.quick.save")));
     await save.first().waitFor({ timeout: 3000 }).catch(() => {});
     if (!(await save.count())) return { blocked: "no 'Save to Mistake Notebook' after I missed it" };
     // F33A: include the typed answer (a box the learner ticks).
-    const inc = vis(page.getByRole("checkbox", { name: /Include my answer in the record/ }));
+    const inc = vis(page.getByRole("checkbox", { name: R("notebook.save.includeAnswer", {}, { prefix: true }) }));
     if (await inc.count()) await inc.first().check();
     else find("minor", "no “Include my answer” box next to the one-click save", "the typed answer can go with the saved miss");
     await save.first().click();
-    const ok = vis(page.getByText(/Saved to your Mistake Notebook as learning record #(\d+)/)).first();
+    const ok = vis(page.getByText(R("reading.quick.saved", { id: /\d+/ }, { prefix: true }))).first();
     await ok.waitFor({ timeout: 6000 });
     const id = (await ok.innerText()).match(/#(\d+)/)?.[1];
     expected.notebook++; expected.records++;
@@ -359,45 +461,45 @@ for (let day = 1; day <= DAYS; day++) {
   // ---- Listening
   await step("listening", `Day ${day}: Listening of day ${day} from Home, reveal, I missed it, save it`, async (find) => {
     await goHome();
-    const open = vis(btn(new RegExp(`^Open the listening of day ${day}$`)));
+    const open = vis(btn(R("home.starter.openListeningNamed", { day }, { exact: true })));
     if (!(await open.count())) return { blocked: `no 'Open the listening of day ${day}' on Home` };
     await open.first().click();
-    await page.getByText(/Local voice|Script only|Read aloud/).first().waitFor({ timeout: 8000 });
+    await page.getByText(RA(["dictation.read.heading", "listening.source.scriptOnly"])).first().waitFor({ timeout: 8000 });
     const tb = vis(page.locator("main.listening textarea, main.listening input[type=text]"));
     if (await tb.count()) await tb.first().fill("Je ne sais pas.");
-    const rev = vis(btn(/^Reveal answers and evidence$/));
+    const rev = vis(btn(R("listening.reveal", {}, { exact: true })));
     if (!(await rev.count())) return { blocked: "no Reveal answers and evidence button on Listening" };
     await rev.first().click();
-    const miss = vis(page.locator("main.listening").getByRole("button", { name: /I missed it/ }));
+    const miss = vis(page.locator("main.listening").getByRole("button", { name: R("listening.check.missed") }));
     await miss.first().waitFor({ timeout: 4000 }).catch(() => {});
     if (!(await miss.count())) return { blocked: "no 'I missed it' on Listening after reveal" };
     await miss.first().click();
-    const quick = vis(page.locator("main.listening").getByRole("button", { name: /Save to Mistake Notebook/ }));
-    const open2 = vis(page.locator("main.listening").getByRole("button", { name: /Save as a learning question/ }));
+    const quick = vis(page.locator("main.listening").getByRole("button", { name: R("listening.quick.save") }));
+    const open2 = vis(page.locator("main.listening").getByRole("button", { name: R("listening.save.open") }));
     await sleep(300);
     if (await quick.count()) {
-      const inc = vis(page.locator("main.listening").getByRole("checkbox", { name: /Include my answer in the record/ }));
+      const inc = vis(page.locator("main.listening").getByRole("checkbox", { name: R("notebook.save.includeAnswer", {}, { prefix: true }) }));
       if (await inc.count()) await inc.first().check();
       await quick.first().click();
-      await vis(page.getByText(/Saved to your Mistake Notebook as learning record #\d+|Saved as learning record #\d+/)).first().waitFor({ timeout: 6000 });
+      await vis(page.getByText(RA(["listening.quick.saved", "listening.save.saved"], { id: /\d+/ }, { prefix: true }))).first().waitFor({ timeout: 6000 });
       expected.notebook++; expected.records++;
       return { note: "one-click Save to Mistake Notebook" };
     }
     if (!(await open2.count())) return { blocked: "neither 'Save to Mistake Notebook' nor 'Save as a learning question…' after I missed it" };
     find("minor", "Listening has no one-click 'Save to Mistake Notebook' after I missed it (Reading has); only 'Save as a learning question…' with a text field", "the same one-click save as Reading");
     await open2.first().click();
-    const lab = vis(page.getByLabel(/What did you miss, or what do you want to ask/));
+    const lab = vis(page.getByLabel(R("listening.save.label")));
     await lab.first().fill(`Jour ${day} : je n'ai pas compris la question 1.`);
-    await vis(btn(/^Save learning record$/)).first().click();
-    const ok = vis(page.getByText(/Saved as learning record #(\d+)/)).first();
+    await vis(btn(R("listening.save.confirm", {}, { exact: true }))).first().click();
+    const ok = vis(page.getByText(R("listening.save.saved", { id: /\d+/ }))).first();
     await ok.waitFor({ timeout: 6000 });
     expected.records++;
     const id = (await ok.innerText()).match(/#(\d+)/)?.[1];
     return { note: "saved as a learning question, record #" + id };
-  }, btn(/Show the full transcript/));
+  }, btn(R("listening.transcript.show")));
 
   await step("listening-word", `Day ${day}: Listening transcript, save a word`, async (find) => {
-    const show = vis(btn(/Show the full transcript/));
+    const show = vis(btn(R("listening.transcript.show")));
     if (await show.count()) await show.first().click();
     await vis(page.locator("main.listening [data-phrase-unit]")).first().waitFor({ timeout: 8000 });
     const r = await saveWordFrom("main.listening", 2, 1, find);
@@ -409,118 +511,119 @@ for (let day = 1; day <= DAYS; day++) {
   // ---- Writing
   await step("writing", `Day ${day}: Writing task of day ${day} from Home, type a draft, save version 1`, async (find) => {
     await goHome();
-    const open = vis(btn(new RegExp(`^Open the writing task of day ${day}$`)));
+    const open = vis(btn(R("home.starter.openWritingNamed", { day }, { exact: true })));
     if (!(await open.count())) return { blocked: `no 'Open the writing task of day ${day}' on Home` };
     await open.first().click();
-    const ed = vis(page.getByRole("textbox", { name: /Text of version \d+/ }));
+    const ed = vis(page.getByRole("textbox", { name: R("writing.editor.label", { version: /\d+/ }) }));
     await ed.first().waitFor({ timeout: 8000 }).catch(() => {});
     if (!(await ed.count())) {
-      const start = vis(btn(/Start this task/));
+      const start = vis(btn(R("writing.prompts.start")));
       if (await start.count()) { find("stuck", "the writing task opened on a list; 'Start this task' needed first", "the task's editor"); await start.first().click(); await ed.first().waitFor({ timeout: 6000 }); }
       else return { blocked: "no draft editor ('Text of version N') on the writing task" };
     }
     const label = await ed.first().getAttribute("aria-label").catch(() => "") || "";
-    const head = await vis(page.getByRole("heading", { name: /Write version|Revise into version/ })).first().innerText().catch(() => "");
-    if (!/version 1/i.test(head)) find("wrong", `the day-${day} writing task opens at “${head}”`, "Write version 1 (a new task)");
+    const head = await vis(page.getByRole("heading", { name: RA(["writing.editor.firstHeading", "writing.editor.reviseHeading"], {}, { prefix: true }) })).first().innerText().catch(() => "");
+    if (!R("writing.editor.firstHeading", {}, { flags: "i" }).test(head)) find("wrong", `the day-${day} writing task opens at “${head}”`, "Write version 1 (a new task)");
     await ed.first().click();
     await ed.first().fill("");
     await ed.first().pressSequentially(DRAFT(day).slice(0, 60), { delay: 5 });
     await ed.first().fill(DRAFT(day));
     await sleep(200);
-    const count = (await vis(page.getByText(/^\d+ words$/)).first().innerText().catch(() => "?")).replace(/ words$/, "");
-    const save = vis(btn(/^Save as version \d+$/));
+    const count = ((await vis(page.getByText(R("writing.editor.count", { words: /\d+/ }, { exact: true }))).first().innerText().catch(() => "?")).match(/\d+/) || ["?"])[0];
+    const save = vis(btn(R("writing.editor.save", { version: /\d+/ }, { exact: true })));
     if (!(await save.count())) return { blocked: "no 'Save as version N' button" };
     await save.first().click();
-    await vis(page.getByText(/Version 1 · \d+ words|Showing version 1/)).first().waitFor({ timeout: 6000 });
+    await vis(page.getByText(RA(["writing.versions.item", "writing.versions.shown"], { version: "1" }, { prefix: true }))).first().waitFor({ timeout: 6000 });
     expected.writing++;
     return { note: `heading “${head}”; counter said ${count} words; editor ${label}` };
   }, null);
 
   // ---- Mistake Notebook: mark for retry and retry
   await step("notebook", `Day ${day}: Mistake Notebook, mark today's miss for retry`, async (find) => {
-    const link = vis(page.getByRole("link", { name: /Mistake Notebook/ })).or(vis(btn(/^Mistake Notebook/)));
+    const link = vis(page.getByRole("link", { name: R("nav.notebook") })).or(vis(btn(new RegExp("^" + Rsrc("nav.notebook")))));
     if (!(await link.count())) {
       await goHome();
       if (!(await link.count())) return { blocked: "no Mistake Notebook link on the page or on Home" };
       find("minor", "no Mistake Notebook link visible from the writing page; went back to Home", "a link reachable from where the learner is");
     }
     await link.first().click();
-    await page.getByRole("heading", { name: /Mistake Notebook/ }).first().waitFor({ timeout: 5000 });
+    await page.getByRole("heading", { name: R("nav.notebook") }).first().waitFor({ timeout: 5000 });
     await sleep(300);
     // The notebook stays mounted with the tab last used (Vocabulary after the carry-over check): go to Mistakes.
-    const tabs = vis(page.getByRole("tab", { name: /^Mistakes$/ })).or(vis(btn(/^Mistakes$/)));
+    const mistakesTab = R("notebook.mode.mistakes", {}, { exact: true });
+    const tabs = vis(page.getByRole("tab", { name: mistakesTab })).or(vis(btn(mistakesTab)));
     const onTab = await page.evaluate(() => [...document.querySelectorAll("[aria-selected=true], [aria-pressed=true], [aria-current]")].map((e) => (e.textContent || "").trim()).join("|"));
-    if (day > 1 && !/^Mistakes$|\|Mistakes(\||$)/.test(onTab)) find("lost-place", `the Mistake Notebook link opens the tab used last (“${onTab}”), not Mistakes`, "a predictable start (Mistakes) or a clear tab state");
+    if (day > 1 && !onTab.split("|").some((x) => mistakesTab.test(x))) find("lost-place", `the Mistake Notebook link opens the tab used last (“${onTab}”), not Mistakes`, "a predictable start (Mistakes) or a clear tab state");
     if (await tabs.count()) await tabs.first().click();
     await sleep(500);
-    const marks = vis(btn(/^Mark for retry$/));
+    const marks = vis(btn(R("notebook.retry.mark", {}, { exact: true })));
     const n = await marks.count();
     if (!n) return { blocked: "no 'Mark for retry' control in the notebook" };
     let marked = 0;
     for (let i = 0; i < 2 && (await marks.count()); i++) { await marks.first().click(); await sleep(400); marked++; }
-    const already = await vis(btn(/Marked for retry: remove/)).count();
+    const already = await vis(btn(R("notebook.retry.marked"))).count();
     const nbText = await bodyText();
-    if (/Reading lesson #\d+/.test(nbText)) find("minor", "a starter mistake's source reads “Reading lesson #…”", "its day (“Starter course · Jour N · …”)");
-    if (/Your answer was not saved with this item/.test(nbText)) find("minor", "an item says “Your answer was not saved with this item.” although an answer was typed and ticked", "the typed answer");
-    if (!/Saved (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}/.test(nbText)) find("minor", "no “Saved <date>” on the Mistakes items", "the day each miss was saved");
-    if (day === 2 && !/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}|\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}\/\d{4}/.test(nbText)) find("minor", "Mistakes list shows no date on any item, so yesterday's and today's misses look alike", "the day each miss was saved");
+    if (R("notebook.source.reading", {}, { prefix: true }).test(nbText)) find("minor", "a starter mistake's source reads “Reading lesson #…”", "its day (“Starter course · Jour N · …”)");
+    if (R("notebook.item.noAttempt").test(nbText)) find("minor", "an item says “Your answer was not saved with this item.” although an answer was typed and ticked", "the typed answer");
+    if (!R("notebook.item.saved", { date: MEDIUM_DATE }).test(nbText)) find("minor", "no “Saved <date>” on the Mistakes items", "the day each miss was saved");
+    if (day === 2 && !new RegExp(`${MEDIUM_DATE.source}|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}\\/\\d{1,2}\\/\\d{4}`).test(nbText)) find("minor", "Mistakes list shows no date on any item, so yesterday's and today's misses look alike", "the day each miss was saved");
     return { note: `marked ${marked}; ${already} now marked; Mark-for-retry buttons before: ${n}` };
-  }, btn(/Start retry session/));
+  }, btn(R("notebook.retry.start")));
 
   await step("retry", `Day ${day}: run the retry session to the end`, async (find) => {
-    const start = vis(btn(/Start retry session/));
+    const start = vis(btn(R("notebook.retry.start")));
     if (!(await start.count())) {
-      const tab = vis(page.getByRole("tab", { name: /Retry/ })).or(vis(btn(/^Retry session$|^Retry$/)));
+      const tab = vis(page.getByRole("tab", { name: R("notebook.mode.retry") })).or(vis(btn(R("notebook.mode.retry", {}, { exact: true }))));
       if (await tab.count()) await tab.first().click();
       await sleep(300);
     }
     if (!(await start.count())) return { blocked: "no 'Start retry session' button" };
-    const ready = (await bodyText()).match(/(\d+) items? (is|are) marked for retry/)?.[1];
+    const ready = (await bodyText()).match(RA(["notebook.retry.ready.one", "notebook.retry.ready.other"], { count: /(\d+)/ }))?.slice(1).find(Boolean);
     await start.first().click();
     let cards = 0;
     for (; cards < 40; cards++) {
-      const tb = vis(page.getByRole("textbox", { name: /Try again/ }));
+      const tb = vis(page.getByRole("textbox", { name: R("notebook.retry.try") }));
       if (await tb.count()) await tb.first().fill("Je réessaie.");
-      const rv = vis(btn(/^Reveal reference$/));
+      const rv = vis(btn(R("notebook.retry.reveal", {}, { exact: true })));
       if (await rv.count()) await rv.first().click();
-      const nt = vis(btn(/^Not yet$/));
+      const nt = vis(btn(R("notebook.retry.notyet", {}, { exact: true })));
       if (await nt.count()) await nt.first().click();
-      const next = vis(btn(/^Next item$/));
-      const fin = vis(btn(/^Finish$/));
+      const next = vis(btn(R("notebook.retry.next", {}, { exact: true })));
+      const fin = vis(btn(R("notebook.retry.finish", {}, { exact: true })));
       if (await next.count()) { await next.first().click(); await sleep(150); continue; }
       if (await fin.count()) { await fin.first().click(); cards++; break; }
       return { blocked: "the retry card has neither Next item nor Finish" };
     }
-    await vis(page.getByText(/Retry session finished/)).first().waitFor({ timeout: 4000 });
-    const summary = (await bodyText()).match(/You went through [^.]*\./)?.[0] || "";
+    await vis(page.getByText(R("notebook.retry.done"))).first().waitFor({ timeout: 4000 });
+    const summary = (await bodyText()).match(R("notebook.retry.summary", { total: /[^.。]*?/, got: /\d+/, notyet: /\d+/ }))?.[0] || "";
     if (ready && Number(ready) !== cards) find("wrong", `“${ready} items are marked for retry” but the session had ${cards} cards`, "the same number");
     return { note: `${ready} marked; ${cards} cards; ${summary}` };
   }, null);
 
   // ---- Review Today
   await step("today", `Day ${day}: Review Today, work it to All done`, async (find) => {
-    const link = vis(page.getByRole("link", { name: /Review Today/ })).or(vis(btn(/^Review Today/)));
+    const link = vis(page.getByRole("link", { name: R("nav.today") })).or(vis(btn(new RegExp("^" + Rsrc("nav.today")))));
     if (await link.count()) await link.first().click(); else { find("minor", "no Review Today link on the notebook page; opened #/today", "a visible link"); await page.goto(BASE + "#/today"); }
-    await page.getByRole("heading", { name: /Review Today/i }).first().waitFor({ timeout: 6000 });
-    await page.getByText(/Loading what is due/).first().waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
+    await page.getByRole("heading", { name: R("today.heading", {}, { flags: "i" }) }).first().waitFor({ timeout: 6000 });
+    await page.getByText(R("today.loading")).first().waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
     await sleep(400);
     const body = await bodyText();
-    const listed = await vis(btn(/^Done for today$/)).count();
-    const dates = [...body.matchAll(/You marked this for retry on ([^.]+)\./g)].map((m) => m[1]);
-    if (/Nothing to review yet/.test(body)) find("stuck", "Review Today says “Nothing to review yet” after a miss was marked for retry", "the marked miss listed");
+    const listed = await vis(btn(R("today.done", {}, { exact: true }))).count();
+    const dates = [...body.matchAll(new RegExp(Rsrc("today.reason.retry_marked", { date: /([^.。 ]+)/ }), "g"))].map((m) => m[1]);
+    if (R("today.nothingYet", {}, { prefix: true }).test(body)) find("stuck", "Review Today says “Nothing to review yet” after a miss was marked for retry", "the marked miss listed");
     const today = await todayISO();
-    await page.screenshot({ path: path.join(OUT, `day${String(curDay).padStart(2, "0")}-${SIZE.name}-today-list.png`) }).catch(() => {});
+    await page.screenshot({ path: path.join(OUT, `${PREFIX}day${String(curDay).padStart(2, "0")}-${SIZE.name}-today-list.png`) }).catch(() => {});
     let done = 0;
     for (let i = 0; i < 40; i++) {
-      const d = vis(btn(/^Done for today$/));
+      const d = vis(btn(R("today.done", {}, { exact: true })));
       if (!(await d.count())) break;
       await d.first().click();
       await sleep(500);
       done++;
     }
     const after = await bodyText();
-    if (!/All done for now/.test(after)) find("stuck", "after Done for today on every item Review Today does not say All done: " + after.slice(0, 100), "All done for now");
-    return { note: `${listed} listed; reasons dated ${[...new Set(dates)].join(", ") || "(none)"}; browser today ${today}; pressed Done ${done}×; schedule: ${(body.match(/If you complete it today[^.]*\./) || [""])[0]}` };
+    if (!R("today.allDone").test(after)) find("stuck", "after Done for today on every item Review Today does not say All done: " + after.slice(0, 100), "All done for now");
+    return { note: `${listed} listed; reasons dated ${[...new Set(dates)].join(", ") || "(none)"}; browser today ${today}; pressed Done ${done}×; schedule: ${(body.match(RA(["today.schedule.ifCompleted.one", "today.schedule.ifCompleted.other"], {}, { prefix: true })) || [""])[0]}` };
   }, null);
 
   // ---- the end of the day
@@ -533,8 +636,9 @@ for (let day = 1; day <= DAYS; day++) {
 }
 
 await browser.close();
-const out = { size: SIZE.name, days: allDays, expected, savedWords, foreignRequests: foreign, consoleErrors };
-fs.writeFileSync(path.join(OUT, `days15-${SIZE.name}.json`), JSON.stringify(out, null, 2));
-console.log(JSON.stringify({ size: SIZE.name, steps: allDays.flatMap((d) => d.steps).length, notOk: allDays.flatMap((d) => d.steps.filter((s) => s.status !== "ok").map((s) => `d${d.day} ${s.key}: ${s.status}`)), foreign: foreign.length, consoleErrors: consoleErrors.length }, null, 2));
+const copySummary = [...copySeen].map(([problem, at]) => ({ problem, ...at }));
+const out = { size: SIZE.name, locale: LOCALE, copy: copySummary, days: allDays, expected, savedWords, foreignRequests: foreign, consoleErrors };
+fs.writeFileSync(path.join(OUT, `${PREFIX}days15-${SIZE.name}.json`), JSON.stringify(out, null, 2));
+console.log(JSON.stringify({ size: SIZE.name, locale: LOCALE, copyProblems: copySummary.length, steps: allDays.flatMap((d) => d.steps).length, notOk: allDays.flatMap((d) => d.steps.filter((s) => s.status !== "ok").map((s) => `d${d.day} ${s.key}: ${s.status}`)), foreign: foreign.length, consoleErrors: consoleErrors.length }, null, 2));
 const bad = allDays.flatMap((d) => d.steps).filter((s) => s.status !== "ok").length + foreign.length;
 process.exit(bad ? 1 : 0);
