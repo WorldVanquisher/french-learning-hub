@@ -249,7 +249,9 @@ for (const size of SIZES) {
       await c2.page.getByRole("heading", { name: /Review Today/i }).first().waitFor({ timeout: 5000 });
       const body = (await w2.main().innerText()).replace(/\s+/g, " ");
       if (/Nothing to review yet/.test(body)) return { blocked: "Review Today is empty the next day" };
-      if (!/retry|Notebook|saved|word|mot/i.test(body)) return { blocked: "Review Today lists nothing recognisable" };
+      // The hint line and the "All done" text also say "retry", "saved" and "Notebook", so a loose word match passes on an
+      // empty list. Only a listed row carries its reason sentence ("You marked this for retry on <date>.").
+      if (!/You marked this for retry on/.test(body)) return { blocked: "Review Today does not list the marked miss: " + body.slice(0, 160) };
     }, null);
     w.steps.push(...w2.steps);
     await c2.ctx.close();

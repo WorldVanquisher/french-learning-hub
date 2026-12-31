@@ -40,7 +40,10 @@ def main() -> int:
     for t in tables:
         cols = [r[1] for r in con.execute(f'pragma table_info("{t}")') if "TEXT" in (r[2] or "").upper() or not r[2]]
         for c in cols:
-            rows = con.execute(f'select rowid, "{c}" from "{t}" where typeof("{c}")=\'text\' and "{c}" like \'____-__-__T__:__:__%\'').fetchall()
+            try:
+                rows = con.execute(f'select rowid, "{c}" from "{t}" where typeof("{c}")=\'text\' and "{c}" like \'____-__-__T__:__:__%\'').fetchall()
+            except sqlite3.OperationalError:
+                break  # a WITHOUT ROWID table has no rowid to address its rows by; leave it alone
             for rid, v in rows:
                 nv = shift(v, a.days)
                 if nv and nv != v:
