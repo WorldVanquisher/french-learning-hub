@@ -1,6 +1,6 @@
 # First use on an empty database, in a real browser
 
-Three walks are recorded here. All used `scripts/validation/first_use/walk.mjs` on a new, empty database.
+Four walks are recorded here. All used `scripts/validation/first_use/walk.mjs` on a new, empty database.
 
 1. **2026-12-30, round FLHR22, lane `flh-firstuse`.** Base v1.4.1 (`d26e037`), none of the first-wave lanes merged.
 2. **2026-12-31, round FLHR26, lane `flh-firstuse2`.** Base `686f311`, with the first-wave work merged: the starter
@@ -8,6 +8,8 @@ Three walks are recorded here. All used `scripts/validation/first_use/walk.mjs` 
    Reading question, click-a-word lookup. The walk follows acceptance item A1.
 3. **2026-12-31, round FLHR30, lane `flh-phonebars`.** Base `317e893`. One phone layout for the save bar and the
    lookup panel, walked with a synthetic dictionary file (see "Walk 3" below).
+4. **2026-12-31, round FLHR31, lane `flh-golivefix`.** Base `dcc9ea2`. Saved words kept current across the pages
+   that stay mounted, and the Listening marks kept after Reading (see "Walk 4" below).
 
 ## Browser and instance (all walks)
 
@@ -166,6 +168,33 @@ Cancel, and covers the bottom strip of the text; the learner scrolls the text up
 the lesson first). Phone selection is still script-set (see above): no real long-press, handles or touch keyboard.
 Only the one Chrome for Testing build was used; nothing was run in Safari or Firefox. Review Today still has no
 source for saved words (owner decision, unchanged).
+
+## Walk 4 (FLHR31): saved words across kept pages
+
+Four steps were added after step 18 (the word saved in Listening). Vocabulary, Reading and Listening stay mounted
+while hidden, and every move below is a hash change in the same page, never a reload:
+
+| # | Step | desktop | phone |
+|---|---|---|---|
+| 19 | Back to the Vocabulary opened at step 15: "Saved from texts (N)" equals the server's count (`GET /api/saved-phrases`) | ok (2 = 2) | ok (2 = 2) |
+| 20 | Reading: save another word, back to Vocabulary: the word is listed and the count equals the server's | ok (3 = 3) | ok (3 = 3) |
+| 21 | Vocabulary: remove that word; back in Reading the same word offers Save word (not "already saved") and saves | ok | ok |
+| 22 | Listening after Reading: the page-wide `saved-phrase` highlight holds a range inside the Listening transcript | ok (1 in Listening, 3 in Reading) | ok (1, 3) |
+
+Steps 1–18 and 23 were ok at both sizes; step 24 (the saved word on Review Today) stays **blocked**, as in walks 2
+and 3: Review Today has no saved-word source (an owner decision). 0 requests to another host and 0 console errors
+in each run. On the phone size the selection was set by script (the long press did not select in this headless
+browser), as in the earlier walks.
+
+The same script was also run, at the desktop size only, against a build of the base `dcc9ea2` (server and
+workbench), on its own new empty database. Steps 19–22 were **blocked** there: step 19 "Vocabulary shows Saved from
+texts (1), the server has 2"; step 20 "Vocabulary shows 1 (server 3)"; step 21 no Remove button for the word (the
+stale list never showed it); step 22 "no mark in the Listening transcript (3 elsewhere)".
+
+The walk itself needed two corrections, both in the new steps: the cloze round practised at step 16 is still open
+when Vocabulary is shown again (the page keeps its state), so the step ends it first; and the "Saved …" line of the
+hidden Listening page also matches a text search, so the new steps look only at visible elements. The next-day step
+now waits until Review Today has finished loading before it reads the list.
 
 ## Walk 1 (FLHR22, base v1.4.1): result
 

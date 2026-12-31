@@ -4,7 +4,8 @@
 //   Home -> add the starter course -> Start day 1 -> Reading -> click a word (dictionary lookup, no dictionary file) ->
 //   select a word (save bar) -> Save word -> marker in the text -> Undo -> save again -> answer, reveal, "I missed it" ->
 //   Save to Mistake Notebook (one click) -> Mistake Notebook: mark for retry -> My vocabulary -> cloze round ->
-//   Listening (day 1) -> (next day) -> Review Today.
+//   Listening (day 1) -> back to the open Vocabulary (the Listening word is listed) -> Reading: save another word -> Vocabulary
+//   lists it -> remove it there -> Reading saves it again -> Listening: its marks are still there -> (next day) -> Review Today.
 // Each step records what is on the screen, whether the next control was visible without scrolling, the seconds the step
 // took (script time incl. a 600 ms settle: a lower bound for a person) and a screenshot <size>-<NN>-<step>.png in OUT.
 // A missing control is "blocked", not "failed", so the script can be re-run after later changes.
@@ -348,6 +349,91 @@ for (const size of SIZES) {
     return { note: "selected by: " + selectMethod };
   }, null);
 
+  // Vocabulary, Reading and Listening stay mounted while hidden (F31A-001, F31A-002). Vocabulary was opened above; every
+  // move below is a hash change inside the same page (no reload), as a learner switching sections would make it.
+  const savedCount = async () => {
+    const m = (await bodyText()).match(/Saved from texts \((\d+)\)/i);
+    return m ? Number(m[1]) : -1;
+  };
+  const openVocabulary = async () => {
+    await page.goto(BASE + "#/home");
+    await vis(btn(/Open Vocabulary/)).first().click();
+    // The cloze round practised above is still open (the page kept its state): end it to see the list.
+    const end = vis(btn(/End the cloze round/));
+    if (await end.count()) await end.first().click();
+    await page.getByRole("heading", { name: /Saved from texts/ }).first().waitFor({ timeout: 5000 }).catch(() => {});
+    await sleep(500);
+  };
+  const openReading = async () => {
+    await page.goto(BASE + "#/home");
+    await vis(btn(/Open the reading of day 1/)).first().click();
+    await vis(page.locator("[data-phrase-unit]")).first().waitFor({ timeout: 8000 });
+  };
+  let syncWord = null;
+
+  await step("sync-vocab-after-listening", "Back to the open Vocabulary: the word saved in Listening is listed (no reload)", async () => {
+    await openVocabulary();
+    const n = await savedCount();
+    const server = await page.evaluate(async () => (await (await fetch("/api/saved-phrases")).json()).saved);
+    if (n !== server) return { blocked: "Vocabulary shows Saved from texts (" + n + "), the server has " + server };
+    return { note: "list " + n + " = server " + server };
+  }, null);
+
+  await step("sync-reading-save", "Reading: save another word, then back to Vocabulary: it is listed (no reload)", async () => {
+    await openReading();
+    const wb = await wordBox(page, vis, 5);
+    if (!wb) return { blocked: "no sixth word in the passage" };
+    syncWord = wb.word;
+    await selectWord(page, size, wb);
+    await sleep(300);
+    const b = vis(btn(/^Save word$/));
+    if (!(await b.count())) return { blocked: "no 'Save word' for “" + wb.word + "” (selected by: " + selectMethod + ")" };
+    await b.first().click();
+    await vis(page.getByText(/Saved “.+” to My vocabulary/)).first().waitFor({ timeout: 5000 }); // the hidden Listening page has one too
+    await openVocabulary();
+    const n = await savedCount();
+    const server = await page.evaluate(async () => (await (await fetch("/api/saved-phrases")).json()).saved);
+    const listed = (await bodyText()).toLowerCase().includes(wb.word.toLowerCase());
+    if (n !== server || !listed) return { blocked: "Vocabulary shows " + n + " (server " + server + "), “" + wb.word + "” listed: " + listed };
+    return { note: "saved “" + wb.word + "”; list " + n + " = server " + server + "; selected by: " + selectMethod };
+  }, null);
+
+  await step("sync-remove-resave", "Vocabulary: remove that word; back in Reading the same word can be saved again", async () => {
+    if (!syncWord) return { blocked: "no word saved in the previous step" };
+    const rm = vis(page.getByRole("button", { name: new RegExp("^Remove " + syncWord + " from my list$", "i") }));
+    if (!(await rm.count())) return { blocked: "no Remove button for “" + syncWord + "” in Saved from texts" };
+    await rm.first().click();
+    await vis(page.getByText(new RegExp("Removed “" + syncWord + "”", "i"))).first().waitFor({ timeout: 5000 });
+    await openReading();
+    const wb = await wordBox(page, vis, 5);
+    await selectWord(page, size, wb);
+    await sleep(400);
+    const barText = (await vis(bar()).first().innerText().catch(() => "")).replace(/\s+/g, " ");
+    if (/already saved/.test(barText)) return { blocked: "Reading still says “" + wb.word + "” is already saved: " + barText.slice(0, 120) };
+    const b = vis(btn(/^Save word$/));
+    if (!(await b.count())) return { blocked: "no 'Save word' for “" + wb.word + "” after removing it: " + barText.slice(0, 120) };
+    await b.first().click();
+    await vis(page.getByText(/Saved “.+” to My vocabulary/)).first().waitFor({ timeout: 5000 }); // the hidden Listening page has one too
+    return { note: "removed and saved “" + wb.word + "” again; selected by: " + selectMethod };
+  }, null);
+
+  await step("listening-marks-kept", "Listening after Reading: the transcript's saved-word marks are still registered", async () => {
+    await page.goto(BASE + "#/home");
+    await vis(btn(/Open the listening of day 1/)).first().click();
+    await vis(page.locator("main.listening [data-phrase-unit]")).first().waitFor({ timeout: 8000 });
+    await sleep(300);
+    const r = await page.evaluate(() => {
+      const h = typeof CSS !== "undefined" && "highlights" in CSS ? CSS.highlights.get("saved-phrase") : null;
+      if (!h) return null;
+      const ranges = [...h];
+      const where = (rg) => (rg.startContainer.parentElement?.closest("main.listening") ? "listening" : "other");
+      return { listening: ranges.filter((rg) => where(rg) === "listening").length, other: ranges.filter((rg) => where(rg) === "other").length };
+    });
+    if (!r) return { blocked: "this browser has no CSS Custom Highlight API, or no saved-phrase highlight" };
+    if (r.listening < 1) return { blocked: "no mark in the Listening transcript (" + r.other + " elsewhere)" };
+    return { note: r.listening + " mark(s) in the Listening transcript, " + r.other + " elsewhere (the Reading passage)" };
+  }, null);
+
   // WITH_DICTIONARY=1 only (the server has FLH_DICTIONARY_FILE): the two lookups-and-save paths that used to collide at the
   // bottom of the screen. Both need the transcript of the Listening page opened above.
   if (process.env.WITH_DICTIONARY) {
@@ -443,6 +529,7 @@ for (const size of SIZES) {
     await w2.step("next-day-today", "Next day: open Review Today (" + shifted + ")", async () => {
       await c2.page.goto(BASE + "#/today");
       await c2.page.getByRole("heading", { name: /Review Today/i }).first().waitFor({ timeout: 5000 });
+      await c2.page.getByText(/Loading what is due/).first().waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
       const body = (await w2.main().innerText()).replace(/\s+/g, " ");
       if (/Nothing to review yet/.test(body)) return { blocked: "Review Today is empty the next day" };
       // The hint line and the "All done" text also say "retry", "saved" and "Notebook", so a loose word match passes on an
