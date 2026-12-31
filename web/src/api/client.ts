@@ -1283,8 +1283,11 @@ export function getDictionaryStatus(fetchImpl: typeof fetch = fetch): Promise<Di
   return request<DictionaryStatus>("GET", "/dictionary/status", undefined, fetchImpl);
 }
 
-export function lookupWord(word: string, fetchImpl: typeof fetch = fetch): Promise<DictionaryLookup> {
-  return request<DictionaryLookup>("GET", `/dictionary/lookup?${new URLSearchParams({ word }).toString()}`, undefined, fetchImpl);
+// before: the word right in front of it on the page (la for "la tire"), sent only when there is one.
+export function lookupWord(word: string, fetchImpl: typeof fetch = fetch, before?: string): Promise<DictionaryLookup> {
+  const query = new URLSearchParams({ word });
+  if (before) query.set("before", before);
+  return request<DictionaryLookup>("GET", `/dictionary/lookup?${query.toString()}`, undefined, fetchImpl);
 }
 
 // checkConnection asks GET /readyz (anonymous, so it says nothing about the

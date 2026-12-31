@@ -34,5 +34,9 @@ export const messages: Record<keyof typeof en, string> = {
   "lookup.folded": "忽略重音后找到了“{entry}”。",
   "lookup.elision": "显示的是“{entry}”，即“{word}”里撇号后面的词。",
   "lookup.failed": "查词失败：{message}",
+  "lookup.tools": "输入或选中要查的词",
+  "lookup.source": "词典：{source}。",
+  "lookup.licence": "许可：{licence}",
+  "lookup.sourceUnknown": "词典：你自己的文件；来源和许可见文件旁的 LICENCE.txt。",
   "lookup.close": "关闭",
 };

@@ -204,7 +204,7 @@ describe("WordLookup", () => {
     const card = await screen.findByRole("group", { name: "Meaning of rendre" });
     expect(within(card).getByText("verbe")).toBeTruthy();
     expect(within(card).getByText("to give back")).toBeTruthy();
-    expect(calls).toContain("/api/dictionary/lookup?word=rendre");
+    expect(calls).toContain("/api/dictionary/lookup?word=rendre&before=veulent");
     fireEvent.click(within(card).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("group", { name: /Meaning of/ })).toBeNull();
   });
@@ -216,7 +216,7 @@ describe("WordLookup", () => {
     caretAt("l’eau", 2);
     fireEvent.click(screen.getByTestId("fr"));
     const card = await screen.findByRole("group", { name: /Meaning of l’eau/ });
-    expect(calls).toContain("/api/dictionary/lookup?word=l%E2%80%99eau");
+    expect(calls).toContain("/api/dictionary/lookup?word=l%E2%80%99eau&before=rendre");
     expect(card.textContent).toContain("the word after the apostrophe");
     expect(card.textContent).toContain("water");
   });
@@ -339,7 +339,7 @@ describe("WordLookup", () => {
     sel.removeAllRanges();
     sel.addRange(range);
     fireEvent.click(screen.getByRole("button", { name: "Look up the selected text" }));
-    await waitFor(() => expect(calls).toContain("/api/dictionary/lookup?word=rendre+l%E2%80%99eau"));
+    await waitFor(() => expect(calls).toContain("/api/dictionary/lookup?word=rendre+l%E2%80%99eau&before=veulent"));
   });
 
   it("asks for a selection when there is none", async () => {
@@ -399,7 +399,7 @@ describe("WordLookup", () => {
     const node = screen.getByTestId("fr").firstChild as Text;
     (document as unknown as Record<string, unknown>).caretRangeFromPoint = () => ({ startContainer: node, startOffset: TEXT.indexOf("rendre") + 2 });
     fireEvent.click(screen.getByTestId("fr"));
-    await waitFor(() => expect(calls).toContain("/api/dictionary/lookup?word=rendre"));
+    await waitFor(() => expect(calls).toContain("/api/dictionary/lookup?word=rendre&before=veulent"));
   });
 
   it("is in Chinese when the interface is", async () => {

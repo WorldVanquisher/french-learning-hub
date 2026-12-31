@@ -22,3 +22,6 @@
 .word-lookup-base { margin: 4px 0; padding-left: 6px; border-left: 3px solid var(--border, #bbb); }
 .word-lookup-base p { margin: 2px 0; }
 .word-lookup-base .tag { margin-right: 4px; }
+/* W2B-001: the answer is the first thing in the panel; the toggle and the licence line stay small */
+.word-lookup-toggle { min-height: 40px; }
+.word-lookup-licence { margin: 4px 0 0; font-size: 0.8em; }

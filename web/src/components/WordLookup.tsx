@@ -4,7 +4,7 @@ import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { useI18n, type MessageKey } from "../i18n";
 import type { DictionaryEntry, DictionaryForm, DictionaryFormRule, DictionaryLookup, DictionaryStatus } from "../types/dictionary";
-import { wordAt } from "./wordAt";
+import { wordBefore, wordSpanAt } from "./wordAt";
 import "./WordLookup.css";
 
 // Click-a-word lookup in the learner's own local dictionary file (private
@@ -18,6 +18,8 @@ const MAX_QUERY = 100;
 // A query with no letter or digit (a double-clicked comma, «, …) is not a word: it is not sent.
 const HAS_WORD = /[\p{L}\p{N}]/u;
 const SETTLE_MS = 600;
+// How far below the tap point the tapped line may reach (about one line of text and a gap): the panel must not lie over it.
+const LINE_PX = 28;
 
 const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
 
@@ -42,7 +44,18 @@ function selectedText(box: HTMLElement, capped = true): string | null {
   return text !== "" && (!capped || [...text].length <= MAX_QUERY) ? text : null;
 }
 
-function wordFromPoint(box: HTMLElement, x: number, y: number): string | null {
+type Picked = { word: string; before: string | null };
+
+// The word the selection starts on is in a text node: the word in front of it, when only spaces part them.
+function beforeSelection(box: HTMLElement): string | null {
+  const sel = window.getSelection?.();
+  if (!sel || sel.rangeCount === 0) return null;
+  const r = sel.getRangeAt(0);
+  if (r.startContainer.nodeType !== Node.TEXT_NODE || !box.contains(r.startContainer)) return null;
+  return wordBefore((r.startContainer as Text).data, r.startOffset);
+}
+
+function wordFromPoint(box: HTMLElement, x: number, y: number): Picked | null {
   const doc = document as CaretDoc;
   let node: Node | null = null;
   let offset = 0;
@@ -63,7 +76,9 @@ function wordFromPoint(box: HTMLElement, x: number, y: number): string | null {
     node = sel.anchorNode;
     offset = sel.anchorOffset;
   }
-  return wordAt((node as Text).data, offset);
+  const text = (node as Text).data;
+  const span = wordSpanAt(text, offset);
+  return span ? { word: text.slice(span[0], span[1]), before: wordBefore(text, span[0]) } : null;
 }
 
 export function WordLookup({ children }: { children: ReactNode }) {
@@ -75,7 +90,13 @@ export function WordLookup({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<Shown>({ kind: "idle" });
   const [typed, setTyped] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  // The help, the box and the two buttons: shown while there is no answer, folded away behind one toggle once there is
+  // (on a phone the meanings must be the first thing in the panel). null = that automatic choice; a press or a word typed in
+  // the box makes it explicit until the panel is closed.
+  const [toolsOpen, setToolsOpen] = useState<boolean | null>(null);
   const seq = useRef(0);
+  // Where the looked-up word was tapped (page y, so a scroll in between does not matter) and when.
+  const tap = useRef<{ pageY: number; at: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -127,9 +148,24 @@ export function WordLookup({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(id);
   }, [idle]);
 
+  // The sticky panel lies over the line that was just tapped when the line is near the bottom edge (phone and desktop alike):
+  // once the double-click moment is over (moving the page earlier would send its second click elsewhere), the page moves just
+  // enough for the tapped line to end above the panel. A word typed in the box was not tapped: nothing moves.
+  useEffect(() => {
+    const t0 = tap.current;
+    if (shown.kind !== "done" || !t0) return;
+    const id = window.setTimeout(() => {
+      const top = panel.current?.getBoundingClientRect().top;
+      if (top === undefined || top >= window.innerHeight) return;
+      const lineBottom = t0.pageY - window.scrollY + LINE_PX;
+      if (lineBottom > top) window.scrollBy?.({ top: lineBottom - top });
+    }, Math.max(0, t0.at + SETTLE_MS - Date.now()));
+    return () => window.clearTimeout(id);
+  }, [shown]);
+
   const ready = status.kind === "ok" && status.status.state === "ready";
 
-  const look = (raw: string) => {
+  const look = (raw: string, before: string | null = null) => {
     const word = raw.trim();
     if (!ready || word === "" || [...word].length > MAX_QUERY) return;
     if (!HAS_WORD.test(word)) {
@@ -141,7 +177,7 @@ export function WordLookup({ children }: { children: ReactNode }) {
     setNote(null);
     if (idle) setSettling(true);
     setShown({ kind: "loading", word });
-    api.lookupWord(word).then(
+    api.lookupWord(word, fetch, before ?? undefined).then(
       (result) => mine === seq.current && setShown({ kind: "done", word, result }),
       (e: unknown) => mine === seq.current && setShown({ kind: "error", message: describe(e) }),
     );
@@ -157,26 +193,36 @@ export function WordLookup({ children }: { children: ReactNode }) {
     // (Not capped: a drag too long to look up must not fall through to the word under it.)
     const picked = selectedText(box.current, false);
     if (picked !== null && /\s/.test(picked)) return;
-    const word = picked ?? wordFromPoint(box.current, e.clientX, e.clientY);
-    if (word) look(word);
+    const found: Picked | null = picked !== null ? { word: picked, before: beforeSelection(box.current) } : wordFromPoint(box.current, e.clientX, e.clientY);
+    if (!found) return;
+    tap.current = { pageY: e.clientY + window.scrollY, at: Date.now() };
+    look(found.word, found.before);
   };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
+    tap.current = null;
+    setToolsOpen(true);
     look(typed);
   };
 
   const fromSelection = () => {
     const word = box.current ? selectedText(box.current) : null;
-    if (word) look(word);
+    tap.current = null;
+    if (word) look(word, box.current ? beforeSelection(box.current) : null);
     else setNote(t("lookup.noSelection"));
   };
 
   const close = () => {
     seq.current++;
+    tap.current = null;
     setShown({ kind: "idle" });
+    setToolsOpen(null);
     setNote(null);
   };
+
+  const showTools = toolsOpen ?? idle;
+  const st = status.kind === "ok" ? status.status : null;
 
   return (
     <div className="word-lookup" ref={box} onClick={onClick}>
@@ -190,37 +236,71 @@ export function WordLookup({ children }: { children: ReactNode }) {
           <p className="hint">{t("lookup.unusable", { message: status.status.message })}</p>
         ) : ready ? (
           <>
-            <p className="hint">{t("lookup.hint", { entries: status.status.entries })}</p>
-            <form className="word-lookup-form" onSubmit={onSubmit} onKeyDown={(e) => e.key === "Escape" && close()}>
-              <label htmlFor={inputId} className="visually-hidden">
-                {t("lookup.input")}
-              </label>
-              <input
-                id={inputId}
-                lang="fr"
-                type="text"
-                value={typed}
-                maxLength={MAX_QUERY}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                onChange={(e) => setTyped(e.target.value)}
-              />
-              <button type="submit" disabled={typed.trim() === ""}>
-                {t("lookup.button")}
-              </button>
-              <button type="button" className="ghost" onClick={fromSelection}>
-                {t("lookup.selection")}
-              </button>
-            </form>
+            {!idle ? (
+              <div className="word-lookup-result" aria-live="polite">
+                <Result shown={shown} onClose={close} />
+              </div>
+            ) : null}
             {note ? <p className="hint">{note}</p> : null}
-            <div className="word-lookup-result" aria-live="polite">
-              <Result shown={shown} onClose={close} />
-            </div>
+            {!idle ? (
+              <button type="button" className="ghost word-lookup-toggle" aria-expanded={showTools} onClick={() => setToolsOpen(!showTools)}>
+                {t("lookup.tools")}
+              </button>
+            ) : null}
+            {showTools ? (
+              <>
+                <p className="hint">{t("lookup.hint", { entries: status.status.entries })}</p>
+                <form className="word-lookup-form" onSubmit={onSubmit} onKeyDown={(e) => e.key === "Escape" && close()}>
+                  <label htmlFor={inputId} className="visually-hidden">
+                    {t("lookup.input")}
+                  </label>
+                  <input
+                    id={inputId}
+                    lang="fr"
+                    type="text"
+                    value={typed}
+                    maxLength={MAX_QUERY}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    onChange={(e) => setTyped(e.target.value)}
+                  />
+                  <button type="submit" disabled={typed.trim() === ""}>
+                    {t("lookup.button")}
+                  </button>
+                  <button type="button" className="ghost" onClick={fromSelection}>
+                    {t("lookup.selection")}
+                  </button>
+                </form>
+              </>
+            ) : null}
+            <Licence status={st} />
           </>
         ) : null}
       </section>
     </div>
+  );
+}
+
+// One line: where the meanings come from and under which licence (read by the server from the LICENCE.txt next to the
+// dictionary file). The link is offered only for an https address.
+function Licence({ status }: { status: DictionaryStatus | null }) {
+  const { t } = useI18n();
+  if (!status?.source && !status?.licence) return <p className="hint word-lookup-licence">{t("lookup.sourceUnknown")}</p>;
+  const url = status.licence_url && status.licence_url.startsWith("https://") ? status.licence_url : "";
+  return (
+    <p className="hint word-lookup-licence">
+      {status.source ? <span>{t("lookup.source", { source: status.source })}</span> : null}{" "}
+      {status.licence ? (
+        url ? (
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            {t("lookup.licence", { licence: status.licence })}
+          </a>
+        ) : (
+          <span>{t("lookup.licence", { licence: status.licence })}</span>
+        )
+      ) : null}
+    </p>
   );
 }
 

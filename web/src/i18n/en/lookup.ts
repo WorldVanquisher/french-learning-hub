@@ -33,4 +33,8 @@ export const messages = {
   "lookup.elision": "Showing “{entry}”, the word after the apostrophe in “{word}”.",
   "lookup.failed": "The lookup failed: {message}",
   "lookup.close": "Close",
+  "lookup.tools": "Type or select a word",
+  "lookup.source": "Dictionary: {source}.",
+  "lookup.licence": "Licence: {licence}",
+  "lookup.sourceUnknown": "Dictionary: your own file; its source and licence are in the file's LICENCE.txt.",
 } satisfies Record<string, string>;

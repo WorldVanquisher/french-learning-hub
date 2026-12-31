@@ -9,6 +9,10 @@ export interface DictionaryStatus {
   entries: number;
   // A reason fit for the learner when state is "error"; empty otherwise.
   message: string;
+  // From the LICENCE.txt next to the dictionary file; empty (or absent from an older server) when unknown.
+  source?: string;
+  licence?: string;
+  licence_url?: string;
 }
 
 export interface DictionaryEntry {
@@ -50,4 +54,6 @@ export interface DictionaryLookup {
   entries: DictionaryEntry[];
   // Never null from this server; an older server may leave it out.
   forms?: DictionaryForm[];
+  // The noun readings were put first: the word came after an article (le, la, les, un, une, des, l').
+  noun_first?: boolean;
 }
