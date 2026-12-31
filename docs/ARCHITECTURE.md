@@ -2216,14 +2216,21 @@ the repository. Format, rules and set-up: [DICTIONARY.md](DICTIONARY.md).
   irregular verbs, elision, a trailing `-vous`/`-moi`…) propose base words and keep those the file
   has (`match: "inflected"`, `forms: [{lemma, of, rules, entries}]`). Every base word found is
   listed with its rules, none is picked; a found word that the irregular table also knows (`a`
-  beside `à`) lists that verb in `forms` too. Coverage on the starter course:
+  beside `à`) lists that verb in `forms` too, and so does a found `-é`/`-ée`/`-és`/`-ées` word whose
+  `-er` verb the file has (`arrivée`: `arriver`). An imperative with a hyphen-joined pronoun
+  (`va-t'en`) is read as its verb before the part after the apostrophe. After an article (`before`
+  = le, la, les, un, une, des, or `l'` in the word) the noun lines come first (`noun_first`;
+  `internal/dictionary/context.go`), nothing dropped. Coverage on the starter course:
   `docs/validation/F38B-wordforms-coverage.md`.
-- **Read-only:** `GET /dictionary/status` and `GET /dictionary/lookup?word=`; nothing is stored,
+- **Read-only:** `GET /dictionary/status` and `GET /dictionary/lookup?word=&before=`; nothing is stored,
   no provider or outbound request is involved, and the routes are not on the public demo allowlist.
 - **UI:** `web/src/components/WordLookup.tsx` wraps only the passage and the revealed transcript;
   only `lang="fr"` text outside buttons, links and fields is clickable, so questions, answers and
   evidence stay inert and the reveal rule is unchanged. A typed box and a "look up the selected
-  text" button cover the keyboard and phones. A query with no letter or digit (a selected comma or
+  text" button cover the keyboard and phones; once an answer is shown they fold behind one toggle so
+  the meanings come first, the page moves the tapped line out from under the sticky panel after the
+  600 ms double-click moment, and the last line names the source and licence the server read from a
+  `LICENCE.txt` next to the file. A query with no letter or digit (a selected comma or
   `«`) is not sent; the panel says it is punctuation, not a word. Messages are in the `lookup`
   catalog namespace.
 
@@ -5323,8 +5330,8 @@ A request has `id`, `operation_id`, `take_id` (transcription) or
 | `GET /saved-phrases` | `saved_phrases_v1`: `rule`, `saved`, `items` (`id`, `phrase`, `sentence`, `source_kind` `reading`/`listening`, `source_id` [passage / transcript id], `source_position`, `source_lesson_id` [the Reading lesson or Listening material id, the number My reports shows; null once the text is gone], `source_version` [the passage or transcript version in that lesson; null once the text is gone], `saved`, `saved_at`, `changed_at`), newest first; only phrases saved now. Read-only (§4.8.2) |
 | `POST /saved-phrases` | Body `{phrase, sentence, source_kind, source_id, position}`. `200` `{item, changed}`; the same phrase in the same sentence (by `phrase_key_v1`) is `changed: false`. `400` for more than 6 words or 120 characters, a phrase not in its sentence, an unknown source kind or an unknown field; `410` when the passage or transcript `source_id` names no longer exists (removed with the starter course while its page stayed open; nothing is written) |
 | `DELETE /saved-phrases/{id}` | `200` `{id, saved: false, changed}`; a repeat is `changed: false`; `404` unknown id. The phrase, its sentence and its source are kept |
-| `GET /dictionary/status` | `{schema_version, format: "dictionary_v1", state: "disabled" \| "ready" \| "error", entries, message}`. `message` is the reason for `error` and never names the file path. Read-only; always `200` (§4.8.4) |
-| `GET /dictionary/lookup` | `word` (required, at most 100 characters). `{schema_version, word, normalized, found, match: "" \| "exact" \| "accent_folded" \| "after_elision", entries: [{word, pos, meanings}]}`; `entries` is `[]` when not found. `400` empty or too long; `503 {error, state, message}` when there is no usable dictionary. Read-only, never stored (§4.8.4) |
+| `GET /dictionary/status` | `{schema_version, format: "dictionary_v1", state: "disabled" \| "ready" \| "error", entries, message, source, licence, licence_url}` (the last three from a `LICENCE.txt` next to the file, else empty). `message` is the reason for `error` and never names the file path. Read-only; always `200` (§4.8.4) |
+| `GET /dictionary/lookup` | `word` (required, at most 100 characters), `before` (optional, at most 100: the word in front on the page). `{schema_version, word, normalized, found, match: "" \| "exact" \| "accent_folded" \| "after_elision" \| "inflected", entries: [{word, pos, meanings}], forms: [{lemma, of, rules, entries}], noun_first}`; `entries` is `[]` when not found; `noun_first` when an article came before. `400` empty or too long; `503 {error, state, message}` when there is no usable dictionary. Read-only, never stored (§4.8.4) |
 | `GET /entries/{id}/source` | `{entry_id, linked: true, item}` or `{entry_id, linked: false, notice}`; `404` unknown record. Read-only |
 
 The public demo boundary does not expose these routes.

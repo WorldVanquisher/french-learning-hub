@@ -45,6 +45,16 @@ line saying that no dictionary file is set up, and links here.
 
 The file is read once, at start-up, into memory. Change the file, restart.
 
+**Source and licence line.** If a file named `LICENCE.txt` (or `LICENSE.txt`)
+sits next to the dictionary file, the server reads its first line starting
+`Source:` (the text up to the first ` (` or comma) and its first line starting
+`Licence:` or `License:` (the text up to the first comma, and the first
+`https://` address on that line). The panel shows them in one line, with the
+licence linked to that address. Without that file the line says that the
+source and licence are those of your own file. With Docker Compose only the
+dictionary file itself is mounted, so this line shows the "your own file"
+wording there until `LICENCE.txt` is mounted next to it.
+
 ## File format: `dictionary_v1`
 
 A UTF-8 text file, **one JSON object per line**:
@@ -88,8 +98,25 @@ Then, in order, the first that finds anything wins:
 3. only if the query contains an apostrophe: the part after the last
    apostrophe, exactly then ignoring accents (`after_elision`), so `l’eau`
    shows `eau` when `l'eau` is not itself an entry. The page says so.
+   Except an imperative with a pronoun joined by a hyphen and an apostrophe
+   (`va-t'en`, `va-t’en`, `donne-m'en`): it is read as its verb first by the
+   `hyphen` rule below (`va` → `aller`); only when the rules find nothing
+   there is it read as the part after the apostrophe (`en`).
 
-A hyphen is not split (`peut-être` is one word).
+A hyphen is not split otherwise (`peut-être` is one word).
+
+### Order of the answer
+
+Lines for the same word come in file order, with one exception: when the word
+comes **right after an article** — `le`, `la`, `les`, `un`, `une`, `des` with
+only spaces between (`la tire`, `le reste`), or `l'` / `l’` inside the word
+(`l’arrivée`) — the noun lines come first (a `pos` whose first word is `nom`,
+`noun` or `n`); with word forms, a base word that has a noun line comes first.
+Nothing is left out, only reordered, and the answer says `noun_first: true`.
+The page sends the word in front of a clicked word as `before`; the server
+decides whether it is an article. `d'` and every other word leave the order
+as it is (so `je la tire` also shows the noun first: the rule does not read
+the sentence).
 
 ## Word forms
 
@@ -117,7 +144,11 @@ know nothing about the sentence:
   (at most 6). `match` is `"inflected"`.
 - A word found by the plain steps keeps that answer. If the irregular table
   also knows it (`a`, found as `à` without accents, is also `avoir`), the page
-  adds "may also be a form of" with that verb.
+  adds "may also be a form of" with that verb. A found word ending in `-é`,
+  `-ée`, `-és` or `-ées` whose `-er` verb the file has (`arrivée`: `arriver`)
+  gets that verb the same way, read from the spelling only, never from how
+  the word's lines are written; a word the irregular table knows gets only
+  the table's verbs.
 - Accents are ignored only for an `-er` stem's accent change (`achète` →
   `acheter`), never for the other rules.
 - What the rules do not cover: names, numbers written with hyphens
@@ -134,16 +165,26 @@ know nothing about the sentence:
   quotes, and on text outside the passage or transcript do nothing.
 - Keyboard and phones: type the word in the box and press Enter, or select a
   word or phrase and press "Look up the selected text".
+- With an answer shown, the meanings are the first thing in the panel; the
+  help, the box and the two buttons fold behind one "Type or select a word"
+  button (they are shown while there is no answer, and stay open after a word
+  typed in the box). When the panel, stuck to the bottom of the screen, lies
+  over the line just tapped, the page moves up just enough to show that line,
+  after a moment (600 ms) so that a double-click still selects the word.
+- The last line of the panel names the dictionary's source and licence (see
+  "Source and licence line" above).
 - The answer for a word appears in under a second (it is a memory lookup).
 - English and 简体中文 interfaces.
 
 ## Requests
 
 - `GET /dictionary/status` answers `{state: "disabled" | "ready" | "error",
-  entries, message, format}`. `message` says why when `state` is `error` and
-  never contains the file's path.
-- `GET /dictionary/lookup?word=…` answers `{word, normalized, found, match,
-  entries: [{word, pos, meanings}], forms: [{lemma, of, rules, entries}]}`
+  entries, message, format, source, licence, licence_url}`. `message` says why when `state` is `error` and
+  never contains the file's path; `source`, `licence` and `licence_url` are
+  empty without a `LICENCE.txt`.
+- `GET /dictionary/lookup?word=…&before=…` (`before` optional, at most 100
+  characters: the word in front on the page) answers `{word, normalized, found, match,
+  entries: [{word, pos, meanings}], forms: [{lemma, of, rules, entries}], noun_first}`
   (`entries` and `forms` are `[]`, never null, when not found). `match` is
   `exact`, `accent_folded`, `after_elision`, `inflected` or empty; with
   `inflected`, `entries` holds every form's entries in order. 400 for an empty word or one over 100 characters; 503 (with `state`
