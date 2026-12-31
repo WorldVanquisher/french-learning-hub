@@ -44,6 +44,7 @@ const (
 	MatchExact        Match = "exact"         // same word after case and apostrophe normalization
 	MatchAccentFolded Match = "accent_folded" // found only when accents were ignored
 	MatchAfterElision Match = "after_elision" // l'eau looked up as eau
+	MatchInflected    Match = "inflected"     // found only through word-form rules (forms.go)
 )
 
 // Entry is one line of the file.
@@ -59,6 +60,33 @@ type Result struct {
 	Normalized string  `json:"normalized"`
 	Match      Match   `json:"match"`
 	Entries    []Entry `json:"entries"`
+	// Forms is never nil. With MatchInflected it lists every base word the
+	// word-form rules found (Entries is all their entries, in the same order).
+	// With another match it lists the irregular-table base words the found word
+	// may also be a form of (a: avoir, beside à); their entries stay out of Entries.
+	Forms []Form `json:"forms"`
+}
+
+// Inflected reports whether the entries were found through a word-form rule.
+func (r Result) Inflected() bool { return r.Match == MatchInflected }
+
+// BaseWords lists the distinct dictionary words shown as the answer, in order.
+func (r Result) BaseWords() []string {
+	var out []string
+	if r.Inflected() {
+		for _, f := range r.Forms {
+			out = append(out, f.Lemma)
+		}
+		return out
+	}
+	seen := map[string]bool{}
+	for _, e := range r.Entries {
+		if !seen[e.Word] {
+			seen[e.Word] = true
+			out = append(out, e.Word)
+		}
+	}
+	return out
 }
 
 // Dictionary is an immutable in-memory index.
@@ -238,11 +266,37 @@ func (d *Dictionary) pick(idx []int) []Entry {
 // Lookup finds a word by the documented rules, in this order: the whole
 // query exactly, the whole query without accents, then (only when the query
 // has an apostrophe, as in l'eau) the part after the last apostrophe, exactly
-// and without accents. It does not reduce a form to its lemma. Entries that
-// share a key come in file order.
+// and without accents. Only when all of these find nothing, the word-form
+// rules (forms.go) propose base words; every one the file has is returned in
+// Forms, none is picked. Entries that share a key come in file order.
 func (d *Dictionary) Lookup(query string) Result {
+	res := d.lookupPlain(query)
+	if res.Normalized == "" {
+		return res
+	}
+	if len(res.Entries) > 0 {
+		of := res.Normalized
+		if res.Match == MatchAfterElision {
+			of = strings.TrimLeft(of[strings.LastIndex(of, "'")+1:], "'")
+		}
+		if also := d.alsoIrregular(of, res.Entries); len(also) > 0 {
+			res.Forms = also
+		}
+		return res
+	}
+	if forms := d.inflected(res.Normalized); len(forms) > 0 {
+		res.Match, res.Forms = MatchInflected, forms
+		for _, f := range forms {
+			res.Entries = append(res.Entries, f.Entries...)
+		}
+	}
+	return res
+}
+
+// lookupPlain is the lookup without word-form rules.
+func (d *Dictionary) lookupPlain(query string) Result {
 	key := Normalize(query)
-	res := Result{Query: query, Normalized: key, Entries: []Entry{}}
+	res := Result{Query: query, Normalized: key, Entries: []Entry{}, Forms: []Form{}}
 	if key == "" {
 		return res
 	}

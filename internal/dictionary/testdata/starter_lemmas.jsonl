@@ -1,0 +1,607 @@
+{"word": "à", "pos": "prép", "meanings": ["to", "at"]}
+{"word": "abonnement", "pos": "nom", "meanings": ["subscription"]}
+{"word": "abonner", "pos": "verbe", "meanings": ["to subscribe"]}
+{"word": "accepter", "pos": "verbe", "meanings": ["to accept"]}
+{"word": "accueil", "pos": "nom", "meanings": ["welcome", "front desk"]}
+{"word": "accueillir", "pos": "verbe", "meanings": ["to welcome"]}
+{"word": "acheter", "pos": "verbe", "meanings": ["to buy"]}
+{"word": "activer", "pos": "verbe", "meanings": ["to activate"]}
+{"word": "activité", "pos": "nom", "meanings": ["activity"]}
+{"word": "adresse", "pos": "nom", "meanings": ["address"]}
+{"word": "adulte", "pos": "nom", "meanings": ["adult"]}
+{"word": "agir", "pos": "verbe", "meanings": ["to act"]}
+{"word": "ah", "pos": "interj", "meanings": ["ah"]}
+{"word": "aide", "pos": "nom", "meanings": ["help"]}
+{"word": "aider", "pos": "verbe", "meanings": ["to help"]}
+{"word": "aimer", "pos": "verbe", "meanings": ["to like", "to love"]}
+{"word": "ajouter", "pos": "verbe", "meanings": ["to add"]}
+{"word": "alerte", "pos": "nom", "meanings": ["alert"]}
+{"word": "alimentaire", "pos": "adj", "meanings": ["food (adj.)"]}
+{"word": "allée", "pos": "nom", "meanings": ["aisle", "driveway"]}
+{"word": "aller", "pos": "verbe", "meanings": ["to go"]}
+{"word": "allonger", "pos": "verbe", "meanings": ["to lengthen", "to lie down"]}
+{"word": "alors", "pos": "adv", "meanings": ["then", "so"]}
+{"word": "améliorer", "pos": "verbe", "meanings": ["to improve"]}
+{"word": "amende", "pos": "nom", "meanings": ["fine (penalty)"]}
+{"word": "ami", "pos": "nom", "meanings": ["friend"]}
+{"word": "an", "pos": "nom", "meanings": ["year"]}
+{"word": "anglais", "pos": "nom", "meanings": ["English"]}
+{"word": "année", "pos": "nom", "meanings": ["year"]}
+{"word": "appartement", "pos": "nom", "meanings": ["apartment"]}
+{"word": "appel", "pos": "nom", "meanings": ["call"]}
+{"word": "appeler", "pos": "verbe", "meanings": ["to call"]}
+{"word": "application", "pos": "nom", "meanings": ["application", "app"]}
+{"word": "apporter", "pos": "verbe", "meanings": ["to bring"]}
+{"word": "apprécier", "pos": "verbe", "meanings": ["to appreciate"]}
+{"word": "apprendre", "pos": "verbe", "meanings": ["to learn"]}
+{"word": "après", "pos": "prép", "meanings": ["after"]}
+{"word": "arrêt", "pos": "nom", "meanings": ["stop"]}
+{"word": "arrivant", "pos": "nom", "meanings": ["newcomer"]}
+{"word": "arrivée", "pos": "nom", "meanings": ["arrival"]}
+{"word": "arriver", "pos": "verbe", "meanings": ["to arrive"]}
+{"word": "asseoir", "pos": "verbe", "meanings": ["to sit (s'asseoir)"]}
+{"word": "assez", "pos": "adv", "meanings": ["enough", "fairly"]}
+{"word": "assurance", "pos": "nom", "meanings": ["insurance"]}
+{"word": "atelier", "pos": "nom", "meanings": ["workshop"]}
+{"word": "atout", "pos": "nom", "meanings": ["asset"]}
+{"word": "attendre", "pos": "verbe", "meanings": ["to wait"]}
+{"word": "attente", "pos": "nom", "meanings": ["wait"]}
+{"word": "attention", "pos": "nom", "meanings": ["attention"]}
+{"word": "au", "pos": "prép", "meanings": ["to the", "at the"]}
+{"word": "au-dessus", "pos": "adv", "meanings": ["above"]}
+{"word": "aucun", "pos": "dét", "meanings": ["no", "none"]}
+{"word": "aujourd'hui", "pos": "adv", "meanings": ["today"]}
+{"word": "aussi", "pos": "adv", "meanings": ["also", "too"]}
+{"word": "autant", "pos": "adv", "meanings": ["as much"]}
+{"word": "autobus", "pos": "nom", "meanings": ["bus"]}
+{"word": "autour", "pos": "adv", "meanings": ["around"]}
+{"word": "autre", "pos": "adj", "meanings": ["other"]}
+{"word": "aux", "pos": "prép", "meanings": ["to the (plural)"]}
+{"word": "avance", "pos": "nom", "meanings": ["advance"]}
+{"word": "avant", "pos": "prép", "meanings": ["before"]}
+{"word": "avec", "pos": "prép", "meanings": ["with"]}
+{"word": "avertissement", "pos": "nom", "meanings": ["warning"]}
+{"word": "avoir", "pos": "verbe", "meanings": ["to have"]}
+{"word": "avril", "pos": "nom", "meanings": ["April"]}
+{"word": "bac", "pos": "nom", "meanings": ["bin"]}
+{"word": "bail", "pos": "nom", "meanings": ["lease"]}
+{"word": "baisser", "pos": "verbe", "meanings": ["to lower"]}
+{"word": "banque", "pos": "nom", "meanings": ["bank"]}
+{"word": "bâton", "pos": "nom", "meanings": ["stick"]}
+{"word": "beaucoup", "pos": "adv", "meanings": ["a lot"]}
+{"word": "bénévolat", "pos": "nom", "meanings": ["volunteering"]}
+{"word": "bénévole", "pos": "nom", "meanings": ["volunteer"]}
+{"word": "besoin", "pos": "nom", "meanings": ["need"]}
+{"word": "bibliothèque", "pos": "nom", "meanings": ["library"]}
+{"word": "bien", "pos": "adv", "meanings": ["well"]}
+{"word": "bienvenue", "pos": "nom", "meanings": ["welcome"]}
+{"word": "bilan", "pos": "nom", "meanings": ["assessment"]}
+{"word": "blé", "pos": "nom", "meanings": ["wheat"]}
+{"word": "bleu", "pos": "adj", "meanings": ["blue"]}
+{"word": "bois", "pos": "nom", "meanings": ["wood"]}
+{"word": "boîte", "pos": "nom", "meanings": ["box"]}
+{"word": "bon", "pos": "adj", "meanings": ["good"]}
+{"word": "bonjour", "pos": "interj", "meanings": ["hello"]}
+{"word": "bonsoir", "pos": "interj", "meanings": ["good evening"]}
+{"word": "botte", "pos": "nom", "meanings": ["boot"]}
+{"word": "bruit", "pos": "nom", "meanings": ["noise"]}
+{"word": "ça", "pos": "pron", "meanings": ["that", "it"]}
+{"word": "cabane", "pos": "nom", "meanings": ["cabin", "shack"]}
+{"word": "cabine", "pos": "nom", "meanings": ["booth", "fitting room"]}
+{"word": "café", "pos": "nom", "meanings": ["coffee", "café"]}
+{"word": "caisse", "pos": "nom", "meanings": ["checkout"]}
+{"word": "calmement", "pos": "adv", "meanings": ["calmly"]}
+{"word": "car", "pos": "conj", "meanings": ["because"]}
+{"word": "carte", "pos": "nom", "meanings": ["card", "map"]}
+{"word": "ce", "pos": "dét", "meanings": ["this", "that"]}
+{"word": "cent", "pos": "num", "meanings": ["hundred"]}
+{"word": "centimètre", "pos": "nom", "meanings": ["centimetre"]}
+{"word": "centre", "pos": "nom", "meanings": ["centre"]}
+{"word": "cependant", "pos": "adv", "meanings": ["however"]}
+{"word": "certain", "pos": "adj", "meanings": ["certain", "some"]}
+{"word": "ces", "pos": "dét", "meanings": ["these", "those"]}
+{"word": "cette", "pos": "dét", "meanings": ["this", "that (feminine)"]}
+{"word": "ceux", "pos": "pron", "meanings": ["those"]}
+{"word": "chacun", "pos": "pron", "meanings": ["each one"]}
+{"word": "changer", "pos": "verbe", "meanings": ["to change"]}
+{"word": "chaque", "pos": "dét", "meanings": ["each"]}
+{"word": "chaud", "pos": "adj", "meanings": ["warm", "hot"]}
+{"word": "chaudement", "pos": "adv", "meanings": ["warmly"]}
+{"word": "cheddar", "pos": "nom", "meanings": ["cheddar"]}
+{"word": "chèque", "pos": "nom", "meanings": ["cheque"]}
+{"word": "cher", "pos": "adj", "meanings": ["dear", "expensive"]}
+{"word": "chercher", "pos": "verbe", "meanings": ["to look for"]}
+{"word": "chez", "pos": "prép", "meanings": ["at the home of"]}
+{"word": "chose", "pos": "nom", "meanings": ["thing"]}
+{"word": "cinq", "pos": "num", "meanings": ["five"]}
+{"word": "cinquante", "pos": "num", "meanings": ["fifty"]}
+{"word": "classement", "pos": "nom", "meanings": ["sorting", "ranking"]}
+{"word": "clé", "pos": "nom", "meanings": ["key"]}
+{"word": "client", "pos": "nom", "meanings": ["customer"]}
+{"word": "clientèle", "pos": "nom", "meanings": ["customers"]}
+{"word": "clinique", "pos": "nom", "meanings": ["clinic"]}
+{"word": "club", "pos": "nom", "meanings": ["club"]}
+{"word": "coin", "pos": "nom", "meanings": ["corner"]}
+{"word": "collègue", "pos": "nom", "meanings": ["colleague"]}
+{"word": "combien", "pos": "adv", "meanings": ["how much", "how many"]}
+{"word": "comme", "pos": "conj", "meanings": ["like", "as"]}
+{"word": "commencer", "pos": "verbe", "meanings": ["to begin"]}
+{"word": "comment", "pos": "adv", "meanings": ["how"]}
+{"word": "commis", "pos": "nom", "meanings": ["clerk"]}
+{"word": "commun", "pos": "adj", "meanings": ["common", "shared"]}
+{"word": "communautaire", "pos": "adj", "meanings": ["community (adj.)"]}
+{"word": "communiquer", "pos": "verbe", "meanings": ["to communicate"]}
+{"word": "complet", "pos": "adj", "meanings": ["complete", "full"]}
+{"word": "comprendre", "pos": "verbe", "meanings": ["to understand"]}
+{"word": "compte", "pos": "nom", "meanings": ["account"]}
+{"word": "comptoir", "pos": "nom", "meanings": ["counter"]}
+{"word": "concerner", "pos": "verbe", "meanings": ["to concern"]}
+{"word": "connaissance", "pos": "nom", "meanings": ["knowledge", "acquaintance"]}
+{"word": "conseil", "pos": "nom", "meanings": ["advice"]}
+{"word": "conseiller", "pos": "verbe", "meanings": ["to advise"]}
+{"word": "conserve", "pos": "nom", "meanings": ["canned food"]}
+{"word": "consultation", "pos": "nom", "meanings": ["consultation"]}
+{"word": "consulter", "pos": "verbe", "meanings": ["to consult"]}
+{"word": "contacter", "pos": "verbe", "meanings": ["to contact"]}
+{"word": "continuer", "pos": "verbe", "meanings": ["to continue"]}
+{"word": "convenir", "pos": "verbe", "meanings": ["to suit"]}
+{"word": "conversation", "pos": "nom", "meanings": ["conversation"]}
+{"word": "côté", "pos": "nom", "meanings": ["side"]}
+{"word": "couler", "pos": "verbe", "meanings": ["to flow", "to run"]}
+{"word": "courriel", "pos": "nom", "meanings": ["email"]}
+{"word": "cours", "pos": "nom", "meanings": ["course", "class"]}
+{"word": "court", "pos": "adj", "meanings": ["short"]}
+{"word": "coûter", "pos": "verbe", "meanings": ["to cost"]}
+{"word": "crêpe", "pos": "nom", "meanings": ["crêpe"]}
+{"word": "cv", "pos": "nom", "meanings": ["CV", "résumé"]}
+{"word": "d'abord", "pos": "adv", "meanings": ["first"]}
+{"word": "d'accord", "pos": "adv", "meanings": ["okay", "agreed"]}
+{"word": "dans", "pos": "prép", "meanings": ["in"]}
+{"word": "date", "pos": "nom", "meanings": ["date"]}
+{"word": "de", "pos": "prép", "meanings": ["of", "from"]}
+{"word": "débit", "pos": "nom", "meanings": ["debit", "speed"]}
+{"word": "début", "pos": "nom", "meanings": ["beginning"]}
+{"word": "décembre", "pos": "nom", "meanings": ["December"]}
+{"word": "degré", "pos": "nom", "meanings": ["degree"]}
+{"word": "déjà", "pos": "adv", "meanings": ["already"]}
+{"word": "demain", "pos": "adv", "meanings": ["tomorrow"]}
+{"word": "demande", "pos": "nom", "meanings": ["request"]}
+{"word": "demander", "pos": "verbe", "meanings": ["to ask"]}
+{"word": "dépanneur", "pos": "nom", "meanings": ["corner store"]}
+{"word": "dépasser", "pos": "verbe", "meanings": ["to exceed"]}
+{"word": "depuis", "pos": "prép", "meanings": ["since", "for"]}
+{"word": "déranger", "pos": "verbe", "meanings": ["to disturb"]}
+{"word": "derrière", "pos": "prép", "meanings": ["behind"]}
+{"word": "des", "pos": "dét", "meanings": ["some", "of the"]}
+{"word": "dès", "pos": "prép", "meanings": ["from", "as soon as"]}
+{"word": "descendre", "pos": "verbe", "meanings": ["to go down", "to get off"]}
+{"word": "désolé", "pos": "adj", "meanings": ["sorry"]}
+{"word": "deux", "pos": "num", "meanings": ["two"]}
+{"word": "deuxième", "pos": "adj", "meanings": ["second"]}
+{"word": "devant", "pos": "prép", "meanings": ["in front of"]}
+{"word": "devenir", "pos": "verbe", "meanings": ["to become"]}
+{"word": "devoir", "pos": "verbe", "meanings": ["must", "to have to"]}
+{"word": "dimanche", "pos": "nom", "meanings": ["Sunday"]}
+{"word": "dire", "pos": "verbe", "meanings": ["to say"]}
+{"word": "directement", "pos": "adv", "meanings": ["directly"]}
+{"word": "discuter", "pos": "verbe", "meanings": ["to discuss"]}
+{"word": "disponible", "pos": "adj", "meanings": ["available"]}
+{"word": "distribuer", "pos": "verbe", "meanings": ["to hand out"]}
+{"word": "dix", "pos": "num", "meanings": ["ten"]}
+{"word": "dizaine", "pos": "nom", "meanings": ["about ten"]}
+{"word": "document", "pos": "nom", "meanings": ["document"]}
+{"word": "dollar", "pos": "nom", "meanings": ["dollar"]}
+{"word": "don", "pos": "nom", "meanings": ["donation"]}
+{"word": "donc", "pos": "conj", "meanings": ["so"]}
+{"word": "donnée", "pos": "nom", "meanings": ["data"]}
+{"word": "donner", "pos": "verbe", "meanings": ["to give"]}
+{"word": "doux", "pos": "adj", "meanings": ["soft", "mild"]}
+{"word": "douze", "pos": "num", "meanings": ["twelve"]}
+{"word": "droit", "pos": "nom", "meanings": ["right"]}
+{"word": "droite", "pos": "nom", "meanings": ["right (side)"]}
+{"word": "du", "pos": "dét", "meanings": ["some", "of the"]}
+{"word": "durer", "pos": "verbe", "meanings": ["to last"]}
+{"word": "écrire", "pos": "verbe", "meanings": ["to write"]}
+{"word": "eh", "pos": "interj", "meanings": ["hey"]}
+{"word": "elle", "pos": "pron", "meanings": ["she", "her"]}
+{"word": "employeur", "pos": "nom", "meanings": ["employer"]}
+{"word": "emporter", "pos": "verbe", "meanings": ["to take away"]}
+{"word": "emprunter", "pos": "verbe", "meanings": ["to borrow"]}
+{"word": "en", "pos": "prép", "meanings": ["in", "of it"]}
+{"word": "enchanté", "pos": "adj", "meanings": ["pleased to meet you"]}
+{"word": "encore", "pos": "adv", "meanings": ["still", "again"]}
+{"word": "énergie", "pos": "nom", "meanings": ["energy"]}
+{"word": "enfant", "pos": "nom", "meanings": ["child"]}
+{"word": "engager", "pos": "verbe", "meanings": ["to commit", "to hire"]}
+{"word": "enrouler", "pos": "verbe", "meanings": ["to wrap", "to roll up"]}
+{"word": "ensemble", "pos": "adv", "meanings": ["together"]}
+{"word": "entendre", "pos": "verbe", "meanings": ["to hear"]}
+{"word": "entier", "pos": "adj", "meanings": ["whole"]}
+{"word": "entraîner", "pos": "verbe", "meanings": ["to train"]}
+{"word": "entre", "pos": "prép", "meanings": ["between"]}
+{"word": "entrée", "pos": "nom", "meanings": ["entrance"]}
+{"word": "entreposage", "pos": "nom", "meanings": ["storage"]}
+{"word": "entrevue", "pos": "nom", "meanings": ["interview"]}
+{"word": "environ", "pos": "adv", "meanings": ["about"]}
+{"word": "envoyer", "pos": "verbe", "meanings": ["to send"]}
+{"word": "épargne", "pos": "nom", "meanings": ["savings"]}
+{"word": "épicerie", "pos": "nom", "meanings": ["grocery"]}
+{"word": "équipe", "pos": "nom", "meanings": ["team"]}
+{"word": "érable", "pos": "nom", "meanings": ["maple"]}
+{"word": "espace", "pos": "nom", "meanings": ["space"]}
+{"word": "essai", "pos": "nom", "meanings": ["trial"]}
+{"word": "essayage", "pos": "nom", "meanings": ["fitting"]}
+{"word": "essayer", "pos": "verbe", "meanings": ["to try"]}
+{"word": "et", "pos": "conj", "meanings": ["and"]}
+{"word": "étage", "pos": "nom", "meanings": ["floor"]}
+{"word": "été", "pos": "nom", "meanings": ["summer"]}
+{"word": "être", "pos": "verbe", "meanings": ["to be"]}
+{"word": "étude", "pos": "nom", "meanings": ["study"]}
+{"word": "étudiant", "pos": "nom", "meanings": ["student"]}
+{"word": "éviter", "pos": "verbe", "meanings": ["to avoid"]}
+{"word": "exactement", "pos": "adv", "meanings": ["exactly"]}
+{"word": "examen", "pos": "nom", "meanings": ["exam"]}
+{"word": "excuser", "pos": "verbe", "meanings": ["to excuse"]}
+{"word": "exemple", "pos": "nom", "meanings": ["example"]}
+{"word": "expérience", "pos": "nom", "meanings": ["experience"]}
+{"word": "expression", "pos": "nom", "meanings": ["expression"]}
+{"word": "face", "pos": "nom", "meanings": ["face", "front"]}
+{"word": "facile", "pos": "adj", "meanings": ["easy"]}
+{"word": "facture", "pos": "nom", "meanings": ["bill"]}
+{"word": "faire", "pos": "verbe", "meanings": ["to do", "to make"]}
+{"word": "falloir", "pos": "verbe", "meanings": ["to be necessary"]}
+{"word": "famille", "pos": "nom", "meanings": ["family"]}
+{"word": "fermer", "pos": "verbe", "meanings": ["to close"]}
+{"word": "fête", "pos": "nom", "meanings": ["party", "holiday"]}
+{"word": "fève", "pos": "nom", "meanings": ["bean"]}
+{"word": "fidélité", "pos": "nom", "meanings": ["loyalty"]}
+{"word": "fièvre", "pos": "nom", "meanings": ["fever"]}
+{"word": "fils", "pos": "nom", "meanings": ["son"]}
+{"word": "fin", "pos": "nom", "meanings": ["end"]}
+{"word": "fond", "pos": "nom", "meanings": ["bottom", "back"]}
+{"word": "forfait", "pos": "nom", "meanings": ["plan", "package"]}
+{"word": "formation", "pos": "nom", "meanings": ["training"]}
+{"word": "formulaire", "pos": "nom", "meanings": ["form"]}
+{"word": "fort", "pos": "adj", "meanings": ["strong"]}
+{"word": "frais", "pos": "adj", "meanings": ["fresh", "cool"]}
+{"word": "français", "pos": "nom", "meanings": ["French"]}
+{"word": "frapper", "pos": "verbe", "meanings": ["to knock"]}
+{"word": "froid", "pos": "adj", "meanings": ["cold"]}
+{"word": "fromage", "pos": "nom", "meanings": ["cheese"]}
+{"word": "fruit", "pos": "nom", "meanings": ["fruit"]}
+{"word": "garage", "pos": "nom", "meanings": ["garage"]}
+{"word": "garder", "pos": "verbe", "meanings": ["to keep"]}
+{"word": "gestion", "pos": "nom", "meanings": ["management"]}
+{"word": "gigaoctet", "pos": "nom", "meanings": ["gigabyte"]}
+{"word": "glissant", "pos": "adj", "meanings": ["slippery"]}
+{"word": "gorge", "pos": "nom", "meanings": ["throat"]}
+{"word": "gratuit", "pos": "adj", "meanings": ["free"]}
+{"word": "grave", "pos": "adj", "meanings": ["serious"]}
+{"word": "gris", "pos": "adj", "meanings": ["grey"]}
+{"word": "groupe", "pos": "nom", "meanings": ["group"]}
+{"word": "guitare", "pos": "nom", "meanings": ["guitar"]}
+{"word": "habiller", "pos": "verbe", "meanings": ["to dress"]}
+{"word": "habiter", "pos": "verbe", "meanings": ["to live"]}
+{"word": "habituel", "pos": "adj", "meanings": ["usual"]}
+{"word": "heure", "pos": "nom", "meanings": ["hour"]}
+{"word": "hiver", "pos": "nom", "meanings": ["winter"]}
+{"word": "huit", "pos": "num", "meanings": ["eight"]}
+{"word": "humeur", "pos": "nom", "meanings": ["mood"]}
+{"word": "ici", "pos": "adv", "meanings": ["here"]}
+{"word": "identité", "pos": "nom", "meanings": ["identity"]}
+{"word": "il", "pos": "pron", "meanings": ["he", "it"]}
+{"word": "illimité", "pos": "adj", "meanings": ["unlimited"]}
+{"word": "ils", "pos": "pron", "meanings": ["they"]}
+{"word": "immeuble", "pos": "nom", "meanings": ["building"]}
+{"word": "inquiéter", "pos": "verbe", "meanings": ["to worry"]}
+{"word": "inscription", "pos": "nom", "meanings": ["registration"]}
+{"word": "insérer", "pos": "verbe", "meanings": ["to insert"]}
+{"word": "installation", "pos": "nom", "meanings": ["installation"]}
+{"word": "installer", "pos": "verbe", "meanings": ["to install"]}
+{"word": "instant", "pos": "nom", "meanings": ["moment"]}
+{"word": "intermédiaire", "pos": "adj", "meanings": ["intermediate"]}
+{"word": "jamais", "pos": "adv", "meanings": ["never"]}
+{"word": "jambon", "pos": "nom", "meanings": ["ham"]}
+{"word": "je", "pos": "pron", "meanings": ["I"]}
+{"word": "jeudi", "pos": "nom", "meanings": ["Thursday"]}
+{"word": "jouer", "pos": "verbe", "meanings": ["to play"]}
+{"word": "jour", "pos": "nom", "meanings": ["day"]}
+{"word": "journée", "pos": "nom", "meanings": ["day"]}
+{"word": "jusque", "pos": "prép", "meanings": ["until", "up to"]}
+{"word": "juste", "pos": "adj", "meanings": ["just", "fair"]}
+{"word": "la", "pos": "dét", "meanings": ["the"]}
+{"word": "là", "pos": "adv", "meanings": ["there"]}
+{"word": "lait", "pos": "nom", "meanings": ["milk"]}
+{"word": "lard", "pos": "nom", "meanings": ["bacon"]}
+{"word": "le", "pos": "dét", "meanings": ["the"]}
+{"word": "léger", "pos": "adj", "meanings": ["light"]}
+{"word": "légume", "pos": "nom", "meanings": ["vegetable"]}
+{"word": "les", "pos": "dét", "meanings": ["the (plural)"]}
+{"word": "leur", "pos": "dét", "meanings": ["their", "them"]}
+{"word": "libre", "pos": "adj", "meanings": ["free"]}
+{"word": "lieu", "pos": "nom", "meanings": ["place"]}
+{"word": "limite", "pos": "nom", "meanings": ["limit"]}
+{"word": "limiter", "pos": "verbe", "meanings": ["to limit"]}
+{"word": "livre", "pos": "nom", "meanings": ["book"]}
+{"word": "locataire", "pos": "nom", "meanings": ["tenant"]}
+{"word": "loin", "pos": "adv", "meanings": ["far"]}
+{"word": "lui", "pos": "pron", "meanings": ["him", "to him"]}
+{"word": "lundi", "pos": "nom", "meanings": ["Monday"]}
+{"word": "ma", "pos": "dét", "meanings": ["my"]}
+{"word": "madame", "pos": "nom", "meanings": ["madam"]}
+{"word": "mai", "pos": "nom", "meanings": ["May"]}
+{"word": "maintenant", "pos": "adv", "meanings": ["now"]}
+{"word": "mais", "pos": "conj", "meanings": ["but"]}
+{"word": "maison", "pos": "nom", "meanings": ["house"]}
+{"word": "mal", "pos": "adv", "meanings": ["badly"]}
+{"word": "maladie", "pos": "nom", "meanings": ["illness"]}
+{"word": "manger", "pos": "verbe", "meanings": ["to eat"]}
+{"word": "manteau", "pos": "nom", "meanings": ["coat"]}
+{"word": "marché", "pos": "nom", "meanings": ["market"]}
+{"word": "mardi", "pos": "nom", "meanings": ["Tuesday"]}
+{"word": "mars", "pos": "nom", "meanings": ["March"]}
+{"word": "matin", "pos": "nom", "meanings": ["morning"]}
+{"word": "me", "pos": "pron", "meanings": ["me", "myself"]}
+{"word": "médecin", "pos": "nom", "meanings": ["doctor"]}
+{"word": "médical", "pos": "adj", "meanings": ["medical"]}
+{"word": "meilleur", "pos": "adj", "meanings": ["better", "best"]}
+{"word": "même", "pos": "adj", "meanings": ["same", "even"]}
+{"word": "mensuel", "pos": "adj", "meanings": ["monthly"]}
+{"word": "mentionner", "pos": "verbe", "meanings": ["to mention"]}
+{"word": "merci", "pos": "interj", "meanings": ["thank you"]}
+{"word": "mercredi", "pos": "nom", "meanings": ["Wednesday"]}
+{"word": "mes", "pos": "dét", "meanings": ["my (plural)"]}
+{"word": "météo", "pos": "nom", "meanings": ["weather forecast"]}
+{"word": "métro", "pos": "nom", "meanings": ["subway"]}
+{"word": "mettre", "pos": "verbe", "meanings": ["to put"]}
+{"word": "midi", "pos": "nom", "meanings": ["noon"]}
+{"word": "mieux", "pos": "adv", "meanings": ["better"]}
+{"word": "minuit", "pos": "nom", "meanings": ["midnight"]}
+{"word": "minute", "pos": "nom", "meanings": ["minute"]}
+{"word": "mitaine", "pos": "nom", "meanings": ["mitten"]}
+{"word": "modèle", "pos": "nom", "meanings": ["model"]}
+{"word": "moi", "pos": "pron", "meanings": ["me"]}
+{"word": "moins", "pos": "adv", "meanings": ["less"]}
+{"word": "mois", "pos": "nom", "meanings": ["month"]}
+{"word": "moitié", "pos": "nom", "meanings": ["half"]}
+{"word": "moment", "pos": "nom", "meanings": ["moment"]}
+{"word": "mon", "pos": "dét", "meanings": ["my"]}
+{"word": "monde", "pos": "nom", "meanings": ["world", "people"]}
+{"word": "monsieur", "pos": "nom", "meanings": ["sir"]}
+{"word": "montrer", "pos": "verbe", "meanings": ["to show"]}
+{"word": "moyenne", "pos": "nom", "meanings": ["average"]}
+{"word": "musique", "pos": "nom", "meanings": ["music"]}
+{"word": "ne", "pos": "adv", "meanings": ["not (with pas)"]}
+{"word": "nécessaire", "pos": "adj", "meanings": ["necessary"]}
+{"word": "neige", "pos": "nom", "meanings": ["snow"]}
+{"word": "nettoyer", "pos": "verbe", "meanings": ["to clean"]}
+{"word": "neuf", "pos": "num", "meanings": ["nine"]}
+{"word": "niveau", "pos": "nom", "meanings": ["level"]}
+{"word": "non", "pos": "adv", "meanings": ["no"]}
+{"word": "normal", "pos": "adj", "meanings": ["normal"]}
+{"word": "normalement", "pos": "adv", "meanings": ["normally"]}
+{"word": "notre", "pos": "dét", "meanings": ["our"]}
+{"word": "nourriture", "pos": "nom", "meanings": ["food"]}
+{"word": "nous", "pos": "pron", "meanings": ["we", "us"]}
+{"word": "nouveau", "pos": "adj", "meanings": ["new"]}
+{"word": "nouvellement", "pos": "adv", "meanings": ["newly"]}
+{"word": "novembre", "pos": "nom", "meanings": ["November"]}
+{"word": "nuit", "pos": "nom", "meanings": ["night"]}
+{"word": "numéro", "pos": "nom", "meanings": ["number"]}
+{"word": "obligatoire", "pos": "adj", "meanings": ["compulsory"]}
+{"word": "occuper", "pos": "verbe", "meanings": ["to occupy"]}
+{"word": "octobre", "pos": "nom", "meanings": ["October"]}
+{"word": "offre", "pos": "nom", "meanings": ["offer"]}
+{"word": "offrir", "pos": "verbe", "meanings": ["to offer"]}
+{"word": "oh", "pos": "interj", "meanings": ["oh"]}
+{"word": "on", "pos": "pron", "meanings": ["one", "we"]}
+{"word": "onze", "pos": "num", "meanings": ["eleven"]}
+{"word": "organiser", "pos": "verbe", "meanings": ["to organize"]}
+{"word": "ou", "pos": "conj", "meanings": ["or"]}
+{"word": "où", "pos": "adv", "meanings": ["where"]}
+{"word": "oui", "pos": "adv", "meanings": ["yes"]}
+{"word": "ouverture", "pos": "nom", "meanings": ["opening"]}
+{"word": "ouvrir", "pos": "verbe", "meanings": ["to open"]}
+{"word": "pain", "pos": "nom", "meanings": ["bread"]}
+{"word": "panier", "pos": "nom", "meanings": ["basket"]}
+{"word": "par", "pos": "prép", "meanings": ["by", "through"]}
+{"word": "parfait", "pos": "adj", "meanings": ["perfect"]}
+{"word": "parler", "pos": "verbe", "meanings": ["to speak"]}
+{"word": "partir", "pos": "verbe", "meanings": ["to leave"]}
+{"word": "pas", "pos": "adv", "meanings": ["not"]}
+{"word": "passeport", "pos": "nom", "meanings": ["passport"]}
+{"word": "passer", "pos": "verbe", "meanings": ["to pass", "to spend"]}
+{"word": "patient", "pos": "nom", "meanings": ["patient"]}
+{"word": "payer", "pos": "verbe", "meanings": ["to pay"]}
+{"word": "pendant", "pos": "prép", "meanings": ["during"]}
+{"word": "penser", "pos": "verbe", "meanings": ["to think"]}
+{"word": "période", "pos": "nom", "meanings": ["period"]}
+{"word": "permettre", "pos": "verbe", "meanings": ["to allow"]}
+{"word": "permis", "pos": "nom", "meanings": ["permit", "licence"]}
+{"word": "personne", "pos": "nom", "meanings": ["person"]}
+{"word": "peu", "pos": "adv", "meanings": ["little"]}
+{"word": "peur", "pos": "nom", "meanings": ["fear"]}
+{"word": "pharmacie", "pos": "nom", "meanings": ["pharmacy"]}
+{"word": "pharmacien", "pos": "nom", "meanings": ["pharmacist"]}
+{"word": "phrase", "pos": "nom", "meanings": ["sentence"]}
+{"word": "pièce", "pos": "nom", "meanings": ["piece", "room", "document"]}
+{"word": "place", "pos": "nom", "meanings": ["seat", "space", "square"]}
+{"word": "placer", "pos": "verbe", "meanings": ["to place"]}
+{"word": "plainte", "pos": "nom", "meanings": ["complaint"]}
+{"word": "plaire", "pos": "verbe", "meanings": ["to please"]}
+{"word": "plaisir", "pos": "nom", "meanings": ["pleasure"]}
+{"word": "plastique", "pos": "nom", "meanings": ["plastic"]}
+{"word": "plus", "pos": "adv", "meanings": ["more"]}
+{"word": "plusieurs", "pos": "dét", "meanings": ["several"]}
+{"word": "plutôt", "pos": "adv", "meanings": ["rather"]}
+{"word": "pneu", "pos": "nom", "meanings": ["tire"]}
+{"word": "point", "pos": "nom", "meanings": ["point"]}
+{"word": "pomme", "pos": "nom", "meanings": ["apple"]}
+{"word": "populaire", "pos": "adj", "meanings": ["popular"]}
+{"word": "porte", "pos": "nom", "meanings": ["door"]}
+{"word": "possible", "pos": "adj", "meanings": ["possible"]}
+{"word": "poste", "pos": "nom", "meanings": ["position", "post"]}
+{"word": "pour", "pos": "prép", "meanings": ["for"]}
+{"word": "pouvoir", "pos": "verbe", "meanings": ["can", "to be able to"]}
+{"word": "pratiquer", "pos": "verbe", "meanings": ["to practise"]}
+{"word": "préférer", "pos": "verbe", "meanings": ["to prefer"]}
+{"word": "premier", "pos": "adj", "meanings": ["first"]}
+{"word": "prendre", "pos": "verbe", "meanings": ["to take"]}
+{"word": "préparer", "pos": "verbe", "meanings": ["to prepare"]}
+{"word": "près", "pos": "adv", "meanings": ["near"]}
+{"word": "présenter", "pos": "verbe", "meanings": ["to present", "to show"]}
+{"word": "prêt", "pos": "adj", "meanings": ["ready"]}
+{"word": "preuve", "pos": "nom", "meanings": ["proof"]}
+{"word": "prévenir", "pos": "verbe", "meanings": ["to warn", "to let know"]}
+{"word": "prévoir", "pos": "verbe", "meanings": ["to plan", "to forecast"]}
+{"word": "printemps", "pos": "nom", "meanings": ["spring"]}
+{"word": "prix", "pos": "nom", "meanings": ["price", "prize"]}
+{"word": "problème", "pos": "nom", "meanings": ["problem"]}
+{"word": "prochain", "pos": "adj", "meanings": ["next"]}
+{"word": "promenade", "pos": "nom", "meanings": ["walk"]}
+{"word": "proposer", "pos": "verbe", "meanings": ["to offer", "to suggest"]}
+{"word": "propre", "pos": "adj", "meanings": ["clean", "own"]}
+{"word": "puis", "pos": "adv", "meanings": ["then"]}
+{"word": "quand", "pos": "conj", "meanings": ["when"]}
+{"word": "quarante", "pos": "num", "meanings": ["forty"]}
+{"word": "quart", "pos": "nom", "meanings": ["quarter"]}
+{"word": "quartier", "pos": "nom", "meanings": ["neighbourhood"]}
+{"word": "quatre", "pos": "num", "meanings": ["four"]}
+{"word": "quatre-vingt", "pos": "num", "meanings": ["eighty"]}
+{"word": "que", "pos": "conj", "meanings": ["that", "what"]}
+{"word": "quel", "pos": "dét", "meanings": ["which", "what"]}
+{"word": "quelque", "pos": "dét", "meanings": ["some"]}
+{"word": "question", "pos": "nom", "meanings": ["question"]}
+{"word": "qui", "pos": "pron", "meanings": ["who"]}
+{"word": "quinze", "pos": "num", "meanings": ["fifteen"]}
+{"word": "rabais", "pos": "nom", "meanings": ["discount"]}
+{"word": "raison", "pos": "nom", "meanings": ["reason"]}
+{"word": "raisonnable", "pos": "adj", "meanings": ["reasonable"]}
+{"word": "ramasser", "pos": "verbe", "meanings": ["to pick up", "to collect"]}
+{"word": "ranger", "pos": "verbe", "meanings": ["to tidy", "to put away"]}
+{"word": "rappeler", "pos": "verbe", "meanings": ["to call back", "to remind"]}
+{"word": "rapporter", "pos": "verbe", "meanings": ["to bring back"]}
+{"word": "recevoir", "pos": "verbe", "meanings": ["to receive"]}
+{"word": "recyclage", "pos": "nom", "meanings": ["recycling"]}
+{"word": "regarder", "pos": "verbe", "meanings": ["to look at"]}
+{"word": "règlement", "pos": "nom", "meanings": ["rules", "payment"]}
+{"word": "remarquer", "pos": "verbe", "meanings": ["to notice"]}
+{"word": "remplacement", "pos": "nom", "meanings": ["replacement"]}
+{"word": "remplacer", "pos": "verbe", "meanings": ["to replace"]}
+{"word": "remplir", "pos": "verbe", "meanings": ["to fill in"]}
+{"word": "rencontrer", "pos": "verbe", "meanings": ["to meet"]}
+{"word": "rendez-vous", "pos": "nom", "meanings": ["appointment"]}
+{"word": "repas", "pos": "nom", "meanings": ["meal"]}
+{"word": "réservation", "pos": "nom", "meanings": ["reservation"]}
+{"word": "réserver", "pos": "verbe", "meanings": ["to book"]}
+{"word": "résident", "pos": "nom", "meanings": ["resident"]}
+{"word": "rester", "pos": "verbe", "meanings": ["to stay"]}
+{"word": "réutilisable", "pos": "adj", "meanings": ["reusable"]}
+{"word": "revenir", "pos": "verbe", "meanings": ["to come back"]}
+{"word": "rez-de-chaussée", "pos": "nom", "meanings": ["ground floor"]}
+{"word": "rhume", "pos": "nom", "meanings": ["cold (illness)"]}
+{"word": "roman", "pos": "nom", "meanings": ["novel"]}
+{"word": "route", "pos": "nom", "meanings": ["road"]}
+{"word": "rue", "pos": "nom", "meanings": ["street"]}
+{"word": "sa", "pos": "dét", "meanings": ["his", "her"]}
+{"word": "sac", "pos": "nom", "meanings": ["bag"]}
+{"word": "saison", "pos": "nom", "meanings": ["season"]}
+{"word": "salaire", "pos": "nom", "meanings": ["salary"]}
+{"word": "samedi", "pos": "nom", "meanings": ["Saturday"]}
+{"word": "sans", "pos": "prép", "meanings": ["without"]}
+{"word": "savoir", "pos": "verbe", "meanings": ["to know"]}
+{"word": "se", "pos": "pron", "meanings": ["oneself"]}
+{"word": "seize", "pos": "num", "meanings": ["sixteen"]}
+{"word": "semaine", "pos": "nom", "meanings": ["week"]}
+{"word": "sept", "pos": "num", "meanings": ["seven"]}
+{"word": "septembre", "pos": "nom", "meanings": ["September"]}
+{"word": "service", "pos": "nom", "meanings": ["service"]}
+{"word": "servir", "pos": "verbe", "meanings": ["to serve"]}
+{"word": "ses", "pos": "dét", "meanings": ["his", "her (plural)"]}
+{"word": "session", "pos": "nom", "meanings": ["session"]}
+{"word": "seul", "pos": "adj", "meanings": ["alone", "only"]}
+{"word": "seulement", "pos": "adv", "meanings": ["only"]}
+{"word": "sève", "pos": "nom", "meanings": ["sap"]}
+{"word": "si", "pos": "conj", "meanings": ["if"]}
+{"word": "signer", "pos": "verbe", "meanings": ["to sign"]}
+{"word": "silence", "pos": "nom", "meanings": ["silence"]}
+{"word": "simple", "pos": "adj", "meanings": ["simple"]}
+{"word": "sirop", "pos": "nom", "meanings": ["syrup"]}
+{"word": "site", "pos": "nom", "meanings": ["site"]}
+{"word": "situation", "pos": "nom", "meanings": ["situation"]}
+{"word": "six", "pos": "num", "meanings": ["six"]}
+{"word": "soir", "pos": "nom", "meanings": ["evening"]}
+{"word": "soirée", "pos": "nom", "meanings": ["evening"]}
+{"word": "soixante", "pos": "num", "meanings": ["sixty"]}
+{"word": "solde", "pos": "nom", "meanings": ["balance", "sale"]}
+{"word": "sortir", "pos": "verbe", "meanings": ["to go out"]}
+{"word": "sourire", "pos": "nom", "meanings": ["smile"]}
+{"word": "souvent", "pos": "adv", "meanings": ["often"]}
+{"word": "station", "pos": "nom", "meanings": ["station"]}
+{"word": "stresser", "pos": "verbe", "meanings": ["to stress"]}
+{"word": "sucre", "pos": "nom", "meanings": ["sugar"]}
+{"word": "suffire", "pos": "verbe", "meanings": ["to be enough"]}
+{"word": "suivre", "pos": "verbe", "meanings": ["to follow"]}
+{"word": "super", "pos": "adj", "meanings": ["great"]}
+{"word": "supplémentaire", "pos": "adj", "meanings": ["extra"]}
+{"word": "sur", "pos": "prép", "meanings": ["on"]}
+{"word": "sûr", "pos": "adj", "meanings": ["sure"]}
+{"word": "surtout", "pos": "adv", "meanings": ["above all"]}
+{"word": "table", "pos": "nom", "meanings": ["table"]}
+{"word": "tâche", "pos": "nom", "meanings": ["task"]}
+{"word": "taille", "pos": "nom", "meanings": ["size"]}
+{"word": "tard", "pos": "adv", "meanings": ["late"]}
+{"word": "taxe", "pos": "nom", "meanings": ["tax"]}
+{"word": "te", "pos": "pron", "meanings": ["you", "yourself"]}
+{"word": "télécharger", "pos": "verbe", "meanings": ["to download"]}
+{"word": "téléphone", "pos": "nom", "meanings": ["telephone"]}
+{"word": "tempête", "pos": "nom", "meanings": ["storm"]}
+{"word": "temps", "pos": "nom", "meanings": ["time", "weather"]}
+{"word": "terminer", "pos": "verbe", "meanings": ["to finish"]}
+{"word": "test", "pos": "nom", "meanings": ["test"]}
+{"word": "texto", "pos": "nom", "meanings": ["text message"]}
+{"word": "tirer", "pos": "verbe", "meanings": ["to pull"]}
+{"word": "titre", "pos": "nom", "meanings": ["title"]}
+{"word": "toi", "pos": "pron", "meanings": ["you"]}
+{"word": "tôt", "pos": "adv", "meanings": ["early"]}
+{"word": "tout", "pos": "dét", "meanings": ["all", "every"]}
+{"word": "traditionnel", "pos": "adj", "meanings": ["traditional"]}
+{"word": "transport", "pos": "nom", "meanings": ["transport"]}
+{"word": "travail", "pos": "nom", "meanings": ["work"]}
+{"word": "travailler", "pos": "verbe", "meanings": ["to work"]}
+{"word": "trente", "pos": "num", "meanings": ["thirty"]}
+{"word": "très", "pos": "adv", "meanings": ["very"]}
+{"word": "tri", "pos": "nom", "meanings": ["sorting"]}
+{"word": "trier", "pos": "verbe", "meanings": ["to sort"]}
+{"word": "trois", "pos": "num", "meanings": ["three"]}
+{"word": "trouver", "pos": "verbe", "meanings": ["to find"]}
+{"word": "tu", "pos": "pron", "meanings": ["you"]}
+{"word": "tuque", "pos": "nom", "meanings": ["winter hat"]}
+{"word": "un", "pos": "dét", "meanings": ["a", "one"]}
+{"word": "utile", "pos": "adj", "meanings": ["useful"]}
+{"word": "utiliser", "pos": "verbe", "meanings": ["to use"]}
+{"word": "valoir", "pos": "verbe", "meanings": ["to be worth"]}
+{"word": "vendredi", "pos": "nom", "meanings": ["Friday"]}
+{"word": "venir", "pos": "verbe", "meanings": ["to come"]}
+{"word": "vent", "pos": "nom", "meanings": ["wind"]}
+{"word": "vérifier", "pos": "verbe", "meanings": ["to check"]}
+{"word": "vers", "pos": "prép", "meanings": ["towards", "around"]}
+{"word": "verser", "pos": "verbe", "meanings": ["to pour", "to pay"]}
+{"word": "vêtement", "pos": "nom", "meanings": ["garment"]}
+{"word": "ville", "pos": "nom", "meanings": ["city"]}
+{"word": "vingt", "pos": "num", "meanings": ["twenty"]}
+{"word": "vite", "pos": "adv", "meanings": ["quickly"]}
+{"word": "vitesse", "pos": "nom", "meanings": ["speed"]}
+{"word": "voici", "pos": "prép", "meanings": ["here is"]}
+{"word": "voilà", "pos": "prép", "meanings": ["there is"]}
+{"word": "voir", "pos": "verbe", "meanings": ["to see"]}
+{"word": "voisin", "pos": "nom", "meanings": ["neighbour"]}
+{"word": "voiture", "pos": "nom", "meanings": ["car"]}
+{"word": "vos", "pos": "dét", "meanings": ["your (plural)"]}
+{"word": "votre", "pos": "dét", "meanings": ["your"]}
+{"word": "vouloir", "pos": "verbe", "meanings": ["to want"]}
+{"word": "vous", "pos": "pron", "meanings": ["you"]}
+{"word": "vrai", "pos": "adj", "meanings": ["true"]}
+{"word": "vraiment", "pos": "adv", "meanings": ["really"]}
+{"word": "web", "pos": "nom", "meanings": ["web"]}
+{"word": "y", "pos": "pron", "meanings": ["there"]}
