@@ -72,9 +72,12 @@ type SavedPhrase struct {
 	// passage or transcript belongs to (0 when it no longer exists). It is the number
 	// My reports shows for the same lesson.
 	SourceLessonID int64
-	CreatedAt      time.Time // first save
-	Saved          bool      // current state
-	ChangedAt      time.Time // when the current state was recorded
+	// SourceVersion is read, never stored: the version number of that passage or
+	// transcript within its lesson (0 when it no longer exists).
+	SourceVersion int64
+	CreatedAt     time.Time // first save
+	Saved         bool      // current state
+	ChangedAt     time.Time // when the current state was recorded
 }
 
 // ErrSavedPhraseInvalid is a phrase that cannot be saved (400).

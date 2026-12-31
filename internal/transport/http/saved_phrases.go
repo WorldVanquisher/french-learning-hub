@@ -48,17 +48,21 @@ type savedPhraseJSON struct {
 	SourceID       int64  `json:"source_id"`
 	SourcePosition string `json:"source_position"`
 	SourceLessonID *int64 `json:"source_lesson_id"` // reading lesson / listening material; null when gone
+	SourceVersion  *int64 `json:"source_version"`   // passage / transcript version in that lesson; null when gone
 	Saved          bool   `json:"saved"`
 	SavedAt        string `json:"saved_at"`
 	ChangedAt      string `json:"changed_at"`
 }
 
 func toSavedPhrase(p domain.SavedPhrase) savedPhraseJSON {
-	var lesson *int64
+	var lesson, version *int64
 	if p.SourceLessonID > 0 {
 		lesson = &p.SourceLessonID
 	}
-	return savedPhraseJSON{SourceLessonID: lesson, ID: p.ID, Phrase: p.Phrase, Sentence: p.Sentence, SourceKind: p.SourceKind, SourceID: p.SourceID,
+	if p.SourceVersion > 0 {
+		version = &p.SourceVersion
+	}
+	return savedPhraseJSON{SourceLessonID: lesson, SourceVersion: version, ID: p.ID, Phrase: p.Phrase, Sentence: p.Sentence, SourceKind: p.SourceKind, SourceID: p.SourceID,
 		SourcePosition: p.SourcePosition, Saved: p.Saved, SavedAt: ts(p.CreatedAt), ChangedAt: ts(p.ChangedAt)}
 }
 
