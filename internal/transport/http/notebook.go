@@ -55,17 +55,19 @@ type notebookItemJSON struct {
 	Reference string         `json:"reference"`
 	// FLH sections v1: the item's source state, who wrote the reference, and
 	// a newer source version when one exists.
-	SourceStatus    string            `json:"source_status"`
-	ReferenceOrigin string            `json:"reference_origin"`
-	Generator       string            `json:"generator"`
-	LatestVersion   *int              `json:"latest_version"`
-	ExplanationEN   string            `json:"explanation_en"`
-	ExplanationZH   string            `json:"explanation_zh"`
-	HintEN          *string           `json:"hint_en"`
-	HintZH          *string           `json:"hint_zh"`
-	Link            domain.SourceLink `json:"link"`
-	Record          map[string]string `json:"record"`
-	Retry           map[string]any    `json:"retry"`
+	SourceStatus    string `json:"source_status"`
+	ReferenceOrigin string `json:"reference_origin"`
+	Generator       string `json:"generator"`
+	LatestVersion   *int   `json:"latest_version"`
+	// The reading lesson or listening material is a starter course day.
+	StarterCourse bool              `json:"starter_course"`
+	ExplanationEN string            `json:"explanation_en"`
+	ExplanationZH string            `json:"explanation_zh"`
+	HintEN        *string           `json:"hint_en"`
+	HintZH        *string           `json:"hint_zh"`
+	Link          domain.SourceLink `json:"link"`
+	Record        map[string]string `json:"record"`
+	Retry         map[string]any    `json:"retry"`
 }
 
 func toNotebookItem(it application.NotebookItem) notebookItemJSON {
@@ -85,6 +87,7 @@ func toNotebookItem(it application.NotebookItem) notebookItemJSON {
 		Record:       map[string]string{"original_input": it.Entry.OriginalInput, "original_context": it.Entry.OriginalContext},
 		Retry:        retry,
 		SourceStatus: it.SourceState, ReferenceOrigin: r.Origin, Generator: r.Generator, LatestVersion: optInt(r.LatestVersion),
+		StarterCourse: r.StarterCourse,
 	}
 }
 

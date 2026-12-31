@@ -58,6 +58,8 @@ export interface NotebookItem {
   generator: string;
   // The source's newer version, when the item came from an older one.
   latest_version: number | null;
+  // The reading lesson or listening material is a starter course day, whoever wrote the exercise.
+  starter_course?: boolean;
 }
 
 export interface NotebookList {

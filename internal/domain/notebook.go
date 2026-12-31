@@ -161,6 +161,10 @@ type ResolvedSource struct {
 	// version the item came from (reading passages, listening transcripts),
 	// else 0. The item itself is always read from its own version.
 	LatestVersion int
+	// StarterCourse is true when the reading lesson or listening material is a
+	// starter course record (its pack key), whoever wrote the exercise: the
+	// notebook names it by its day like the course's own items.
+	StarterCourse bool
 }
 
 // Who wrote an item's reference.

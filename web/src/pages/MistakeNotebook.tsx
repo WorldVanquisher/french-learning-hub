@@ -175,9 +175,10 @@ export function MistakeNotebook({
 export const isScriptItem = (item: NotebookItem) =>
   item.skill === "listening" && item.reference_origin === "authored";
 
-// A reading or listening item from the starter course (flh_starter_course_v1).
+// A reading or listening item from the starter course (flh_starter_course_v1): the course's own
+// exercise, or the learner's own exercise on a starter lesson (starter_course, F37E-004).
 const isStarterItem = (item: NotebookItem) =>
-  item.generator === STARTER_GENERATOR && (item.skill === "reading" || item.skill === "listening") && item.title !== "";
+  (item.generator === STARTER_GENERATOR || item.starter_course === true) && (item.skill === "reading" || item.skill === "listening") && item.title !== "";
 
 // SavedOn says the day the item was saved, in the interface language.
 function SavedOn({ at }: { at: string }) {
