@@ -5,25 +5,27 @@ import { ensureStickyRoom } from "../../components/stickyRoom";
 import { useI18n } from "../../i18n";
 import type { SavedPhrase, SavedPhraseSourceKind } from "../../types/savedPhrases";
 import { markRanges, MAX_PHRASE_WORDS, phraseKey, phraseProblem, pickSelection, wordCount, type Picked } from "./phraseSelection";
+import { highlightsAvailable, publishMarks, savedPhrasesChanged, useSavedPhrasesFresh } from "./savedPhrasesSync";
 
 // Select a word or phrase in a Reading passage or a revealed Listening transcript and
 // save it with one press (private workbench; the public demo has neither page). The
 // scope wraps the text; every paragraph or line inside it is marked data-phrase-unit.
 //
 // - One request: POST /saved-phrases. No model, no other request. The list of saved
-//   phrases is read once when the text opens, only to mark them in the text and to
-//   say "already saved"; a failure of that read is silent (the marks are decoration).
+//   phrases is read when the text opens, after a save or removal made anywhere in the
+//   tab, and when the page is shown again (savedPhrasesSync.ts), only to mark them in
+//   the text and to say "already saved"; a failure of that read is silent (the marks
+//   are decoration).
 // - The selection is kept until saved or cancelled, so moving focus to the button
 //   (Tab, or a tap on a phone, which can clear the selection) does not lose it.
 // - Saved phrases are marked with the CSS Custom Highlight API where the browser has
-//   it: the text and the saved-word marks are not touched.
+//   it: the text and the saved-word marks are not touched. The highlight is the union of
+//   the ranges of every mounted text (Reading and Listening are both kept mounted).
 
 const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
 
 type Pending = { kind: "picked"; picked: Picked } | { kind: "several" } | null;
-type Status = { kind: "saved"; item: SavedPhrase } | { kind: "removed"; phrase: string } | { kind: "error"; message: string } | null;
-
-const HIGHLIGHT = "saved-phrase";
+type Status = { kind: "saved"; item: SavedPhrase } | { kind: "removed"; phrase: string } | { kind: "error"; message: string } | { kind: "gone" } | null;
 
 // A selection belongs to the text it was made in: when the text changes (another passage,
 // a newer transcript) without the scope being unmounted, the kept selection must not be
@@ -42,16 +44,22 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
   const undoRef = useRef<HTMLButtonElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let active = true;
+  // Reads are numbered: only the newest answer is kept, and none after unmount.
+  const readSeq = useRef(0);
+  const read = useCallback(() => {
+    const n = ++readSeq.current;
     api.getSavedPhrases().then(
-      (list) => active && setSaved(list.items ?? []),
+      (list) => n === readSeq.current && setSaved(list.items ?? []),
       () => {},
     );
-    return () => {
-      active = false;
-    };
   }, []);
+  useEffect(() => {
+    read();
+    return () => {
+      readSeq.current++;
+    };
+  }, [read]);
+  useSavedPhrasesFresh(read);
 
   // Follow the selection: a new one replaces the pending one; losing it keeps it.
   useEffect(() => {
@@ -70,15 +78,13 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
     return () => document.removeEventListener("selectionchange", onChange);
   }, []);
 
-  // Mark the saved phrases in the text.
+  // Mark the saved phrases in the text (this text's share of the page-wide highlight).
+  const owner = useRef(Symbol("saved-phrase-marks"));
   useEffect(() => {
-    const highlights = typeof CSS !== "undefined" && "highlights" in CSS ? (CSS as unknown as { highlights: Map<string, unknown> }).highlights : null;
-    const Highlight = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
-    if (!highlights || !Highlight || !root.current) return;
-    const ranges = markRanges(root.current, [...new Set(saved.map((p) => p.phrase))]);
-    if (ranges.length === 0) highlights.delete(HIGHLIGHT);
-    else highlights.set(HIGHLIGHT, new Highlight(...ranges));
-    return () => void highlights.delete(HIGHLIGHT);
+    if (!highlightsAvailable() || !root.current) return;
+    const me = owner.current;
+    publishMarks(me, markRanges(root.current, [...new Set(saved.map((p) => p.phrase))]));
+    return () => publishMarks(me, []);
   }, [saved, children]);
 
   useEffect(() => {
@@ -119,8 +125,14 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
       setStatus({ kind: "saved", item: res.item });
       setPending(null);
       window.getSelection()?.removeAllRanges();
+      savedPhrasesChanged();
     } catch (e) {
-      setStatus({ kind: "error", message: describe(e) });
+      // 410: the passage or transcript was removed while this page stayed open (starter course).
+      if (e instanceof ApiError && e.status === 410) {
+        setStatus({ kind: "gone" });
+        setPending(null);
+        window.getSelection()?.removeAllRanges();
+      } else setStatus({ kind: "error", message: describe(e) });
     } finally {
       setBusy(false);
     }
@@ -133,6 +145,7 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
       await api.removeSavedPhrase(p.id);
       setSaved((list) => list.filter((x) => x.id !== p.id));
       setStatus({ kind: "removed", phrase: p.phrase });
+      savedPhrasesChanged();
     } catch (e) {
       setStatus({ kind: "error", message: describe(e) });
     } finally {
@@ -151,6 +164,8 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
               ? t("vocabulary.phrase.removed", { phrase: status.phrase })
               : status?.kind === "error"
                 ? t("vocabulary.phrase.failed", { message: status.message })
+                : status?.kind === "gone"
+                  ? t("vocabulary.phrase.sourceGone")
                 : pending?.kind === "several"
                   ? t("vocabulary.phrase.several")
                   : picked

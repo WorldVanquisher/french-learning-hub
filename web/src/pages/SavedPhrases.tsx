@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import { useFrenchVoices } from "../speech/frenchVoice";
 import { SayButton } from "../speech/SayButton";
 import type { SavedPhrase } from "../types/savedPhrases";
+import { savedPhrasesChanged, useSavedPhrasesFresh } from "./reading/savedPhrasesSync";
 import { ankiFile, ankiFileName, saveTextFile } from "./anki";
 import { buildDictationRound, buildRound, type ClozeRound, type DictationRound } from "./cloze";
 import { ankiPhraseRows, phraseCandidates } from "./phraseDrills";
@@ -15,6 +16,8 @@ import { VocabularyDictation } from "./VocabularyDictation";
 // Listening transcript (GET/DELETE /saved-phrases). They are not Concepts and sit beside
 // the Concept vocabulary, never merged with it. Practice reuses the cloze and dictation
 // rounds and the Anki file builder: local state only, nothing saved or sent.
+// The list is read again after a save or removal made anywhere in the tab and when the
+// page is shown again (reading/savedPhrasesSync.ts): the pages stay mounted while hidden.
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; items: SavedPhrase[] };
 type Round = { kind: "cloze"; round: ClozeRound } | { kind: "dictation"; round: DictationRound } | null;
@@ -30,29 +33,38 @@ export function SavedPhrases({ hidden }: { hidden?: boolean }) {
   const say = useRef(t); // the read must not start again when the catalog object changes
   say.current = t;
 
+  // Reads are numbered: only the newest answer is kept, and none after unmount.
+  const readSeq = useRef(0);
   const read = useCallback(async () => {
+    const n = ++readSeq.current;
     try {
       const list = await api.getSavedPhrases();
       if (!Array.isArray(list?.items)) throw new Error(say.current("vocabulary.unexpected"));
-      setLoad({ status: "ready", items: list.items });
+      if (n === readSeq.current) setLoad({ status: "ready", items: list.items });
     } catch (e) {
-      setLoad({ status: "error", message: describe(e) });
+      if (n === readSeq.current) setLoad({ status: "error", message: describe(e) });
     }
   }, []);
   useEffect(() => {
     void read();
+    return () => {
+      readSeq.current++;
+    };
   }, [read]);
+  useSavedPhrasesFresh(() => void read());
 
+  // The lesson (Reading) or material (Listening) number, as My reports shows it; the passage or
+  // transcript row id only when the server does not say (older server, text gone).
   const label = (p: SavedPhrase) =>
     p.source_kind === "reading"
-      ? t("vocabulary.phrase.sourceReading", { id: p.source_id, position: p.source_position })
-      : t("vocabulary.phrase.sourceListening", { id: p.source_id, position: p.source_position });
+      ? t("vocabulary.phrase.sourceReading", { id: p.source_lesson_id ?? p.source_id, position: p.source_position })
+      : t("vocabulary.phrase.sourceListening", { id: p.source_lesson_id ?? p.source_id, position: p.source_position });
 
   const remove = async (p: SavedPhrase) => {
     try {
       await api.removeSavedPhrase(p.id);
       setNotice(t("vocabulary.phrase.removed", { phrase: p.phrase }));
-      await read();
+      savedPhrasesChanged(); // reads this list again too
     } catch (e) {
       setNotice(t("vocabulary.phrase.failed", { message: describe(e) }));
     }

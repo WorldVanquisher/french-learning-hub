@@ -11,6 +11,7 @@ type Call = { method: string; path: string; body: string };
 let calls: Call[];
 let store: SavedPhrase[];
 let failSave: boolean;
+let sourceGone: boolean;
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 
@@ -18,6 +19,7 @@ beforeEach(() => {
   calls = [];
   store = [];
   failSave = false;
+  sourceGone = false;
   globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
     const method = (init?.method ?? "GET").toUpperCase();
@@ -26,6 +28,7 @@ beforeEach(() => {
     if (method === "GET") return json({ schema_version: "saved_phrases_v1", rule: "r", saved: store.length, items: store });
     if (method === "POST") {
       if (failSave) return json({ error: "boom" }, 500);
+      if (sourceGone) return json({ error: "the text this was selected in no longer exists" }, 410);
       const b = JSON.parse(body);
       const key = (s: string) => s.toLowerCase().replace(/[’ʼ]/g, "'");
       const have = store.find((p) => key(p.phrase) === key(b.phrase) && key(p.sentence) === key(b.sentence));
@@ -191,6 +194,18 @@ describe("select to save", () => {
     await act(async () => void document.dispatchEvent(new Event("selectionchange")));
     expect(screen.queryByRole("button", { name: "Save word" })).toBeNull();
     expect(posts()).toHaveLength(0);
+  });
+
+  // A starter lesson removed while its page stayed open: the server answers 410. The bar says
+  // plainly that this text is gone and how to go on, and offers no Save to press again.
+  it("says plainly that the text was removed when the server answers 410", async () => {
+    sourceGone = true;
+    renderScope();
+    await pick("rendez-vous");
+    fireEvent.click(screen.getByRole("button", { name: "Save word" }));
+    await waitFor(() => expect(screen.getByText(/This text no longer exists/)).toBeTruthy());
+    expect(screen.queryByText(/\(410\)/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save word" })).toBeNull();
   });
 
   it("shows a failed save and keeps the selection for another try", async () => {

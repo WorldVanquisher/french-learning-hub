@@ -43,6 +43,15 @@ describe("Saved from texts", () => {
     expect(within(row).getByText("Listening #9, line 4")).toBeTruthy();
     expect(within(document.querySelector('[data-saved-phrase="1"]') as HTMLElement).getByText("Reading #3, p2")).toBeTruthy();
   });
+
+  // My reports names a lesson by its lesson (Reading) or material (Listening) number. The saved
+  // list named the passage or transcript row instead, so one lesson showed two numbers.
+  it("names the source by the same lesson number as My reports", async () => {
+    store = [p(5, "hiver", "Il aime l'hiver.", { source_id: 31, source_lesson_id: 12 }), p(6, "jeudi", "Pour jeudi.", { source_kind: "listening", source_id: 40, source_lesson_id: 7, source_position: "2" })];
+    renderList();
+    expect(await screen.findByText("Reading #12, p2")).toBeTruthy();
+    expect(screen.getByText("Listening #7, line 2")).toBeTruthy();
+  });
   it("says what to do when nothing is saved", async () => {
     store = [];
     renderList();

@@ -151,6 +151,7 @@ export const messages: Record<keyof typeof en, string> = {
   "vocabulary.phrase.saved": "已把“{phrase}”收藏到「我的词汇」。",
   "vocabulary.phrase.removed": "已移除“{phrase}”。历史记录保留。",
   "vocabulary.phrase.failed": "没有收藏：{message}",
+  "vocabulary.phrase.sourceGone": "没有收藏：这篇文字已经不存在了（已被移除，例如随入门课程一起移除）。请刷新页面，看现在的内容。",
   "vocabulary.phrase.listHeading": "从文字收藏的词（{count}）",
   "vocabulary.phrase.listHint": "你在阅读或听力时收藏的词和短语，各附原句。它们不是概念，不会被抽取或讲解。",
   "vocabulary.phrase.listEmpty": "还没有从文字里收藏过词。在阅读文章或已揭示的听力文字稿里选中一个词，再点“收藏”。",

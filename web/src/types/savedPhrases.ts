@@ -10,6 +10,9 @@ export interface SavedPhrase {
   source_kind: SavedPhraseSourceKind;
   source_id: number; // reading passage id / listening transcript id
   source_position: string; // paragraph id (p2) or line number
+  // reading lesson id / listening material id (the number My reports shows); null once gone.
+  // Optional: a server older than this field leaves it out.
+  source_lesson_id?: number | null;
   saved: boolean;
   saved_at: string;
   changed_at: string;
