@@ -10,8 +10,14 @@
 // (every saved term with its Concept's identity and the portable keys of its
 // example records).
 //
+// Since revision 3, two more on request: -saved-phrases (every word or phrase
+// saved from a Reading or Listening text and not removed, with its source and
+// date; the phrase and its sentence omitted unless -phrase-texts, which
+// implies -saved-phrases) and -starter-days (the starter course days done).
+//
 //	history-export -dir DIR [-name NAME] [-transcripts] [-notes]
-//	               [-entries] [-entry-texts] [-vocabulary] [-url URL]
+//	               [-entries] [-entry-texts] [-vocabulary]
+//	               [-saved-phrases] [-phrase-texts] [-starter-days] [-url URL]
 //
 // The server URL resolves as -url, then FRENCH_HUB_URL, then
 // http://localhost:8080. A server with FLH_AUTH_MODE=session needs
@@ -40,6 +46,9 @@ func run(args []string) int {
 	entries := fs.Bool("entries", false, "include every learning entry (texts omitted unless -entry-texts)")
 	entryTexts := fs.Bool("entry-texts", false, "include the entries' original input and context (implies -entries)")
 	vocabulary := fs.Bool("vocabulary", false, "include saved vocabulary terms (Concept identity and example record keys)")
+	savedPhrases := fs.Bool("saved-phrases", false, "include saved phrases (source and date; texts omitted unless -phrase-texts)")
+	phraseTexts := fs.Bool("phrase-texts", false, "include the saved phrases' phrase and sentence (implies -saved-phrases)")
+	starterDays := fs.Bool("starter-days", false, "include the starter course days done")
 	base := fs.String("url", "", "server URL (default FRENCH_HUB_URL, then http://localhost:8080)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -56,7 +65,8 @@ func run(args []string) int {
 		return 2
 	}
 	client := clientauth.Client(&http.Client{Timeout: 60 * time.Second}, token)
-	files, err := historyexport.Run(client, *base, *dir, *name, historyexport.Options{Transcripts: *transcripts, Notes: *notes, Entries: *entries || *entryTexts, EntryTexts: *entryTexts, Vocabulary: *vocabulary})
+	files, err := historyexport.Run(client, *base, *dir, *name, historyexport.Options{Transcripts: *transcripts, Notes: *notes, Entries: *entries || *entryTexts, EntryTexts: *entryTexts, Vocabulary: *vocabulary,
+		SavedPhrases: *savedPhrases || *phraseTexts, PhraseTexts: *phraseTexts, StarterDays: *starterDays})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "history-export:", err)
 		return 1

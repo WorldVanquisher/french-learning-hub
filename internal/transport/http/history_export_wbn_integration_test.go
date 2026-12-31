@@ -36,12 +36,12 @@ func TestHistoryExportR2_QueryOptionsAndEntriesFromStoredRecords(t *testing.T) {
 	}
 	// Default (and the unchanged workbench page): no entry or vocabulary line.
 	_, plain := rawGet(t, srv.URL+"/learning-history/export?transcripts=true&notes=true")
-	if bytes.Contains(plain, []byte(`"kind":"entry"`)) || bytes.Contains(plain, []byte(`"kind":"vocabulary_term"`)) || !bytes.Contains(plain, []byte(`"revision":2`)) {
+	if bytes.Contains(plain, []byte(`"kind":"entry"`)) || bytes.Contains(plain, []byte(`"kind":"vocabulary_term"`)) || !bytes.Contains(plain, []byte(`"revision":3`)) {
 		t.Fatalf("default export: %s", plain)
 	}
 	// Entries without their texts.
 	status, prev := doJSON(t, http.MethodGet, srv.URL+"/learning-history/export-preview?entries=true", "")
-	if status != http.StatusOK || path(prev, "header", "revision") != 2.0 || path(prev, "header", "included", "entries") != true ||
+	if status != http.StatusOK || path(prev, "header", "revision") != 3.0 || path(prev, "header", "included", "entries") != true ||
 		path(prev, "header", "included", "entry_texts") != false || path(prev, "header", "counts", "entry") != 2.0 ||
 		path(prev, "header", "omitted_texts", "entry_original_input") != 2.0 || path(prev, "header", "parts", "entries") != true {
 		t.Fatalf("preview: %d %v", status, prev)
@@ -75,10 +75,10 @@ func TestHistoryExportR2_QueryOptionsAndEntriesFromStoredRecords(t *testing.T) {
 	if !strings.Contains(string(txt), "Question · entry:capture:history-l01") || !strings.Contains(string(txt), "Pourquoi « en » ici ?") {
 		t.Fatalf("text copy: %s", txt)
 	}
-	// Round trip: revision 2, complete, everything already stored, nothing written.
+	// Round trip: the current revision, complete, everything already stored, nothing written.
 	before := listeningCounts(t, db)
 	p := importPreview(t, srv, full)
-	if p["integrity"] != "complete" || p["revision"] != 2.0 || p["new"] != 0.0 || p["conflicts"] != 0.0 || path(p, "counts", "entry") != 2.0 ||
+	if p["integrity"] != "complete" || p["revision"] != 3.0 || p["new"] != 0.0 || p["conflicts"] != 0.0 || path(p, "counts", "entry") != 2.0 ||
 		fmt.Sprint(p["uncompared_kinds"]) != "[]" {
 		t.Fatalf("round trip: %v", p)
 	}
@@ -97,10 +97,10 @@ func TestHistoryExportR2_QueryOptionsAndEntriesFromStoredRecords(t *testing.T) {
 	}
 	// A revision-1 export (before this step) still previews: revision 1, complete.
 	_, older := rawGet(t, srv.URL+"/learning-history/export?transcripts=true&notes=true")
-	if !bytes.Contains(older, []byte(`,"revision":2}`)) {
+	if !bytes.Contains(older, []byte(`,"revision":3}`)) {
 		t.Fatalf("header: %s", older)
 	}
-	older = bytes.Replace(older, []byte(`,"revision":2}`), []byte(`}`), 1)
+	older = bytes.Replace(older, []byte(`,"revision":3}`), []byte(`}`), 1)
 	if p := importPreview(t, srv, older); p["integrity"] != "complete" || p["revision"] != 1.0 || p["conflicts"] != 0.0 || p["new"] != 0.0 {
 		t.Fatalf("revision 1 file: %v", p)
 	}
@@ -162,7 +162,7 @@ func TestHistoryExportR2_SavedVocabularyFromTheDatabase(t *testing.T) {
 	}
 	// Round trip on the same database, then a term removed after the export.
 	p, err := svc.PreviewImport(context.Background(), x.Body)
-	if err != nil || p.Integrity != "complete" || p.Same != 2 || p.Revision != 2 {
+	if err != nil || p.Integrity != "complete" || p.Same != 2 || p.Revision != application.HistoryExportRevision {
 		t.Fatalf("round trip: %v %+v", err, p)
 	}
 	if status, _ := doJSON(t, http.MethodDelete, fmt.Sprintf("%s/vocabulary/%d", f.srv.URL, f.ids["Cphrase"]), ""); status != http.StatusOK {

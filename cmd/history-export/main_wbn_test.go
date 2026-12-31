@@ -107,7 +107,7 @@ func TestHistoryExportR2_SectionFlags(t *testing.T) {
 		if got := bytes.Contains(nd, []byte(entryText)) || strings.Contains(string(txt), entryText); got != c.wantEntryText {
 			t.Fatalf("case %d: entry text present %v", i, got)
 		}
-		if !bytes.Contains(nd, []byte(`"revision":2`)) {
+		if !bytes.Contains(nd, []byte(`"revision":3`)) {
 			t.Fatalf("case %d: no revision in header:\n%s", i, nd)
 		}
 	}

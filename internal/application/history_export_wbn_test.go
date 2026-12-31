@@ -227,7 +227,7 @@ func TestHistoryExportR2_RoundTripAndConflicts(t *testing.T) {
 	for _, opts := range []HistoryExportOptions{all, {Entries: true, Vocabulary: true}} {
 		x := exportWith(t, svc, opts)
 		p := previewOf(t, svc, x.Body)
-		if p.Integrity != "complete" || p.Revision != 2 || p.Same != 4 || p.New != 0 || p.Conflicts != 0 || len(p.UncomparedKinds) != 0 ||
+		if p.Integrity != "complete" || p.Revision != HistoryExportRevision || p.Same != 4 || p.New != 0 || p.Conflicts != 0 || len(p.UncomparedKinds) != 0 ||
 			p.Counts["entry"] != 3 || p.Counts["vocabulary_term"] != 1 || len(p.Missing) != 0 {
 			t.Fatalf("round trip %+v: %+v", opts, p)
 		}
