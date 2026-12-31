@@ -86,3 +86,65 @@ describe("SignedOutNotice", () => {
     expect(document.querySelector(".ws-main")).not.toHaveAttribute("data-never-signed-in");
   });
 });
+
+// A page that has not read anything yet can still hold typed text: a save that
+// answers 401 means the session ended there, while a read alone means the page
+// never signed in. Each test gets a fresh page (new modules), so order does not matter.
+describe("SignedOutNotice on a page that has read nothing yet", () => {
+  const freshPage = async () => {
+    vi.resetModules();
+    const client = await import("./api/client");
+    const { SignedOutNotice: Notice } = await import("./signedOut");
+    const { LocaleProvider: Locale } = await import("./i18n");
+    render(
+      <Locale>
+        <Notice />
+      </Locale>,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    return client;
+  };
+  const attempt = (call: () => Promise<unknown>) => act(async () => void (await call().catch(() => undefined)));
+  const expectSessionEnded = () => {
+    const link = screen.getByRole("link", { name: "Sign in" });
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener");
+    expect(screen.getByRole("alert")).toHaveTextContent("What you typed on this page is still here.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("You are not signed in.");
+  };
+
+  it("a POST that answers 401 says the session ended and opens sign-in in a new tab", async () => {
+    const client = await freshPage();
+    const fetchImpl = answer(401, { error: "authentication required" });
+    await attempt(() => client.importCapture('{"text":"made up"}', fetchImpl));
+    expect(fetchImpl).toHaveBeenCalledWith(expect.stringContaining("/captures"), expect.objectContaining({ method: "POST" }));
+    expectSessionEnded();
+  });
+
+  it("a PUT that answers 401 says the session ended and opens sign-in in a new tab", async () => {
+    const client = await freshPage();
+    const fetchImpl = answer(401, { error: "authentication required" });
+    await attempt(() => client.setCurrentExtraction(1, 2, fetchImpl));
+    expect(fetchImpl).toHaveBeenCalledWith(expect.stringContaining("/current-extraction"), expect.objectContaining({ method: "PUT" }));
+    expectSessionEnded();
+  });
+
+  it("reads alone that answer 401 say not signed in and open sign-in in this tab", async () => {
+    const client = await freshPage();
+    await attempt(() => client.listLearningRecords({}, signedOut));
+    await attempt(() => client.getEntry(1, signedOut));
+    const link = screen.getByRole("link", { name: "Sign in" });
+    expect(link).toHaveAttribute("href", "/api/auth/login");
+    expect(link).not.toHaveAttribute("target");
+    expect(screen.getByRole("alert")).toHaveTextContent("You are not signed in.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("What you typed on this page is still here.");
+  });
+
+  it("a save that answers 401 after reads that did turns the notice into the session-ended one", async () => {
+    const client = await freshPage();
+    await attempt(() => client.getEntry(1, signedOut));
+    expect(screen.getByRole("link", { name: "Sign in" })).not.toHaveAttribute("target");
+    await attempt(() => client.importCapture('{"text":"made up"}', signedOut));
+    expectSessionEnded();
+  });
+});
