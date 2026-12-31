@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { ensureStickyRoom } from "./stickyRoom";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
@@ -67,6 +67,7 @@ function wordFromPoint(box: HTMLElement, x: number, y: number): string | null {
 export function WordLookup({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
+  const inputId = `word-lookup-input${useId()}`; // one per panel: Reading and Listening are both kept mounted
   const panel = useRef<HTMLElement>(null);
   const [status, setStatus] = useState<StatusState>({ kind: "loading" });
   const [shown, setShown] = useState<Shown>({ kind: "idle" });
@@ -185,11 +186,11 @@ export function WordLookup({ children }: { children: ReactNode }) {
           <>
             <p className="hint">{t("lookup.hint", { entries: status.status.entries })}</p>
             <form className="word-lookup-form" onSubmit={onSubmit} onKeyDown={(e) => e.key === "Escape" && close()}>
-              <label htmlFor="word-lookup-input" className="visually-hidden">
+              <label htmlFor={inputId} className="visually-hidden">
                 {t("lookup.input")}
               </label>
               <input
-                id="word-lookup-input"
+                id={inputId}
                 lang="fr"
                 type="text"
                 value={typed}

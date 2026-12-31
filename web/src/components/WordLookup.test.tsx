@@ -313,3 +313,25 @@ describe("WordLookup", () => {
     expect(screen.getByRole("region", { name: "查词" })).toBeTruthy();
   });
 });
+
+// Reading and Listening are both kept mounted, each with its own lookup panel: the type-a-word
+// field must not share one element id (a duplicate id breaks the label of the second field).
+describe("WordLookup ids", () => {
+  it("gives each mounted panel its own field id, each labelled", async () => {
+    serve(status("ready"));
+    render(
+      <LocaleProvider>
+        <WordLookup>
+          <p lang="fr">Un texte.</p>
+        </WordLookup>
+        <WordLookup>
+          <p lang="fr">Un autre texte.</p>
+        </WordLookup>
+      </LocaleProvider>,
+    );
+    await waitFor(() => expect(document.querySelectorAll(".word-lookup-form input").length).toBe(2));
+    const ids = [...document.querySelectorAll(".word-lookup-form input")].map((i) => i.id);
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) expect(document.querySelectorAll(`label[for="${CSS.escape(id)}"]`).length).toBe(1);
+  });
+});
