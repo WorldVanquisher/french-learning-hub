@@ -34,6 +34,26 @@ describe("loadContinue", () => {
     });
     expect(r.items.map((i) => `${i.skill}#${i.id}`)).toEqual(["speaking#2", "writing#1", "reading#4"]);
   });
+  // RFC3339Nano keeps up to nine digits; Date.parse keeps three. Within one millisecond the
+  // later time still comes first, whatever the IDs (they come from different tables).
+  it("orders times inside one millisecond by their remaining digits, before the ID", async () => {
+    const r = await loadContinue({
+      listening: ok([item("listening", 1, "2026-12-03T10:00:00.000999Z")]),
+      reading: ok([item("reading", 2, "2026-12-03T10:00:00.000111Z")]),
+      writing: ok([item("writing", 3, "2026-12-03T10:00:00.0005Z")]),
+      speaking: ok([]),
+    });
+    expect(r.items.map((i) => `${i.skill}#${i.id}`)).toEqual(["listening#1", "writing#3", "reading#2"]);
+  });
+  it("puts an unreadable time last, in a section and between sections", async () => {
+    const r = await loadContinue({
+      listening: ok([item("listening", 9, "not a time")]),
+      reading: ok([item("reading", 1, "2026-12-03T10:00:00Z"), item("reading", 2, "")]),
+      writing: ok([]),
+      speaking: ok([]),
+    });
+    expect(r.items.map((i) => `${i.skill}#${i.id}`)).toEqual(["reading#1", "listening#9"]);
+  });
 });
 
 // D5: a starter course record exists from the import, which is not the learner's start.

@@ -106,17 +106,23 @@ function withStarterActivity(items: ContinueItem[], activity: StarterActivity | 
 const SKILLS: readonly ContinueSkill[] = ["listening", "reading", "writing", "speaking"];
 
 // The instant of an RFC 3339 time, so fractional seconds and offsets order correctly
-// (as text "…00.5Z" sorts before "…00Z"). An unreadable time sorts last.
-const instant = (iso: string): number => {
+// (as text "…00.5Z" sorts before "…00Z"): [milliseconds, the nanoseconds below them],
+// since the server writes up to nine digits and Date.parse keeps three. An unreadable
+// time sorts last.
+const instant = (iso: string): [number, number] => {
   const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
+  if (Number.isNaN(ms)) return [Number.NEGATIVE_INFINITY, 0];
+  const frac = /[T ]\d\d:\d\d:\d\d\.(\d+)/i.exec(iso)?.[1] ?? "";
+  return [ms, Number(frac.slice(3, 9).padEnd(6, "0"))];
 };
 
 // later is above zero when a is later than b (ties: the higher ID, i.e. created later).
 const later = (a: ContinueItem, b: ContinueItem): number => {
-  const ta = instant(a.createdAt);
-  const tb = instant(b.createdAt);
-  return ta === tb ? a.id - b.id : ta > tb ? 1 : -1;
+  const [ma, na] = instant(a.createdAt);
+  const [mb, nb] = instant(b.createdAt);
+  if (ma !== mb) return ma > mb ? 1 : -1;
+  if (na !== nb) return na > nb ? 1 : -1;
+  return a.id - b.id;
 };
 
 // newest returns the item started last.
