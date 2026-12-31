@@ -12,6 +12,7 @@ export const messages: Record<keyof typeof en, string> = {
   "lookup.button": "查词",
   "lookup.selection": "查选中的文字",
   "lookup.noSelection": "请先在正文里选中一个词或一小段短语。",
+  "lookup.punctuation": "“{word}”是标点，不是词：请点或选中一个词。",
   "lookup.searching": "正在查“{word}”…",
   "lookup.result": "{word} 的释义",
   "lookup.notFound": "词典里没有“{word}”，按本机的拼写规则（复数、阴性、动词词尾）也找不到词条；请在输入框里试试原形。",

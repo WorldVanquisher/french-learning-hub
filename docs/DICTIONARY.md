@@ -67,7 +67,9 @@ A UTF-8 text file, **one JSON object per line**:
 Both the file's words and the query are first **normalized**: Unicode NFC,
 lower case, `’` `ʼ` `‘` read as `'`, the non-breaking hyphen as `-`, runs of
 spaces as one space, and punctuation (quotes, commas, brackets, a stray
-apostrophe) removed from both ends. Accents are kept at this step.
+apostrophe) removed from both ends. Accents are kept at this step. The page
+does not send a query with no letter or digit at all (a selected comma or `«`);
+it says that this is punctuation, not a word.
 
 Then, in order, the first that finds anything wins:
 

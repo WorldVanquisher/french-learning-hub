@@ -15,6 +15,8 @@ import "./WordLookup.css";
 // usable dictionary the panel says so and clicking does nothing.
 
 const MAX_QUERY = 100;
+// A query with no letter or digit (a double-clicked comma, «, …) is not a word: it is not sent.
+const HAS_WORD = /[\p{L}\p{N}]/u;
 const SETTLE_MS = 600;
 
 const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
@@ -130,6 +132,10 @@ export function WordLookup({ children }: { children: ReactNode }) {
   const look = (raw: string) => {
     const word = raw.trim();
     if (!ready || word === "" || [...word].length > MAX_QUERY) return;
+    if (!HAS_WORD.test(word)) {
+      setNote(t("lookup.punctuation", { word }));
+      return;
+    }
     const mine = ++seq.current;
     setTyped(word);
     setNote(null);

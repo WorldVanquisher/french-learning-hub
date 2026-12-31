@@ -10,6 +10,7 @@ export const messages = {
   "lookup.button": "Look up",
   "lookup.selection": "Look up the selected text",
   "lookup.noSelection": "Select a word or a short phrase in the text first.",
+  "lookup.punctuation": "“{word}” is punctuation, not a word: click or select a word.",
   "lookup.searching": "Looking up “{word}”…",
   "lookup.result": "Meaning of {word}",
   "lookup.notFound": "“{word}” is not in the dictionary, and the local spelling rules (plurals, feminine forms, verb endings) lead to no entry either; try the base word in the box.",

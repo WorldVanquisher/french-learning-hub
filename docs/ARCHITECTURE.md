@@ -2184,7 +2184,9 @@ the repository. Format, rules and set-up: [DICTIONARY.md](DICTIONARY.md).
 - **UI:** `web/src/components/WordLookup.tsx` wraps only the passage and the revealed transcript;
   only `lang="fr"` text outside buttons, links and fields is clickable, so questions, answers and
   evidence stay inert and the reveal rule is unchanged. A typed box and a "look up the selected
-  text" button cover the keyboard and phones. Messages are in the `lookup` catalog namespace.
+  text" button cover the keyboard and phones. A query with no letter or digit (a selected comma or
+  `«`) is not sent; the panel says it is punctuation, not a word. Messages are in the `lookup`
+  catalog namespace.
 
 ### 4.8.5 Obsidian export (FLH-159)
 

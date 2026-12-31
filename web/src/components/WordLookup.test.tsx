@@ -352,6 +352,36 @@ describe("WordLookup", () => {
     expect(calls.filter((c) => c.includes("/lookup"))).toEqual([]);
   });
 
+  // F37E-002: a selection or a typed query of punctuation only (a double-clicked comma, «) is not a word: nothing is
+  // asked, and a sentence says why instead of "not in the dictionary".
+  it("does not look up punctuation only, and says it is not a word", async () => {
+    const calls = serve(status("ready"));
+    page();
+    await screen.findByText(/3 entries/);
+    const node = screen.getByTestId("fr").firstChild as Text;
+    const sel = window.getSelection()!;
+    const range = document.createRange();
+    range.setStart(node, TEXT.indexOf("."));
+    range.setEnd(node, TEXT.indexOf(".") + 1);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    fireEvent.click(screen.getByTestId("fr"));
+    expect(screen.getByText("“.” is punctuation, not a word: click or select a word.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Look up the selected text" }));
+    expect(screen.getByText("“.” is punctuation, not a word: click or select a word.")).toBeTruthy();
+    const box = screen.getByRole("textbox", { name: "Word to look up" });
+    fireEvent.change(box, { target: { value: " « , » " } });
+    fireEvent.submit(box.closest("form")!);
+    expect(screen.getByText("“« , »” is punctuation, not a word: click or select a word.")).toBeTruthy();
+    expect(calls.filter((c) => c.includes("/lookup"))).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    // A word next to punctuation is still looked up.
+    fireEvent.change(box, { target: { value: "rendre" } });
+    fireEvent.submit(box.closest("form")!);
+    await screen.findByRole("group", { name: "Meaning of rendre" });
+    expect(screen.queryByText(/is punctuation/)).toBeNull();
+  });
+
   it("shows a failed lookup as an error and keeps the text", async () => {
     serve(status("ready"), true);
     page();
