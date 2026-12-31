@@ -207,6 +207,7 @@ docker compose stop
 | `HTTP_ALLOWED_HOSTS` | 仅回环名称 | 额外允许的精确 Host 名称或 IP |
 | `HTTP_TRUSTED_ORIGINS` | 5173 端口的 Vite 开发源 | 允许发送写请求的浏览器源 |
 | `FLH_AUTH_MODE` | `off` | `session`：任何 API 请求之前先要求输入一个密码（[Signing in](docs/RELEASE.md#signing-in-optional)）；只读进程环境变量 |
+| `FLH_DICTIONARY_FILE` | 空 | 阅读和听力里“点词查义”用的本机词典文件；为空时什么都不读（[DICTIONARY.md](docs/DICTIONARY.md)） |
 | `FLH_MIGRATE` | 空 | `apply`：在没有备份记录时也迁移含学习数据的数据库；只读进程环境变量，Compose 不转发 |
 
 提供方设置（`ANTHROPIC_*`、`OPENAI_*`、`EMBEDDING_*`、`QDRANT_*`）与超时见 [`.env.example`](.env.example)，说明见
@@ -265,7 +266,7 @@ internal/                  domain、application、storage/sqlite、transport/htt
                            embedding、vectorindex；练习：listening、reading、
                            writing、speaking、exam；captureclient、clientauth、
                            historyexport、obsidianexport、learningunits、publicdemo、
-                           starter（入门课程内容包）；internal/tenancy
+                           starter（入门课程内容包）、dictionary；internal/tenancy
                            是未接入的「每账户一个数据库」试验
 migrations/                内嵌、只向前的 SQL 迁移
 tools/extraction/          知识点提取模型的数据准备与评测工具

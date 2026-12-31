@@ -350,6 +350,7 @@ credentials:
 | `HTTP_ALLOWED_HOSTS` | loopback names only | Extra exact Host names or IPs to accept |
 | `HTTP_TRUSTED_ORIGINS` | Vite dev origins on port 5173 | Browser origins allowed to send mutations |
 | `FLH_AUTH_MODE` | `off` | `session` asks for one password before any API request ([Signing in](docs/RELEASE.md#signing-in-optional)); process environment only |
+| `FLH_DICTIONARY_FILE` | empty | A local dictionary file for click-a-word lookup in Reading and Listening; nothing is read when empty ([DICTIONARY.md](docs/DICTIONARY.md)) |
 | `FLH_MIGRATE` | empty | `apply` migrates a database with learner data without a recorded backup; process environment only, not forwarded by Compose |
 
 Provider settings (`ANTHROPIC_*`, `OPENAI_*`, `EMBEDDING_*`, `QDRANT_*`) and timeouts are listed in
@@ -414,7 +415,7 @@ internal/                  domain, application, storage/sqlite, transport/http, 
                            embedding, vectorindex; practice: listening, reading,
                            writing, speaking, exam; captureclient, clientauth,
                            historyexport, obsidianexport, learningunits, publicdemo,
-                           starter (the starter course pack); internal/tenancy
+                           starter (the starter course pack), dictionary; internal/tenancy
                            is an unwired per-account database experiment
 migrations/                embedded, forward-only SQL migrations
 tools/extraction/          extraction-model data preparation and evaluation harness
