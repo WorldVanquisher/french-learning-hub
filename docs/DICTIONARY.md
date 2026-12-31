@@ -32,7 +32,9 @@ line saying that no dictionary file is set up, and links here.
    When the setting is not set, nothing is mounted and the server reads
    nothing. A path that does not exist stops Compose with an error (the file is
    never created); with the setting set but without the layer, the server starts
-   and the panel says the file does not exist.
+   and the panel says the file does not exist. `flh-daily.sh check` (and every
+   command that starts the service) checks that the file exists and that
+   `FLH_UID` can read it, names the path when it is not, and stops nothing.
 4. Restart the server. The start-up log says `dictionary: N entries ...`,
    `dictionary: off ...` or `dictionary: not usable: <reason>`.
 

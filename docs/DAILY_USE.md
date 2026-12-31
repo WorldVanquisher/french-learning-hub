@@ -109,6 +109,7 @@ repository checkout.
    ANTHROPIC_MODEL: set · ANTHROPIC_API_KEY: set · ANTHROPIC_WORKSPACE_ID: not set · ANTHROPIC_BASE_URL: default (public Anthropic API) · timeouts: provider 60s < write 75s
    database:   /home/<you>/flh-daily-data/app.db
    browser:    http://127.0.0.1:8080/  (loopback only)
+   dictionary: off
    sign-in:    off — anyone who can reach the port can use the workbench
    ```
 
@@ -120,7 +121,9 @@ repository checkout.
    - a key or model is missing;
    - the data directory is missing, not private, inside the repository, or an
      acceptance session;
-   - the timeouts are inverted.
+   - the timeouts are inverted;
+   - `FLH_DICTIONARY_FILE` is set but the file does not exist or `FLH_UID`
+     cannot read it ([DICTIONARY.md](DICTIONARY.md)).
 
 5. **Existing data (optional).** If you already have a daily database, first
    make a verified backup of it with RELEASE.md's **Migrate the daily
