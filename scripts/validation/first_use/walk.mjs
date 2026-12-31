@@ -23,7 +23,10 @@
 // DB is needed only for the next-day step; without it that step is "skipped". The database is modified (it is the walk).
 // BASE must be 127.0.0.1 and not 8080/5173; any request to another host is blocked and counted as a failure.
 // WITH_DICTIONARY=1 (optional): start the server with FLH_DICTIONARY_FILE=<a dictionary_v1 file holding the passage's first words>
-// and step 4 then expects the meaning, not the 'no dictionary' line.
+// and step 4 then expects the meaning, not the 'no dictionary' line. Two more steps run after the Listening save (the last
+// word of the last transcript line selected at the bottom edge; a tapped meaning plus a second word selected: meaning and
+// Save word both on the screen, not overlapping). The file only needs the words of the day-1 texts (any meaning text that
+// starts "synthetic meaning of <word>"; see docs/validation/FIRST-USE-BROWSER.md, Walk 3).
 // Output: JSON {sizes:[{size,steps:[...]}], foreignRequests, consoleErrors} on stdout and OUT/walk.json.
 // Exit 0: every step ok, 1: some step blocked or failed (the report says which), 2 refused BASE, 3 no browser.
 import { createRequire } from "node:module";
@@ -125,25 +128,27 @@ const ANSWER = "Il prévient la locataire du passage du technicien.";
 const WORD_PROBE = "p1";
 
 // The first French word of the first paragraph of the passage that is long enough to be a word; its box, for a click.
-async function wordBox(page, vis, index) {
+// unitIndex: which [data-phrase-unit] (default the first; -1 the last); index -1: the last word of that unit.
+async function wordBox(page, vis, index, unitIndex = 0) {
   const para = vis(page.locator("[data-phrase-unit]")).first();
   await para.waitFor({ timeout: 8000 });
-  return page.evaluate((idx) => {
-    const unit = document.querySelector("[data-phrase-unit]");
+  return page.evaluate(([idx, ui]) => {
+    // only units that take room on the page (a collapsed or hidden copy has no box)
+    const units = [...document.querySelectorAll("[data-phrase-unit]")].filter((u) => u.getBoundingClientRect().height > 0);
+    const unit = units[ui < 0 ? units.length + ui : ui];
     const walker = document.createTreeWalker(unit, NodeFilter.SHOW_TEXT);
-    let seen = 0, node;
+    const found = [];
+    let node;
     while ((node = walker.nextNode())) {
       const re = /[A-Za-zÀ-ÿ]{5,}/g; let m;
-      while ((m = re.exec(node.data))) {
-        if (seen++ === idx) {
-          const r = document.createRange(); r.setStart(node, m.index + 2); r.setEnd(node, m.index + 3);
-          const b = r.getBoundingClientRect();
-          return { x: b.x + b.width / 2, y: b.y + b.height / 2, word: m[0] };
-        }
-      }
+      while ((m = re.exec(node.data))) found.push([node, m.index, m[0]]);
     }
-    return null;
-  }, index);
+    const hit = found[idx < 0 ? found.length + idx : idx];
+    if (!hit) return null;
+    const r = document.createRange(); r.setStart(hit[0], hit[1] + 2); r.setEnd(hit[0], hit[1] + 3);
+    const b = r.getBoundingClientRect();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2, word: hit[2], unit: ui };
+  }, [index, unitIndex]);
 }
 
 // Select the word at (x, y). Desktop: a real double-click. Phone: a long press sent through the DevTools touch protocol
@@ -160,14 +165,15 @@ async function selectWord(page, size, wb) {
   await sleep(300);
   const has = await page.evaluate(() => !!window.getSelection()?.toString().trim());
   if (has) { selectMethod = "touch long-press via DevTools"; return; }
-  await page.evaluate((word) => {
-    const walker = document.createTreeWalker(document.querySelector("[data-phrase-unit]"), NodeFilter.SHOW_TEXT);
+  await page.evaluate(([word, ui]) => {
+    const units = [...document.querySelectorAll("[data-phrase-unit]")].filter((u) => u.getBoundingClientRect().height > 0);
+    const walker = document.createTreeWalker(units[ui < 0 ? units.length + ui : ui], NodeFilter.SHOW_TEXT);
     let t;
     while ((t = walker.nextNode())) {
       const a = t.data.indexOf(word);
       if (a >= 0) { window.getSelection().setBaseAndExtent(t, a, t, a + word.length); return; }
     }
-  }, wb.word);
+  }, [wb.word, wb.unit ?? 0]);
   selectMethod = "selection set by script (long-press did not select in this headless browser)";
 }
 
@@ -341,6 +347,86 @@ for (const size of SIZES) {
     await page.getByText(/Saved “.+” to My vocabulary/).first().waitFor({ timeout: 5000 });
     return { note: "selected by: " + selectMethod };
   }, null);
+
+  // WITH_DICTIONARY=1 only (the server has FLH_DICTIONARY_FILE): the two lookups-and-save paths that used to collide at the
+  // bottom of the screen. Both need the transcript of the Listening page opened above.
+  if (process.env.WITH_DICTIONARY) {
+    const inView = (box) => !!box && box.y >= 0 && box.y + box.height <= page.viewportSize().height;
+    const uncovered = (loc) => loc.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return top === el || el.contains(top) ? "" : (top?.tagName + "." + top?.className + ": " + (top?.textContent || "").slice(0, 60));
+    });
+    // Scroll so that the word's line is `gap` px above the bottom edge of the screen.
+    const putWordAt = async (wb, gap) => {
+      await page.evaluate((d) => window.scrollBy(0, d), wb.y - (page.viewportSize().height - gap));
+      await sleep(250);
+    };
+
+    // A word saved a moment ago leaves "Saved … Undo" in the bar, which then stays stuck to the bottom edge. Start from a
+    // page with nothing selected or saved in this visit, as a learner who reopens the lesson would.
+    const reopenTranscript = async () => {
+      await page.goto(BASE + "#/home");
+      await page.reload();
+      await vis(btn(/Open the listening of day 1/)).first().click();
+      const reveal = vis(btn(/^Reveal answers and evidence$|^Reveal/));
+      await reveal.first().waitFor({ timeout: 8000 });
+      await reveal.first().click();
+      await vis(btn(/Show the full transcript/)).first().click();
+      await page.locator("[data-phrase-unit]").first().waitFor({ timeout: 8000 });
+    };
+
+    await step("listening-last-line-select", "Listening transcript: the LAST line sits at the bottom of the screen; select its last word and save it", async () => {
+      await reopenTranscript();
+      let wb = await wordBox(page, vis, -1, -1);
+      if (!wb) return { blocked: "no word found in the last transcript line" };
+      await putWordAt(wb, 24);
+      wb = await wordBox(page, vis, -1, -1);
+      const y0 = Math.round(wb.y);
+      if (size.name === "desktop") await page.mouse.dblclick(wb.x, wb.y); // the first click opens the answer, the second selects
+      else { await page.touchscreen.tap(wb.x, wb.y); await sleep(700); await selectWord(page, size, wb); } // phone: a tap opens the answer, then a long-press
+      await sleep(400);
+      const b = vis(btn(/^Save word$/));
+      if (!(await b.count())) return { blocked: "no 'Save word' after selecting “" + wb.word + "” at y=" + y0 + " of " + page.viewportSize().height + " (selected by: " + selectMethod + "; the page's selection is “" + (await page.evaluate(() => String(getSelection()))) + "”)" };
+      const box = await b.first().boundingBox();
+      if (!inView(box)) return { blocked: "the Save word button is outside the screen (y=" + Math.round(box?.y ?? -1) + ")" };
+      const cov = await uncovered(b.first());
+      if (cov) return { blocked: "the Save word button is covered by " + cov };
+      const sel = await page.evaluate(() => String(getSelection()).trim());
+      if (sel !== wb.word) return { blocked: "the selection is “" + sel + "”, not “" + wb.word + "”" };
+      await b.first().click();
+      await page.getByText(/Saved “.+” to My vocabulary/).first().waitFor({ timeout: 5000 });
+      return { note: "word at y=" + y0 + " of " + page.viewportSize().height + "; selected by: " + selectMethod };
+    }, btn(/^Save word$/));
+
+    await step("listening-lookup-then-save-other", "Listening transcript: tap a word (meaning), then select another word: meaning and Save word both on screen", async () => {
+      await reopenTranscript();
+      let a = await wordBox(page, vis, 0, 2);
+      if (!a) return { blocked: "no word found in the third transcript line" };
+      await putWordAt(a, Math.round(page.viewportSize().height * 0.45));
+      a = await wordBox(page, vis, 0, 2);
+      if (size.name === "phone") await page.touchscreen.tap(a.x, a.y); else await page.mouse.click(a.x, a.y);
+      const panel = page.getByRole("region", { name: /Look up a word/ });
+      await page.getByText(new RegExp("synthetic meaning of " + a.word.toLowerCase())).first().waitFor({ timeout: 4000 }).catch(() => {});
+      const p1 = await panel.boundingBox();
+      if (!inView(p1) || !(await bodyText()).includes("synthetic meaning of " + a.word.toLowerCase())) return { blocked: "the meaning of “" + a.word + "” is not visible on the screen after the tap" };
+      await sleep(700); // past the moment the new answer lets clicks through
+      const c = await wordBox(page, vis, 0, 3);
+      if (!c) return { blocked: "no second word to select" };
+      await selectWord(page, size, c);
+      await sleep(400);
+      const b = vis(btn(/^Save word$/));
+      if (!(await b.count())) return { blocked: "no 'Save word' for “" + c.word + "” while the meaning of “" + a.word + "” is open (selected by: " + selectMethod + ")" };
+      const bb = await b.first().boundingBox(), pb = await panel.boundingBox();
+      if (!inView(bb) || !inView(pb)) return { blocked: "button or meaning outside the screen: button y=" + Math.round(bb?.y ?? -1) + ", meaning y=" + Math.round(pb?.y ?? -1) };
+      if (bb.y < pb.y + pb.height && pb.y < bb.y + bb.height) return { blocked: "the meaning panel and the Save word button overlap" };
+      const cov = await uncovered(b.first());
+      if (cov) return { blocked: "the Save word button is covered by " + cov };
+      await b.first().click();
+      await page.getByText(new RegExp("Saved “" + c.word + "”", "i")).first().waitFor({ timeout: 5000 });
+      return { note: "meaning of “" + a.word + "” open; saved “" + c.word + "”; button y=" + Math.round(bb.y) + ", panel y=" + Math.round(pb.y) + "–" + Math.round(pb.y + pb.height) + " of " + page.viewportSize().height + "; selected by: " + selectMethod };
+    }, btn(/^Save word$/));
+  }
 
   await ctx.close();
 
