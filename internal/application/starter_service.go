@@ -11,6 +11,7 @@ import (
 // StarterStore is the persistence the starter course needs.
 type StarterStore interface {
 	Stored(ctx context.Context) (domain.StarterStored, error)
+	Activity(ctx context.Context) (domain.StarterActivity, error)
 	Import(ctx context.Context, days []domain.StarterDayRecords, now time.Time) (domain.StarterImportCounts, error)
 	Remove(ctx context.Context) (domain.StarterRemoval, error)
 }
@@ -45,6 +46,10 @@ type StarterDay struct {
 	ReadingLessonID     *int64
 	ListeningMaterialID *int64
 	WritingTaskID       *int64
+	// The learner's latest action on each part (nil: none), and whether the
+	// learner did anything on the day at all (any part has an action).
+	ReadingActivity, ListeningActivity, WritingActivity *time.Time
+	Done                                                bool
 }
 
 // StarterOverview is the course with its source notice.
@@ -56,11 +61,22 @@ type StarterOverview struct {
 	Total    int
 }
 
-// Overview lists the days and what is imported. Read only.
+// Overview lists the days, what is imported and what the learner has done on
+// each (derived from stored rows, see domain.StarterActivity). Read only.
 func (s *StarterService) Overview(ctx context.Context) (*StarterOverview, error) {
 	stored, err := s.repo.Stored(ctx)
 	if err != nil {
 		return nil, err
+	}
+	activity, err := s.repo.Activity(ctx)
+	if err != nil {
+		return nil, err
+	}
+	at := func(key string) *time.Time {
+		if t, ok := activity[key]; ok {
+			return &t
+		}
+		return nil
 	}
 	out := &StarterOverview{Pack: domain.StarterCourseID, Source: s.pack.Source, Total: 3 * len(s.pack.Days)}
 	ref := func(m map[string]int64, key string) *int64 {
@@ -71,10 +87,13 @@ func (s *StarterService) Overview(ctx context.Context) (*StarterOverview, error)
 		return nil
 	}
 	for _, d := range s.pack.Days {
-		out.Days = append(out.Days, StarterDay{Day: d.Day, Level: d.Level, ThemeEN: d.ThemeEN, ThemeZH: d.ThemeZH,
+		day := StarterDay{Day: d.Day, Level: d.Level, ThemeEN: d.ThemeEN, ThemeZH: d.ThemeZH,
 			ReadingTitle: d.Reading.Title, ListeningTitle: d.Listening.Title, WritingTitle: d.Writing.Title,
 			ReadingLessonID: ref(stored.Reading, d.ReadingKey()), ListeningMaterialID: ref(stored.Listening, d.ListeningKey()),
-			WritingTaskID: ref(stored.Writing, d.WritingKey())})
+			WritingTaskID:   ref(stored.Writing, d.WritingKey()),
+			ReadingActivity: at(d.ReadingKey()), ListeningActivity: at(d.ListeningKey()), WritingActivity: at(d.WritingKey())}
+		day.Done = day.ReadingActivity != nil || day.ListeningActivity != nil || day.WritingActivity != nil
+		out.Days = append(out.Days, day)
 	}
 	return out, nil
 }

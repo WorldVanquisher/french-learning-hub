@@ -44,8 +44,9 @@ type ReviewItem struct {
 	Also []int64
 }
 
-// ReviewHistory counts saved work that is not in the queue, so the page can
-// link to it (Mistake Notebook, Speaking) and tell "nothing yet" from "all done".
+// ReviewHistory counts all saved work, including what is also in the queue, so
+// the page can link to it (Mistake Notebook, Speaking) and tell "nothing yet"
+// from "all done".
 type ReviewHistory struct {
 	NotebookItems     int
 	SpeakingExercises int

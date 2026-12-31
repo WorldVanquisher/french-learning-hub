@@ -329,7 +329,8 @@ func (h *Handler) handleListSpeakingExercises(w http.ResponseWriter, r *http.Req
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, map[string]any{"exercise": toSpeakingExercise(row.Exercise, row.PackStatus), "takes": row.Takes})
+		out = append(out, map[string]any{"exercise": toSpeakingExercise(row.Exercise, row.PackStatus), "takes": row.Takes,
+			"last_activity_at": activityJSON(row.LastActivity)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"exercises": out, "providers": h.speakingProviders()})
 }

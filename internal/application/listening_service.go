@@ -92,6 +92,8 @@ type ListeningMaterialSummary struct {
 	LatestExercise    *domain.ListeningExercise
 	State             string
 	InPlaylist        bool
+	// LastActivity is the learner's latest action on the material (nil: none yet).
+	LastActivity *time.Time
 }
 
 // ListeningGenerationError carries the stored attempt and failed exercise for a
@@ -204,9 +206,16 @@ func (s *ListeningService) ListMaterials(ctx context.Context) ([]ListeningMateri
 	if err != nil {
 		return nil, err
 	}
+	activity, err := s.repo.MaterialActivity(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ListeningMaterialSummary, 0, len(ms))
 	for _, m := range ms {
 		row := ListeningMaterialSummary{Material: m}
+		if at, ok := activity[m.ID]; ok {
+			row.LastActivity = &at
+		}
 		tr, err := s.repo.LatestTranscript(ctx, m.ID)
 		if err != nil {
 			return nil, err

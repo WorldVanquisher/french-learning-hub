@@ -481,6 +481,48 @@ describe("Mistake Notebook: the seven sections (FLH sections v1)", () => {
     expect(s.calls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 
+  // F35A finding 5: every way into the notebook lands on Mistakes, not only the navigation:
+  // the home card and both Review Today links too, after the notebook was left at Grammar.
+  it("opens the notebook at Mistakes from the home card and from Review Today, after Grammar", async () => {
+    serve(ITEMS);
+    const inner = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path === "/api/learning-week") return new Response(JSON.stringify({ error: "not in this test" }), { status: 503, headers: { "Content-Type": "application/json" } });
+      if (path === "/api/review-today")
+        return new Response(JSON.stringify({ schema_version: "review_today_v1", generated_at: "t", items: [], history: { notebook_items: 2, speaking_exercises: 0, speaking_takes: 0 }, sources: { speaking: true, notebook: true } }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return inner(input, init);
+    }) as typeof fetch;
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    const home = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Home" }));
+      return screen.findByRole("region", { name: "What would you like to practise?" });
+    };
+    const atGrammar = async () => {
+      fireEvent.click(within(await home()).getByRole("button", { name: "Open Grammar" }));
+      expect(await screen.findByText("accord du participe passé")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Grammar" }).getAttribute("aria-pressed")).toBe("true");
+    };
+    const atMistakes = async (how: string) => {
+      await waitFor(() => expect(screen.getByRole("button", { name: "Mistakes" }).getAttribute("aria-pressed"), how).toBe("true"));
+      expect(screen.getByRole("button", { name: "Grammar" }).getAttribute("aria-pressed"), how).toBe("false");
+    };
+    await atGrammar();
+    fireEvent.click(within(await home()).getByRole("button", { name: "Open the Mistake Notebook" }));
+    await atMistakes("home card");
+    for (const link of ["Open the Mistake Notebook", "Mistake Notebook"]) {
+      await atGrammar();
+      fireEvent.click(screen.getAllByRole("button", { name: "Review Today" })[0]);
+      const today = await screen.findByRole("button", { name: "Open the Mistake Notebook" });
+      fireEvent.click(link === "Mistake Notebook" ? within(today.closest("section") ?? document.body).getAllByRole("button", { name: link }).at(-1)! : today);
+      await atMistakes(`Review Today: ${link}`);
+    }
+  });
+
   it("offers the learning home in Simplified Chinese", async () => {
     serve(ITEMS);
     window.localStorage.setItem("flh.ui-locale.v1", "zh-CN");
@@ -722,5 +764,104 @@ describe("Mistake Notebook: a source type in words (F14A)", () => {
     serve([{ ...ITEMS[3], source_status: "missing", title: "", prompt: "", reference: "", explanation_en: "", link: {}, source: { ...ITEMS[3].source, type: "podcast_item" as never } }]);
     await openNotebook();
     expect(await screen.findByText(/podcast_item #100/)).toBeInTheDocument();
+  });
+});
+
+describe("Mistake Notebook retry: the end of a session points only at what is there (F32B-004)", () => {
+  it("does not say 'remove them below' when no card was had and nothing is listed below", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]]);
+    pass(1, false, "Not yet");
+    pass(2, true, "Not yet");
+    expect(within(s.session()).getByText("Nothing about this session was saved.")).toBeInTheDocument();
+    expect(s.session().textContent).not.toMatch(/remove them below/);
+    expect(within(s.session()).queryByRole("button", { name: "Marked for retry: remove" })).toBeNull();
+  });
+
+  it("says 'remove them below' when a card that was had is listed below", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]]);
+    pass(1, false, "I had it");
+    pass(2, true, "Not yet");
+    expect(s.session()).toHaveTextContent("Nothing about this session was saved. To take items you had off the retry list, remove them below.");
+    expect(within(s.session()).getAllByRole("button", { name: "Marked for retry: remove" })).toHaveLength(1);
+  });
+});
+
+describe("Mistake Notebook retry, 简体中文: the end-of-session hint is one sentence pair without a stray space", () => {
+  it("joins the two Chinese sentences as base did, with no ASCII space after 。", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]], "zh-CN");
+    const click = (name: string) => fireEvent.click(within(s.session()).getAllByRole("button", { name })[0]);
+    click("显示参考");
+    click("我答对了");
+    click("下一条");
+    click("显示参考");
+    click("还没掌握");
+    click("完成");
+    expect(s.session().textContent).toContain("这次练习的任何内容都没有保存。要把答对的条目从重练列表中移除，请在下面操作。");
+    expect(s.session().textContent).not.toMatch(/。 /);
+  });
+
+  it("keeps only the first sentence when nothing is listed below", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]], "zh-CN");
+    const click = (name: string) => fireEvent.click(within(s.session()).getAllByRole("button", { name })[0]);
+    click("显示参考");
+    click("还没掌握");
+    click("下一条");
+    click("显示参考");
+    click("还没掌握");
+    click("完成");
+    expect(s.session().textContent).toContain("这次练习的任何内容都没有保存。");
+    expect(s.session().textContent).not.toContain("请在下面操作");
+  });
+});
+
+// D7 (fifteen-day walk): thirty saved mistakes looked alike. Each item says the day it
+// was saved, and a starter course item names its day ("Jour N · …") instead of a lesson
+// ID that, with the course imported last day first, read "#1" for day 15.
+describe("Mistake Notebook: saved date and starter course source (F33A-003/004)", () => {
+  const STARTER: NotebookItem[] = [
+    {
+      ...ITEMS[2],
+      entry_id: 61,
+      saved_at: "2026-12-14T15:00:00Z",
+      generator: "authored:flh_starter_course_v1",
+      title: "Jour 15 · Le dernier jour",
+      link: { reading_lesson_id: 1, reading_passage_version: 1, reading_exercise_id: 1 },
+    },
+    {
+      ...ITEMS[3],
+      entry_id: 60,
+      saved_at: "2026-12-06T15:00:00Z",
+      reference_origin: "authored",
+      generator: "authored:flh_starter_course_v1",
+      title: "Jour 7 · Au comptoir de prêt",
+      link: { listening_material_id: 9, listening_exercise_id: 9, listening_transcript_version: 1 },
+    },
+  ];
+  it("shows the day each item was saved", async () => {
+    serve(ITEMS);
+    const list = await openNotebook();
+    const reading = await within(list).findByRole("group", { name: "Mistake, record #39" });
+    expect(reading).toHaveTextContent("Saved Nov 9, 2026");
+  });
+  it("names a starter course item by its day, not by a lesson or a workbook script", async () => {
+    serve(STARTER);
+    const list = await openNotebook();
+    const reading = await within(list).findByRole("group", { name: "Mistake, record #61" });
+    expect(reading).toHaveTextContent("Starter course · Jour 15 · Le dernier jour, question 2");
+    expect(reading).not.toHaveTextContent("Reading lesson #1");
+    const listening = within(list).getByRole("group", { name: "Mistake, record #60" });
+    expect(listening).toHaveTextContent("Starter course · Jour 7 · Au comptoir de prêt, question 2");
+    expect(listening).not.toHaveTextContent("Workbook script");
+    expect(listening).toHaveTextContent("Saved Dec 6, 2026");
+  });
+  it("keeps a running retry session when the navigation opens the notebook again", async () => {
+    serve(ITEMS.map((it) => ({ ...it, retry: { marked: true, since: "t" } })));
+    await openNotebook();
+    fireEvent.click(within(screen.getByRole("group", { name: "Mistake Notebook views" })).getByRole("button", { name: "Retry session" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start retry session" }));
+    await screen.findByRole("heading", { name: "Item 1 of 4" });
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mistake Notebook" }));
+    expect(await screen.findByRole("heading", { name: "Item 1 of 4" })).toBeInTheDocument();
   });
 });

@@ -180,6 +180,8 @@ export interface ListeningSummary {
   latest_exercise: ListeningExercise | null;
   state: ListeningMaterialState;
   in_playlist: boolean;
+  // The learner's latest saved mistake or saved word on the material (null: none yet).
+  last_activity_at?: string | null;
 }
 
 // One explicit Prepare request: the attempt and, once finished, its exercise

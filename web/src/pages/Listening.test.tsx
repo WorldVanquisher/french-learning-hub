@@ -242,6 +242,55 @@ async function openLesson(title = material.title) {
 
 const exerciseRegion = () => screen.getByRole("region", { name: "Listening exercise" });
 
+
+// holdCaptures holds every capture POST until release() is called: a slow
+// response, so the test can act while the save is on its way (F36A-001).
+function holdCaptures() {
+  const inner = globalThis.fetch;
+  let open: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input), "http://localhost");
+    if (url.pathname === "/api/captures" && (init?.method ?? "GET") === "POST") await gate;
+    return inner(input, init);
+  }) as typeof fetch;
+  return () => open();
+}
+
+// lostFirstCapture stands for the capture endpoint as the server keeps it
+// (internal/transport/http/handler.go handleCreateCapture), with the first
+// response lost: the record is stored, the browser hears nothing. Then a
+// replay with the same capture_id and body is 200, the same capture_id with a
+// changed body 409 (different content), and a new capture_id for the same
+// source item 409 source_already_saved.
+function lostFirstCapture(entryId: number) {
+  const inner = globalThis.fetch;
+  const stored = new Map<string, string>();
+  const bySource = new Map<string, number>();
+  const sent: string[] = [];
+  globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input), "http://localhost");
+    if (url.pathname !== "/api/captures" || (init?.method ?? "GET") !== "POST") return inner(input, init);
+    const body = String(init?.body ?? "");
+    sent.push(body);
+    const doc = JSON.parse(body) as { capture_id: string; source_ref: { type: string; record_id: number; item: number } };
+    const src = `${doc.source_ref.type}:${doc.source_ref.record_id}:${doc.source_ref.item}`;
+    const reply = (status: number, b: unknown) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
+    const prior = stored.get(doc.capture_id);
+    if (prior !== undefined) {
+      return prior === body
+        ? reply(200, { capture_id: doc.capture_id, entry_id: entryId, analysis_id: null, created: false })
+        : reply(409, { error: "capture_id already exists with different content" });
+    }
+    if (bySource.has(src)) return reply(409, { error: "source item already saved", code: "source_already_saved", entry_id: bySource.get(src) });
+    stored.set(doc.capture_id, body);
+    bySource.set(src, entryId);
+    if (sent.length === 1) throw new TypeError("Failed to fetch");
+    return reply(201, { capture_id: doc.capture_id, entry_id: entryId, analysis_id: null, created: true });
+  }) as typeof fetch;
+  return sent;
+}
+
 describe("Listening (private workbench)", () => {
   it("saves a link without a transcript as waiting, and never prepares a lesson for it", async () => {
     const server: Server = { lessons: [], prepare: "ok", calls: [] };
@@ -322,6 +371,199 @@ describe("Listening (private workbench)", () => {
     const posts = server.calls.filter((c) => c.method === "POST" && c.path === "/api/saved-phrases");
     expect(posts).toHaveLength(1);
     expect(JSON.parse(posts[0].body)).toMatchObject({ phrase: word, source_kind: "listening", source_id: lesson().transcript!.id, position: "4" });
+  });
+
+  // D7: like Reading, "I missed it" offers a one-click save to the Mistake Notebook; the typed
+  // answer goes with it only when the learner ticks it.
+  it("I missed it saves nothing by itself, then one click saves it to the Mistake Notebook", async () => {
+    const server: Server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] };
+    serve(server);
+    await openLesson();
+    fireEvent.change(screen.getByLabelText("Your answer to question 2"), { target: { value: "réponse-secrète-xyz" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const second = screen.getByRole("group", { name: "Reference for question 2" });
+    expect(within(second).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+    fireEvent.click(within(second).getByRole("button", { name: "I missed it" }));
+    expect(writes(server)).toEqual([]);
+    expect(within(second).getByText(/Not saved yet/)).toBeInTheDocument();
+    expect(within(second).getByRole("checkbox", { name: "Include my answer in the record: réponse-secrète-xyz" })).not.toBeChecked();
+    fireEvent.click(within(second).getByRole("button", { name: "Save to Mistake Notebook" }));
+    expect(await within(second).findByText(/Saved to your Mistake Notebook as learning record #77/)).toBeInTheDocument();
+    const posts = writes(server);
+    expect(posts.map((c) => c.path)).toEqual(["/api/captures"]);
+    const doc = JSON.parse(posts[0].body) as { original_input: string; original_context: string; source_ref: unknown; source: string; capture_id: string };
+    expect(doc.source).toBe("manual");
+    expect(doc.original_input).toBe(content.items[1].question);
+    expect(doc.original_context).toContain(segments[3].text);
+    expect(doc.capture_id).toMatch(/^listening-1-100-2-/);
+    expect(doc.source_ref).toEqual({ type: "listening_item", record_id: 100, item: 2 });
+    expect(server.calls.some((c) => c.body.includes("réponse-secrète-xyz"))).toBe(false);
+    expect(within(second).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+    const first = screen.getByRole("group", { name: "Reference for question 1" });
+    fireEvent.click(within(first).getByRole("button", { name: "I got it" }));
+    expect(within(first).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+  });
+
+  // F35A finding 3: a lost response, then a changed answer, then Save again. The
+  // record was stored the first time, so the page must say so, never a 409 "Not saved".
+  it("after a lost response and a changed answer, Save again says saved, never Not saved", async () => {
+    const server: Server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] };
+    serve(server);
+    await openLesson();
+    const sent = lostFirstCapture(77);
+    const answer = await screen.findByLabelText("Your answer to question 2");
+    fireEvent.change(answer, { target: { value: "dix minutes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const group = screen.getByRole("group", { name: "Reference for question 2" });
+    fireEvent.click(within(group).getByRole("button", { name: "I missed it" }));
+    fireEvent.click(within(group).getByRole("checkbox", { name: "Include my answer in the record: dix minutes" }));
+    fireEvent.click(within(group).getByRole("button", { name: "Save to Mistake Notebook" }));
+    expect(await within(group).findByText(/No response from the server/)).toBeInTheDocument();
+    fireEvent.change(answer, { target: { value: "vingt minutes" } });
+    fireEvent.click(within(group).getByRole("button", { name: "Save to Mistake Notebook" }));
+    expect(await within(group).findByText(/(Saved to your Mistake Notebook as|already saved as) learning record #77[ .]/)).toBeInTheDocument();
+    expect(within(group).queryByText(/Not saved/)).toBeNull();
+    expect(sent).toHaveLength(2);
+    const [a, b] = sent.map((x) => JSON.parse(x) as { capture_id: string });
+    expect(b.capture_id).not.toBe(a.capture_id);
+  });
+
+  it("a resend with the answer unchanged replays the same capture and says saved", async () => {
+    const server: Server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] };
+    serve(server);
+    await openLesson();
+    const sent = lostFirstCapture(77);
+    fireEvent.change(await screen.findByLabelText("Your answer to question 2"), { target: { value: "dix minutes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const group = screen.getByRole("group", { name: "Reference for question 2" });
+    fireEvent.click(within(group).getByRole("button", { name: "I missed it" }));
+    fireEvent.click(within(group).getByRole("button", { name: "Save to Mistake Notebook" }));
+    await within(group).findByText(/No response from the server/);
+    fireEvent.click(within(group).getByRole("button", { name: "Save to Mistake Notebook" }));
+    expect(await within(group).findByText(/(Saved to your Mistake Notebook as|already saved as) learning record #77[ .]/)).toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toBe(sent[0]);
+  });
+
+  // F35A finding 6: the Save button is replaced by the saved message; focus goes to
+  // that message, not to the page body.
+  it("after the one-click save, keyboard focus is on the saved message, not the page body", async () => {
+    const server: Server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] };
+    serve(server);
+    await openLesson();
+    fireEvent.change(await screen.findByLabelText("Your answer to question 2"), { target: { value: "dix minutes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const group = screen.getByRole("group", { name: "Reference for question 2" });
+    fireEvent.click(within(group).getByRole("button", { name: "I missed it" }));
+    const save = within(group).getByRole("button", { name: "Save to Mistake Notebook" });
+    save.focus();
+    fireEvent.click(save);
+    const saved = await within(group).findByText(/Saved to your Mistake Notebook as learning record #77/);
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(saved.closest("[role=status]")).toBe(document.activeElement);
+  });
+
+  // F36A-001: the response is held back (as a slow network would); while it is on
+  // its way the learner goes on to another answer box and types. The saved message
+  // must not take the focus away from that box. When the learner stayed on the
+  // pressed button, focus still goes to the message.
+  describe("focus after a slow save (F36A-001)", () => {
+    const openQ2 = async () => {
+      const server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] } as Server;
+      serve(server);
+      const release = holdCaptures();
+      await openLesson();
+      fireEvent.change(await screen.findByLabelText("Your answer to question 2"), { target: { value: "dix minutes" } });
+      fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+      const q2 = screen.getByRole("group", { name: "Reference for question 2" });
+      return { q2, release };
+    };
+    const openForm = async () => {
+      const { q2, release } = await openQ2();
+      fireEvent.click(within(q2).getByRole("button", { name: "Save as a learning question…" }));
+      const form = screen.getByRole("form", { name: "Save a missed point from question 2" });
+      fireEvent.change(within(form).getByLabelText("What did you miss, or what do you want to ask?"), { target: { value: "Le délai m'a échappé." } });
+      return { form, release };
+    };
+    const typeElsewhere = () => {
+      const other = screen.getByLabelText("Your answer to question 1");
+      other.focus();
+      fireEvent.change(other, { target: { value: "le samedi" } });
+      return other;
+    };
+
+    it("the one-click save leaves focus in the answer box the learner went to", async () => {
+      const { q2, release } = await openQ2();
+      fireEvent.click(within(q2).getByRole("button", { name: "I missed it" }));
+      const save = within(q2).getByRole("button", { name: "Save to Mistake Notebook" });
+      save.focus();
+      fireEvent.click(save);
+      const other = typeElsewhere();
+      release();
+      await within(q2).findByText(/Saved to your Mistake Notebook as learning record #77/);
+      await act(async () => {});
+      expect(document.activeElement).toBe(other);
+      expect(other).toHaveValue("le samedi");
+    });
+
+    it("the save-as-question form leaves focus in the answer box the learner went to", async () => {
+      const { form, release } = await openForm();
+      const save = within(form).getByRole("button", { name: "Save learning record" });
+      save.focus();
+      fireEvent.click(save);
+      const other = typeElsewhere();
+      release();
+      await screen.findByText("Saved as learning record #77.");
+      await act(async () => {});
+      expect(document.activeElement).toBe(other);
+    });
+
+    it("when the learner stayed on the button, focus goes to the saved message (one-click and form)", async () => {
+      const { q2, release } = await openQ2();
+      fireEvent.click(within(q2).getByRole("button", { name: "I missed it" }));
+      const save = within(q2).getByRole("button", { name: "Save to Mistake Notebook" });
+      save.focus();
+      fireEvent.click(save);
+      release();
+      const saved = await within(q2).findByText(/Saved to your Mistake Notebook as learning record #77/);
+      await waitFor(() => expect(saved.closest("[role=status]")).toBe(document.activeElement));
+      cleanup();
+      const f = await openForm();
+      const confirm = within(f.form).getByRole("button", { name: "Save learning record" });
+      confirm.focus();
+      fireEvent.click(confirm);
+      f.release();
+      const message = await screen.findByText("Saved as learning record #77.");
+      await waitFor(() => expect(message.closest("[role=status]")).toBe(document.activeElement));
+    });
+    it("the move to the saved message does not scroll the page (preventScroll)", async () => {
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      const { q2, release } = await openQ2();
+      fireEvent.click(within(q2).getByRole("button", { name: "I missed it" }));
+      const save = within(q2).getByRole("button", { name: "Save to Mistake Notebook" });
+      save.focus();
+      fireEvent.click(save);
+      release();
+      const saved = await within(q2).findByText(/Saved to your Mistake Notebook as learning record #77/);
+      const status = saved.closest("[role=status]");
+      await waitFor(() => expect(status).toBe(document.activeElement));
+      const onStatus = focus.mock.calls.filter((_, k) => focus.mock.contexts[k] === status);
+      expect(onStatus).toEqual([[{ preventScroll: true }]]);
+    });
+  });
+
+  it("the one-click save includes the typed answer when the learner ticks it", async () => {
+    const server: Server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] };
+    serve(server);
+    await openLesson();
+    fireEvent.change(screen.getByLabelText("Your answer to question 2"), { target: { value: "dix minutes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const second = screen.getByRole("group", { name: "Reference for question 2" });
+    fireEvent.click(within(second).getByRole("button", { name: "I missed it" }));
+    fireEvent.click(within(second).getByRole("checkbox", { name: "Include my answer in the record: dix minutes" }));
+    fireEvent.click(within(second).getByRole("button", { name: "Save to Mistake Notebook" }));
+    await within(second).findByText(/Saved to your Mistake Notebook as learning record #77/);
+    expect(JSON.parse(writes(server)[0].body).source_ref).toEqual({ type: "listening_item", record_id: 100, item: 2, attempt: "dix minutes" });
   });
 
   it("saves one missed point as a normal learning record only after explicit confirmation", async () => {

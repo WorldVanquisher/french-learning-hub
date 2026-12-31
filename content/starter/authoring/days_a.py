@@ -305,7 +305,7 @@ DAYS.append(day(7, "A2+", "Getting a library card", "办图书馆卡",
     items=[
       L("d07-l01", "main_idea", "Que fait Sofia à la bibliothèque ?", "Elle s'abonne et emprunte deux romans.",
         [1, 6], [(1, "Vous voulez vous abonner ?"), (6, "ces deux romans faciles en français")],
-        "She gets a card and borrows two books.", "她办了卡，借了两本小说。"),
+        "She gets a card and borrows two novels.", "她办了卡，借了两本小说。"),
       L("d07-l02", "detail", "Quel document faut-il pour s'abonner ?", "Une preuve d'adresse, comme une facture ou le bail.",
         [3], [(3, "une preuve d'adresse")],
         "Only a proof of address is required.", "只需要地址证明。"),

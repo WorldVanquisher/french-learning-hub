@@ -1453,8 +1453,10 @@ only through §4.1. Migration `016`.
     question and excerpts.
   - After "I missed it" the question also offers **Save to Mistake Notebook**,
     a one-click save of the same kind of capture: the question as the original
-    input, the same context and `source_ref`, no typed answer. The self-check
-    itself stores nothing. Once saved, the button is replaced by the saved message;
+    input, the same context and `source_ref`; the typed answer goes with it
+    (`attempt`) only when the learner ticks **Include my answer** (unticked at
+    first). Listening offers the same one-click save after "I missed it". The
+    self-check itself stores nothing. Once saved, the button is replaced by the saved message;
     a `409 source_already_saved` (the same miss saved earlier) adds no second
     record and is reported as saved.
 - **Mark my saved words** (switch above the passage, off by default; no route,
@@ -1794,7 +1796,13 @@ Reading, Writing and Speaking. A notebook item is an ordinary learning record
   - **Mistakes:** skill filter, "marked for retry" filter, **Show reference**,
     **Open source** (opens the skill view at that lesson, the writing task at
     that draft version, or the speaking take at that transcript version),
-    **Open record**, and **Mark for retry**.
+    **Open record**, and **Mark for retry**. Each item says the day it was saved
+    (`saved_at`). A starter course reading or listening item names its source by
+    its title ("Starter course · Jour N · …, question n"), not by lesson ID or as
+    a workbook script.
+  - The navigation link opens the notebook at **Mistakes** (a Home shortcut to
+    Grammar or Vocabulary no longer sticks), but leaves a running retry session
+    or practice where it was.
   - **Retry session:** Recall Practice over marked items from any skill. The
     reference stays hidden until **Reveal reference**. Typed answers and the
     self-check stay in the page: never sent, scored or scheduled. Taking an
@@ -1878,8 +1886,9 @@ section does:
 - a Speaking step opens the exercise at its take;
 - a notebook item opens the lesson it was saved from (`sourceOpen`).
 
-`history` counts the saved work kept out of the queue (notebook items, Speaking exercises and
-takes). The page uses it to link to that work and to tell "nothing yet" from "all done".
+`history` counts all saved work (notebook items, Speaking exercises and takes), including the
+records that are also in the queue; the page says so ("Saved so far, including anything listed
+above"). The page uses it to link to that work and to tell "nothing yet" from "all done".
 
 **Cost.** Only the records marked for retry are resolved (`MistakeNotebookService.ReviewItems`:
 their source and entry). Unmarked records are only counted for `history`, so a read follows the
@@ -2216,8 +2225,26 @@ provider off. No migration: it uses only the Reading, Listening and Writing tabl
   a day where the learner only did a dictation or a practice. A word selected in a
   removed passage or transcript that is still open on screen is refused
   (`POST /saved-phrases` `410`).
-- **Home** shows the course with its source notice, "Start day 1" and each day's
-  three parts; Reading and Listening label a starter exercise as machine-written.
+- **Done and last activity** (derived on every read, no table, no score):
+  `GET /starter-course` gives each part `last_activity_at`, the time of the
+  learner's latest action on it, or `null` — for a writing task its latest saved
+  version (`writing_drafts`); for a reading or listening lesson its latest saved
+  mistake (`learning_capture_sources` naming one of its exercises) or saved
+  word (`saved_phrase_events` with `saved = 1` from one of its passage or
+  transcript versions; removing a word is not an action, so it never moves a
+  lesson ahead of one worked on later). A day is `done` when any part has one
+  (a removed word was saved first, so its day stays `done`). Import, re-import and removal
+  write none of these rows, so they are never an action. Dictation, a practice,
+  a reveal or a self-check store nothing and do not count.
+- **Pack corrections:** import adds missing rows only and never rewrites a
+  stored one, so a library that imported a day keeps that day's wording when a
+  later pack corrects it (no migration); a day imported afterwards gets the new
+  wording.
+- **Home** shows the course with its source notice and each day's three parts:
+  "Start day 1" until the learner has done something, then "Continue with day N"
+  (N the first stored day not `done`; its reading, else listening, else writing),
+  a "✓ worked on" mark on each `done` day with one sentence saying what the mark
+  means, and a sentence instead of the button once every day is `done`; Reading and Listening label a starter exercise as machine-written.
   A starter script has no recording: Listening reads it with the device voice
   (`listening.md`). A starter script has no workbook pack to compare with: its
   lesson's `script_revision` is null (`GET /listening/materials/{id}`), so the page
@@ -4052,7 +4079,16 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
     and open items stay in memory.
 - **Continue where you left off:** the learning home reads the existing
   Listening, Reading, Writing and Speaking lists, and opens the most recent
-  item the learner started in each section.
+  item the learner started in each section. A starter course record (which
+  exists from the import, not from the learner's start) is dated and ordered by
+  its `last_activity_at` from `GET /starter-course` and labelled "Last worked
+  on"; one with no action is left out. If the course cannot be read, the lists
+  are used as they are. The learner's own records are dated by their latest
+  action too (`last_activity_at` on `GET /writing/tasks` and `GET
+  /speaking/exercises`: the latest saved version or take; on `GET
+  /reading/lessons` and `GET /listening/materials`: the latest saved mistake or
+  saved word, a removed word not counted) when it is later than the start, so a
+  starter day worked on earlier never hides the learner's own work saved since.
 - **Recent searches:** up to 5 submitted keyword searches (`q` and the status
   filter) are kept in `localStorage` (`flh.library.recent.v1`). They are never
   sent, and each can be removed or the list cleared. No audio, transcript or
@@ -5053,7 +5089,7 @@ does not expose these routes.
 
 | Endpoint (also under `/api`) | Behaviour |
 | --- | --- |
-| `GET /listening/materials` | `materials` (newest first: `material`, `transcript_version` or null, `segment_count`, `latest_exercise` without `content`, or null) and `generation` (`enabled`, `generator` or null). No provider call |
+| `GET /listening/materials` | `materials` (newest first: `material`, `transcript_version` or null, `segment_count`, `latest_exercise` without `content`, or null, `last_activity_at` — the latest saved mistake or saved word, `null` before the first) and `generation` (`enabled`, `generator` or null). No provider call |
 | `POST /listening/materials` | Body `{"source_url", "title", "transcript"?}` (unknown fields refused, 32 KiB). `201` lesson; `400` invalid JSON; `413` too large; `422` invalid link, title or transcript (messages name the field or line, never the text) |
 | `GET /listening/materials/{id}` | Lesson: `material`, `transcript` (`id`, `version`, `has_timestamps`, `segments` [`index`, `start_seconds` or null, `text`]) or null, `exercises` (newest first, with `content`), `current_exercise_id` (the exercise to show, or null; for an authored script the authored exercise of its current revision), `script_revision` (authored script: `script_id`, `revision`, `fingerprint`, `pack_status` [`up_to_date`, `update_available`, `title_changed`, `not_in_pack`], `pack_fingerprint` or null; null for YouTube), `generation`. `404` unknown. No provider call |
 | `POST /listening/materials/{id}/transcripts` | Body `{"transcript"}`. `201` lesson with the next transcript version; `404`; `409` `{code: "authored_script"}` for an authored script (nothing stored); `422` |
@@ -5118,7 +5154,7 @@ not expose these routes.
 
 | Endpoint (also under `/api`) | Behaviour |
 | --- | --- |
-| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`) and `generation`. No provider call |
+| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`, `last_activity_at` — the latest saved mistake or saved word, `null` before the first) and `generation`. No provider call |
 | `POST /reading/lessons` | Body `{"title", "text", "source_url"?}` (unknown fields refused, 32 KiB). `201` lesson; `422` invalid title, text or link (https only, never fetched) |
 | `GET /reading/lessons/{id}` | `lesson`, `passage` (latest: `id`, `version`, `segments` [`id`, `text`]), `versions`, `exercises` (newest first, with `content`), `preparations`, `state` (`ready_to_prepare`, `in_progress`, `prepared`, `failed`, `outcome_unknown`), `generation`. No provider call |
 | `POST /reading/lessons/{id}/passages` | Body `{"text"}`: the next passage version (`201`); `422` for an authored example |
@@ -5135,7 +5171,7 @@ The public demo boundary does not expose these routes.
 | --- | --- |
 | `GET /writing/prompts` | `set`, `notice`, `prompts` (`id`, `format`, `style_level`, `title`, `prompt`, `requirements`, `word_min`, `word_max`, `example_draft`, `started_task_id`). No provider call |
 | `POST /writing/prompts/{prompt_id}` | Starts the task for an authored prompt, without a draft. `201` new; `200` already started (`Idempotency-Replayed: true`); `404`; `409 prompt_conflict` |
-| `GET /writing/tasks` | `tasks` (newest first: `task`, `versions`, `feedback`) and `generation` |
+| `GET /writing/tasks` | `tasks` (newest first: `task`, `versions`, `feedback`, `last_activity_at` — when the latest version was saved, `null` before the first) and `generation` |
 | `POST /writing/tasks` | Body `{"title", "prompt", "requirements"?, "word_min"?, "word_max"?}` (unknown fields refused). `201` task view; `422` invalid |
 | `GET /writing/tasks/{id}` | `task`, `drafts` (oldest first: `id`, `version`, `text`, `word_count`), `feedback` (newest first: `id`, `draft_id`, `status`, `failure_code`, `generator`, `content`), `requests` (newest first, with derived `state`), `generation`, `word_convention`. No provider call |
 | `POST /writing/tasks/{id}/drafts` | Body `{"text"}`: the next immutable version (`201`). `409` `{code}`: `unchanged` (identical to the latest), `too_many_versions` (20); `422`; `404` |
@@ -5153,7 +5189,7 @@ routes.
 | --- | --- |
 | `GET /speaking/prompts` | `set`, `notice`, `prompts` (`id`, `format`, `style_level`, `title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `started_exercise_id`), `providers`, `limits`. No provider call; `started_pack_status` (`current`/`changed`/`removed`, null when not started) |
 | `POST /speaking/prompts/{prompt_id}` | Starts the exercise for an authored prompt. `201` new; `200` already started (`Idempotency-Replayed: true`); `404`; `409 prompt_conflict` |
-| `GET /speaking/exercises` | `exercises` (newest first: `exercise`, `takes`) and `providers` |
+| `GET /speaking/exercises` | `exercises` (newest first: `exercise`, `takes`, `last_activity_at` — when the latest take was saved, `null` before the first) and `providers` |
 | `GET /speaking/exercises/{id}` | `exercise`, `takes` (`id`, `number`, `audio_source`, `audio_mime`, `audio_bytes`, `audio_sha256`, `duration_ms`), `transcriptions` (`status`, `failure_code`, `transcriber`, `text`), `transcription_requests`, `transcripts` (`take_id`, `version`, `text`, `word_count`, `origin`, `transcription_id`), `feedback` (`transcript_id`, `status`, `failure_code`, `generator`, `content`), `feedback_requests`, `example_transcript`, `providers`, `limits`, `word_convention`. No provider call. `exercise` also has `prompt_set`, `content_fingerprint` and `pack_status`; each take has its derived `state`; `example_transcript` is null unless `pack_status` is `current`; `current_prompt` (`title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `content_fingerprint`) is the set's corrected wording when `pack_status` is `changed`, else null |
 | `POST /speaking/exercises/{id}/takes` | Body `{"audio_source": "recording"\|"file"\|"none", "audio_mime"?, "audio_bytes"?, "audio_sha256"?, "duration_ms"?}`: metadata only, never audio (`201`). `409 too_many_takes` (20); `422`; `404`. The response adds `take_id` and `replayed`: the same audio (SHA-256) for the same exercise returns the existing take (`200`, `Idempotency-Replayed: true`); the same SHA-256 with other metadata is `409 take_conflict`; a typed save while the latest take is a typed take with no transcript returns that take (`200`, replayed) |
 | `POST /speaking/takes/{id}/transcriptions` | Body `{"audio_base64", "audio_mime", "confirm_unknown_retry"?}` (at most 8 MiB of audio), optional UUID `Idempotency-Key`. One provider call; the audio is not stored. `201` `{request, transcription}`; `200` same-key replay; `502`/`504` stored failure or unknown outcome; `409` `{code}`: `request_in_progress`, `outcome_unknown`, `key_conflict`, `no_audio`; `413`; `422` refused before any call (type, size, magic bytes, not this take's audio); `503` disabled (before the body is read); `404` |
@@ -5275,9 +5311,10 @@ curl localhost:8080/starter-course
 # 200 -> {"pack":"flh_starter_course_v1","source":{"kind":"machine_authored",
 #         "notice_en":"...","notice_zh":"..."},"imported":0,"total":45,
 #         "days":[{"day":1,"level":"A2","theme_en":"...","theme_zh":"...",
-#         "reading":{"title":"...","lesson_id":null},
-#         "listening":{"title":"...","material_id":null},
-#         "writing":{"title":"...","task_id":null}}, ...]}
+#         "done":false,
+#         "reading":{"title":"...","lesson_id":null,"last_activity_at":null},
+#         "listening":{"title":"...","material_id":null,"last_activity_at":null},
+#         "writing":{"title":"...","task_id":null,"last_activity_at":null}}, ...]}
 curl -X POST localhost:8080/starter-course/import
 # 201 when rows were added, 200 when all were present; the body above plus
 # "added" and "already_present"

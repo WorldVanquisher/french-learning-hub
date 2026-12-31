@@ -207,7 +207,8 @@ func (h *Handler) handleListWritingTasks(w http.ResponseWriter, r *http.Request)
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, map[string]any{"task": toWritingTask(row.Task), "versions": row.Versions, "feedback": row.Feedback})
+		out = append(out, map[string]any{"task": toWritingTask(row.Task), "versions": row.Versions, "feedback": row.Feedback,
+			"last_activity_at": activityJSON(row.LastActivity)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tasks": out, "generation": h.writingGeneration()})
 }

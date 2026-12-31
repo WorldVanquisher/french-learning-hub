@@ -1087,7 +1087,7 @@
       "kind": "main_idea",
       "question": "Que fait Sofia à la bibliothèque ?",
       "expected_answer": "Elle s'abonne et emprunte deux romans.",
-      "rationale_en": "She gets a card and borrows two books.",
+      "rationale_en": "She gets a card and borrows two novels.",
       "rationale_zh": "她办了卡，借了两本小说。",
       "segments": [
        1,

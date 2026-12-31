@@ -13,9 +13,13 @@ export interface StarterDay {
   level: string;
   theme_en: string;
   theme_zh: string;
-  reading: { title: string; lesson_id: number | null };
-  listening: { title: string; material_id: number | null };
-  writing: { title: string; task_id: number | null };
+  // Derived by the server from saved rows (no score, no schedule): the learner's
+  // latest action on each part, and whether they did anything on the day at all.
+  // Absent from a server older than these fields.
+  done?: boolean;
+  reading: { title: string; lesson_id: number | null; last_activity_at?: string | null };
+  listening: { title: string; material_id: number | null; last_activity_at?: string | null };
+  writing: { title: string; task_id: number | null; last_activity_at?: string | null };
 }
 
 export interface StarterCourse {

@@ -68,6 +68,69 @@ func starterStored(ctx context.Context, q interface {
 	return out, nil
 }
 
+// starterActivityQuery lists (starter key, time) for every learner row attached
+// to a starter record (see domain.StarterActivity). Each ?1/?2 pair is the key
+// prefix length and the prefix. A word event counts only when it saves the word
+// (saved = 1): removing a word is not the learner's latest work on the lesson.
+// Every phrase's first event is a save, so the set of keys present, and with it
+// a day's "done", is the same as counting every event.
+const starterActivityQuery = `
+SELECT l.pack_passage_id, c.created_at FROM learning_capture_sources c
+	JOIN reading_exercises e ON c.source_type = 'reading_item' AND c.record_id = e.id
+	JOIN reading_lessons l ON l.id = e.lesson_id
+	WHERE substr(l.pack_passage_id, 1, ?1) = ?2
+UNION ALL
+SELECT l.pack_passage_id, ev.created_at FROM saved_phrase_events ev
+	JOIN saved_phrases p ON p.id = ev.phrase_id AND p.source_kind = 'reading' AND ev.saved = 1
+	JOIN reading_passages rp ON rp.id = p.source_id
+	JOIN reading_lessons l ON l.id = rp.lesson_id
+	WHERE substr(l.pack_passage_id, 1, ?1) = ?2
+UNION ALL
+SELECT m.pack_script_id, c.created_at FROM learning_capture_sources c
+	JOIN listening_exercises e ON c.source_type = 'listening_item' AND c.record_id = e.id
+	JOIN listening_materials m ON m.id = e.material_id
+	WHERE substr(m.pack_script_id, 1, ?1) = ?2
+UNION ALL
+SELECT m.pack_script_id, ev.created_at FROM saved_phrase_events ev
+	JOIN saved_phrases p ON p.id = ev.phrase_id AND p.source_kind = 'listening' AND ev.saved = 1
+	JOIN listening_transcripts lt ON lt.id = p.source_id
+	JOIN listening_materials m ON m.id = lt.material_id
+	WHERE substr(m.pack_script_id, 1, ?1) = ?2
+UNION ALL
+SELECT w.prompt_id, d.created_at FROM writing_drafts d
+	JOIN writing_tasks w ON w.id = d.task_id
+	WHERE substr(w.prompt_id, 1, ?1) = ?2`
+
+// Activity reads the time of the learner's latest action on each starter
+// record. Read only. The latest is chosen on parsed times, since stored RFC 3339
+// strings with trimmed fractions do not sort as text.
+func (r *StarterRepository) Activity(ctx context.Context) (domain.StarterActivity, error) {
+	prefix := domain.StarterCourseID + "/"
+	rows, err := r.db.QueryContext(ctx, starterActivityQuery, len(prefix), prefix)
+	if err != nil {
+		return nil, fmt.Errorf("read starter activity: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := domain.StarterActivity{}
+	for rows.Next() {
+		var key, at string
+		if err := rows.Scan(&key, &at); err != nil {
+			return nil, err
+		}
+		t, err := time.Parse(time.RFC3339Nano, at)
+		if err != nil {
+			return nil, fmt.Errorf("starter activity %s: bad time %q", key, at)
+		}
+		if prev, ok := out[key]; !ok || t.After(prev) {
+			out[key] = t
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Import stores every missing record of the given days in one transaction and
 // leaves present ones unchanged. Days are inserted last day first, so day 1
 // gets the highest IDs and lists that show newest first start with day 1.

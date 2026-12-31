@@ -236,6 +236,9 @@ describe("Notebook to practice", () => {
     await screen.findByRole("heading", { name: "Practice finished" });
     const back = screen.getByRole("button", { name: "Back to the approved drafts" });
     expect(document.body.textContent).not.toMatch(/notePractice\./);
+    // F32B-004: nothing is listed below the summary here, so the page must not say "remove them below".
+    expect(screen.getByText("Nothing about this session was saved.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/remove them below/);
     fireEvent.click(back);
     expect(await screen.findByRole("heading", { name: "Added to Review Today" })).toBeInTheDocument();
   });

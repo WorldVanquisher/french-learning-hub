@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Starter course (flh_starter_course_v1). A machine-written, embedded set of
@@ -56,6 +57,17 @@ type StarterStored struct {
 	Listening map[string]int64
 	Writing   map[string]int64
 }
+
+// StarterActivity maps a starter key to the time of the learner's latest action
+// on that record, derived from rows already stored (no table of its own): a
+// saved writing version (writing_drafts) for a writing task; a saved mistake
+// (learning_capture_sources) from one of the lesson's exercises, or a word
+// saved from one of its passage or transcript versions (saved_phrase_events
+// with saved = 1; removing a word is not an action), for a reading or
+// listening lesson. A key with no such row is absent.
+// Importing or removing the course writes none of these rows, so it is never an
+// action.
+type StarterActivity map[string]time.Time
 
 // StarterImportCounts says what one import added and what was already there.
 type StarterImportCounts struct {

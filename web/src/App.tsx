@@ -117,7 +117,10 @@ function Workbench() {
   const [listeningOpen, setListeningOpen] = useState<{ materialId: number; nonce: number; target?: { exerciseId: number; item: number; version: number } } | null>(null);
   const [readingOpen, setReadingOpen] = useState<{ lessonId: number; nonce: number; target?: { exerciseId: number; item: number; version: number } } | null>(null);
   // The learning home opens the notebook directly at Grammar or Vocabulary.
-  const [notebookMode, setNotebookMode] = useState<{ mode: NotebookMode; nonce: number } | null>(null);
+  // Every other way in (the navigation, the home card "Open the Mistake
+  // Notebook", Review Today's links) opens it at Mistakes (fromNav), except
+  // during a retry session or a practice, which it keeps.
+  const [notebookMode, setNotebookMode] = useState<{ mode: NotebookMode; nonce: number; fromNav?: boolean } | null>(null);
   const [writingOpen, setWritingOpen] = useState<{ taskId: number; draftVersion?: number; nonce: number } | null>(null);
   const [speakingOpen, setSpeakingOpen] = useState<{ exerciseId: number; takeId?: number; transcriptVersion?: number; nonce: number } | null>(null);
   // The unit opened from a record, or null for the ordinary tab views.
@@ -218,12 +221,16 @@ function Workbench() {
     setOrigin({ from, on: open.skill });
     setView(open.skill);
   };
+  const showFromNav = (next: View) => {
+    if (next === "notebook") setNotebookMode({ mode: "mistakes", nonce: ++nonce.current, fromNav: true });
+    show(next);
+  };
   const openHome = (target: HomeTarget | "exam") => {
     if (target === "grammar" || target === "vocabulary") {
       setNotebookMode({ mode: target, nonce: ++nonce.current });
       show("notebook");
     } else {
-      show(target);
+      showFromNav(target);
     }
   };
   // continueWith opens the item "Continue where you left off" names, in its
@@ -399,7 +406,7 @@ function Workbench() {
           <WorkspaceBrand />
           <LanguageSelect />
         </div>
-        <WorkspaceNav view={view} onShow={show} />
+        <WorkspaceNav view={view} onShow={showFromNav} />
         <WorkspaceSettings>
           <ExplanationLanguageSelect />
           <ThemeSelect />
@@ -456,7 +463,7 @@ function Workbench() {
               setView("speaking");
             }}
             onOpenSource={(open) => openSource(open, { kind: "today" })}
-            onShow={show}
+            onShow={showFromNav}
           />
         ) : null}
         {view === "home" ? <LearningHome<HomeTarget | "exam"> sections={HOME_WITH_EXAM} onOpen={openHome} lead={

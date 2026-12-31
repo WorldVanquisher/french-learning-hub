@@ -209,8 +209,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   `#/library?q=…`), and Back and Forward move between sections. A page left
   open across an upgrade says when a newer version is on the server and offers
   a reload.
-- Pick up where you left off from the learning home, which opens the newest
-  item you started in each section. The Knowledge Library marks the words that
+- Pick up where you left off from the learning home, which opens the item
+  you last worked on in each section. The Knowledge Library marks the words that
   matched and remembers your last five searches in this browser only.
 
 ## What it is not
@@ -395,6 +395,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | Private daily use with real providers: settings file, start/stop, tunnel, what calls a model, the daily journey, backup/restore, upgrade and health checks |
 | [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`: part of your records as Markdown notes in `<vault>/FLH/`, by default without your original texts, though corrected sentences and explanations can quote them (not anonymization) |
 | [docs/INVITE.md](docs/INVITE.md) | Invited users, one private instance each (`scripts/invite/`, Chinese): what needs root, an outside account or money; fixed per-instance networks, scheduled backup and clean-up, restore, export and deletion. Not yet run with real Docker or a public entry |
+| [docs/releases/v1.6.0.md](docs/releases/v1.6.0.md) | v1.6.0 release notes: Home continues with the first starter day not worked on, Continue opens what you last worked on, the one-click Mistake Notebook save in Listening too, and a fifteen-day browser walk; no migration |
 | [docs/releases/v1.5.0.md](docs/releases/v1.5.0.md) | v1.5.0 release notes: a 15-day starter course, saving a word by selecting it, click-a-word lookup from a local dictionary file (off by default), reporting errors in content, one-click save to the Mistake Notebook after "I missed it", migrations 025 and 026 |
 | [docs/releases/v1.4.1.md](docs/releases/v1.4.1.md) | v1.4.1 release notes (includes v1.4.0): earlier weeks in This week, better matching of earlier questions, an accent bar, dictation keys, loading a transcript or passage from a file, record totals and a JSONL download, saved words marked in Reading, a cloze round, Recall Practice across Concepts and repeated mistakes |
 | [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 release notes (released as part of v1.4.1): speaking transcription on a CUDA GPU, invite-only instance scripts, request body limits, local read-aloud and dictation, an unwired accounts experiment |

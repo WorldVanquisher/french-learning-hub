@@ -6,7 +6,11 @@ import type { ContinueItem } from "./ContinueLearning";
 
 // Starter course on Home: machine-written daily practice for an empty
 // instance, usable with every provider off. "Add" imports all days once (a
-// second click adds nothing); "Start day 1" opens that day's reading lesson;
+// second click adds nothing); "Start day 1" opens that day's reading lesson,
+// and once the learner has worked on a day the button is "Continue with day N",
+// N the first day not worked on yet (the server's derived `done`: a saved
+// writing version, a saved mistake or a saved word on that day; never a score);
+// days worked on are ticked;
 // "Remove" deletes the starter records not worked on and never the learner's
 // own. Every day is labelled machine-written, not official exam material.
 
@@ -65,6 +69,15 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
   const theme = (d: StarterDay) => (locale === "zh-CN" ? d.theme_zh : d.theme_en);
   const first = course.days[0];
   const imported = course.imported > 0;
+  const present = (d: StarterDay) => d.reading.lesson_id !== null || d.listening.material_id !== null || d.writing.task_id !== null;
+  const anyDone = course.days.some((d) => d.done === true);
+  // Every day worked on (not merely: no stored day left to continue with, which
+  // is also the case after Remove kept only the days worked on).
+  const allDone = course.days.length > 0 && course.days.every((d) => d.done === true);
+  // The day to continue with: the first one still stored that was not worked on.
+  const next = course.days.find((d) => present(d) && d.done !== true) ?? null;
+  const openDay = (d: StarterDay) =>
+    open(d, d.reading.lesson_id !== null ? "reading" : d.listening.material_id !== null ? "listening" : "writing");
 
   return (
     <section className="panel starter-course" aria-labelledby="starter-heading">
@@ -77,10 +90,16 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
         </button>
       ) : (
         <>
-          {first && first.reading.lesson_id !== null ? (
+          {!anyDone && first && first.reading.lesson_id !== null ? (
             <button type="button" className="primary" onClick={() => open(first, "reading")}>
               {t("home.starter.start")}
             </button>
+          ) : anyDone && next ? (
+            <button type="button" className="primary" onClick={() => openDay(next)}>
+              {t("home.starter.continue", { day: next.day })}
+            </button>
+          ) : allDone ? (
+            <p>{t("home.starter.allDone", { days: course.days.length })}</p>
           ) : null}
           {course.imported < course.total ? (
             <button type="button" disabled={busy} onClick={() => void run("import")}>
@@ -91,6 +110,11 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
             {course.days.map((d) => (
               <li key={d.day} className="starter-day">
                 <span className="tag">{d.level}</span> {t("home.starter.day", { day: d.day, theme: theme(d) })}{" "}
+                {d.done === true ? (
+                  <>
+                    <span className="tag starter-done">{t("home.starter.doneMark")}</span>{" "}
+                  </>
+                ) : null}
                 <span className="hint">{t("home.starter.machineWritten")}</span>{" "}
                 <button type="button" disabled={d.reading.lesson_id === null} onClick={() => open(d, "reading")} aria-label={t("home.starter.openReadingNamed", { day: d.day })}>
                   {t("home.starter.reading")}
@@ -104,6 +128,7 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
               </li>
             ))}
           </ol>
+          <p className="hint">{t("home.starter.doneLegend")}</p>
           <p className="hint">{t("home.starter.listeningHint")}</p>
           {confirming ? (
             <p>

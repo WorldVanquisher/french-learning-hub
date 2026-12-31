@@ -188,6 +188,10 @@ const (
 
 // ReadingRepository stores reading records.
 type ReadingRepository interface {
+	// LessonActivity maps a lesson ID to the time of the learner's latest action
+	// on it: a saved mistake from one of its exercises, or a word saved (not
+	// removed) from one of its passage versions. A lesson with none is absent.
+	LessonActivity(ctx context.Context) (map[int64]time.Time, error)
 	CreateLesson(ctx context.Context, l ReadingLesson, segments []ReadingSegment, now time.Time) (ReadingLesson, ReadingPassage, error)
 	AddPassage(ctx context.Context, lessonID int64, segments []ReadingSegment, now time.Time) (ReadingPassage, error)
 	// ImportAuthored stores an authored lesson, its passage and its reviewed

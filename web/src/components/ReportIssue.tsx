@@ -19,9 +19,11 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
   const [category, setCategory] = useState<ReportCategory>("wrong_answer");
   const [note, setNote] = useState("");
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
-  // One id per report: a double click or a retry after a lost answer saves once. The server may
-  // already hold the id with the words last sent (the answer was lost), so changed words are
-  // another report and take a new id: the same id with other words is a 409 on every retry.
+  // One id per report: a double click, a second press after "saved", or a retry after a lost
+  // answer saves once (the server returns the stored report for the same id and words). The id is
+  // kept after a save; the server may hold it with the words last sent, so changed words are
+  // another report and take a new id: the same id with other words is a 409 on every retry. "Words"
+  // include the target (the same component can be shown for another question or passage version).
   const [reportId, setReportId] = useState(() => randomOperationId());
   const sentWith = useRef<{ id: string; words: string } | null>(null);
   const [save, setSave] = useState<{ status: "idle" | "saving" | "saved" } | { status: "failed"; message: string }>({ status: "idle" });
@@ -46,7 +48,7 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
   };
 
   const store = async () => {
-    const words = `${category}\u0000${note}`;
+    const words = [target.kind, target.contentId, target.title, target.location, target.excerpt ?? "", category, note].join("\u0000");
     let rid = reportId;
     if (sentWith.current && sentWith.current.id === rid && sentWith.current.words !== words) {
       rid = randomOperationId();
@@ -60,8 +62,6 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
         category, note, excerpt: target.excerpt ?? "",
       });
       setSave({ status: "saved" });
-      setReportId(randomOperationId());
-      sentWith.current = null;
     } catch (e) {
       setSave({ status: "failed", message: e instanceof Error ? e.message : String(e) });
     }
