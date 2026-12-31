@@ -11,7 +11,7 @@ export const messages: Record<keyof typeof en, string> = {
   "vocabulary.searchButton": "搜索",
   "vocabulary.loading": "正在加载…",
   "vocabulary.failed": "无法读取你的词汇：{message}",
-  "vocabulary.emptyBook": "你还没有收藏任何词。可以从下面的已批准词汇中保存。",
+  "vocabulary.emptyBook": "你还没有从已批准词汇中收藏词。在阅读或听力文本里收藏的词，列在下面的“从文字收藏的词”里。",
   "vocabulary.noMatch": "没有收藏的词匹配“{query}”。",
   "vocabulary.count.one": "你收藏了 {count} 个词。",
   "vocabulary.count.other": "你收藏了 {count} 个词。",

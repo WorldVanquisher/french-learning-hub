@@ -9,7 +9,7 @@ export const messages = {
   "vocabulary.searchButton": "Search",
   "vocabulary.loading": "Loading…",
   "vocabulary.failed": "Could not read your vocabulary: {message}",
-  "vocabulary.emptyBook": "You have not saved any term yet. Save one from the approved vocabulary below.",
+  "vocabulary.emptyBook": "You have not saved a term from the approved vocabulary yet. A word you saved from a Reading or Listening text is listed under “Saved from texts”, below.",
   "vocabulary.noMatch": "No saved term matches “{query}”.",
   "vocabulary.count.one": "{count} saved term.",
   "vocabulary.count.other": "{count} saved terms.",

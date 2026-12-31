@@ -163,7 +163,7 @@ describe("Vocabulary (VOC)", () => {
     const state = fresh();
     const calls = serve(state);
     const a = renderBook();
-    expect(await within(await mine()).findByText("You have not saved any term yet. Save one from the approved vocabulary below.")).toBeInTheDocument();
+    expect(await within(await mine()).findByText("You have not saved a term from the approved vocabulary yet. A word you saved from a Reading or Listening text is listed under “Saved from texts”, below.")).toBeInTheDocument();
     const list = await approved();
     fireEvent.click(await within(list).findByRole("button", { name: "Save apporter to my vocabulary" }));
     // VOC-021: visible immediately, focus on the new row's heading
@@ -506,7 +506,7 @@ describe("Vocabulary (VOC)", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "faire la grasse matinée", level: 3 })).toHaveFocus());
     // the last row: the empty book, focus on the heading
     fireEvent.click(screen.getByRole("button", { name: "Remove faire la grasse matinée from my vocabulary" }));
-    expect(await screen.findByText("You have not saved any term yet. Save one from the approved vocabulary below.")).toBeInTheDocument();
+    expect(await screen.findByText("You have not saved a term from the approved vocabulary yet. A word you saved from a Reading or Listening text is listed under “Saved from texts”, below.")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("heading", { name: "My vocabulary", level: 2 })).toHaveFocus());
     expect(state.everSaved.has(12)).toBe(true);
   });
