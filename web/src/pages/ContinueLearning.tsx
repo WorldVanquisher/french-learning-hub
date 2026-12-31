@@ -23,10 +23,9 @@ import { useI18n, type MessageKey } from "../i18n";
 // The learner's own record is ordered by their latest action on it as well,
 // so a starter day worked on earlier never hides the learner's own work saved
 // since: a Writing task by its latest saved version, a Speaking exercise by
-// its latest take (last_activity_at on GET /writing/tasks and
-// GET /speaking/exercises), and "Started" otherwise. Reading and Listening
-// lessons of the learner's own keep their start time (their lists carry no
-// action time).
+// its latest take, a Reading or Listening lesson by its latest saved mistake or
+// saved word (last_activity_at on GET /writing/tasks, GET /speaking/exercises,
+// GET /reading/lessons and GET /listening/materials), and "Started" otherwise.
 
 export type ContinueSkill = "listening" | "reading" | "writing" | "speaking";
 
@@ -75,9 +74,23 @@ export const defaultFetchers: Fetchers = {
   listening: async () =>
     (await api.listListening()).materials
       .filter((m) => m.transcript_version !== null)
-      .map((m) => ({ skill: "listening", id: m.material.id, title: m.material.title, createdAt: m.material.created_at, detail: null })),
+      .map((m) => ({
+        skill: "listening",
+        id: m.material.id,
+        title: m.material.title,
+        createdAt: m.material.created_at,
+        lastActivityAt: m.last_activity_at ?? null,
+        detail: null,
+      })),
   reading: async () =>
-    (await api.listReading()).lessons.map((l) => ({ skill: "reading", id: l.lesson.id, title: l.lesson.title, createdAt: l.lesson.created_at, detail: null })),
+    (await api.listReading()).lessons.map((l) => ({
+      skill: "reading",
+      id: l.lesson.id,
+      title: l.lesson.title,
+      createdAt: l.lesson.created_at,
+      lastActivityAt: l.last_activity_at ?? null,
+      detail: null,
+    })),
   writing: async () =>
     (await api.listWritingTasks()).tasks.map((w) => ({
       skill: "writing",

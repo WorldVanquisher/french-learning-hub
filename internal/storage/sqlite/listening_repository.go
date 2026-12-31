@@ -343,6 +343,18 @@ func (r *ListeningRepository) GetMaterial(ctx context.Context, id int64) (domain
 	return readMaterial(ctx, r.db, id)
 }
 
+// MaterialActivity reads the learner's latest action on each material (see
+// domain.ListeningRepository). Read only.
+func (r *ListeningRepository) MaterialActivity(ctx context.Context) (map[int64]time.Time, error) {
+	return latestByID(ctx, r.db, `
+SELECT e.material_id, c.created_at FROM learning_capture_sources c
+	JOIN listening_exercises e ON c.source_type = 'listening_item' AND c.record_id = e.id
+UNION ALL
+SELECT lt.material_id, ev.created_at FROM saved_phrase_events ev
+	JOIN saved_phrases p ON p.id = ev.phrase_id AND p.source_kind = 'listening' AND ev.saved = 1
+	JOIN listening_transcripts lt ON lt.id = p.source_id`)
+}
+
 // ListMaterials returns every material, newest first.
 func (r *ListeningRepository) ListMaterials(ctx context.Context) ([]domain.ListeningMaterial, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT `+materialColumns+` FROM listening_materials ORDER BY id DESC`)

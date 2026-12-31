@@ -106,6 +106,8 @@ export interface ReadingSummary {
   passage_version: number;
   paragraphs: number;
   state: ReadingLessonState;
+  // The learner's latest saved mistake or saved word on the lesson (null: none yet).
+  last_activity_at?: string | null;
 }
 
 export interface ReadingList {

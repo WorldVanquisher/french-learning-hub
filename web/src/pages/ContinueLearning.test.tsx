@@ -131,6 +131,46 @@ describe("loadContinue with the learner's own work", () => {
     expect(r.items.map((i) => `${i.skill}#${i.id}`)).toEqual(["writing#9", "reading#7", "speaking#4"]);
     expect(r.items.map((i) => Boolean(i.lastWorked))).toEqual([true, false, false]);
   });
+  // Review of F35A finding 2: the learner's own Reading and Listening lessons
+  // are dated by their latest saved mistake or word too, not by their start.
+  it("puts the learner's own reading or listening lesson, worked on last, ahead of a starter day", async () => {
+    const r = await loadContinue({
+      listening: ok([
+        item("listening", 200, "2026-12-01T08:00:00Z", "Jour 2 · Écouter"),
+        { ...item("listening", 11, "2026-12-02T08:00:00Z", "Mon balado"), lastActivityAt: "2026-12-03T12:00:00Z" },
+      ]),
+      reading: ok([
+        item("reading", 100, "2026-12-01T08:00:00Z", "Jour 2 · Lire"),
+        { ...item("reading", 7, "2026-12-02T08:00:00Z", "Mon article"), lastActivityAt: "2026-12-03T11:00:00Z" },
+      ]),
+      writing: ok([]),
+      speaking: ok([]),
+      starter: () =>
+        Promise.resolve(
+          new Map([
+            ["listening:200", "2026-12-03T10:00:00Z"],
+            ["reading:100", "2026-12-03T10:00:00Z"],
+          ]),
+        ),
+    });
+    expect(r.items.map((i) => `${i.skill}#${i.id}@${i.createdAt}`)).toEqual([
+      "listening#11@2026-12-03T12:00:00Z",
+      "reading#7@2026-12-03T11:00:00Z",
+    ]);
+  });
+  it("reads last_activity_at from the reading and listening lists", async () => {
+    const body = (url: string) =>
+      url.includes("/reading/lessons")
+        ? { lessons: [{ lesson: { id: 7, title: "Mon article", created_at: "2026-12-02T08:00:00Z" }, passage_version: 1, paragraphs: 1, state: "ready", last_activity_at: "2026-12-03T11:00:00Z" }] }
+        : { materials: [{ material: { id: 11, title: "Mon balado", created_at: "2026-12-02T08:00:00Z" }, transcript_version: 1, last_activity_at: null }] };
+    vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(body(String(url))), { status: 200, headers: { "Content-Type": "application/json" } }))));
+    try {
+      expect((await defaultFetchers.reading())[0]).toMatchObject({ id: 7, createdAt: "2026-12-02T08:00:00Z", lastActivityAt: "2026-12-03T11:00:00Z" });
+      expect((await defaultFetchers.listening())[0]).toMatchObject({ id: 11, lastActivityAt: null });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("reads last_activity_at from the writing and speaking lists", async () => {
     const body = (url: string) =>
       url.includes("/writing/tasks")

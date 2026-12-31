@@ -118,6 +118,7 @@ type listeningSummaryResponse struct {
 	LatestExercise    *listeningExerciseResponse `json:"latest_exercise"`
 	State             string                     `json:"state"`
 	InPlaylist        bool                       `json:"in_playlist"`
+	LastActivityAt    any                        `json:"last_activity_at"`
 }
 
 func ts(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
@@ -307,7 +308,7 @@ func (h *Handler) handleListListening(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]listeningSummaryResponse, 0, len(rows))
 	for _, row := range rows {
-		s := listeningSummaryResponse{Material: toListeningMaterial(row.Material), SegmentCount: row.SegmentCount, State: row.State, InPlaylist: row.InPlaylist}
+		s := listeningSummaryResponse{Material: toListeningMaterial(row.Material), SegmentCount: row.SegmentCount, State: row.State, InPlaylist: row.InPlaylist, LastActivityAt: activityJSON(row.LastActivity)}
 		if row.TranscriptVersion > 0 {
 			v := row.TranscriptVersion
 			s.TranscriptVersion = &v

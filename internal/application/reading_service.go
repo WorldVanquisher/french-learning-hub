@@ -81,6 +81,8 @@ type ReadingLessonSummary struct {
 	PassageVersion int
 	Paragraphs     int
 	State          string
+	// LastActivity is the learner's latest action on the lesson (nil: none yet).
+	LastActivity *time.Time
 }
 
 // ReadingExample is one authored passage offered as an example.
@@ -189,13 +191,21 @@ func (s *ReadingService) ListLessons(ctx context.Context) ([]ReadingLessonSummar
 	if err != nil {
 		return nil, err
 	}
+	activity, err := s.repo.LessonActivity(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ReadingLessonSummary, 0, len(ls))
 	for _, l := range ls {
 		v, err := s.GetLesson(ctx, l.ID)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ReadingLessonSummary{Lesson: l, PassageVersion: v.Passage.Version, Paragraphs: len(v.Passage.Segments), State: v.State})
+		row := ReadingLessonSummary{Lesson: l, PassageVersion: v.Passage.Version, Paragraphs: len(v.Passage.Segments), State: v.State}
+		if at, ok := activity[l.ID]; ok {
+			row.LastActivity = &at
+		}
+		out = append(out, row)
 	}
 	return out, nil
 }

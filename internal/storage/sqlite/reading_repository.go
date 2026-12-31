@@ -214,6 +214,45 @@ func (r *ReadingRepository) GetLesson(ctx context.Context, id int64) (domain.Rea
 	return readReadingLesson(ctx, r.db, `id = ?`, id)
 }
 
+// LessonActivity reads the learner's latest action on each lesson (see
+// domain.ReadingRepository): the rows starterActivityQuery reads for a starter
+// lesson, for every lesson. Read only.
+func (r *ReadingRepository) LessonActivity(ctx context.Context) (map[int64]time.Time, error) {
+	return latestByID(ctx, r.db, `
+SELECT e.lesson_id, c.created_at FROM learning_capture_sources c
+	JOIN reading_exercises e ON c.source_type = 'reading_item' AND c.record_id = e.id
+UNION ALL
+SELECT rp.lesson_id, ev.created_at FROM saved_phrase_events ev
+	JOIN saved_phrases p ON p.id = ev.phrase_id AND p.source_kind = 'reading' AND ev.saved = 1
+	JOIN reading_passages rp ON rp.id = p.source_id`)
+}
+
+// latestByID runs a query of (id, RFC 3339 time) rows and keeps the latest time
+// per id, chosen on parsed times (trimmed fractions do not sort as text).
+func latestByID(ctx context.Context, db *sql.DB, query string) (map[int64]time.Time, error) {
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("read activity: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[int64]time.Time{}
+	for rows.Next() {
+		var id int64
+		var at string
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		t, err := time.Parse(time.RFC3339Nano, at)
+		if err != nil {
+			return nil, fmt.Errorf("activity %d: bad time %q", id, at)
+		}
+		if prev, ok := out[id]; !ok || t.After(prev) {
+			out[id] = t
+		}
+	}
+	return out, rows.Err()
+}
+
 func (r *ReadingRepository) ListLessons(ctx context.Context) ([]domain.ReadingLesson, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT id FROM reading_lessons ORDER BY id DESC`)
 	if err != nil {

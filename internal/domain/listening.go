@@ -200,6 +200,10 @@ type ListeningExerciseGenerator interface {
 
 // ListeningRepository stores listening records. Every row is written once.
 type ListeningRepository interface {
+	// MaterialActivity maps a material ID to the time of the learner's latest
+	// action on it: a saved mistake from one of its exercises, or a word saved
+	// (not removed) from one of its transcript versions. One with none is absent.
+	MaterialActivity(ctx context.Context) (map[int64]time.Time, error)
 	CreateMaterial(ctx context.Context, m ListeningMaterial, transcript []TranscriptSegment, hasTimestamps bool) (ListeningMaterial, *ListeningTranscript, error)
 	AddTranscript(ctx context.Context, materialID int64, segments []TranscriptSegment, hasTimestamps bool) (ListeningTranscript, error)
 	GetMaterial(ctx context.Context, id int64) (ListeningMaterial, error)

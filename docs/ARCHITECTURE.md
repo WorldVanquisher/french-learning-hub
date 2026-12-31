@@ -4083,12 +4083,12 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   exists from the import, not from the learner's start) is dated and ordered by
   its `last_activity_at` from `GET /starter-course` and labelled "Last worked
   on"; one with no action is left out. If the course cannot be read, the lists
-  are used as they are. The learner's own Writing task and Speaking exercise
-  are dated by their latest action too (`last_activity_at` on `GET
-  /writing/tasks` and `GET /speaking/exercises`: the latest saved version or
-  take) when it is later than the start, so a starter day worked on earlier
-  never hides the learner's own work saved since. The learner's own Reading and
-  Listening lessons keep their start time (their lists give no action time).
+  are used as they are. The learner's own records are dated by their latest
+  action too (`last_activity_at` on `GET /writing/tasks` and `GET
+  /speaking/exercises`: the latest saved version or take; on `GET
+  /reading/lessons` and `GET /listening/materials`: the latest saved mistake or
+  saved word, a removed word not counted) when it is later than the start, so a
+  starter day worked on earlier never hides the learner's own work saved since.
 - **Recent searches:** up to 5 submitted keyword searches (`q` and the status
   filter) are kept in `localStorage` (`flh.library.recent.v1`). They are never
   sent, and each can be removed or the list cleared. No audio, transcript or
@@ -5089,7 +5089,7 @@ does not expose these routes.
 
 | Endpoint (also under `/api`) | Behaviour |
 | --- | --- |
-| `GET /listening/materials` | `materials` (newest first: `material`, `transcript_version` or null, `segment_count`, `latest_exercise` without `content`, or null) and `generation` (`enabled`, `generator` or null). No provider call |
+| `GET /listening/materials` | `materials` (newest first: `material`, `transcript_version` or null, `segment_count`, `latest_exercise` without `content`, or null, `last_activity_at` — the latest saved mistake or saved word, `null` before the first) and `generation` (`enabled`, `generator` or null). No provider call |
 | `POST /listening/materials` | Body `{"source_url", "title", "transcript"?}` (unknown fields refused, 32 KiB). `201` lesson; `400` invalid JSON; `413` too large; `422` invalid link, title or transcript (messages name the field or line, never the text) |
 | `GET /listening/materials/{id}` | Lesson: `material`, `transcript` (`id`, `version`, `has_timestamps`, `segments` [`index`, `start_seconds` or null, `text`]) or null, `exercises` (newest first, with `content`), `current_exercise_id` (the exercise to show, or null; for an authored script the authored exercise of its current revision), `script_revision` (authored script: `script_id`, `revision`, `fingerprint`, `pack_status` [`up_to_date`, `update_available`, `title_changed`, `not_in_pack`], `pack_fingerprint` or null; null for YouTube), `generation`. `404` unknown. No provider call |
 | `POST /listening/materials/{id}/transcripts` | Body `{"transcript"}`. `201` lesson with the next transcript version; `404`; `409` `{code: "authored_script"}` for an authored script (nothing stored); `422` |
@@ -5154,7 +5154,7 @@ not expose these routes.
 
 | Endpoint (also under `/api`) | Behaviour |
 | --- | --- |
-| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`) and `generation`. No provider call |
+| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`, `last_activity_at` — the latest saved mistake or saved word, `null` before the first) and `generation`. No provider call |
 | `POST /reading/lessons` | Body `{"title", "text", "source_url"?}` (unknown fields refused, 32 KiB). `201` lesson; `422` invalid title, text or link (https only, never fetched) |
 | `GET /reading/lessons/{id}` | `lesson`, `passage` (latest: `id`, `version`, `segments` [`id`, `text`]), `versions`, `exercises` (newest first, with `content`), `preparations`, `state` (`ready_to_prepare`, `in_progress`, `prepared`, `failed`, `outcome_unknown`), `generation`. No provider call |
 | `POST /reading/lessons/{id}/passages` | Body `{"text"}`: the next passage version (`201`); `422` for an authored example |

@@ -158,7 +158,8 @@ func (h *Handler) handleListReading(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, map[string]any{"lesson": toReadingLesson(row.Lesson), "passage_version": row.PassageVersion, "paragraphs": row.Paragraphs, "state": row.State})
+		out = append(out, map[string]any{"lesson": toReadingLesson(row.Lesson), "passage_version": row.PassageVersion, "paragraphs": row.Paragraphs, "state": row.State,
+			"last_activity_at": activityJSON(row.LastActivity)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"lessons": out, "generation": h.readingGeneration()})
 }
