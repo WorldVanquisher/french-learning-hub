@@ -45,12 +45,15 @@ export function useCaptureBody(makeId: () => string): (fields: Record<string, un
 // which went with the form it was in (so focus is on the page body, or on the
 // removed button), or on the body itself. A learner who went on to another field
 // while the response was on its way keeps their focus there.
+// The move never scrolls (preventScroll): a learner who scrolled on to the next question
+// while the response was on its way stays there; one who did not move sees the message
+// anyway, because it stands where the button was.
 export function useFocusWhen<T extends HTMLElement>(when: boolean) {
   const ref = useRef<T>(null);
   useEffect(() => {
     if (!when) return;
     const active = document.activeElement;
-    if (active === null || active === document.body || !active.isConnected) ref.current?.focus();
+    if (active === null || active === document.body || !active.isConnected) ref.current?.focus({ preventScroll: true });
   }, [when]);
   return ref;
 }

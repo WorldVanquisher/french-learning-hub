@@ -491,6 +491,20 @@ describe("Reading (private workbench)", () => {
       const message = await screen.findByText("Saved as learning record #88.");
       await waitFor(() => expect(message.closest("[role=status]")).toBe(document.activeElement));
     });
+    it("the move to the saved message does not scroll the page (preventScroll)", async () => {
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      const { q3, release } = await openQ3();
+      fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+      const save = within(q3).getByRole("button", { name: "Save to Mistake Notebook" });
+      save.focus();
+      fireEvent.click(save);
+      release();
+      const saved = await within(q3).findByText(/Saved to your Mistake Notebook as learning record #88/);
+      const status = saved.closest("[role=status]");
+      await waitFor(() => expect(status).toBe(document.activeElement));
+      const onStatus = focus.mock.calls.filter((_, k) => focus.mock.contexts[k] === status);
+      expect(onStatus).toEqual([[{ preventScroll: true }]]);
+    });
   });
 
   it("the one-click save includes the typed answer when the learner ticks it", async () => {
