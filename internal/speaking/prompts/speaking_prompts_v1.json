@@ -293,8 +293,8 @@
       "seconds_max": 120,
       "example_transcript": "Bonjour madame Roux, c'est Sam Martin, votre locataire du deuxième étage. Je vous appelle de nouveau au sujet du chauffage. Comme je vous l'ai écrit il y a dix jours, les radiateurs du salon et de la chambre ne chauffent presque plus depuis deux semaines. Avec le froid de ces derniers jours, il fait à peine seize degrés dans l'appartement, et je dois travailler avec un pull et une couverture. Je n'ai pas encore reçu une réponse à mon courriel. Je vous demande donc d'envoyer un technicien avant la fin de la semaine prochaine. Si rien n'est fait d'ici là, je serais obligé de contacter l'association des locataires. Je reste disponible pour ouvrir au technicien n'importe quel jour. Merci d'avance de me rappeler.",
       "authorship": "machine_unreviewed",
-      "brief_en": "Leave your landlady a firm but polite voice message about heating that has not worked for two weeks.",
-      "brief_zh": "给房东留一条语音，语气坚定但礼貌，催她修理已经坏了两周的暖气。"
+      "brief_en": "Leave your landlady a firm but polite voice message about heating that has been working badly for two weeks.",
+      "brief_zh": "给房东留一条语音，语气坚定但礼貌，催她修理已经两周不正常的暖气。"
     },
     {
       "id": "sp-changer-habitude",

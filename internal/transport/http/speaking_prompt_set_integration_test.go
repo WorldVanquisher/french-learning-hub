@@ -84,3 +84,23 @@ func speakingPromptSet(t *testing.T) domain.SpeakingPromptSet {
 	}
 	return set
 }
+
+// A brief describes the set's current wording: once the exercise's stored
+// wording differs from the set (pack_status changed) the view keeps the
+// machine-written label but returns no brief.
+func TestSpeaking_ChangedMachineWrittenExerciseKeepsLabelWithoutBrief(t *testing.T) {
+	f := newSpeakingFixture(t, false, 0)
+	status, view := doJSON(t, http.MethodPost, f.srv.URL+"/speaking/prompts/sp-voisin-colis", "")
+	if status != http.StatusCreated || path(view, "brief_en") == nil {
+		t.Fatalf("start = %d %v", status, view)
+	}
+	ex := int64(path(view, "exercise", "id").(float64))
+	if _, err := f.db.Exec(`UPDATE speaking_exercises SET requirements = '["Saluez M. Girard."]' WHERE id = ?`, ex); err != nil {
+		t.Fatal(err)
+	}
+	v := f.view(t, ex)
+	if path(v, "exercise", "pack_status") != domain.SpeakingPackChanged || path(v, "authorship") != domain.SpeakingPromptMachineUnreviewed ||
+		path(v, "brief_en") != nil || path(v, "brief_zh") != nil || path(v, "current_prompt") == nil {
+		t.Fatalf("changed view: pack %v authorship %v briefs %v / %v", path(v, "exercise", "pack_status"), path(v, "authorship"), path(v, "brief_en"), path(v, "brief_zh"))
+	}
+}
