@@ -175,6 +175,16 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   result. After submitting, each question is explained against the document,
   and a missed point can be saved or practised with a related question. It is
   practice, not an official score.
+- Start on an empty instance with the **starter course**: from Home, one press
+  adds fifteen days of machine-written, unreviewed practice (a reading passage, a
+  listening script read with your device's French voice, and a writing task per
+  day; no model call). Removing it later deletes only the days you have not worked
+  on; text you typed but did not save, and days where you only did a dictation or
+  a practice, are not kept.
+- **Report an error** beside a Reading or Listening text or question: say what
+  looks wrong in one sentence, then copy the report as plain text or save it on
+  your server, where **My reports** lists it and downloads it as JSON. A report
+  changes no lesson and is sent nowhere else.
 - Inspect effective annotations, export the versioned Concept Annotation
   Dataset v1, check its quality report, and compare exact, weighted lexical,
   BM25 and optional embedding retrieval baselines under one evaluation

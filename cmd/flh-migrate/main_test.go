@@ -14,7 +14,7 @@ import (
 )
 
 // populated returns a current database holding one entry, after rolling its
-// ledger back by one row so exactly two migrations (022, 025) look pending.
+// ledger back so exactly three migrations (022, 025, 026) look pending.
 func populated(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "app.db")

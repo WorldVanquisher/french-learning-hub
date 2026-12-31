@@ -2158,7 +2158,7 @@ the repository. Format, rules and set-up: [DICTIONARY.md](DICTIONARY.md).
   evidence stay inert and the reveal rule is unchanged. A typed box and a "look up the selected
   text" button cover the keyboard and phones. Messages are in the `lookup` catalog namespace.
 
-### 4.8.3 Obsidian export (FLH-159)
+### 4.8.5 Obsidian export (FLH-159)
 
 `cmd/obsidian-export` (`internal/obsidianexport`) writes part of the learning record as Markdown notes
 into `<vault>/FLH/`. It adds no route, table or setting, and it sends only `GET` requests:
@@ -2187,7 +2187,7 @@ only through its CURRENT supporting units.
   the same vault and answers its report lines are those of a run that succeeds. Nothing in the vault
   is created or changed, and what only writing shows (permissions, hard links, space) is not checked.
 
-### 4.8.4 Starter course (flh_starter_course_v1)
+### 4.8.6 Starter course (flh_starter_course_v1)
 
 Fourteen-plus days of ready-made practice for an empty instance, usable with every
 provider off. No migration: it uses only the Reading, Listening and Writing tables.
@@ -2211,12 +2211,17 @@ provider off. No migration: it uses only the Reading, Listening and Writing tabl
   writing draft, no new passage or transcript version, no generated exercise or
   preparation, no playlist item or notification, no saved mistake, no saved phrase taken from it
   and no content error report about it); the others are
-  kept and listed. The learner's own records are never touched.
+  kept and listed. The learner's own records are never touched. Not kept: text typed
+  in a starter writing task but not saved (the task goes; a later Save is `404`), and
+  a day where the learner only did a dictation or a practice. A word selected in a
+  removed passage or transcript that is still open on screen is refused
+  (`POST /saved-phrases` `410`).
 - **Home** shows the course with its source notice, "Start day 1" and each day's
   three parts; Reading and Listening label a starter exercise as machine-written.
   A starter script has no recording: Listening reads it with the device voice
-  (`listening.md`). A script's `script_revision.pack_status` is `not_in_pack`
-  (the workbook pack cannot update it).
+  (`listening.md`). A starter script has no workbook pack to compare with: its
+  lesson's `script_revision` is null (`GET /listening/materials/{id}`), so the page
+  offers no pack update.
 
 ### 4.9 Mock Exam v1
 
@@ -5178,8 +5183,8 @@ A request has `id`, `operation_id`, `take_id` (transcription) or
 | `GET /content-error-reports/export` | The same list as a JSON download (`content-error-reports.json`) |
 | `PUT /vocabulary/{concept_id}` | Body `{"unit_id": N}`. `200` `{item, changed, saved_now, example_added}`; a repeat changes nothing. `404` unknown Concept or unit; `409` `{error, code}` with `not_vocabulary`, `unit_not_supporting` or `concept_retired`; `400` bad body |
 | `DELETE /vocabulary/{concept_id}` | `200` `{concept_id, saved: false, changed}`; a repeat is `changed: false`; `404` when the Concept was never saved. Examples and history are kept |
-| `GET /saved-phrases` | `saved_phrases_v1`: `rule`, `saved`, `items` (`id`, `phrase`, `sentence`, `source_kind` `reading`/`listening`, `source_id`, `source_position`, `saved`, `saved_at`, `changed_at`), newest first; only phrases saved now. Read-only (§4.8.2) |
-| `POST /saved-phrases` | Body `{phrase, sentence, source_kind, source_id, position}`. `200` `{item, changed}`; the same phrase in the same sentence (by `phrase_key_v1`) is `changed: false`. `400` for more than 6 words or 120 characters, a phrase not in its sentence, an unknown source kind or an unknown field |
+| `GET /saved-phrases` | `saved_phrases_v1`: `rule`, `saved`, `items` (`id`, `phrase`, `sentence`, `source_kind` `reading`/`listening`, `source_id` [passage / transcript id], `source_position`, `source_lesson_id` [the Reading lesson or Listening material id, the number My reports shows; null once the text is gone], `saved`, `saved_at`, `changed_at`), newest first; only phrases saved now. Read-only (§4.8.2) |
+| `POST /saved-phrases` | Body `{phrase, sentence, source_kind, source_id, position}`. `200` `{item, changed}`; the same phrase in the same sentence (by `phrase_key_v1`) is `changed: false`. `400` for more than 6 words or 120 characters, a phrase not in its sentence, an unknown source kind or an unknown field; `410` when the passage or transcript `source_id` names no longer exists (removed with the starter course while its page stayed open; nothing is written) |
 | `DELETE /saved-phrases/{id}` | `200` `{id, saved: false, changed}`; a repeat is `changed: false`; `404` unknown id. The phrase, its sentence and its source are kept |
 | `GET /dictionary/status` | `{schema_version, format: "dictionary_v1", state: "disabled" \| "ready" \| "error", entries, message}`. `message` is the reason for `error` and never names the file path. Read-only; always `200` (§4.8.4) |
 | `GET /dictionary/lookup` | `word` (required, at most 100 characters). `{schema_version, word, normalized, found, match: "" \| "exact" \| "accent_folded" \| "after_elision", entries: [{word, pos, meanings}]}`; `entries` is `[]` when not found. `400` empty or too long; `503 {error, state, message}` when there is no usable dictionary. Read-only, never stored (§4.8.4) |
@@ -5262,7 +5267,7 @@ is `null` when the analysis was rejected. A text with no searchable term answers
 
 ### A.25 Starter course
 
-Rules are in [§4.8.4](#484-starter-course-flh_starter_course_v1). Private workbench
+Rules are in [§4.8.6](#486-starter-course-flh_starter_course_v1). Private workbench
 only; it is not on the public demo allowlist. No route calls a provider.
 
 ```bash
