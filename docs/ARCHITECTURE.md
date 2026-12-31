@@ -2013,7 +2013,11 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 - **Last 8 weeks** (page only) reads `weeks_ago` 0 to 7 one after another, only when opened, and
   lists each week's four counts. A week that cannot be read says so in its own row; closing the
   table or leaving the page aborts the reads. The weeks are separate reads, so work saved while
-  they run can appear in some rows only.
+  they run can appear in some rows only. Each round of eight reads takes the browser's zone at its
+  start.
+- Review Today reads again when the tab is shown and the browser's day or zone is no longer the
+  answer's `today` or `zone` (a tab left open past midnight, a device whose zone changed). Which
+  clock names each day, and what a zone change does to past records: `docs/TIMEZONE.md`.
 - A query string that cannot be parsed (a bad percent escape, a `;`) is `400` on both routes; the
   message does not repeat it.
 - Details: `docs/validation/LEARNING-WEEK.md`.

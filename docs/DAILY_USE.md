@@ -925,6 +925,13 @@ practice, reviewed, your corrections and feedback received. It is read only when
 you open it, shows no percentage and stores nothing. A week that cannot be read
 says so in its own row; close and open the table to try again.
 
+**Days follow the device you read on.** Review Today and This week name each day
+in your phone's or laptop's time zone. A tab left open overnight, or on a device
+whose time zone you just changed, reads again when you come back to it. After a
+change of zone, past work is shown on the days of the new zone: something done
+on a Tokyo morning appears on the day before when read in Toronto. Details:
+`docs/TIMEZONE.md`.
+
 **A file for Anki.** The Vocabulary page (**Download all saved words for
 Anki**, or **Download N ticked words for Anki** when you ticked some) and the
 Mistake Notebook list (**Download for Anki**) make a text file you import in
