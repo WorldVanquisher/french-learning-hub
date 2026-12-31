@@ -16,7 +16,7 @@ export const messages: Record<keyof typeof en, string> = {
   "home.continue.open": "继续",
   "home.continue.openNamed": "继续{section}：{title}",
   "home.continue.partial": "无法读取{sections}。其他部分照常显示。",
-  "home.continue.hint": "每个部分中你最近开始的一项，读取自你已保存的内容。此列表不会在浏览器中保存任何内容。",
+  "home.continue.hint": "每个部分中你最后做过的一项，读取自你已保存的内容。此列表不会在浏览器中保存任何内容。",
   "home.intro": "选择一个板块。听力、阅读、写作和口语是练习；语法和词汇是你的概念；错题本保存你选择保存的内容。",
   "home.explicit": "这个页面不会保存、打分或发送任何内容给模型。只有你自己保存时，错过的点才会成为记录。",
   "home.listening.title": "听力",

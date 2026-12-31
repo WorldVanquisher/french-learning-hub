@@ -14,7 +14,7 @@ export const messages = {
   "home.continue.open": "Continue",
   "home.continue.openNamed": "Continue {section}: {title}",
   "home.continue.partial": "Could not read {sections}. The other sections are shown.",
-  "home.continue.hint": "The most recent item you started in each section, read from your saved work. Nothing about this list is kept in the browser.",
+  "home.continue.hint": "The item you last worked on in each section, read from your saved work. Nothing about this list is kept in the browser.",
   "home.intro": "Pick a section. Listening, Reading, Writing and Speaking are exercises; Grammar and Vocabulary are your Concepts; the Mistake Notebook holds what you chose to save.",
   "home.explicit": "Nothing is saved, scored or sent to a model from this page. A missed point becomes a record only when you save it yourself.",
   "home.listening.title": "Listening",

@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
+import { messages as en } from "../i18n/en/home";
+import { messages as zh } from "../i18n/zh-CN/home";
 import { ContinueLearning, defaultFetchers, loadContinue, type ContinueItem } from "./ContinueLearning";
 
 afterEach(() => {
@@ -230,5 +232,15 @@ describe("ContinueLearning", () => {
     expect(await screen.findByText("Could not read Reading. The other sections are shown.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Continue Speaking/ })).toBeInTheDocument();
     expect(setItem).not.toHaveBeenCalled();
+  });
+});
+
+// F36A-002: the cards are ordered by the learner's last action on each item, so
+// the hint under them says "last worked on", in both languages, never "started".
+describe("the Continue hint", () => {
+  it("says the item last worked on in each section, in English and Chinese", () => {
+    expect(en["home.continue.hint"]).toMatch(/^The item you last worked on in each section,/);
+    expect(zh["home.continue.hint"]).toMatch(/^每个部分中你最后做过的一项，/);
+    for (const text of [en["home.continue.hint"], zh["home.continue.hint"]]) expect(text).not.toMatch(/started|开始/);
   });
 });
