@@ -3,8 +3,11 @@
 // in one file. All calls go through the "/api" prefix, which Vite proxies to the Go
 // backend in development (see vite.config.ts).
 
+import type { DictionaryLookup, DictionaryStatus } from "../types/dictionary";
 import type { PriorQuestions } from "../types/priorQuestions";
+import type { ContentErrorReport, ContentErrorReportInput, ContentErrorReportList } from "../types/contentReport";
 import type { VocabularyList, VocabularyRemoveResult, VocabularySaveResult } from "../types/vocabulary";
+import type { SavedPhraseList, SavedPhraseRemoveResult, SavedPhraseSaveResult, SavedPhraseSourceKind } from "../types/savedPhrases";
 import type { LearningWeek, RepeatedMistakes, ReviewToday } from "../types/reviewToday";
 import type { HistoryExportOptions, HistoryExportPreview, HistoryImportPreview } from "../types/history";
 import type { ExamForms, ExamSessionRow, ExamView } from "../types/exam";
@@ -1159,6 +1162,25 @@ export function removeVocabulary(conceptId: number, fetchImpl: typeof fetch = fe
   return request<VocabularyRemoveResult>("DELETE", `/vocabulary/${conceptId}`, undefined, fetchImpl);
 }
 
+// ---- Saved phrases (private; saved straight from a text, not Concepts) ----
+
+export function getSavedPhrases(fetchImpl: typeof fetch = fetch): Promise<SavedPhraseList> {
+  return request<SavedPhraseList>("GET", "/saved-phrases", undefined, fetchImpl);
+}
+
+// saveSavedPhrase saves one selection with its sentence and source; a repeat changes nothing.
+export function saveSavedPhrase(
+  body: { phrase: string; sentence: string; source_kind: SavedPhraseSourceKind; source_id: number; position: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<SavedPhraseSaveResult> {
+  return request<SavedPhraseSaveResult>("POST", "/saved-phrases", body, fetchImpl);
+}
+
+// removeSavedPhrase removes it from the list (history kept); a repeat is safe.
+export function removeSavedPhrase(id: number, fetchImpl: typeof fetch = fetch): Promise<SavedPhraseRemoveResult> {
+  return request<SavedPhraseRemoveResult>("DELETE", `/saved-phrases/${id}`, undefined, fetchImpl);
+}
+
 // getEntrySource reads a record's structured source, or linked:false.
 export function getEntrySource(entryId: number, fetchImpl: typeof fetch = fetch): Promise<EntrySource> {
   return request<EntrySource>("GET", `/entries/${entryId}/source`, undefined, fetchImpl);
@@ -1200,4 +1222,29 @@ export function submitExam(id: number, answers: Record<string, number | null>, f
 
 export function startExamRetry(id: number, position: number, operationId: string, fetchImpl: typeof fetch = fetch): Promise<ExamView> {
   return request<ExamView>("POST", `/exam/sessions/${id}/retries`, { position }, fetchImpl, operationId);
+}
+
+// ---- Content error reports (private, never on the public demo) ----
+
+// saveContentErrorReport stores a report; the same report_id again returns the stored one.
+export function saveContentErrorReport(body: ContentErrorReportInput, fetchImpl: typeof fetch = fetch): Promise<{ report: ContentErrorReport; created: boolean }> {
+  return request<{ report: ContentErrorReport; created: boolean }>("POST", "/content-error-reports", body, fetchImpl);
+}
+
+// listContentErrorReports reads the learner's reports, newest first.
+export function listContentErrorReports(fetchImpl: typeof fetch = fetch): Promise<ContentErrorReportList> {
+  return request<ContentErrorReportList>("GET", "/content-error-reports", undefined, fetchImpl);
+}
+
+// contentErrorReportsExportUrl is the JSON download of the same list.
+export const contentErrorReportsExportUrl = (): string => `${BASE}/content-error-reports/export`;
+
+// ---- Local dictionary (private; read-only; docs/DICTIONARY.md) ----
+
+export function getDictionaryStatus(fetchImpl: typeof fetch = fetch): Promise<DictionaryStatus> {
+  return request<DictionaryStatus>("GET", "/dictionary/status", undefined, fetchImpl);
+}
+
+export function lookupWord(word: string, fetchImpl: typeof fetch = fetch): Promise<DictionaryLookup> {
+  return request<DictionaryLookup>("GET", `/dictionary/lookup?${new URLSearchParams({ word }).toString()}`, undefined, fetchImpl);
 }

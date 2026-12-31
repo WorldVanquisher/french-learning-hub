@@ -106,7 +106,7 @@ export function ConceptKinds({
       ) : null}
       {filterControl}
       {state.status !== "ready" ? null : state.data.concepts.length === 0 ? (
-        <p className="empty">{t("notebook.kinds.empty")}</p>
+        <p className="empty">{t(query.trim() === "" ? "notebook.kinds.emptyNone" : "notebook.kinds.empty")}</p>
       ) : (
         <>
           <p className="hint" role="status">

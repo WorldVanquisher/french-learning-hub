@@ -56,7 +56,7 @@ func CurrentListeningExercise(m ListeningMaterial, tr *ListeningTranscript, exer
 		if e.TranscriptID != tr.ID || e.Status != ListeningExerciseCompleted {
 			continue
 		}
-		if m.IsAuthoredScript() && e.Generator != ListeningAuthoredGenerator {
+		if m.IsAuthoredScript() && !IsAuthoredListeningGenerator(e.Generator) {
 			continue
 		}
 		return e

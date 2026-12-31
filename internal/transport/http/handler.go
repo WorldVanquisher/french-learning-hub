@@ -89,10 +89,14 @@ type Handler struct {
 	speaking            SpeakingService
 	notebook            MistakeNotebookService
 	vocabulary          VocabularyService
+	contentErrorReports ContentErrorReportService
+	savedPhrases        SavedPhraseService
+	dictionary          DictionaryService
 	priorQuestions      PriorQuestionService
 	week                LearningWeekService
 	history             HistoryExportService
 	exam                ExamService
+	starter             StarterCourseService
 	// demo is set only in the FLH-073 public demo mode.
 	demo *publicDemo
 	// readiness reports whether the backing store can serve requests. It is
@@ -226,12 +230,16 @@ func (h *Handler) Routes() http.Handler {
 	h.registerSpeakingRoutes(mux)
 	h.registerNotebookRoutes(mux)
 	h.registerVocabularyRoutes(mux)
+	h.registerContentErrorReportRoutes(mux)
+	h.registerSavedPhraseRoutes(mux)
+	h.registerDictionaryRoutes(mux)
 	h.registerPriorQuestionRoutes(mux)
 	h.registerReviewTodayRoutes(mux)
 	h.registerRevisionStudioRoutes(mux)
 	h.registerLearningWeekRoutes(mux)
 	h.registerHistoryExportRoutes(mux)
 	h.registerExamRoutes(mux)
+	h.registerStarterCourseRoutes(mux)
 	h.registerPublicDemoRoutes(mux)
 	return h.withAuth(mux)
 }

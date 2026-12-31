@@ -2,23 +2,23 @@
  "format": "flh-route-inventory/v1",
  "generator": "go run ./scripts/release/routeinventory",
  "counts": {
-  "total": 134,
+  "total": 145,
   "by_method": {
-   "DELETE": 2,
-   "GET": 84,
-   "POST": 43,
+   "DELETE": 3,
+   "GET": 90,
+   "POST": 47,
    "PUT": 5
   },
   "by_registered_when": {
-   "always": 127,
+   "always": 138,
    "auth_session_mode": 4,
    "public_demo_mode": 3
   },
   "public_get": 3,
-  "private_get": 81,
-  "private_get_normal_mode": 77,
+  "private_get": 87,
+  "private_get_normal_mode": 83,
   "public_demo_allowed": 8,
-  "write": 50,
+  "write": 55,
   "private_get_note": "GET routes that are not public, in any mode (the demo-only routes included): the set the 2026-11-22 count of 79 used",
   "private_get_normal_mode_note": "private GET routes a normal (non-demo) server registers with authentication off"
  },
@@ -217,6 +217,51 @@
    "path": "/concepts/{id}/preferred-unit",
    "file": "internal/transport/http/handler.go",
    "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/content-error-reports",
+   "file": "internal/transport/http/content_error_reports.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/content-error-reports",
+   "file": "internal/transport/http/content_error_reports.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/content-error-reports/export",
+   "file": "internal/transport/http/content_error_reports.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/dictionary/lookup",
+   "file": "internal/transport/http/dictionary.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/dictionary/status",
+   "file": "internal/transport/http/dictionary.go",
+   "write": false,
    "public_demo_allowed": false,
    "registered_when": "always",
    "public": false
@@ -1024,6 +1069,33 @@
   },
   {
    "method": "GET",
+   "path": "/saved-phrases",
+   "file": "internal/transport/http/saved_phrases.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/saved-phrases",
+   "file": "internal/transport/http/saved_phrases.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "DELETE",
+   "path": "/saved-phrases/{id}",
+   "file": "internal/transport/http/saved_phrases.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
    "path": "/speaking/exercises",
    "file": "internal/transport/http/speaking.go",
    "write": false,
@@ -1125,6 +1197,33 @@
    "method": "POST",
    "path": "/speaking/transcripts/{id}/feedback",
    "file": "internal/transport/http/speaking.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "GET",
+   "path": "/starter-course",
+   "file": "internal/transport/http/starter_course.go",
+   "write": false,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/starter-course/import",
+   "file": "internal/transport/http/starter_course.go",
+   "write": true,
+   "public_demo_allowed": false,
+   "registered_when": "always",
+   "public": false
+  },
+  {
+   "method": "POST",
+   "path": "/starter-course/remove",
+   "file": "internal/transport/http/starter_course.go",
    "write": true,
    "public_demo_allowed": false,
    "registered_when": "always",

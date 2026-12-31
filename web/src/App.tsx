@@ -25,6 +25,7 @@ import { isPortalPreview, PortalPreview } from "./portal";
 import { addressFor, DEFAULT_VIEW, NO_LIBRARY_SEARCH, parseAddress, sameLibrarySearch, sectionHash, type Address, type LibraryAddress } from "./sectionAddress";
 import { useNewerVersion, VersionNotice } from "./freshness";
 import { ContinueLearning, type ContinueItem } from "./pages/ContinueLearning";
+import { StarterCourse } from "./pages/StarterCourse";
 
 // Optional sections load on first use (their own files), so the first visit
 // downloads and runs less: the Mock Exam and the Experiment Dashboard. (The
@@ -458,7 +459,12 @@ function Workbench() {
             onShow={show}
           />
         ) : null}
-        {view === "home" ? <LearningHome<HomeTarget | "exam"> sections={HOME_WITH_EXAM} onOpen={openHome} lead={<ContinueLearning onContinue={continueWith} />} /> : null}
+        {view === "home" ? <LearningHome<HomeTarget | "exam"> sections={HOME_WITH_EXAM} onOpen={openHome} lead={
+              <>
+                <StarterCourse onOpen={continueWith} />
+                <ContinueLearning onContinue={continueWith} />
+              </>
+            } /> : null}
         <Kept view="exam" shown={view} mounted={mounted}>
           <LazySection>
             <MockExam onOpenRecord={(entryId) => openRecord(entryId, { kind: "exam" })} />

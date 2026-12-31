@@ -124,7 +124,12 @@ func warnUnknownMigrations(db *sql.DB, logf func(format string, args ...any)) {
 // recorded; from then on each file is skipped once recorded. Each migration and
 // its ledger insert are committed together, so a migration is recorded only if
 // it fully applied.
-func migrate(db *sql.DB) error {
+func migrate(db *sql.DB) error { return migrateFS(db, migrations.Files) }
+
+// migrateFS is migrate over the given migration files (tests give it a set with a file
+// numbered below the ledger's last one, the way a number reserved earlier can arrive late).
+// Files are applied in file-name order, each only if the ledger lacks its name.
+func migrateFS(db *sql.DB, files fs.FS) error {
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
 		name       TEXT PRIMARY KEY,
 		applied_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -137,7 +142,7 @@ func migrate(db *sql.DB) error {
 		return err
 	}
 
-	entries, err := fs.ReadDir(migrations.Files, ".")
+	entries, err := fs.ReadDir(files, ".")
 	if err != nil {
 		return err
 	}
@@ -154,7 +159,7 @@ func migrate(db *sql.DB) error {
 		if applied[name] {
 			continue
 		}
-		b, err := fs.ReadFile(migrations.Files, name)
+		b, err := fs.ReadFile(files, name)
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", name, err)
 		}

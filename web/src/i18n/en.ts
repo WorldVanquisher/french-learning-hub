@@ -57,6 +57,7 @@ import { messages as ns_practice } from "./en/practice";
 import { messages as ns_trail } from "./en/trail";
 import { messages as ns_listening } from "./en/listening";
 import { messages as ns_dictation } from "./en/dictation";
+import { messages as ns_lookup } from "./en/lookup";
 import { messages as ns_accents } from "./en/accents";
 import { messages as ns_reading } from "./en/reading";
 import { messages as ns_writing } from "./en/writing";
@@ -69,6 +70,7 @@ import { messages as ns_week } from "./en/week";
 import { messages as ns_portable } from "./en/portable";
 import { messages as ns_feedPractice } from "./en/feedPractice";
 import { messages as ns_vocabulary } from "./en/vocabulary";
+import { messages as ns_report } from "./en/report";
 import { messages as ns_home } from "./en/home";
 import { messages as ns_sections } from "./en/sections";
 import { messages as ns_exam } from "./en/exam";
@@ -126,6 +128,7 @@ export const en = {
   ...ns_trail,
   ...ns_listening,
   ...ns_dictation,
+  ...ns_lookup,
   ...ns_accents,
   ...ns_reading,
   ...ns_writing,
@@ -138,6 +141,7 @@ export const en = {
   ...ns_portable,
   ...ns_feedPractice,
   ...ns_vocabulary,
+  ...ns_report,
   ...ns_home,
   ...ns_sections,
   ...ns_exam,

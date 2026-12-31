@@ -451,6 +451,17 @@ curl -fsS http://127.0.0.1:8080/readyz
   version does not know before that `up` (for example `SPEAKING_PROVIDER=anthropic`
   is refused by v1.3.0's `check`). This was tried with the two server programs
   in process on a synthetic database, not with Docker.
+- **Going back from this version to v1.4.1 (migrations `025` and `026`).** They only
+  add tables (`content_error_reports`, `saved_phrases`, `saved_phrase_events`); no
+  existing table or row changes. Rehearsed without Docker on a synthetic database with
+  rows in every table (`scripts/validation/upgrade_nodocker/rehearse.sh`): the v1.4.1
+  server **does** start on a database that already ran `025` and `026` (`/readyz` 200,
+  every older table unchanged, one "migrations: warning … unknown to this program" log
+  line), so a failed upgrade does not leave the data unreadable. That is still not a
+  supported way back: v1.4.1 cannot show what you saved or reported in the new
+  tables, and a later rollback target may not be this forgiving. To return to exactly
+  the state before the upgrade, use the restore order above; the restored database has
+  the old ledger (`022`), and the next `up` backs up and migrates again.
 - **Rehearsed:** this order was exercised end to end with real Docker in an
   isolated project. See
   [V1-RELEASE-REHEARSAL](validation/V1-RELEASE-REHEARSAL.md).
@@ -720,6 +731,16 @@ and only when `READING_PROVIDER=anthropic` (it uses your `ANTHROPIC_MODEL`) or
 4. On a question you missed, choose **Save as a learning question…**, write
    what you missed, and choose **Save learning record**. The record keeps the
    lesson, question and excerpt, and links back with **← Back to Reading**.
+
+**Save a word you meet (no provider, nothing billed).** Select a word or phrase
+in the passage (at most 6 words, inside one paragraph) and press **Save word**:
+it is kept with its sentence and where it came from. **Undo** removes it at once.
+It works the same in a Listening lesson's full transcript once you have revealed
+the answers. Saved words are marked in the text, listed under **Saved from texts**
+on the Vocabulary page (remove one there), and can be practised there as a cloze
+round, a dictation round or downloaded for Anki. They are not Concepts: nothing
+is extracted or explained, and accents matter (`café` is not `cafe`). Saving the
+same word in the same sentence again changes nothing.
 
 **Limitations:**
 - A generated exercise is checked mechanically: real paragraphs, verbatim and

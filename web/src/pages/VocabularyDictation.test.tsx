@@ -44,6 +44,7 @@ function serve(items: VocabularyItem[]) {
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
   globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
+    if (url.pathname === "/api/saved-phrases") return new Response(JSON.stringify({ schema_version: "saved_phrases_v1", rule: "r", saved: 0, items: [] }), { status: 200, headers: { "Content-Type": "application/json" } }); // not part of what this test reads
     calls.push({ method: (init?.method ?? "GET").toUpperCase() });
     if (url.pathname === "/api/vocabulary") return json({ schema_version: "vocabulary_v1", rule: "r", query: "", tokens: [], saved: items.length, items });
     if (url.pathname === "/api/mistake-notebook/concepts")

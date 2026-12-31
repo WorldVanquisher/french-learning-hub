@@ -683,6 +683,21 @@ class Reverse(Case):
                 self.assertEqual({f for f, _ in new}, {doc})
                 self.write(doc, before)
 
+    def test_a_template_comment_naming_a_missing_file_or_an_unread_setting_fails(self):
+        # F31A-004: .env.example named FLH_DICTIONARY_DIR and compose.dictionary.yaml, neither of which exists.
+        for doc in (".env.example", "scripts/daily/daily.env.example"):
+            with self.subTest(doc=doc):
+                before = self.tree.read(doc, raw=True)
+                new = self.added(doc_facts.check_env_refs, lambda: self.append(
+                    doc, "\n# FLH_OLD_DIR (compose.retired.yaml only) is the host directory.\n"))
+                self.assertEqual(new, {(doc, "FLH_OLD_DIR"), (doc, "compose.retired.yaml")})
+                self.write(doc, before)
+
+    def test_a_template_comment_naming_real_files_passes(self):
+        new = self.added(doc_facts.check_env_refs, lambda: self.append(
+            ".env.example", "\n# See docs/DICTIONARY.md and compose.yaml; FLH_DICTIONARY_FILE is read at start-up.\n"))
+        self.assertEqual(new, set())
+
     def test_a_variable_the_code_stops_reading_fails(self):
         def change():
             for pattern in ("internal/**/*.go", "cmd/**/*.go", "compose*.yaml", "scripts/**/*.sh", "scripts/**/*.py",

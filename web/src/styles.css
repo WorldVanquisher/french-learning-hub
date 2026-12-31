@@ -1280,3 +1280,21 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 .reading-paragraph .saved-mark-detail { display: block; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--border, #bbb); border-radius: 4px; font-weight: normal; }
 .saved-mark-card { display: block; margin-bottom: 4px; }
 .saved-mark-sentence, .saved-mark-source { display: block; }
+
+/* Content error report (F22D-001): a small form under a text or question; wraps on phones. */
+.report-issue { margin-top: 8px; }
+.report-form { margin-top: 8px; max-width: 100%; min-width: 0; }
+.report-form textarea { width: 100%; box-sizing: border-box; }
+.report-choice { display: block; padding: 4px 0; }
+.report-form .actions { flex-wrap: wrap; }
+
+/* Saved phrases (migration 026): select-to-save bar and the marks it leaves in the text. */
+.save-phrase-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px; background: var(--panel, Canvas); border-top: 1px solid var(--border, #bbb); }
+.word-lookup .save-phrase-bar { bottom: var(--word-lookup-h, 0px); } /* above the answer panel, which is stuck to the edge below it */
+.save-phrase-bar.idle { position: static; } /* nothing selected: not stuck to the edge, so it cannot lie over the text */
+.save-phrase-bar p { margin: 0; overflow-wrap: anywhere; }
+.save-phrase-bar button { min-height: 44px; min-width: 44px; }
+::highlight(saved-phrase) { background-color: var(--same-bg, rgba(46, 125, 50, 0.25)); text-decoration: underline dotted; }
+.saved-phrases ul { list-style: none; padding: 0; }
+.saved-phrases li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border, #ddd); overflow-wrap: anywhere; }
+.saved-phrases .saved-phrase-sentence { flex: 1 1 100%; }

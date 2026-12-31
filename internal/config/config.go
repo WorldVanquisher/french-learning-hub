@@ -113,6 +113,8 @@ type Config struct {
 	ListeningDaily ListeningDailyConfig
 	// Reading holds the Exam Reading v1 exercise generator configuration.
 	Reading ReadingConfig
+	// Dictionary holds the optional local word-lookup file (off by default).
+	Dictionary DictionaryConfig
 	// Writing holds the Exam Writing v1 feedback generator configuration.
 	Writing WritingConfig
 	// Speaking holds the Speaking v1 transcription and feedback configuration.
@@ -316,6 +318,7 @@ const (
 //	SUGGESTION_PROVIDER -> Suggestion.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	LISTENING_PROVIDER  -> Listening.Provider, default disabled (reuses OPENAI_*)
 //	READING_PROVIDER    -> Reading.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
+//	FLH_DICTIONARY_FILE -> Dictionary.File, default empty (no dictionary; nothing is read)
 //	WRITING_PROVIDER    -> Writing.Provider, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	SPEAKING_PROVIDER   -> Speaking.Feedback, default disabled (openai reuses OPENAI_*, anthropic ANTHROPIC_*)
 //	SPEAKING_TRANSCRIPTION_PROVIDER, SPEAKING_TRANSCRIPTION_MODEL ->
@@ -410,6 +413,7 @@ func load(src source) (Config, error) {
 			OpenAITimeout: getdur("OPENAI_TIMEOUT", defaultOpenAITimeout),
 			Anthropic:     loadAnthropic(src, getenv, getdur),
 		},
+		Dictionary: DictionaryConfig{File: strings.TrimSpace(src.get("FLH_DICTIONARY_FILE"))},
 		Writing: WritingConfig{
 			Provider:      WritingProvider(getenv("WRITING_PROVIDER", string(WritingDisabled))),
 			OpenAIAPIKey:  src.get("OPENAI_API_KEY"),

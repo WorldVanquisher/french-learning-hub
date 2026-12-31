@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
 import { codeWord } from "../i18n/codeWord";
+import { ContentReports } from "../components/ContentReports";
+import { ReportIssue } from "../components/ReportIssue";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import type {
   ReadingEvidence,
@@ -23,6 +26,8 @@ import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 import { ARTICLE_LIMITS, checkArticle, convertArticle } from "./reading/articleFile";
 import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords } from "./reading/SavedWordMarks";
+import { SavePhraseScope } from "./reading/SavePhraseScope";
+import { WordLookup } from "../components/WordLookup";
 
 // Exam Reading v1 (private workbench only; never in the public demo).
 //
@@ -152,6 +157,7 @@ function LessonList({ epoch, onOpen }: { epoch: number; onOpen: (id: number) => 
           </ul>
         )}
       </section>
+      <ContentReports />
     </>
   );
 }
@@ -453,7 +459,9 @@ function LessonScreen({
           ) : null}
         </div>
         <p className="hint">
-          {v.lesson.origin === "authored"
+          {v.lesson.pack_passage_id?.startsWith(STARTER_PACK_PREFIX)
+            ? t("reading.lesson.starter")
+            : v.lesson.origin === "authored"
             ? t("reading.lesson.authored")
             : t("reading.lesson.version", { version: v.passage.version, count: v.passage.segments.length })}
         </p>
@@ -463,6 +471,7 @@ function LessonScreen({
       <div className="reading-layout">
         <PassageView
           lessonId={v.lesson.id}
+          title={v.lesson.title}
           passage={v.passage}
           highlight={highlight}
           marks={{ on: marksOn, set: setMarksOn, words, empty: passageEmpty, retry: () => setMarksRetry((n) => n + 1), onOpenRecord }}
@@ -505,11 +514,13 @@ const segmentDomId = (lessonId: number, segment: string) => `reading-${lessonId}
 // in its paragraph (validated by the backend), so it is marked where it is.
 function PassageView({
   lessonId,
+  title,
   passage,
   highlight,
   marks,
 }: {
   lessonId: number;
+  title: string;
   passage: ReadingPassage;
   highlight: Highlight;
   marks: { on: boolean; set: (on: boolean) => void; words: ReturnType<typeof useSavedWords>; empty: boolean; retry: () => void; onOpenRecord?: (entryId: number) => void };
@@ -519,14 +530,20 @@ function PassageView({
   return (
     <section className="panel reading-passage" aria-label={t("reading.passage.region")} tabIndex={0}>
       <h3>{t("reading.passage.heading")}</h3>
+      <ReportIssue
+        target={{ kind: "reading", contentId: String(lessonId), title, location: `passage v${passage.version}`, excerpt: passage.segments[0]?.text }}
+        where={t("report.where.passage")}
+      />
       <SavedWordsSwitch on={marks.on} onChange={marks.set} words={marks.words} passageEmpty={marks.empty} onRetry={marks.retry} />
+      <WordLookup>
+      <SavePhraseScope kind="reading" sourceId={passage.id}>
       <SavedWordsOpenScope words={marks.words}>
       {passage.segments.map((s) => {
         const hit = highlight && highlight.segment === s.id ? s.text.indexOf(highlight.excerpt) : -1;
         return (
           <p key={s.id} id={segmentDomId(lessonId, s.id)} className={hit >= 0 ? "reading-paragraph cited" : "reading-paragraph"}>
             <span className="hint reading-pid">{s.id}</span>{" "}
-            <span lang="fr" className="french">
+            <span lang="fr" className="french" data-phrase-unit="" data-phrase-position={s.id}>
               <SavedWordText
                 idPrefix={segmentDomId(lessonId, s.id)}
                 text={s.text}
@@ -539,6 +556,8 @@ function PassageView({
         );
       })}
       </SavedWordsOpenScope>
+      </SavePhraseScope>
+      </WordLookup>
     </section>
   );
 }
@@ -677,6 +696,10 @@ function ExerciseView({
             <p lang="fr" className="french">
               {item.question}
             </p>
+            <ReportIssue
+              target={{ kind: "reading", contentId: String(view.lesson.id), title: view.lesson.title, location: `exercise ${exercise.id} question ${i + 1}`, excerpt: item.question }}
+              where={t("report.where.question", { n: i + 1 })}
+            />
             <label htmlFor={`reading-answer-${exercise.id}-${i}`}>{t("reading.answer.label", { n: i + 1 })}</label>
             <textarea
               id={`reading-answer-${exercise.id}-${i}`}
@@ -718,7 +741,13 @@ function ExerciseView({
             </button>
           </div>
           <p className="hint">
-            {tn(exercise.generator.startsWith("authored:") ? "reading.exercise.provenanceAuthored" : "reading.exercise.provenance", {
+            {tn(
+              exercise.generator === STARTER_GENERATOR
+                ? "reading.exercise.provenanceStarter"
+                : exercise.generator.startsWith("authored:")
+                  ? "reading.exercise.provenanceAuthored"
+                  : "reading.exercise.provenance",
+              {
               generator: <code>{exercise.generator}</code>,
             })}
           </p>
@@ -751,6 +780,7 @@ function Revealed({
 }) {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
+  const [quickSaved, setQuickSaved] = useState(false);
   return (
     <div className="listening-reveal" role="group" aria-label={t("reading.reveal.region", { n: index + 1 })}>
       <p>
@@ -807,12 +837,15 @@ function Revealed({
         <button type="button" aria-pressed={check === "missed"} onClick={() => onCheck("missed")}>
           {t("reading.check.missed")}
         </button>
-        {!saving ? (
+        {!saving && !quickSaved ? (
           <button type="button" className="ghost" onClick={() => setSaving(true)}>
             {t("reading.save.open")}
           </button>
         ) : null}
       </div>
+      {(check === "missed" || quickSaved) && !saving ? (
+        <QuickSaveMissed view={view} exercise={exercise} item={item} index={index} onSaved={() => setQuickSaved(true)} onOpenRecord={onOpenRecord} />
+      ) : null}
       {saving ? (
         <SaveMissedPoint view={view} exercise={exercise} item={item} index={index} answer={answer} onCancel={() => setSaving(false)} onOpenRecord={onOpenRecord} />
       ) : null}
@@ -834,6 +867,76 @@ export function missedPointContext(view: ReadingLessonView, exercise: ReadingExe
   lines.push(`Reference answer: ${item.reference_answer}`);
   lines.push(`Exercise #${exercise.id} (${exercise.generator}); practice material, not an official exam item.`);
   return lines.join("\n");
+}
+
+// QuickSaveMissed is the one-step save offered after "I missed it". The
+// self-check itself stores nothing; this button is the explicit confirmation.
+// The record's original input is the question as stored, the context and
+// source_ref are the same as the full form's (no typed answer is sent).
+function QuickSaveMissed({
+  view,
+  exercise,
+  item,
+  index,
+  onSaved,
+  onOpenRecord,
+}: {
+  view: ReadingLessonView;
+  exercise: ReadingExercise;
+  item: ReadingItem;
+  index: number;
+  onSaved: () => void;
+  onOpenRecord?: (entryId: number) => void;
+}) {
+  const { t } = useI18n();
+  const [captureId] = useState(() => `reading-${view.lesson.id}-${exercise.id}-${index + 1}-${randomOperationId()}`);
+  const [state, setState] = useState<SaveState>({ status: "editing" });
+  const send = async () => {
+    setState({ status: "saving" });
+    try {
+      const result = await api.importCapture(
+        JSON.stringify({
+          schema_version: "learning_capture_v1",
+          capture_id: captureId,
+          source: "manual",
+          original_input: item.question,
+          original_context: missedPointContext(view, exercise, item),
+          source_ref: sourceRef("reading_item", exercise.id, index),
+        }),
+      );
+      setState({ status: "saved", entryId: result.entry_id, created: result.created });
+      onSaved();
+    } catch (e) {
+      const dup = alreadySaved(e);
+      if (dup !== null) {
+        setState({ status: "saved", entryId: dup, created: false, duplicate: true });
+        onSaved();
+      } else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describe(e) });
+    }
+  };
+  if (state.status === "saved")
+    return (
+      <div className="banner success" role="status">
+        {t(state.duplicate ? "notebook.save.duplicate" : "reading.quick.saved", { id: state.entryId })}{" "}
+        {onOpenRecord ? (
+          <button type="button" className="ghost" onClick={() => onOpenRecord(state.entryId)}>
+            {t("reading.save.openRecord", { id: state.entryId })}
+          </button>
+        ) : null}
+      </div>
+    );
+  return (
+    <div className="banner info" role="group" aria-label={t("reading.quick.region", { n: index + 1 })}>
+      <p className="hint">{t("reading.quick.hint")}</p>
+      {state.status === "unknown" ? <p role="alert">{t("reading.save.unknown")}</p> : null}
+      {state.status === "error" ? <p role="alert">{t("reading.save.failed", { message: state.message })}</p> : null}
+      <div className="actions">
+        <button type="button" className="primary" onClick={() => void send()} disabled={state.status === "saving"}>
+          {t("reading.quick.save")}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 type SaveState =

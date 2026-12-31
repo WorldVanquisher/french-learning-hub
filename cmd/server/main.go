@@ -16,12 +16,14 @@ import (
 	"french-learning-app/internal/analyzer"
 	"french-learning-app/internal/application"
 	"french-learning-app/internal/config"
+	"french-learning-app/internal/dictionary"
 	"french-learning-app/internal/embedding"
 	"french-learning-app/internal/exam"
 	"french-learning-app/internal/extractor"
 	"french-learning-app/internal/listening"
 	"french-learning-app/internal/reading"
 	"french-learning-app/internal/speaking"
+	"french-learning-app/internal/starter"
 	"french-learning-app/internal/storage/sqlite"
 	"french-learning-app/internal/suggester"
 	transporthttp "french-learning-app/internal/transport/http"
@@ -166,6 +168,16 @@ func run() error {
 		cfg.ListeningDaily.Source, onOff(cfg.ListeningDaily.AutoPrepare), cfg.ListeningDaily.Notify, cfg.ListeningDaily.Location)
 	log.Printf("embedding provider: %s", cfg.Embedding.Provider)
 
+	dictionaryService := dictionary.NewService(cfg.Dictionary.File, 0)
+	switch st := dictionaryService.Status(); st.State {
+	case dictionary.StateReady:
+		log.Printf("dictionary: %d entries from the configured file", st.Entries)
+	case dictionary.StateError:
+		log.Printf("dictionary: not usable: %s", st.Message)
+	default:
+		log.Printf("dictionary: off (FLH_DICTIONARY_FILE is not set)")
+	}
+
 	libraryService := application.NewKnowledgeLibraryService(
 		conceptRepo, knowledgeRepo, entryRepo, analysisRepo, feedbackRepo, effectiveAnnotationSvc,
 	)
@@ -177,7 +189,12 @@ func run() error {
 		// Mistake Notebook v1: read-only views plus explicit retry marks; its
 		// Grammar/Vocabulary views reuse the library search and support rules.
 		transporthttp.WithMistakeNotebook(application.NewMistakeNotebookService(sqlite.NewNotebookRepository(db), sourceResolver, entryRepo, libraryService)),
+		// Local dictionary for click-a-word lookup: read once here, never
+		// fetched; a bad file leaves the lookup saying why, not the server down.
+		transporthttp.WithDictionary(dictionaryService),
 		transporthttp.WithVocabulary(application.NewVocabularyService(sqlite.NewVocabularyRepository(db), libraryService)),
+		transporthttp.WithContentErrorReports(application.NewContentErrorReportService(sqlite.NewContentErrorReportRepository(db))),
+		transporthttp.WithSavedPhrases(application.NewSavedPhraseService(sqlite.NewSavedPhraseRepository(db))),
 		// FLH-158 "have I asked this before?": read-only keyword lookup over the
 		// stored questions; no provider is involved.
 		transporthttp.WithPriorQuestions(application.NewPriorQuestionService(entryRepo, analysisRepo, feedbackRepo, knowledgeRepo, conceptRepo)),
@@ -207,6 +224,14 @@ func run() error {
 		return err
 	}
 	options = append(options, transporthttp.WithReading(readingSvc))
+	// Starter course: machine-written daily practice imported into the reading,
+	// listening and writing tables with no provider call. The embedded pack is
+	// validated here, so a bad pack stops startup.
+	starterSvc, err := application.NewStarterService(sqlite.NewStarterRepository(db), starter.PackJSON())
+	if err != nil {
+		log.Fatalf("starter course: %v", err)
+	}
+	options = append(options, transporthttp.WithStarterCourse(starterSvc))
 	// Exam Writing v1: feedback is opt-in (WRITING_PROVIDER); drafting and
 	// revising never call a provider. The authored prompts are validated here.
 	selectedWriting, err := writing.New(cfg.Writing)

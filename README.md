@@ -119,7 +119,8 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   French article: the passage stays visible, answers and highlighted evidence
   appear only when you reveal them, one opt-in request (`READING_PROVIDER`)
   prepares questions for your own text, and a missed point can be saved as a
-  normal learning record.
+  normal learning record (after "I missed it", one click on Save to Mistake
+  Notebook does it; a miss already saved is not saved twice).
   Your article can also be loaded from a `.txt` or `.md` file, read in the
   browser.
   An optional switch marks your saved words in the passage (off by default;
@@ -155,7 +156,7 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   voice installed on your device you hear each saved sentence once, type it,
   and after Check see the saved sentence and which words differ (up to ten
   sentences; nothing is saved, sent or scored). Removing a term from your
-  list keeps its examples and history. Saved words, and the corrected sentences in the Mistake Notebook that have a reference sentence, can be downloaded as a text file for Anki's File > Import; it is only an export made in the page (nothing is read back from Anki), and it has not been tried in a real Anki. A **Home** tab names the seven learning
+  list keeps its examples and history. In Reading, and in a Listening transcript once revealed, you can also select a word or phrase and press Save word: it is kept with its sentence and source in a separate list (not a Concept) under Vocabulary, where you can remove it and practise it as a cloze round, a dictation round or an Anki file. Saved words, and the corrected sentences in the Mistake Notebook that have a reference sentence, can be downloaded as a text file for Anki's File > Import; it is only an export made in the page (nothing is read back from Anki), and it has not been tried in a real Anki. A **Home** tab names the seven learning
   sections and the Mock Exam and opens each one.
 - See what to act on in **Review Today**: Speaking steps and the workbook
   mistakes marked for retry, each with its reason and the record it is based
@@ -174,6 +175,16 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   result. After submitting, each question is explained against the document,
   and a missed point can be saved or practised with a related question. It is
   practice, not an official score.
+- Start on an empty instance with the **starter course**: from Home, one press
+  adds fifteen days of machine-written, unreviewed practice (a reading passage, a
+  listening script read with your device's French voice, and a writing task per
+  day; no model call). Removing it later deletes only the days you have not worked
+  on; text you typed but did not save, and days where you only did a dictation or
+  a practice, are not kept.
+- **Report an error** beside a Reading or Listening text or question: say what
+  looks wrong in one sentence, then copy the report as plain text or save it on
+  your server, where **My reports** lists it and downloads it as JSON. A report
+  changes no lesson and is sent nowhere else.
 - Inspect effective annotations, export the versioned Concept Annotation
   Dataset v1, check its quality report, and compare exact, weighted lexical,
   BM25 and optional embedding retrieval baselines under one evaluation
@@ -350,6 +361,7 @@ credentials:
 | `HTTP_ALLOWED_HOSTS` | loopback names only | Extra exact Host names or IPs to accept |
 | `HTTP_TRUSTED_ORIGINS` | Vite dev origins on port 5173 | Browser origins allowed to send mutations |
 | `FLH_AUTH_MODE` | `off` | `session` asks for one password before any API request ([Signing in](docs/RELEASE.md#signing-in-optional)); process environment only |
+| `FLH_DICTIONARY_FILE` | empty | A local dictionary file for click-a-word lookup in Reading and Listening; nothing is read when empty ([DICTIONARY.md](docs/DICTIONARY.md)) |
 | `FLH_MIGRATE` | empty | `apply` migrates a database with learner data without a recorded backup; process environment only, not forwarded by Compose |
 
 Provider settings (`ANTHROPIC_*`, `OPENAI_*`, `EMBEDDING_*`, `QDRANT_*`) and timeouts are listed in
@@ -383,6 +395,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | Private daily use with real providers: settings file, start/stop, tunnel, what calls a model, the daily journey, backup/restore, upgrade and health checks |
 | [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`: part of your records as Markdown notes in `<vault>/FLH/`, by default without your original texts, though corrected sentences and explanations can quote them (not anonymization) |
 | [docs/INVITE.md](docs/INVITE.md) | Invited users, one private instance each (`scripts/invite/`, Chinese): what needs root, an outside account or money; fixed per-instance networks, scheduled backup and clean-up, restore, export and deletion. Not yet run with real Docker or a public entry |
+| [docs/releases/v1.5.0.md](docs/releases/v1.5.0.md) | v1.5.0 release notes: a 15-day starter course, saving a word by selecting it, click-a-word lookup from a local dictionary file (off by default), reporting errors in content, one-click save to the Mistake Notebook after "I missed it", migrations 025 and 026 |
 | [docs/releases/v1.4.1.md](docs/releases/v1.4.1.md) | v1.4.1 release notes (includes v1.4.0): earlier weeks in This week, better matching of earlier questions, an accent bar, dictation keys, loading a transcript or passage from a file, record totals and a JSONL download, saved words marked in Reading, a cloze round, Recall Practice across Concepts and repeated mistakes |
 | [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 release notes (released as part of v1.4.1): speaking transcription on a CUDA GPU, invite-only instance scripts, request body limits, local read-aloud and dictation, an unwired accounts experiment |
 | [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 release notes: Home by default, browser sign-in fix, stricter history export checks, newer-database warnings, keyboard scroll areas |
@@ -413,7 +426,8 @@ internal/                  domain, application, storage/sqlite, transport/http, 
                            providers: analyzer, extractor, suggester, llm,
                            embedding, vectorindex; practice: listening, reading,
                            writing, speaking, exam; captureclient, clientauth,
-                           historyexport, obsidianexport, learningunits, publicdemo; internal/tenancy
+                           historyexport, obsidianexport, learningunits, publicdemo,
+                           starter (the starter course pack), dictionary; internal/tenancy
                            is an unwired per-account database experiment
 migrations/                embedded, forward-only SQL migrations
 tools/extraction/          extraction-model data preparation and evaluation harness

@@ -131,7 +131,7 @@ describe("Vocabulary: Anki file", () => {
     renderBook();
     fireEvent.click(await screen.findByRole("button", { name: "Download all saved words for Anki" }));
     await downloaded();
-    expect(calls.every((c) => c.method === "GET" && /^\/api\/(vocabulary|mistake-notebook\/concepts)$/.test(c.path))).toBe(true);
+    expect(calls.every((c) => c.method === "GET" && /^\/api\/(vocabulary|saved-phrases|mistake-notebook\/concepts)$/.test(c.path))).toBe(true);
   });
 });
 

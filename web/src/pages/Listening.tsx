@@ -1,11 +1,15 @@
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
+import { ContentReports } from "../components/ContentReports";
+import { ReportIssue } from "../components/ReportIssue";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords, type SavedWords } from "./reading/SavedWordMarks";
+import { SavePhraseScope } from "./reading/SavePhraseScope";
 import { SectionShownContext } from "../speech/frenchVoice";
 import type {
   ListeningDaily,
@@ -32,6 +36,7 @@ import { DailyPanel, NotificationsSection } from "./ListeningDaily";
 import { NextScript, ScriptsPanel } from "./ListeningScripts";
 import { checkTranscript, convertSubtitles, mergeTimedLines, TRANSCRIPT_LIMITS, type SubtitleError, type SubtitleResult } from "./listening/subtitleFile";
 import { RevisionStudio } from "./RevisionStudio";
+import { WordLookup } from "../components/WordLookup";
 
 // Exam Listening Lesson v1 (private workbench only; never in the public demo).
 //
@@ -240,6 +245,7 @@ function MaterialList({ epoch, onOpen, onSaved }: { epoch: number; onOpen: (id: 
           </ul>
         )}
       </section>
+      <ContentReports />
       <ScriptsPanel epoch={epoch} onOpen={onOpen} />
     </>
   );
@@ -544,7 +550,7 @@ function LessonScreen({
               ) : null}
             </p>
             <div className="banner info" role="note">
-              {t("listening.script.hint")}
+              {t(material.pack_script_id?.startsWith(STARTER_PACK_PREFIX) ? "listening.script.hintStarter" : "listening.script.hint")}
             </div>
           </>
         ) : (
@@ -1394,6 +1400,10 @@ function ExerciseView({
             <p lang="fr" className="french">
               {item.question}
             </p>
+            <ReportIssue
+              target={{ kind: "listening", contentId: String(material.id), title: material.title, location: `exercise ${exercise.id} question ${i + 1}`, excerpt: item.question }}
+              where={t("report.where.question", { n: i + 1 })}
+            />
             {item.choices && item.choices.length > 0 ? (
               <fieldset className="listening-choices">
                 <legend>{t("listening.answer.choiceLabel", { n: i + 1 })}</legend>
@@ -1488,11 +1498,22 @@ function ExerciseView({
                 onRetry={() => setMarksRetry((n) => n + 1)}
                 labels={{ switch: "listening.marks.switch", empty: "listening.marks.empty", failed: "listening.marks.failed" }}
               />
+              <ReportIssue
+                target={{ kind: "listening", contentId: String(material.id), title: material.title, location: `transcript v${transcript.version}`, excerpt: transcript.segments[0]?.text }}
+                where={t("report.where.passage")}
+              />
               <TranscriptView material={material} transcript={transcript} marks={lineMarks} />
             </>
           ) : null}
           <p className="hint">
-            {tn(authored ? "listening.exercise.provenanceAuthored" : "listening.exercise.provenance", { generator: <code>{exercise.generator}</code> })}
+            {tn(
+              exercise.generator === STARTER_GENERATOR
+                ? "listening.exercise.provenanceStarter"
+                : authored
+                  ? "listening.exercise.provenanceAuthored"
+                  : "listening.exercise.provenance",
+              { generator: <code>{exercise.generator}</code> },
+            )}
           </p>
         </>
       )}
@@ -1580,7 +1601,8 @@ function OverviewRow({
 // transcript opened after the reveal; every other place (the reader's script,
 // the cited evidence) shows the line plain.
 type LineMarks = { words: SavedWords; idPrefix: string; onOpenRecord?: (entryId: number) => void };
-function SegmentLine({ material, s, marks }: { material: ListeningMaterial; s: TranscriptSegment; marks?: LineMarks }) {
+// `savable` (the full transcript only) makes the line a unit of select-to-save: its position is the line number.
+function SegmentLine({ material, s, marks, savable }: { material: ListeningMaterial; s: TranscriptSegment; marks?: LineMarks; savable?: boolean }) {
   const { t } = useI18n();
   return (
     <p className="listening-segment">
@@ -1598,7 +1620,7 @@ function SegmentLine({ material, s, marks }: { material: ListeningMaterial; s: T
           <strong lang="fr">{s.speaker} :</strong>{" "}
         </>
       ) : null}
-      <span lang="fr" className="french">
+      <span lang="fr" className="french" {...(savable ? { "data-phrase-unit": "", "data-phrase-position": String(s.index) } : {})}>
         {marks ? <SavedWordText idPrefix={`${marks.idPrefix}-seg-${s.index}`} text={s.text} words={marks.words} onOpenRecord={marks.onOpenRecord} /> : s.text}
       </span>
     </p>
@@ -1611,11 +1633,15 @@ const TranscriptView = memo(function TranscriptView({ material, transcript, mark
   const { t } = useI18n();
   return (
     <section className="source-view" aria-label={t("listening.transcript.region")}>
-      <SavedWordsOpenScope words={marks?.words ?? { status: "off" }}>
-        {transcript.segments.map((s) => (
-          <SegmentLine key={s.index} material={material} s={s} marks={marks} />
-        ))}
-      </SavedWordsOpenScope>
+      <WordLookup>
+        <SavePhraseScope kind="listening" sourceId={transcript.id}>
+          <SavedWordsOpenScope words={marks?.words ?? { status: "off" }}>
+            {transcript.segments.map((s) => (
+              <SegmentLine key={s.index} material={material} s={s} marks={marks} savable />
+            ))}
+          </SavedWordsOpenScope>
+        </SavePhraseScope>
+      </WordLookup>
     </section>
   );
 });

@@ -256,8 +256,8 @@ func readScriptRevision(ctx context.Context, q queryer, materialID int64, revisi
 	var out domain.ListeningScriptRevision
 	query := `SELECT t.id, e.id FROM listening_transcripts t
 		JOIN listening_exercises e ON e.transcript_id = t.id AND e.material_id = t.material_id
-		WHERE t.material_id = ? AND e.generator = ? AND e.status = ? AND t.version = `
-	args := []any{materialID, domain.ListeningAuthoredGenerator, domain.ListeningExerciseCompleted}
+		WHERE t.material_id = ? AND e.generator IN (?, ?) AND e.status = ? AND t.version = `
+	args := []any{materialID, domain.ListeningAuthoredGenerator, domain.StarterAuthoredGenerator, domain.ListeningExerciseCompleted}
 	if revision == 0 {
 		query += `(SELECT MAX(version) FROM listening_transcripts WHERE material_id = ?)`
 		args = append(args, materialID)
@@ -493,6 +493,11 @@ func scanExercise(scan func(...any) error) (domain.ListeningExercise, error) {
 		var c domain.ListeningExerciseContent
 		if err := json.Unmarshal([]byte(content.String), &c); err != nil {
 			return e, fmt.Errorf("decode exercise %d: %w", e.ID, err)
+		}
+		// An authored script has no vocabulary notes and was stored as "annotations":null; the Listening page reads
+		// .length of it when the learner presses Reveal. Always hand out an array (databases written earlier included).
+		if c.Annotations == nil {
+			c.Annotations = []domain.ListeningAnnotation{}
 		}
 		e.Content = &c
 	}
