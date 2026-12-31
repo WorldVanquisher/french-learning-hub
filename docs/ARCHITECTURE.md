@@ -1589,12 +1589,20 @@ through §4.1. Migration `018`.
 
 - **Exercise** (`speaking_exercises`): one per prompt of the embedded set
   `internal/speaking/prompts/speaking_prompts_v1.json`
-  (`flh_speaking_prompts_v1`, validated at startup). The set has three
+  (`flh_speaking_prompts_v1`, validated at startup). The set starts with three
   original practical prompts: respond to an invitation, ask for information,
-  explain a change of plan. Each has content points, a duration range (at most
-  120 s) and an example transcript with deliberate mistakes. They are not
-  official exam items and carry no certified CEFR level. Starting a prompt
-  again returns the same exercise.
+  explain a change of plan. Fifteen machine-written prompts follow (F38C-002:
+  five each aimed at A2, B1 and B2; voice messages and short talks on everyday
+  topics). Each has `authorship: machine_unreviewed` (no teacher has reviewed
+  it, and the page says so, like the starter course) and a `brief_en` and
+  `brief_zh` saying what the task asks. Every prompt has content points, a
+  duration range (at most 120 s) and an example transcript with deliberate
+  mistakes. They are not official exam items and carry no certified CEFR level.
+  Starting a prompt again returns the same exercise. Authorship and briefs are
+  not part of the fingerprint below; a new prompt is a new `id` appended to the
+  set, and the published fingerprints are pinned by
+  `internal/domain/speaking_prompts_set_test.go`, so adding prompts never
+  changes a started exercise.
   - The exercise stores the wording it was started with, and its takes belong
     to that wording. Reads compare it with the set (`content_fingerprint`:
     SHA-256 of Go's `encoding/json` encoding of `{title, situation,
@@ -5247,10 +5255,10 @@ routes.
 
 | Endpoint (also under `/api`) | Behaviour |
 | --- | --- |
-| `GET /speaking/prompts` | `set`, `notice`, `prompts` (`id`, `format`, `style_level`, `title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `started_exercise_id`), `providers`, `limits`. No provider call; `started_pack_status` (`current`/`changed`/`removed`, null when not started) |
+| `GET /speaking/prompts` | `set`, `notice`, `prompts` (`id`, `format`, `style_level`, `title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `started_exercise_id`, `authorship` (`authored` or `machine_unreviewed`), `brief_en`, `brief_zh` (null when the prompt has none)), `providers`, `limits`. No provider call; `started_pack_status` (`current`/`changed`/`removed`, null when not started) |
 | `POST /speaking/prompts/{prompt_id}` | Starts the exercise for an authored prompt. `201` new; `200` already started (`Idempotency-Replayed: true`); `404`; `409 prompt_conflict` |
 | `GET /speaking/exercises` | `exercises` (newest first: `exercise`, `takes`, `last_activity_at` — when the latest take was saved, `null` before the first) and `providers` |
-| `GET /speaking/exercises/{id}` | `exercise`, `takes` (`id`, `number`, `audio_source`, `audio_mime`, `audio_bytes`, `audio_sha256`, `duration_ms`), `transcriptions` (`status`, `failure_code`, `transcriber`, `text`), `transcription_requests`, `transcripts` (`take_id`, `version`, `text`, `word_count`, `origin`, `transcription_id`), `feedback` (`transcript_id`, `status`, `failure_code`, `generator`, `content`), `feedback_requests`, `example_transcript`, `providers`, `limits`, `word_convention`. No provider call. `exercise` also has `prompt_set`, `content_fingerprint` and `pack_status`; each take has its derived `state`; `example_transcript` is null unless `pack_status` is `current`; `current_prompt` (`title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `content_fingerprint`) is the set's corrected wording when `pack_status` is `changed`, else null |
+| `GET /speaking/exercises/{id}` | `exercise`, `takes` (`id`, `number`, `audio_source`, `audio_mime`, `audio_bytes`, `audio_sha256`, `duration_ms`), `transcriptions` (`status`, `failure_code`, `transcriber`, `text`), `transcription_requests`, `transcripts` (`take_id`, `version`, `text`, `word_count`, `origin`, `transcription_id`), `feedback` (`transcript_id`, `status`, `failure_code`, `generator`, `content`), `feedback_requests`, `example_transcript`, `providers`, `limits`, `word_convention`. No provider call. `exercise` also has `prompt_set`, `content_fingerprint` and `pack_status`; each take has its derived `state`; `example_transcript` is null unless `pack_status` is `current`; `current_prompt` (`title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `content_fingerprint`) is the set's corrected wording when `pack_status` is `changed`, else null; `authorship` is the set prompt's (null once the set no longer has it); `brief_en`/`brief_zh` are null unless `pack_status` is `current` |
 | `POST /speaking/exercises/{id}/takes` | Body `{"audio_source": "recording"\|"file"\|"none", "audio_mime"?, "audio_bytes"?, "audio_sha256"?, "duration_ms"?}`: metadata only, never audio (`201`). `409 too_many_takes` (20); `422`; `404`. The response adds `take_id` and `replayed`: the same audio (SHA-256) for the same exercise returns the existing take (`200`, `Idempotency-Replayed: true`); the same SHA-256 with other metadata is `409 take_conflict`; a typed save while the latest take is a typed take with no transcript returns that take (`200`, replayed) |
 | `POST /speaking/takes/{id}/transcriptions` | Body `{"audio_base64", "audio_mime", "confirm_unknown_retry"?}` (at most 8 MiB of audio), optional UUID `Idempotency-Key`. One provider call; the audio is not stored. `201` `{request, transcription}`; `200` same-key replay; `502`/`504` stored failure or unknown outcome; `409` `{code}`: `request_in_progress`, `outcome_unknown`, `key_conflict`, `no_audio`; `413`; `422` refused before any call (type, size, magic bytes, not this take's audio); `503` disabled (before the body is read); `404` |
 | `GET /speaking/transcription-requests/{key}` | `{request, transcription}`; `404` nothing recorded under the key |
