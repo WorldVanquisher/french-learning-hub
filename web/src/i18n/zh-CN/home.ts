@@ -52,7 +52,7 @@ export const messages: Record<keyof typeof en, string> = {
   "home.starter.continue": "继续第 {day} 天",
   "home.starter.allDone": "{days} 天你都做过了。可以在下面打开任意一天再做。",
   "home.starter.doneMark": "✓ 做过",
-  "home.starter.doneLegend": "✓ = 这一天你保存过写作版本、存过错题或收藏过词。这不是分数，也不是成绩。",
+  "home.starter.doneLegend": "✓ = 在这一天的阅读、听力或写作里，你收藏过词、存过错题或保存过写作版本。这不是分数，也不是成绩。",
   "home.starter.day": "第 {day} 天：{theme}",
   "home.starter.machineWritten": "（机器编写，不是官方考试）",
   "home.starter.reading": "阅读",

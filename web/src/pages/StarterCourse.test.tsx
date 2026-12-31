@@ -109,7 +109,8 @@ describe("StarterCourse on Home", () => {
     const ticked = days.filter((li) => li.querySelector(".starter-done")).map((li) => li.textContent?.match(/Day (\d+)/)?.[1]);
     expect(ticked).toEqual(["1", "2", "4"]);
     expect(days[0]).toHaveTextContent("✓ worked on");
-    expect(screen.getByText(/✓ = on that day you saved a writing version, saved a mistake or saved a word/)).toBeTruthy();
+    // W2A-003: "on that day" read as a calendar day; the tick is per lesson day.
+    expect(screen.getByText(/✓ = in that day's reading, listening or writing you saved a word, a mistake or a writing version/)).toBeTruthy();
   });
 
   it("before any work says Start day 1 and ticks nothing", async () => {
@@ -152,7 +153,7 @@ describe("StarterCourse on Home", () => {
     await loadCatalog("zh-CN");
     setup(course(true, [1, 2]), "zh-CN");
     expect(await screen.findByRole("button", { name: "继续第 3 天" })).toBeTruthy();
-    expect(screen.getByText(/✓ = 这一天你保存过写作版本、存过错题或收藏过词/)).toBeTruthy();
+    expect(screen.getByText(/✓ = 在这一天的阅读、听力或写作里，你收藏过词、存过错题或保存过写作版本/)).toBeTruthy();
     expect(screen.getAllByText("✓ 做过")).toHaveLength(2);
   });
 

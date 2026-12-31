@@ -50,7 +50,7 @@ export const messages = {
   "home.starter.continue": "Continue with day {day}",
   "home.starter.allDone": "You have worked on all {days} days. Open any day below to go back to it.",
   "home.starter.doneMark": "✓ worked on",
-  "home.starter.doneLegend": "✓ = on that day you saved a writing version, saved a mistake or saved a word. It is not a score or a grade.",
+  "home.starter.doneLegend": "✓ = in that day's reading, listening or writing you saved a word, a mistake or a writing version. It is not a score or a grade.",
   "home.starter.day": "Day {day}: {theme}",
   "home.starter.machineWritten": "(machine-written, not an official exam)",
   "home.starter.reading": "Reading",
