@@ -27,7 +27,8 @@
 // DB is required (the day change). The database is modified: it is the walk. BASE must be 127.0.0.1 and not 8080/5173;
 // any request to another host is blocked and counted.
 // Output: JSON {size, days:[{day, shifted, steps:[...]}], foreignRequests, consoleErrors} on stdout and OUT/days15-<size>.json.
-// Exit 0: every step ok, 1: some step blocked or failed, 2: refused arguments, 3: no browser.
+// Exit 0: every step ok, 1: some step blocked or failed, 2: refused arguments (BASE, DB, OUT, SIZE, DAYS), 3: no browser
+// or no playwright-core under PW.
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -44,6 +45,8 @@ if (!process.env.DB || !process.env.OUT) { console.error("DB (the throwaway data
 const OUT = process.env.OUT;
 fs.mkdirSync(OUT, { recursive: true });
 const DAYS = Number(process.env.DAYS || 15);
+// A DAYS that is not a whole number from 1 would walk no day and exit 0 ("every step ok") with no step at all.
+if (!Number.isInteger(DAYS) || DAYS < 1) { console.error("DAYS must be a whole number from 1 (default 15)"); process.exit(2); }
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SIZE = [
   { name: "desktop", width: 1280, height: 800 },
@@ -51,7 +54,13 @@ const SIZE = [
 ].find((s) => s.name === process.env.SIZE);
 if (!SIZE) { console.error("SIZE must be desktop or phone"); process.exit(2); }
 const require = createRequire((process.env.PW || ".") + "/");
-const { chromium } = require("playwright-core");
+let chromium;
+try {
+  ({ chromium } = require("playwright-core"));
+} catch {
+  console.error("playwright-core not found under PW");
+  process.exit(3);
+}
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ["--no-sandbox"] });
