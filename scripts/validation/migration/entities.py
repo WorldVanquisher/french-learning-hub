@@ -25,6 +25,8 @@ TABLES = {
     "vocabulary_marks": dict(role="learner", daily=True, private=[], when=["created_at"], export=None),
     "vocabulary_examples": dict(role="learner", daily=True, private=[], when=["created_at"], export=None),
     "content_error_reports": dict(role="learner", daily=False, private=["title", "location", "note", "excerpt"], when=["created_at"], export=None),
+    "saved_phrases": dict(role="learner", daily=True, private=["phrase", "sentence"], when=["created_at"], export=None),
+    "saved_phrase_events": dict(role="learner", daily=True, private=[], when=["created_at"], export=None),
     "entry_analyses": dict(role="generated", daily=False, private=[], when=["created_at"], export="record"),
     "analysis_feedback": dict(role="learner", daily=False, private=["user_note", "corrected_explanation", "corrected_explanation_en", "corrected_explanation_zh"], when=["created_at"], export="record"),
     # knowledge (extraction, concepts, annotation)
@@ -100,6 +102,7 @@ CRITICAL = {
     "mistake notebook": ["learning_capture_sources", "mistake_retry_marks"],
     "vocabulary": ["vocabulary_marks", "vocabulary_examples"],
     "content error reports": ["content_error_reports"],
+    "saved phrases": ["saved_phrases", "saved_phrase_events"],
     "listening lessons": ["listening_materials", "listening_transcripts", "listening_exercises"],
     "reading lessons": ["reading_lessons", "reading_passages", "reading_exercises"],
     "writing": ["writing_tasks", "writing_drafts", "writing_feedback"],
