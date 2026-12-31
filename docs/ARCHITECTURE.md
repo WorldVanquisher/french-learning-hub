@@ -4162,6 +4162,13 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   answer is ever kept in browser storage.
 - **Caching:** content-hashed `/assets/*` are served `immutable`, and
   `index.html` is `no-cache` (`NewWorkbenchHandler`).
+- **First open:** the entry script carries the learning home; the larger
+  sections (`deferredSection` in `web/src/App.tsx`) are files of their own,
+  fetched once the page has loaded and the browser is idle, and a section whose
+  file has arrived renders at once. The Mock Exam and the Experiment Dashboard
+  still load on first use. All styles stay in the one entry stylesheet, and a
+  workbench build leaves the public demo out (`web/vite.config.ts`,
+  `WorkbenchBuild.test.ts`). Measured sizes: `docs/validation/SPEED.md`.
 - **Newer version:** `web/src/freshness.tsx` compares the running entry script
   with the one `GET /` names, when the tab is shown again or a lazy chunk fails
   to load, and offers a reload. It never reloads by itself.
