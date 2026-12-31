@@ -68,10 +68,14 @@ func (f *speakingFixture) postTake(t *testing.T, ex int64, body map[string]any) 
 func TestSpeakingPractice_QueueStatesAndCountsFollowTheRecords(t *testing.T) {
 	f := newSpeakingFixture(t, true, 0)
 	p := f.practice(t)
-	if got := strings.Join(queueReasons(p), " "); got != "not_started:sp-invitation-reponse not_started:sp-demande-renseignements not_started:sp-changement-programme" {
+	notStarted := []string{}
+	for _, pr := range speakingPromptSet(t).Prompts {
+		notStarted = append(notStarted, "not_started:"+pr.ID)
+	}
+	if got := strings.Join(queueReasons(p), " "); got != strings.Join(notStarted, " ") || !strings.HasPrefix(got, "not_started:sp-invitation-reponse not_started:sp-demande-renseignements not_started:sp-changement-programme") {
 		t.Fatalf("empty history queue: %s", got)
 	}
-	if path(p, "summary", "prompts") != 3.0 || path(p, "summary", "takes") != 0.0 || path(p, "summary", "last_completed_at") != nil {
+	if path(p, "summary", "prompts") != float64(len(notStarted)) || path(p, "summary", "takes") != 0.0 || path(p, "summary", "last_completed_at") != nil {
 		t.Fatalf("empty summary: %v", p["summary"])
 	}
 	ex := f.start(t)

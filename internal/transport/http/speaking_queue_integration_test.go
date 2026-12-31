@@ -282,7 +282,8 @@ func TestSpeakingQueue_MixedHistoryCountsAndNextActions(t *testing.T) {
 		"add_transcript/<nil>/false check_unknown_outcome/feedback/true start_first_take/<nil>/false" {
 		t.Fatalf("mixed steps: %s", got)
 	}
-	if got := strings.Join(queueReasons(p), " "); got != "check_unknown_outcome:sp-demande-renseignements add_transcript:sp-invitation-reponse start_first_take:sp-changement-programme" {
+	// The prompts not started yet (F38C-002 added them) follow, in set order.
+	if got := strings.Join(startedReasons(p), " "); got != "check_unknown_outcome:sp-demande-renseignements add_transcript:sp-invitation-reponse start_first_take:sp-changement-programme" {
 		t.Fatalf("mixed order: %s", got)
 	}
 	if path(queueItem(p, exA), "take_id") != float64(a2) || path(p, "resume", "exercise_id") != float64(exB) {
@@ -296,4 +297,23 @@ func TestSpeakingQueue_MixedHistoryCountsAndNextActions(t *testing.T) {
 		path(p, "summary", "completed") != 1.0 || path(p, "summary", "awaiting_feedback") != 1.0 {
 		t.Fatalf("after typing A2: %s %v %v", step(p, exA), p["resume"], p["summary"])
 	}
+}
+
+// startedReasons is queueReasons without the not_started steps, which come
+// last; it fails the test if one comes earlier.
+func startedReasons(p map[string]any) []string {
+	out := []string{}
+	for _, r := range queueReasons(p) {
+		if strings.HasPrefix(r, "not_started:") {
+			continue
+		}
+		out = append(out, r)
+	}
+	all := queueReasons(p)
+	for i := len(out); i < len(all); i++ {
+		if !strings.HasPrefix(all[i], "not_started:") {
+			return append(out, "misplaced:"+all[i])
+		}
+	}
+	return out
 }

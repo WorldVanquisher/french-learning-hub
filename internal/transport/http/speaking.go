@@ -243,6 +243,7 @@ func (h *Handler) toSpeakingView(v *application.SpeakingExerciseView) map[string
 	}
 	return map[string]any{"exercise": toSpeakingExercise(v.Exercise, v.PackStatus), "takes": takes, "transcriptions": trs, "transcription_requests": trReqs,
 		"transcripts": scripts, "feedback": fb, "feedback_requests": fbReqs, "example_transcript": example, "current_prompt": current,
+		"authorship": optString(v.Authorship), "brief_en": optString(v.BriefEN), "brief_zh": optString(v.BriefZH),
 		"providers": h.speakingProviders(), "limits": speakingLimits(), "word_convention": WritingWordConvention}
 }
 
@@ -293,7 +294,8 @@ func (h *Handler) handleListSpeakingPrompts(w http.ResponseWriter, r *http.Reque
 	for _, p := range ps {
 		out = append(out, map[string]any{"id": p.Prompt.ID, "format": p.Prompt.Format, "style_level": p.Prompt.StyleLevel, "title": p.Prompt.Title,
 			"situation": p.Prompt.Situation, "requirements": p.Prompt.Requirements, "seconds_min": p.Prompt.SecondsMin, "seconds_max": p.Prompt.SecondsMax,
-			"started_exercise_id": p.StartedExerciseID, "started_pack_status": optString(p.StartedPackStatus)})
+			"started_exercise_id": p.StartedExerciseID, "started_pack_status": optString(p.StartedPackStatus),
+			"authorship": p.Prompt.AuthorshipLabel(), "brief_en": optString(p.Prompt.BriefEN), "brief_zh": optString(p.Prompt.BriefZH)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"set": domain.SpeakingPromptsID,
 		"notice":  "Authored practice prompts: not official exam items; no score and no certified CEFR level. Feedback reads the confirmed transcript only and cannot judge pronunciation.",

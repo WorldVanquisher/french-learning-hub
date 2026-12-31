@@ -169,12 +169,13 @@ func TestFeedbackGeneratorRefusesClaimsTheTranscriptCannotSupport(t *testing.T) 
 	}
 }
 
-func TestEmbeddedPromptsAreThreeOriginalPracticalTasks(t *testing.T) {
+// The three original prompts come first; the rest are machine-written (F38C-002).
+func TestEmbeddedPromptsAreOriginalPracticalTasks(t *testing.T) {
 	set, err := domain.ParseSpeakingPrompts(speaking.ExamplePrompts())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.Prompts) != 3 || !strings.Contains(set.Notice, "Not official exam items") || !strings.Contains(set.Notice, "cannot judge pronunciation") {
+	if len(set.Prompts) < 3 || set.Prompts[0].ID != "sp-invitation-reponse" || !strings.Contains(set.Notice, "Not official exam items") || !strings.Contains(set.Notice, "cannot judge pronunciation") {
 		t.Fatalf("set = %+v", set)
 	}
 	for _, p := range set.Prompts {
