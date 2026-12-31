@@ -44,6 +44,8 @@ export const messages = {
   "notebook.source.reading": "Reading lesson #{lesson}, passage version {version}, exercise #{exercise}, question {n}",
   "notebook.source.writing": "Writing task #{task}, draft version {version}, feedback #{feedback}, correction {n}",
   "notebook.source.speaking": "Speaking exercise #{exercise}, take {take}, transcript version {version}, feedback #{feedback}, improvement {n}",
+  "notebook.item.saved": "Saved {date}",
+  "notebook.source.starter": "Starter course · {title}, question {n}",
   "notebook.retry.mark": "Mark for retry",
   "notebook.retry.marked": "Marked for retry: remove",
   "notebook.retry.tag": "For retry",

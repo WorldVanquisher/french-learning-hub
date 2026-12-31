@@ -346,3 +346,24 @@ describe("App Concept Review position across views", () => {
     expect(screen.getByText("unit 1 of 3 loaded from where you left off; earlier units are not loaded")).toBeInTheDocument();
   });
 });
+
+// D7 (fifteen-day walk): after Home → Vocabulary, the Mistake Notebook stayed mounted on its
+// Vocabulary tab, so the navigation link to the notebook opened Vocabulary every later day.
+// Opening the notebook from the navigation shows Mistakes.
+describe("App Mistake Notebook from the navigation", () => {
+  it("opens on Mistakes even after Home opened it at Vocabulary", async () => {
+    window.location.hash = "";
+    globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
+      const path = new URL(String(url), "http://localhost").pathname;
+      const body = path === "/api/mistake-notebook/items" ? { items: [], unlinked_notice: "" } : { concepts: [], items: [] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as unknown as typeof fetch;
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open Vocabulary" }));
+    const vocabularyTab = await screen.findByRole("button", { name: "Vocabulary", pressed: true });
+    expect(vocabularyTab).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mistake Notebook" }));
+    expect(await screen.findByRole("button", { name: "Mistakes", pressed: true })).toBeInTheDocument();
+  });
+});

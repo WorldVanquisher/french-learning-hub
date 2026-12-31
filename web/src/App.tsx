@@ -117,7 +117,9 @@ function Workbench() {
   const [listeningOpen, setListeningOpen] = useState<{ materialId: number; nonce: number; target?: { exerciseId: number; item: number; version: number } } | null>(null);
   const [readingOpen, setReadingOpen] = useState<{ lessonId: number; nonce: number; target?: { exerciseId: number; item: number; version: number } } | null>(null);
   // The learning home opens the notebook directly at Grammar or Vocabulary.
-  const [notebookMode, setNotebookMode] = useState<{ mode: NotebookMode; nonce: number } | null>(null);
+  // The navigation opens it at Mistakes (fromNav), except during a retry
+  // session or a practice, which it keeps.
+  const [notebookMode, setNotebookMode] = useState<{ mode: NotebookMode; nonce: number; fromNav?: boolean } | null>(null);
   const [writingOpen, setWritingOpen] = useState<{ taskId: number; draftVersion?: number; nonce: number } | null>(null);
   const [speakingOpen, setSpeakingOpen] = useState<{ exerciseId: number; takeId?: number; transcriptVersion?: number; nonce: number } | null>(null);
   // The unit opened from a record, or null for the ordinary tab views.
@@ -217,6 +219,10 @@ function Workbench() {
     rememberLeaving(from);
     setOrigin({ from, on: open.skill });
     setView(open.skill);
+  };
+  const showFromNav = (next: View) => {
+    if (next === "notebook") setNotebookMode({ mode: "mistakes", nonce: ++nonce.current, fromNav: true });
+    show(next);
   };
   const openHome = (target: HomeTarget | "exam") => {
     if (target === "grammar" || target === "vocabulary") {
@@ -399,7 +405,7 @@ function Workbench() {
           <WorkspaceBrand />
           <LanguageSelect />
         </div>
-        <WorkspaceNav view={view} onShow={show} />
+        <WorkspaceNav view={view} onShow={showFromNav} />
         <WorkspaceSettings>
           <ExplanationLanguageSelect />
           <ThemeSelect />

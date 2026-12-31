@@ -304,6 +304,26 @@ describe("Reading (private workbench)", () => {
     expect(within(q1).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
   });
 
+  // D7: the one-click save can carry the typed answer, only when the learner ticks it
+  // (mistake-notebook contract: attempt only when the learner ticks it).
+  it("the one-click save includes the typed answer when the learner ticks it", async () => {
+    const server = newServer([lessonView()]);
+    serve(server);
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    fireEvent.change(await screen.findByLabelText("Your answer to question 3"), { target: { value: "  le mardi " } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const q3 = screen.getByRole("group", { name: "Reference for question 3" });
+    fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+    const tick = within(q3).getByRole("checkbox", { name: "Include my answer in the record: le mardi" });
+    expect(tick).not.toBeChecked();
+    fireEvent.click(tick);
+    fireEvent.click(within(q3).getByRole("button", { name: "Save to Mistake Notebook" }));
+    await within(q3).findByText(/Saved to your Mistake Notebook as learning record #88/);
+    const doc = JSON.parse(writes(server)[0].body) as { source_ref: unknown };
+    expect(doc.source_ref).toEqual({ type: "reading_item", record_id: 1, item: 3, attempt: "le mardi" });
+  });
+
   it("the quick-save confirmation survives switching the self-check, and a repeat save says it is already saved", async () => {
     const server = newServer([lessonView()]);
     serve(server);

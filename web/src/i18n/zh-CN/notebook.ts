@@ -46,6 +46,8 @@ export const messages: Record<keyof typeof en, string> = {
   "notebook.source.reading": "阅读课 #{lesson}，文章版本 {version}，练习 #{exercise}，第 {n} 题",
   "notebook.source.writing": "写作任务 #{task}，草稿版本 {version}，反馈 #{feedback}，第 {n} 处批改",
   "notebook.source.speaking": "口语练习 #{exercise}，第 {take} 段录音，文字稿版本 {version}，反馈 #{feedback}，第 {n} 条改进",
+  "notebook.item.saved": "保存于 {date}",
+  "notebook.source.starter": "入门课程 · {title}，第 {n} 题",
   "notebook.retry.mark": "标记为重练",
   "notebook.retry.marked": "已标记为重练：移除",
   "notebook.retry.tag": "待重练",

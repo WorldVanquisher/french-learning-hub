@@ -109,7 +109,7 @@ export const messages: Record<keyof typeof en, string> = {
   "reading.check.got": "我答对了",
   "reading.check.missed": "我没答对",
   "reading.quick.region": "把第 {n} 题存进错题本",
-  "reading.quick.hint": "尚未保存：标记“没答对”只在本页面有效。要留下它，请存进错题本（一下就存，保存这道题、来源摘录和参考答案，不含你输入的答案）。",
+  "reading.quick.hint": "尚未保存：标记“没答对”只在本页面有效。要留下它，请存进错题本（一下就存，保存这道题、来源摘录和参考答案；只有勾选下面的框，才会一起保存你输入的答案）。",
   "reading.quick.save": "存进错题本",
   "reading.quick.saved": "已存进错题本，学习记录 #{id}。可在“错题本 → Mistakes”中看到。",
   "reading.save.open": "保存为学习问题…",

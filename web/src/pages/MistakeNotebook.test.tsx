@@ -771,3 +771,55 @@ describe("Mistake Notebook retry, 简体中文: the end-of-session hint is one s
     expect(s.session().textContent).not.toContain("请在下面操作");
   });
 });
+
+// D7 (fifteen-day walk): thirty saved mistakes looked alike. Each item says the day it
+// was saved, and a starter course item names its day ("Jour N · …") instead of a lesson
+// ID that, with the course imported last day first, read "#1" for day 15.
+describe("Mistake Notebook: saved date and starter course source (F33A-003/004)", () => {
+  const STARTER: NotebookItem[] = [
+    {
+      ...ITEMS[2],
+      entry_id: 61,
+      saved_at: "2026-12-14T15:00:00Z",
+      generator: "authored:flh_starter_course_v1",
+      title: "Jour 15 · Le dernier jour",
+      link: { reading_lesson_id: 1, reading_passage_version: 1, reading_exercise_id: 1 },
+    },
+    {
+      ...ITEMS[3],
+      entry_id: 60,
+      saved_at: "2026-12-06T15:00:00Z",
+      reference_origin: "authored",
+      generator: "authored:flh_starter_course_v1",
+      title: "Jour 7 · Au comptoir de prêt",
+      link: { listening_material_id: 9, listening_exercise_id: 9, listening_transcript_version: 1 },
+    },
+  ];
+  it("shows the day each item was saved", async () => {
+    serve(ITEMS);
+    const list = await openNotebook();
+    const reading = await within(list).findByRole("group", { name: "Mistake, record #39" });
+    expect(reading).toHaveTextContent("Saved Nov 9, 2026");
+  });
+  it("names a starter course item by its day, not by a lesson or a workbook script", async () => {
+    serve(STARTER);
+    const list = await openNotebook();
+    const reading = await within(list).findByRole("group", { name: "Mistake, record #61" });
+    expect(reading).toHaveTextContent("Starter course · Jour 15 · Le dernier jour, question 2");
+    expect(reading).not.toHaveTextContent("Reading lesson #1");
+    const listening = within(list).getByRole("group", { name: "Mistake, record #60" });
+    expect(listening).toHaveTextContent("Starter course · Jour 7 · Au comptoir de prêt, question 2");
+    expect(listening).not.toHaveTextContent("Workbook script");
+    expect(listening).toHaveTextContent("Saved Dec 6, 2026");
+  });
+  it("keeps a running retry session when the navigation opens the notebook again", async () => {
+    serve(ITEMS.map((it) => ({ ...it, retry: { marked: true, since: "t" } })));
+    await openNotebook();
+    fireEvent.click(within(screen.getByRole("group", { name: "Mistake Notebook views" })).getByRole("button", { name: "Retry session" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start retry session" }));
+    await screen.findByRole("heading", { name: "Item 1 of 4" });
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mistake Notebook" }));
+    expect(await screen.findByRole("heading", { name: "Item 1 of 4" })).toBeInTheDocument();
+  });
+});

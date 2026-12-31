@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SayButton } from "../speech/SayButton";
+import { STARTER_GENERATOR } from "../api/starter";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
@@ -103,8 +104,9 @@ export function MistakeNotebook({
   onOpenRecord?: (entryId: number) => void;
   onOpenConcept?: (conceptId: number) => void;
   onOpenToday?: () => void;
-  // The learning home opens Grammar or Vocabulary directly.
-  modeRequest?: { mode: NotebookMode; nonce: number } | null;
+  // The learning home opens Grammar or Vocabulary directly. A request from the
+  // navigation (fromNav) opens Mistakes but keeps a retry session or practice.
+  modeRequest?: { mode: NotebookMode; nonce: number; fromNav?: boolean } | null;
   // When the shell has its own Vocabulary section (#/vocabulary), it passes this:
   // the notebook then has no Vocabulary tab of its own and forwards a request
   // for that mode, so VocabularyBook is mounted once. Without it, the notebook
@@ -120,6 +122,7 @@ export function MistakeNotebook({
   useEffect(() => {
     if (!modeRequest) return;
     if (forward(modeRequest.mode)) onOpenVocabulary!();
+    else if (modeRequest.fromNav) setMode((m) => (m === "retry" || m === "practice" ? m : modeRequest.mode));
     else setMode(modeRequest.mode);
   }, [modeRequest]);
   const modes: [Mode, MessageKey][] = [
@@ -172,13 +175,29 @@ export function MistakeNotebook({
 export const isScriptItem = (item: NotebookItem) =>
   item.skill === "listening" && item.reference_origin === "authored";
 
+// A reading or listening item from the starter course (flh_starter_course_v1).
+const isStarterItem = (item: NotebookItem) =>
+  item.generator === STARTER_GENERATOR && (item.skill === "reading" || item.skill === "listening") && item.title !== "";
+
+// SavedOn says the day the item was saved, in the interface language.
+function SavedOn({ at }: { at: string }) {
+  const { t, locale } = useI18n();
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return null;
+  return <p className="hint notebook-saved">{t("notebook.item.saved", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(d) })}</p>;
+}
+
 // sourceLine names the exact stored item, from its link. It names no answer,
 // so it is shown before reveal too (retry cards).
 export function SourceLine({ item }: { item: NotebookItem }) {
   const { t } = useI18n();
   const l = item.link;
   const n = item.source.item;
-  const text = isScriptItem(item)
+  // A starter course item is named by its day ("Jour N · …"): its lesson IDs
+  // run backwards (day 1 is imported last) and it is not a workbook script.
+  const text = isStarterItem(item)
+    ? t("notebook.source.starter", { title: item.title, n })
+    : isScriptItem(item)
     ? t("notebook.source.script", {
         revision: l.listening_transcript_version ?? 0,
         n,
@@ -536,6 +555,7 @@ function NotebookEntry({
       </div>
       {shown ? <Reference item={item} /> : null}
       <SourceLine item={item} />
+      <SavedOn at={item.saved_at} />
       {item.latest_version ? (
         <p className="hint">
           {t(

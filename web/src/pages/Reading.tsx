@@ -844,7 +844,7 @@ function Revealed({
         ) : null}
       </div>
       {(check === "missed" || quickSaved) && !saving ? (
-        <QuickSaveMissed view={view} exercise={exercise} item={item} index={index} onSaved={() => setQuickSaved(true)} onOpenRecord={onOpenRecord} />
+        <QuickSaveMissed view={view} exercise={exercise} item={item} index={index} answer={answer} onSaved={() => setQuickSaved(true)} onOpenRecord={onOpenRecord} />
       ) : null}
       {saving ? (
         <SaveMissedPoint view={view} exercise={exercise} item={item} index={index} answer={answer} onCancel={() => setSaving(false)} onOpenRecord={onOpenRecord} />
@@ -872,12 +872,14 @@ export function missedPointContext(view: ReadingLessonView, exercise: ReadingExe
 // QuickSaveMissed is the one-step save offered after "I missed it". The
 // self-check itself stores nothing; this button is the explicit confirmation.
 // The record's original input is the question as stored, the context and
-// source_ref are the same as the full form's (no typed answer is sent).
+// source_ref are the same as the full form's; the typed answer goes with it
+// only when the learner ticks "Include my answer" (unticked at first).
 function QuickSaveMissed({
   view,
   exercise,
   item,
   index,
+  answer,
   onSaved,
   onOpenRecord,
 }: {
@@ -885,12 +887,14 @@ function QuickSaveMissed({
   exercise: ReadingExercise;
   item: ReadingItem;
   index: number;
+  answer: string;
   onSaved: () => void;
   onOpenRecord?: (entryId: number) => void;
 }) {
   const { t } = useI18n();
   const [captureId] = useState(() => `reading-${view.lesson.id}-${exercise.id}-${index + 1}-${randomOperationId()}`);
   const [state, setState] = useState<SaveState>({ status: "editing" });
+  const [includeAnswer, setIncludeAnswer] = useState(false);
   const send = async () => {
     setState({ status: "saving" });
     try {
@@ -901,7 +905,7 @@ function QuickSaveMissed({
           source: "manual",
           original_input: item.question,
           original_context: missedPointContext(view, exercise, item),
-          source_ref: sourceRef("reading_item", exercise.id, index),
+          source_ref: sourceRef("reading_item", exercise.id, index, includeAnswer ? answer : ""),
         }),
       );
       setState({ status: "saved", entryId: result.entry_id, created: result.created });
@@ -928,6 +932,17 @@ function QuickSaveMissed({
   return (
     <div className="banner info" role="group" aria-label={t("reading.quick.region", { n: index + 1 })}>
       <p className="hint">{t("reading.quick.hint")}</p>
+      {answer.trim() ? (
+        <label className="notebook-attempt">
+          <input
+            type="checkbox"
+            checked={includeAnswer}
+            onChange={(e) => setIncludeAnswer(e.target.checked)}
+            disabled={state.status === "saving" || state.status === "unknown"}
+          />{" "}
+          {t("notebook.save.includeAnswer", { answer: answer.trim() })}
+        </label>
+      ) : null}
       {state.status === "unknown" ? <p role="alert">{t("reading.save.unknown")}</p> : null}
       {state.status === "error" ? <p role="alert">{t("reading.save.failed", { message: state.message })}</p> : null}
       <div className="actions">

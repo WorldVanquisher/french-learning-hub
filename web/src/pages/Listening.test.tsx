@@ -324,6 +324,51 @@ describe("Listening (private workbench)", () => {
     expect(JSON.parse(posts[0].body)).toMatchObject({ phrase: word, source_kind: "listening", source_id: lesson().transcript!.id, position: "4" });
   });
 
+  // D7: like Reading, "I missed it" offers a one-click save to the Mistake Notebook; the typed
+  // answer goes with it only when the learner ticks it.
+  it("I missed it saves nothing by itself, then one click saves it to the Mistake Notebook", async () => {
+    const server: Server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] };
+    serve(server);
+    await openLesson();
+    fireEvent.change(screen.getByLabelText("Your answer to question 2"), { target: { value: "réponse-secrète-xyz" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const second = screen.getByRole("group", { name: "Reference for question 2" });
+    expect(within(second).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+    fireEvent.click(within(second).getByRole("button", { name: "I missed it" }));
+    expect(writes(server)).toEqual([]);
+    expect(within(second).getByText(/Not saved yet/)).toBeInTheDocument();
+    expect(within(second).getByRole("checkbox", { name: "Include my answer in the record: réponse-secrète-xyz" })).not.toBeChecked();
+    fireEvent.click(within(second).getByRole("button", { name: "Save to Mistake Notebook" }));
+    expect(await within(second).findByText(/Saved to your Mistake Notebook as learning record #77/)).toBeInTheDocument();
+    const posts = writes(server);
+    expect(posts.map((c) => c.path)).toEqual(["/api/captures"]);
+    const doc = JSON.parse(posts[0].body) as { original_input: string; original_context: string; source_ref: unknown; source: string; capture_id: string };
+    expect(doc.source).toBe("manual");
+    expect(doc.original_input).toBe(content.items[1].question);
+    expect(doc.original_context).toContain(segments[3].text);
+    expect(doc.capture_id).toMatch(/^listening-1-100-2-/);
+    expect(doc.source_ref).toEqual({ type: "listening_item", record_id: 100, item: 2 });
+    expect(server.calls.some((c) => c.body.includes("réponse-secrète-xyz"))).toBe(false);
+    expect(within(second).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+    const first = screen.getByRole("group", { name: "Reference for question 1" });
+    fireEvent.click(within(first).getByRole("button", { name: "I got it" }));
+    expect(within(first).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+  });
+
+  it("the one-click save includes the typed answer when the learner ticks it", async () => {
+    const server: Server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] };
+    serve(server);
+    await openLesson();
+    fireEvent.change(screen.getByLabelText("Your answer to question 2"), { target: { value: "dix minutes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const second = screen.getByRole("group", { name: "Reference for question 2" });
+    fireEvent.click(within(second).getByRole("button", { name: "I missed it" }));
+    fireEvent.click(within(second).getByRole("checkbox", { name: "Include my answer in the record: dix minutes" }));
+    fireEvent.click(within(second).getByRole("button", { name: "Save to Mistake Notebook" }));
+    await within(second).findByText(/Saved to your Mistake Notebook as learning record #77/);
+    expect(JSON.parse(writes(server)[0].body).source_ref).toEqual({ type: "listening_item", record_id: 100, item: 2, attempt: "dix minutes" });
+  });
+
   it("saves one missed point as a normal learning record only after explicit confirmation", async () => {
     const server: Server = { lessons: [lesson({ exercises: [completed()] })], prepare: "ok", calls: [] };
     serve(server);
