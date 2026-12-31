@@ -449,6 +449,30 @@ good "$WORK/authbad.env"; echo "FLH_AUTH_MODE=basic" >> "$WORK/authbad.env"
 run "an unknown sign-in mode is refused" 2 "FLH_AUTH_MODE must be off or session" "$WORK/authbad.env" check
 if grep -rq -e "$PW_SECRET" -e "tok_xxxx" "$WORK/outputs.log" "$WORK/shim.log"; then fail "the password and token never appear in output"; else pass "the password and token never appear in output or in docker command lines"; fi
 
+# ---- Local dictionary (docs/DICTIONARY.md): check refuses a path FLH could not start with. ----
+# A few made-up lines in the documented format, never a real dictionary.
+DICT="$WORK/dictionary"
+mkdir -p "$DICT"
+printf '%s\n' '{"word": "flhmot", "pos": "nom", "meanings": ["a made-up test word"]}' \
+  '{"word": "flhessayer", "pos": "verbe", "meanings": ["to try (made up)"]}' > "$DICT/good.jsonl"
+chmod 644 "$DICT/good.jsonl"
+good "$WORK/dictoff.env"
+run "no FLH_DICTIONARY_FILE: check passes and reports the dictionary off" 0 "dictionary: off" "$WORK/dictoff.env" check
+good "$WORK/dictgood.env"; echo "FLH_DICTIONARY_FILE=$DICT/good.jsonl" >> "$WORK/dictgood.env"
+run "a readable dictionary file: check passes and reports the dictionary on" 0 "dictionary: on" "$WORK/dictgood.env" check
+good "$WORK/dictmissing.env"; echo "FLH_DICTIONARY_FILE=$DICT/absent.jsonl" >> "$WORK/dictmissing.env"
+run "a dictionary path that does not exist is refused and named" 2 "FLH_DICTIONARY_FILE is not an existing file: $DICT/absent.jsonl" "$WORK/dictmissing.env" check
+before=$(wc -l < "$WORK/shim.log")
+run "up with a missing dictionary file is refused" 2 "FLH_DICTIONARY_FILE is not an existing file" "$WORK/dictmissing.env" up
+if grep -qE " (up|stop|start|restart) " <<< "$(tail -n +"$((before + 1))" "$WORK/shim.log")"; then fail "a missing dictionary file stops or starts nothing"; else pass "a missing dictionary file stops or starts nothing"; fi
+cp "$DICT/good.jsonl" "$DICT/unreadable.jsonl"; chmod 000 "$DICT/unreadable.jsonl"
+good "$WORK/dictunreadable.env"; echo "FLH_DICTIONARY_FILE=$DICT/unreadable.jsonl" >> "$WORK/dictunreadable.env"
+if [ "$(id -u)" = 0 ]; then
+  pass "a dictionary file FLH_UID cannot read is refused (not exercised: FLH_UID is root here, which reads any file)"
+else
+  run "a dictionary file FLH_UID cannot read is refused and named" 2 "FLH_DICTIONARY_FILE cannot be read by FLH_UID $(id -u): $DICT/unreadable.jsonl" "$WORK/dictunreadable.env" check
+fi
+
 # ---- Daily Listening pull: only inside the running container, never started here. ----
 rm -f "$WORK/state/running"; : > "$WORK/shim.log"
 run "listening-pull refuses when the service is not running" 2 "the service is not running" "$WORK/dailyon.env" listening-pull

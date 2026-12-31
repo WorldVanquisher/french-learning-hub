@@ -236,6 +236,18 @@ else:
         if auid.isdigit() and st.st_uid != int(auid): problems.append(f"FLH_AUTH_SECRETS_DIR must be owned by FLH_UID {auid}")
     private_file("FLH_AUTH_PASSWORD_FILE", True)
     auth_token = private_file("FLH_AUTH_TOKEN_FILE", False)
+# Local dictionary (docs/DICTIONARY.md): Docker refuses to create or start a container
+# whose mounted file is missing, so say it here, before anything is stopped.
+dmounts = [v for v in app.get("volumes", []) if v.get("target") == "/run/flh-dictionary/dictionary.jsonl"]
+if dmounts:
+    dsrc = dmounts[0]["source"]
+    ids = ((app.get("user") or "1000:1000") + ":").split(":")
+    if not os.path.isfile(dsrc):
+        problems.append(f"FLH_DICTIONARY_FILE is not an existing file: {dsrc} (FLH could not start with it; correct the path, or remove the setting and run up)")
+    else:
+        st = os.stat(dsrc)
+        bit = 0o400 if ids[0] == str(st.st_uid) else 0o040 if ids[1] == str(st.st_gid) else 0o004
+        if ids[0] != "0" and not st.st_mode & bit: problems.append(f"FLH_DICTIONARY_FILE cannot be read by FLH_UID {ids[0]}: {dsrc}")
 if "FLH_DATA_DIR" not in given:
     problems.append("FLH_DATA_DIR must be set in the settings file (the default ./data/release is not used for daily data)")
 mounts = [v for v in app.get("volumes", []) if v.get("target") == "/data"]
@@ -293,6 +305,7 @@ if mode == "summary":
         print(f"OPENAI_MODEL: set · OPENAI_API_KEY: set · OPENAI_BASE_URL: {base} · timeouts: provider {pt}s < write {wt}s")
     print(f"database:   {data}/app.db")
     print(f"browser:    http://127.0.0.1:{host_port}/  (loopback only)")
+    print("dictionary: " + ("on" if dmounts else "off"))
     if auth == "session":
         proxies = "set" if envr.get("FLH_AUTH_TRUSTED_PROXIES") else "none"
         token = "set" if auth_token else "not set"
