@@ -256,8 +256,16 @@ for (let day = 1; day <= DAYS; day++) {
     const body = await bodyText();
     // Does Home say which day is today, or what is done?
     const start = await vis(btn(/^Start day \d+$/)).allInnerTexts().catch(() => []);
+    // F33A: from day 2 Home offers "Continue with day N" (N the first day not worked on), on the first screen.
+    const goOn = vis(btn(new RegExp(`^Continue with day ${day}$`)));
+    const goOnTop = (await goOn.count()) ? await goOn.first().evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight) : null;
+    if (day > 1 && goOnTop === null) find("lost-place", `no “Continue with day ${day}” button on Home`, `“Continue with day ${day}”`);
+    if (goOnTop === false) find("minor", `“Continue with day ${day}” is below the first screen`, "on the first screen");
+    if (await goOn.count()) start.push((await goOn.first().innerText()) + (goOnTop ? " (first screen)" : " (below the first screen)"));
     if (day > 1 && start.some((s) => /Start day 1$/.test(s))) find("lost-place", `Home still offers “${start.join(", ")}” on day ${day}`, `Home offers day ${day} (or “Continue with day ${day}”)`);
     const doneMarks = await page.locator(".starter-day").evaluateAll((els) => els.map((e) => /done|completed|✓|finished/i.test(e.textContent || "")));
+    if (day > 1 && !doneMarks.slice(0, day - 1).every(Boolean)) find("lost-place", `the starter day list ticks ${doneMarks.slice(0, day - 1).filter(Boolean).length} of days 1–${day - 1}`, "every day practised is ticked");
+    if (doneMarks.slice(day - 1).some(Boolean)) find("wrong", `a day not practised yet (from day ${day}) is ticked`, "no tick before the learner works on a day");
     if (day > 1 && !doneMarks.slice(0, day - 1).some(Boolean)) find("lost-place", `the starter day list shows no done mark for days 1–${day - 1}`, "days already practised are marked");
     // "Continue where you left off": what does it point at, and how far down the page is it?
     const cont = await page.evaluate(() => {
@@ -265,11 +273,13 @@ for (let day = 1; day <= DAYS; day++) {
       if (!h) return null;
       const sec = h.closest("section") || h.parentElement;
       const titles = [...sec.querySelectorAll(".continue-item")].map((li) => (li.textContent || "").replace(/\s+/g, " ").trim());
-      return { screens: Math.round(((h.getBoundingClientRect().top + scrollY) / innerHeight) * 10) / 10, titles };
+      return { screens: Math.round(((h.getBoundingClientRect().top + scrollY) / innerHeight) * 10) / 10, titles, started: /Started /.test(sec.textContent || "") };
     });
     if (cont) {
       const days = cont.titles.map((t) => Number(t.match(/Jour (\d+)/)?.[1] || 0)).filter(Boolean);
       if (day === 1 && days.length) find("wrong", `right after adding the course, before any practice, Continue lists ${cont.titles.length} items as started: ${cont.titles.join(" / ").slice(0, 160)}`, "nothing started yet (or only what the learner opened)");
+      if (cont.started && cont.titles.some((t) => /Jour \d+/.test(t) && /Started /.test(t))) find("wrong", "Continue says “Started …” for a starter day", "“Last worked on …” (the learner's last action), or not listed");
+      if (day > 1 && days.length && days[0] !== day - 1) find("lost-place", `Continue lists Jour ${days[0]} first`, `the day the learner worked on last (Jour ${day - 1}) first`);
       if (day > 1 && days.length && !days.includes(day - 1)) find("lost-place", `Continue points at Jour ${[...new Set(days)].join(", ")} (“${cont.titles[0].slice(0, 80)}”)`, `the day the learner worked on last (Jour ${day - 1})`);
     }
     return { note: "Home buttons: " + start.join(", ") + "; Continue section " + (cont ? `${cont.screens} screens down: ${cont.titles.join(" / ").slice(0, 200)}` : "not found") };
@@ -333,6 +343,10 @@ for (let day = 1; day <= DAYS; day++) {
     const save = vis(btn(/Save to Mistake Notebook/));
     await save.first().waitFor({ timeout: 3000 }).catch(() => {});
     if (!(await save.count())) return { blocked: "no 'Save to Mistake Notebook' after I missed it" };
+    // F33A: include the typed answer (a box the learner ticks).
+    const inc = vis(page.getByRole("checkbox", { name: /Include my answer in the record/ }));
+    if (await inc.count()) await inc.first().check();
+    else find("minor", "no “Include my answer” box next to the one-click save", "the typed answer can go with the saved miss");
     await save.first().click();
     const ok = vis(page.getByText(/Saved to your Mistake Notebook as learning record #(\d+)/)).first();
     await ok.waitFor({ timeout: 6000 });
@@ -362,6 +376,8 @@ for (let day = 1; day <= DAYS; day++) {
     const open2 = vis(page.locator("main.listening").getByRole("button", { name: /Save as a learning question/ }));
     await sleep(300);
     if (await quick.count()) {
+      const inc = vis(page.locator("main.listening").getByRole("checkbox", { name: /Include my answer in the record/ }));
+      if (await inc.count()) await inc.first().check();
       await quick.first().click();
       await vis(page.getByText(/Saved to your Mistake Notebook as learning record #\d+|Saved as learning record #\d+/)).first().waitFor({ timeout: 6000 });
       expected.notebook++; expected.records++;
@@ -444,6 +460,9 @@ for (let day = 1; day <= DAYS; day++) {
     for (let i = 0; i < 2 && (await marks.count()); i++) { await marks.first().click(); await sleep(400); marked++; }
     const already = await vis(btn(/Marked for retry: remove/)).count();
     const nbText = await bodyText();
+    if (/Reading lesson #\d+/.test(nbText)) find("minor", "a starter mistake's source reads “Reading lesson #…”", "its day (“Starter course · Jour N · …”)");
+    if (/Your answer was not saved with this item/.test(nbText)) find("minor", "an item says “Your answer was not saved with this item.” although an answer was typed and ticked", "the typed answer");
+    if (!/Saved (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}/.test(nbText)) find("minor", "no “Saved <date>” on the Mistakes items", "the day each miss was saved");
     if (day === 2 && !/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}|\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}\/\d{4}/.test(nbText)) find("minor", "Mistakes list shows no date on any item, so yesterday's and today's misses look alike", "the day each miss was saved");
     return { note: `marked ${marked}; ${already} now marked; Mark-for-retry buttons before: ${n}` };
   }, btn(/Start retry session/));

@@ -1453,8 +1453,10 @@ only through §4.1. Migration `016`.
     question and excerpts.
   - After "I missed it" the question also offers **Save to Mistake Notebook**,
     a one-click save of the same kind of capture: the question as the original
-    input, the same context and `source_ref`, no typed answer. The self-check
-    itself stores nothing. Once saved, the button is replaced by the saved message;
+    input, the same context and `source_ref`; the typed answer goes with it
+    (`attempt`) only when the learner ticks **Include my answer** (unticked at
+    first). Listening offers the same one-click save after "I missed it". The
+    self-check itself stores nothing. Once saved, the button is replaced by the saved message;
     a `409 source_already_saved` (the same miss saved earlier) adds no second
     record and is reported as saved.
 - **Mark my saved words** (switch above the passage, off by default; no route,
@@ -1794,7 +1796,13 @@ Reading, Writing and Speaking. A notebook item is an ordinary learning record
   - **Mistakes:** skill filter, "marked for retry" filter, **Show reference**,
     **Open source** (opens the skill view at that lesson, the writing task at
     that draft version, or the speaking take at that transcript version),
-    **Open record**, and **Mark for retry**.
+    **Open record**, and **Mark for retry**. Each item says the day it was saved
+    (`saved_at`). A starter course reading or listening item names its source by
+    its title ("Starter course · Jour N · …, question n"), not by lesson ID or as
+    a workbook script.
+  - The navigation link opens the notebook at **Mistakes** (a Home shortcut to
+    Grammar or Vocabulary no longer sticks), but leaves a running retry session
+    or practice where it was.
   - **Retry session:** Recall Practice over marked items from any skill. The
     reference stays hidden until **Reveal reference**. Typed answers and the
     self-check stay in the page: never sent, scored or scheduled. Taking an
@@ -2217,8 +2225,24 @@ provider off. No migration: it uses only the Reading, Listening and Writing tabl
   a day where the learner only did a dictation or a practice. A word selected in a
   removed passage or transcript that is still open on screen is refused
   (`POST /saved-phrases` `410`).
-- **Home** shows the course with its source notice, "Start day 1" and each day's
-  three parts; Reading and Listening label a starter exercise as machine-written.
+- **Done and last activity** (derived on every read, no table, no score):
+  `GET /starter-course` gives each part `last_activity_at`, the time of the
+  learner's latest action on it, or `null` — for a writing task its latest saved
+  version (`writing_drafts`); for a reading or listening lesson its latest saved
+  mistake (`learning_capture_sources` naming one of its exercises) or saved or
+  unsaved word (`saved_phrase_events` from one of its passage or transcript
+  versions). A day is `done` when any part has one. Import, re-import and removal
+  write none of these rows, so they are never an action. Dictation, a practice,
+  a reveal or a self-check store nothing and do not count.
+- **Pack corrections:** import adds missing rows only and never rewrites a
+  stored one, so a library that imported a day keeps that day's wording when a
+  later pack corrects it (no migration); a day imported afterwards gets the new
+  wording.
+- **Home** shows the course with its source notice and each day's three parts:
+  "Start day 1" until the learner has done something, then "Continue with day N"
+  (N the first stored day not `done`; its reading, else listening, else writing),
+  a "✓ worked on" mark on each `done` day with one sentence saying what the mark
+  means, and a sentence instead of the button once every day is `done`; Reading and Listening label a starter exercise as machine-written.
   A starter script has no recording: Listening reads it with the device voice
   (`listening.md`). A starter script has no workbook pack to compare with: its
   lesson's `script_revision` is null (`GET /listening/materials/{id}`), so the page
@@ -4053,7 +4077,11 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
     and open items stay in memory.
 - **Continue where you left off:** the learning home reads the existing
   Listening, Reading, Writing and Speaking lists, and opens the most recent
-  item the learner started in each section.
+  item the learner started in each section. A starter course record (which
+  exists from the import, not from the learner's start) is dated and ordered by
+  its `last_activity_at` from `GET /starter-course` and labelled "Last worked
+  on"; one with no action is left out. If the course cannot be read, the lists
+  are used as they are.
 - **Recent searches:** up to 5 submitted keyword searches (`q` and the status
   filter) are kept in `localStorage` (`flh.library.recent.v1`). They are never
   sent, and each can be removed or the list cleared. No audio, transcript or
@@ -5276,9 +5304,10 @@ curl localhost:8080/starter-course
 # 200 -> {"pack":"flh_starter_course_v1","source":{"kind":"machine_authored",
 #         "notice_en":"...","notice_zh":"..."},"imported":0,"total":45,
 #         "days":[{"day":1,"level":"A2","theme_en":"...","theme_zh":"...",
-#         "reading":{"title":"...","lesson_id":null},
-#         "listening":{"title":"...","material_id":null},
-#         "writing":{"title":"...","task_id":null}}, ...]}
+#         "done":false,
+#         "reading":{"title":"...","lesson_id":null,"last_activity_at":null},
+#         "listening":{"title":"...","material_id":null,"last_activity_at":null},
+#         "writing":{"title":"...","task_id":null,"last_activity_at":null}}, ...]}
 curl -X POST localhost:8080/starter-course/import
 # 201 when rows were added, 200 when all were present; the body above plus
 # "added" and "already_present"

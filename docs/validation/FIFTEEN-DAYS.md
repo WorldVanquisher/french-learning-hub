@@ -84,3 +84,36 @@ The table above is the walk on the base build. The walk was then run again, both
 database, with the workbench rebuilt after the three fixes: 149 of 149 steps ok at each size, 0 console errors, 0
 foreign requests. Review Today then showed "You marked this for retry on 2026-12-31." over "… marked for retry on
 2026-12-31." and "Saved so far, including anything listed above: 10 saved mistakes, 0 Speaking takes." (day 5).
+
+## Re-run after "the starter course remembers the day" (F33A, 2026-12-31)
+
+Same script (`days15.mjs`, with checks added for the items below), same headless Chromium, every provider
+disabled, a new empty database per run, server and browser on 127.0.0.1 only.
+
+| Run | Steps | Foreign requests | Console errors | Exit |
+| --- | --- | --- | --- | --- |
+| desktop 1280×800, 15 days | 149/149 ok | 0 | 0 | 0 |
+| phone 375×812 (touch), 15 days | 149/149 ok | 0 | 0 | 0 |
+
+What the script checked on every day and found as expected (no finding raised):
+- Home: day 1 "Start day 1"; from day 2 "Continue with day N" (N = that day), on the first screen at both sizes;
+  every earlier day ticked "✓ worked on", no later day ticked.
+- Continue where you left off: right after adding the course it lists no starter item; from day 2 the first
+  starter item is the previous day's, labelled "Last worked on …", never "Started …".
+- Listening: "I missed it" offers the one-click Save to Mistake Notebook (used every day), with the
+  "Include my answer" box (ticked by the script, as in Reading).
+- Mistake Notebook: the navigation link opens Mistakes (Home → Vocabulary is visited first each day); items show
+  "Saved <date>"; no "Reading lesson #…" source and no "Your answer was not saved with this item.".
+
+The one finding left at both sizes, days 2–15: Review Today is empty at the start of each day (nothing returns
+after Done for today). That is a scheduling rule, not changed here.
+
+Limit: the dates shown as "Last worked on" were all the run's real date at both sizes, because saved words
+(`saved_phrase_events`) refuse the update that moves dates back, and a saved word is the latest action of each
+day. The order (the previous day first) was still right.
+
+zh-CN: not a fifteen-day walk. A separate check on its own empty database at 375×812 in Simplified Chinese
+(day 1 done through the same requests the pages send: import, a saved writing version, a reading miss with the
+typed answer) found "继续第 2 天" on the first screen, only day 1 ticked "✓ 做过", the tick sentence in Chinese,
+Continue saying "上次做：" and not "开始于", and in the Mistake Notebook "保存于 2026年12月31日",
+"入门课程 · Jour 1 · …，第 1 题" and the typed answer; 0 foreign requests.
