@@ -111,7 +111,7 @@ describe("ReportIssue (F22D-001)", () => {
 
 describe("ReportIssue: Save report (F22D-002)", () => {
   const body = (call: unknown[]) => JSON.parse(String((call[1] as RequestInit).body));
-  it("POSTs the report with a stable report_id, shows it saved, and saves a second one under a new id", async () => {
+  it("POSTs the report with a stable report_id and shows it saved", async () => {
     const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => new Response(JSON.stringify({ report: {}, created: true }), { status: 201, headers: { "Content-Type": "application/json" } }));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
     show();
@@ -124,9 +124,45 @@ describe("ReportIssue: Save report (F22D-002)", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/content-error-reports");
     expect(sent).toMatchObject({ kind: "listening", content_id: "12", category: "ambiguous", note: "Deux réponses possibles", location: "question 4", excerpt: "Où est Paul ?" });
     expect(sent.report_id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  // F32A-001: pressing Save report twice with the same words must not store two reports. The
+  // second press reuses the report_id (the server answers it with the stored report); only
+  // changed words are another report with a new id.
+  it("a second Save report press with unchanged words reuses the report_id", async () => {
+    const stored = new Map<string, string>();
+    const fetchMock = vi.fn(async (_input: string, init?: RequestInit) => {
+      const b = JSON.parse(String(init?.body));
+      const created = !stored.has(b.report_id);
+      stored.set(b.report_id, b.note);
+      return new Response(JSON.stringify({ report: {}, created }), { status: created ? 201 : 200, headers: { "Content-Type": "application/json" } });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /report an error/i }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Deux réponses" } });
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/saved/i));
     fireEvent.click(screen.getByRole("button", { name: /save report/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(body(fetchMock.mock.calls[1]).report_id).not.toBe(sent.report_id);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/saved/i));
+    expect(body(fetchMock.mock.calls[1]).report_id).toBe(body(fetchMock.mock.calls[0]).report_id);
+    expect(stored.size).toBe(1);
+  });
+
+  it("changed words after a save are a second report under a new report_id", async () => {
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => new Response(JSON.stringify({ report: {}, created: true }), { status: 201, headers: { "Content-Type": "application/json" } }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /report an error/i }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Deux réponses" } });
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/saved/i));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Deux réponses possibles" } });
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(body(fetchMock.mock.calls[1]).report_id).not.toBe(body(fetchMock.mock.calls[0]).report_id);
+    expect(body(fetchMock.mock.calls[1]).note).toBe("Deux réponses possibles");
   });
 
   it("tells the learner when saving failed and keeps Copy report working", async () => {
