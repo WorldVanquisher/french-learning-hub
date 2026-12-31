@@ -93,6 +93,12 @@ func candidates(a string) []candidate {
 		for _, l := range known {
 			add(l.lemma, l.rule)
 		}
+		// parties, vues, prises: when the form without its s is another form
+		// of the same verb (partie, vue, prise), it may also be the plural of
+		// a noun spelled that way, so that reading is proposed too.
+		if sing := strings.TrimSuffix(a, "s"); sing != a && sameLemma(irregular[sing], known) {
+			add(sing, RulePlural)
+		}
 		return out
 	}
 	for _, p := range pluralEndings {
@@ -151,6 +157,18 @@ func candidates(a string) []candidate {
 		}
 	}
 	return out
+}
+
+// sameLemma reports whether two table readings share a base word.
+func sameLemma(a, b []irregularLemma) bool {
+	for _, x := range a {
+		for _, y := range b {
+			if x.lemma == y.lemma {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // hyphenWords are the words a hyphen joins after a verb or a demonstrative:

@@ -79,7 +79,8 @@ UTF-8 文本文件，**每行一个 JSON 对象**：
 | `elision` | `j'habite` 读成 `habite` → `habiter` |
 | `hyphen` | `avez-vous` 读成 `avez` → `avoir`；`mois-ci` → `mois` |
 
-- 不规则表认识的词形只用表里的答案（`peux` 是 `pouvoir`，不会当成 `peu` 的复数）。
+- 不规则表认识的词形只用表里的答案（`peux` 是 `pouvoir`，不会当成 `peu` 的复数）；
+  只有一种例外：去掉末尾 s 后仍是同一个动词的另一个词形时，也按复数读（`parties`：`partir` 和 `partie`；`vues`：`voir` 和 `vue`）。
 - **不猜：**规则能找到、文件里也有的原形全部列出，每个写在““…”的变形”下面，并标出用到的规则。
   有好几个时（`suis`：`être` 和 `suivre`），页面会说明并全部列出（最多 6 个）。`match` 是 `"inflected"`。
 - 前三步已经找到的词保持原来的答案。如果不规则表也认识它（`a` 忽略重音后找到 `à`，它也是 `avoir`），

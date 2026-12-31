@@ -186,3 +186,29 @@ func TestFormsAreBounded(t *testing.T) {
 		t.Fatalf("parles forms = %v", lemmas(r))
 	}
 }
+
+// A plural whose singular is another form of the same table verb (parties:
+// partie, a participle of partir) may also be the plural of a noun the file
+// has (la partie). The table must not hide that noun: both are shown.
+func TestFormsTableDoesNotHideANounPlural(t *testing.T) {
+	d := mustParse(t, `{"word":"partie","pos":"nom","meanings":["part"]}
+{"word":"partir","pos":"verbe","meanings":["to leave"]}
+{"word":"vue","pos":"nom","meanings":["view"]}
+{"word":"voir","pos":"verbe","meanings":["to see"]}
+{"word":"prise","pos":"nom","meanings":["plug"]}
+{"word":"prendre","pos":"verbe","meanings":["to take"]}
+{"word":"peu","pos":"adv","meanings":["little"]}
+{"word":"pouvoir","pos":"verbe","meanings":["can"]}
+{"word":"sac","pos":"nom","meanings":["bag"]}
+{"word":"savoir","pos":"verbe","meanings":["to know"]}
+{"word":"du","pos":"art","meanings":["some"]}
+{"word":"devoir","pos":"verbe","meanings":["must"]}
+`)
+	wantForms(t, d, "parties", "partir:irregular_verb", "partie:plural")
+	wantForms(t, d, "vues", "voir:irregular_verb", "vue:plural")
+	wantForms(t, d, "prises", "prendre:irregular_verb", "prise:plural")
+	// still precise: peu, sac and du are not other forms of the verb
+	wantForms(t, d, "peux", "pouvoir:irregular_verb")
+	wantForms(t, d, "sache", "savoir:irregular_verb")
+	wantForms(t, d, "dus", "devoir:irregular_verb")
+}

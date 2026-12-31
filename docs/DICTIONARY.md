@@ -99,7 +99,9 @@ know nothing about the sentence:
 | `hyphen` | `avez-vous` read as `avez` → `avoir`; `mois-ci` → `mois` |
 
 - A form the irregular table knows gets only the table's answer (`peux` is
-  `pouvoir`, never a plural of `peu`).
+  `pouvoir`, never a plural of `peu`), except that a plural whose singular
+  is another form of the same verb is also read as a plural (`parties`:
+  `partir` and `partie`; `vues`: `voir` and `vue`).
 - **Nothing is guessed:** every base word the rules lead to and the file has
   is shown, each under "A form of “…”" with the rules used. When there are
   several (`suis`: `être` and `suivre`), the page says so and shows them all
