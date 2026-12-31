@@ -743,3 +743,31 @@ describe("Mistake Notebook retry: the end of a session points only at what is th
     expect(within(s.session()).getAllByRole("button", { name: "Marked for retry: remove" })).toHaveLength(1);
   });
 });
+
+describe("Mistake Notebook retry, 简体中文: the end-of-session hint is one sentence pair without a stray space", () => {
+  it("joins the two Chinese sentences as base did, with no ASCII space after 。", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]], "zh-CN");
+    const click = (name: string) => fireEvent.click(within(s.session()).getAllByRole("button", { name })[0]);
+    click("显示参考");
+    click("我答对了");
+    click("下一条");
+    click("显示参考");
+    click("还没掌握");
+    click("完成");
+    expect(s.session().textContent).toContain("这次练习的任何内容都没有保存。要把答对的条目从重练列表中移除，请在下面操作。");
+    expect(s.session().textContent).not.toMatch(/。 /);
+  });
+
+  it("keeps only the first sentence when nothing is listed below", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]], "zh-CN");
+    const click = (name: string) => fireEvent.click(within(s.session()).getAllByRole("button", { name })[0]);
+    click("显示参考");
+    click("还没掌握");
+    click("下一条");
+    click("显示参考");
+    click("还没掌握");
+    click("完成");
+    expect(s.session().textContent).toContain("这次练习的任何内容都没有保存。");
+    expect(s.session().textContent).not.toContain("请在下面操作");
+  });
+});

@@ -69,7 +69,7 @@ export const messages = {
   "notebook.retry.done": "Retry session finished",
   "notebook.retry.summary": "You went through {total}: {got} you had, {notyet} not yet.",
   "notebook.retry.notSaved": "Nothing about this session was saved.",
-  "notebook.retry.removeBelow": "To take items you had off the retry list, remove them below.",
+  "notebook.retry.notSavedRemoveBelow": "Nothing about this session was saved. To take items you had off the retry list, remove them below.",
   "notebook.retry.removed": "removed from the retry list",
   "notebook.retry.again": "Back to the start",
   "notebook.retry.onlyNotYet.one": "Practise only the {count} not yet right",

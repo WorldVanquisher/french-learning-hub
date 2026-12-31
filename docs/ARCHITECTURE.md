@@ -1878,8 +1878,9 @@ section does:
 - a Speaking step opens the exercise at its take;
 - a notebook item opens the lesson it was saved from (`sourceOpen`).
 
-`history` counts the saved work kept out of the queue (notebook items, Speaking exercises and
-takes). The page uses it to link to that work and to tell "nothing yet" from "all done".
+`history` counts all saved work (notebook items, Speaking exercises and takes), including the
+records that are also in the queue; the page says so ("Saved so far, including anything listed
+above"). The page uses it to link to that work and to tell "nothing yet" from "all done".
 
 **Cost.** Only the records marked for retry are resolved (`MistakeNotebookService.ReviewItems`:
 their source and entry). Unmarked records are only counted for `history`, so a read follows the

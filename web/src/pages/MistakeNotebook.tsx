@@ -784,11 +784,9 @@ function RetrySession({
             {t("notebook.retry.unchecked", { count: unchecked })}
           </p>
         ) : null}
-        <p className="hint">
-          {t("notebook.retry.notSaved")}
-          {/* Only point below when something is listed there (F32B-004). */}
-          {removable.length > 0 ? <> {t("notebook.retry.removeBelow")}</> : null}
-        </p>
+        {/* Only point below when something is listed there (F32B-004). One whole message per case, so each
+            language joins its own sentences (no space between Chinese sentences). */}
+        <p className="hint">{t(removable.length > 0 ? "notebook.retry.notSavedRemoveBelow" : "notebook.retry.notSaved")}</p>
         {removable.length > 0 ? (
           <ul className="listening-steps">
             {removable.map((it) => {
