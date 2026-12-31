@@ -112,8 +112,54 @@ Limit: the dates shown as "Last worked on" were all the run's real date at both 
 (`saved_phrase_events`) refuse the update that moves dates back, and a saved word is the latest action of each
 day. The order (the previous day first) was still right.
 
-zh-CN: not a fifteen-day walk. A separate check on its own empty database at 375×812 in Simplified Chinese
+zh-CN (superseded by the next section): not a fifteen-day walk. A separate check on its own empty database at 375×812 in Simplified Chinese
 (day 1 done through the same requests the pages send: import, a saved writing version, a reading miss with the
 typed answer) found "继续第 2 天" on the first screen, only day 1 ticked "✓ 做过", the tick sentence in Chinese,
 Continue saying "上次做：" and not "开始于", and in the Mistake Notebook "保存于 2026年12月31日",
 "入门课程 · Jour 1 · …，第 1 题" and the typed answer; 0 foreign requests.
+
+## Fifteen days in Simplified Chinese (F34A, 2026-12-31)
+
+`days15.mjs` now takes `LOCALE=en|zh-CN` (default `en`). With `zh-CN` the script chooses 简体中文 in the Language
+menu on day 1, as a learner would, and the browser runs with locale `zh-CN`. Every control and message it looks for
+is built from the workbench's own catalogs (`web/src/i18n/<locale>/*.ts`, read when the script starts), so the same
+steps run in either language; no product change was needed for the script. In Chinese, each step also lists
+interface text that looks untranslated (English words outside French content; stored English explanations shown
+under `lang="en"` are left out) or badly joined (double spaces, half-width punctuation next to Chinese, an unfilled
+`{placeholder}`). Screenshots and the JSON get the prefix `zh-`.
+
+Same headless shell (Google Chrome for Testing 159.0.8154.6), `playwright-core` 1.49.1, Node 22.23.5, every
+provider disabled, a new empty database per run, server and browser on 127.0.0.1 only, the day change by
+`shift_days.py` (118 timestamps moved after day 1, 287 after day 14, in every run below).
+
+| Run | Build | Steps | Foreign requests | Console errors | Exit |
+| --- | --- | --- | --- | --- | --- |
+| zh-CN phone 375×812, 15 days | base | 149/149 ok | 0 | 0 | 0 |
+| en phone 375×812, 15 days | base | 149/149 ok | 0 | 0 | 0 |
+| zh-CN phone 375×812, 15 days | with the fixes below | 149/149 ok | 0 | 0 | 0 |
+| zh-CN desktop 1280×800, 15 days | with the fixes below | 149/149 ok | 0 | 0 | 0 |
+| en phone 375×812, 15 days | with the fixes below | 149/149 ok | 0 | 0 | 0 |
+
+In Chinese, every day: Home offered "继续第 N 天" on the first screen (day 1: "开始第 1 天"), earlier days ticked
+"✓ 做过"; Continue listed the previous day's items with "上次做："; the Mistake Notebook link opened 错误 and items
+showed "保存于 2026年12月31日"; Vocabulary "从文字收藏的词（n）" matched the server's count; Review Today was worked to
+"目前都完成了". The only script finding left (both languages, days 2–15): Review Today is empty at the start of each
+day (a scheduling rule, not changed here).
+
+Found in Chinese and fixed (catalog tests first; each failed on the base catalog):
+- A Review Today card said "你在 2026-12-31 把它标记为重做。" above "……标记为重练。", and the notebook's button is
+  "标记为重练". Every "marked for retry" message now says 重练.
+- The Vocabulary-tab empty state of a concept kind said "在 Concept Review 里"; the navigation calls that view
+  "概念审阅". It now says "在“概念审阅”里".
+- The Reading save hint quoted the button as "没答对"; the button (and the Listening hint) say "我没答对".
+
+Found and not changed: day 1's Reading shows "没有推断题：A2 first day: direct comprehension questions only." (the
+starter pack's `no_inference_reason` has no Chinese text); Review Today dates the reason as "2026-12-31" while Home
+and the notebook write "2026年12月31日" (the same split exists in English).
+
+Also fixed in this round: Home's "Continue where you left off" compared RFC 3339 times as text, so a time with
+fractional seconds or an offset could be ordered wrongly; it now compares instants (`Date.parse`).
+
+Not exercised: a real phone, Safari or Firefox, audio, Speaking, feedback requests, a dictionary file, and the
+1280×800 run on the base build.
+
