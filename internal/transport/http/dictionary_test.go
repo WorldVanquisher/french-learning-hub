@@ -132,3 +132,47 @@ func TestDictionaryRoutes_BrokenFileReportsWhyAndNeverItsPath(t *testing.T) {
 		t.Fatalf("lookup: %d %v", code, body)
 	}
 }
+
+const dictionaryContextFile = `{"word":"tire","pos":"verbe","meanings":["pulls"]}
+{"word":"tire","pos":"nom f.","meanings":["car (informal)"]}
+`
+
+func TestDictionaryRoutes_NounFirstAfterAnArticle(t *testing.T) {
+	h := dictionaryHandler(t, writeDict(t, dictionaryContextFile))
+	firstPOS := func(body map[string]any) any {
+		entries, _ := body["entries"].([]any)
+		if len(entries) == 0 {
+			return nil
+		}
+		return entries[0].(map[string]any)["pos"]
+	}
+	code, body := dictGet(t, h, lookupURL("tire")+"&before="+url.QueryEscape("la"))
+	if code != 200 || body["noun_first"] != true || firstPOS(body) != "nom f." {
+		t.Fatalf("la tire: %d %v", code, body)
+	}
+	code, body = dictGet(t, h, lookupURL("tire")+"&before=il")
+	if code != 200 || body["noun_first"] != false || firstPOS(body) != "verbe" {
+		t.Fatalf("il tire: %d %v", code, body)
+	}
+	code, body = dictGet(t, h, lookupURL("tire"))
+	if code != 200 || body["noun_first"] != false || firstPOS(body) != "verbe" {
+		t.Fatalf("tire alone: %d %v", code, body)
+	}
+	code, _ = dictGet(t, h, lookupURL("tire")+"&before="+strings.Repeat("a", 101))
+	if code != 400 {
+		t.Fatalf("long before: %d", code)
+	}
+}
+
+func TestDictionaryRoutes_StatusNamesTheLicenceNextToTheFile(t *testing.T) {
+	p := writeDict(t, dictionaryTestFile)
+	licence := "Source: Some Wiki (https://wiki.example)\nLicence: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/\n"
+	if err := os.WriteFile(filepath.Join(filepath.Dir(p), "LICENCE.txt"), []byte(licence), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, body := dictGet(t, dictionaryHandler(t, p), "/dictionary/status")
+	if code != 200 || body["source"] != "Some Wiki" || body["licence"] != "CC BY-SA 4.0" ||
+		body["licence_url"] != "https://creativecommons.org/licenses/by-sa/4.0/" {
+		t.Fatalf("status: %d %v", code, body)
+	}
+}

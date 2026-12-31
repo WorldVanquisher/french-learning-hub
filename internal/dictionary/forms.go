@@ -177,14 +177,34 @@ var hyphenWords = map[string]bool{"je": true, "tu": true, "il": true, "elle": tr
 	"vous": true, "ils": true, "elles": true, "moi": true, "toi": true, "lui": true, "leur": true, "la": true,
 	"le": true, "les": true, "en": true, "y": true, "ce": true, "ci": true, "là": true}
 
-// hyphenHead returns avez for avez-vous and va for va-t-il, or "" when the
-// last part is not one of hyphenWords.
+// elidedPronouns are the pronoun pairs an imperative takes after a hyphen
+// with an apostrophe: va-t'en, donne-m'en, mets-t'y.
+var elidedPronouns = map[string]bool{"t'en": true, "m'en": true, "t'y": true, "m'y": true, "l'en": true, "l'y": true}
+
+// hyphenHead returns avez for avez-vous, va for va-t-il and va-t'en, allez
+// for allez-vous-en, or "" when the last part is not one of hyphenWords or
+// elidedPronouns. Joined words are taken off the end one by one.
 func hyphenHead(s string) string {
-	at := strings.LastIndex(s, "-")
-	if at <= 0 || !hyphenWords[s[at+1:]] {
+	head := s
+	for {
+		at := strings.LastIndex(head, "-")
+		if at <= 0 || !(hyphenWords[head[at+1:]] || elidedPronouns[head[at+1:]]) {
+			break
+		}
+		head = strings.TrimSuffix(head[:at], "-t")
+	}
+	if head == s {
 		return ""
 	}
-	return strings.TrimSuffix(s[:at], "-t")
+	return head
+}
+
+// hyphenPronounBeforeApostrophe reports whether the last apostrophe of a key
+// belongs to a pronoun joined by a hyphen (va-t'en), not to an elided word at
+// its start (l'eau).
+func hyphenPronounBeforeApostrophe(key string) bool {
+	at := strings.LastIndex(key, "-")
+	return at > 0 && elidedPronouns[key[at+1:]]
 }
 
 // find returns the entry indexes for a word as the plain lookup reads it: as
