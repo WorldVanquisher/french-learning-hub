@@ -486,37 +486,43 @@ function Workbench() {
             modeRequest={notebookMode}
           />
         </Kept>
-        {view === "review" ? (
-          focus ? (
-            <ReviewQueue
-              key={`review-${focus.entryId}-${focus.unitId}`}
-              focus={focus}
-              onBack={backToRecord}
-              onInspect={(unitId) => openUnit({ ...focus, kind: "inspect", unitId })}
-            />
-          ) : (
-            <>
-              <div className="view-tabs review-modes" role="group" aria-label={t("review.mode.label")}>
-                <button type="button" aria-pressed={reviewMode === "queue"} onClick={() => setReviewMode("queue")}>
-                  {t("review.mode.queue")}
-                </button>
-                <button type="button" aria-pressed={reviewMode === "suggestions"} onClick={() => setReviewMode("suggestions")}>
-                  {t("review.mode.suggestions")}
-                </button>
+        {/* Concept Review's one main landmark: the mode switch, the queue and the kept-mounted AI suggestions
+            (hidden with the rest of the view when another view is shown). */}
+        {view === "review" || suggestionsMounted ? (
+          <main className="concept-review" hidden={view !== "review"}>
+            {view === "review" ? (
+              focus ? (
+                <ReviewQueue
+                  key={`review-${focus.entryId}-${focus.unitId}`}
+                  focus={focus}
+                  onBack={backToRecord}
+                  onInspect={(unitId) => openUnit({ ...focus, kind: "inspect", unitId })}
+                />
+              ) : (
+                <>
+                  <div className="view-tabs review-modes" role="group" aria-label={t("review.mode.label")}>
+                    <button type="button" aria-pressed={reviewMode === "queue"} onClick={() => setReviewMode("queue")}>
+                      {t("review.mode.queue")}
+                    </button>
+                    <button type="button" aria-pressed={reviewMode === "suggestions"} onClick={() => setReviewMode("suggestions")}>
+                      {t("review.mode.suggestions")}
+                    </button>
+                  </div>
+                  {reviewMode === "queue" ? <ReviewQueue resume={reviewResume} onResumeChange={keepReviewResume} /> : null}
+                </>
+              )
+            ) : null}
+            {/* After the review-mode tabs; kept mounted once opened (see suggestionsMounted). */}
+            {suggestionsMounted ? (
+              <div hidden={!suggestionsVisible}>
+                <ConceptSuggestions
+                  refreshEpoch={suggestionsEpoch}
+                  onOpenRecord={(entryId) => openRecord(entryId, { kind: "suggestions" })}
+                  onOpenConcept={(conceptId) => openConcept(conceptId, { kind: "suggestions" })}
+                />
               </div>
-              {reviewMode === "queue" ? <ReviewQueue resume={reviewResume} onResumeChange={keepReviewResume} /> : null}
-            </>
-          )
-        ) : null}
-        {/* After the review-mode tabs; kept mounted once opened (see suggestionsMounted). */}
-        {suggestionsMounted ? (
-          <div hidden={!suggestionsVisible}>
-            <ConceptSuggestions
-              refreshEpoch={suggestionsEpoch}
-              onOpenRecord={(entryId) => openRecord(entryId, { kind: "suggestions" })}
-              onOpenConcept={(conceptId) => openConcept(conceptId, { kind: "suggestions" })}
-            />
-          </div>
+            ) : null}
+          </main>
         ) : null}
         {view === "inspector" ? (
           focus ? (
