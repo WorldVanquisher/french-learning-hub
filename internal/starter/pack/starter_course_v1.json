@@ -98,7 +98,7 @@
      },
      {
       "speaker": "Marc, voisin",
-      "text": "Enchanté, moi c'est Marc. J'habite juste en dessous, au premier."
+      "text": "Enchanté, moi c'est Marc. J'habite au deuxième aussi, juste en face de chez vous."
      },
      {
       "speaker": "Sofia",
@@ -136,7 +136,7 @@
        },
        {
         "segment": 3,
-        "excerpt": "J'habite juste en dessous"
+        "excerpt": "J'habite au deuxième aussi"
        }
       ]
      },
@@ -344,7 +344,7 @@
    "reading": {
     "title": "Jour 3 · Avis aux usagers du transport",
     "paragraphs": [
-     "En raison de travaux, la station de métro Jarry sera fermée les fins de semaine du 4 au 26 mai. Des autobus remplaceront le métro entre les stations Jean-Talon et Crémazie.",
+     "En raison de travaux, la station de métro Valmont sera fermée les fins de semaine du 4 au 26 mai. Des autobus remplaceront le métro entre les stations Jean-Talon et Crémazie.",
      "Les autobus de remplacement passent toutes les cinq minutes. L'arrêt se trouve sur la rue Saint-Denis, devant la pharmacie.",
      "Votre titre de transport habituel est accepté dans ces autobus. Pendant la semaine, du lundi au vendredi, le service de métro reste normal."
     ],
@@ -352,7 +352,7 @@
      {
       "kind": "main_idea",
       "question": "Quel est le message principal de cet avis ?",
-      "reference_answer": "La station Jarry est fermée les fins de semaine en mai, et des autobus remplacent le métro.",
+      "reference_answer": "La station Valmont est fermée les fins de semaine en mai, et des autobus remplacent le métro.",
       "accepted_alternatives": [],
       "wrong_answers": [
        {
@@ -364,7 +364,7 @@
       "evidence": [
        {
         "segment": "p1",
-        "excerpt": "la station de métro Jarry sera fermée les fins de semaine"
+        "excerpt": "la station de métro Valmont sera fermée les fins de semaine"
        }
       ],
       "explanation_en": "The notice announces a weekend closure and the replacement buses.",
@@ -1541,7 +1541,7 @@
     "lines": [
      {
       "speaker": "Sofia",
-      "text": "Bonsoir, excusez-moi de vous déranger. J'habite juste au-dessus."
+      "text": "Bonsoir, excusez-moi de vous déranger. J'habite juste au-dessus, au deuxième."
      },
      {
       "speaker": "Voisine",
@@ -1557,7 +1557,7 @@
      },
      {
       "speaker": "Sofia",
-      "text": "Je comprends, ce n'est pas grave. Est-ce qu'il pourrait jouer avant dix heures ?"
+      "text": "Je comprends, ce n'est pas grave. Est-ce qu'il pourrait jouer avant dix heures du soir ?"
      },
      {
       "speaker": "Voisine",
@@ -1586,7 +1586,7 @@
       "id": "d10-l02",
       "kind": "detail",
       "question": "Qu'est-ce que Sofia propose ?",
-      "expected_answer": "Que le fils joue de la guitare avant dix heures.",
+      "expected_answer": "Que le fils joue de la guitare avant dix heures du soir.",
       "rationale_en": "Her suggestion is to play before ten.",
       "rationale_zh": "她建议十点前弹琴。",
       "segments": [
@@ -1595,7 +1595,7 @@
       "evidence": [
        {
         "segment": 5,
-        "excerpt": "Est-ce qu'il pourrait jouer avant dix heures ?"
+        "excerpt": "Est-ce qu'il pourrait jouer avant dix heures du soir ?"
        }
       ]
      },
@@ -2302,7 +2302,7 @@
    "reading": {
     "title": "Jour 15 · Réponse après l'entrevue",
     "paragraphs": [
-     "Bonjour Sofia, merci d'être venue à l'entrevue mercredi. Toute l'équipe a apprécié votre énergie et votre sourire avec les clients pendant l'essai.",
+     "Bonjour Sofia, merci d'être venue à l'entrevue mercredi. Toute l'équipe a apprécié votre énergie et votre sourire avec les clients pendant votre essai au comptoir.",
      "Nous avons le plaisir de vous offrir le poste de commis de fin de semaine. Votre premier quart de travail aura lieu le samedi 7 octobre, de 7 h à 15 h. Le premier jour, vous suivrez Julie, qui vous montrera la caisse.",
      "Pendant la période d'essai de trois mois, nous ferons un bilan avec vous chaque mois. Si, plus tard, vous voulez travailler plus d'heures, il sera possible d'ajouter des quarts en semaine."
     ],
