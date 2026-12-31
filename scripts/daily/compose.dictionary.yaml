@@ -1,0 +1,14 @@
+# Layered over compose.yaml only when FLH_DICTIONARY_FILE is set (docs/DICTIONARY.md).
+# scripts/daily/flh-daily.sh adds it by itself; by hand, from the repository root:
+#   docker compose -f compose.yaml -f scripts/daily/compose.dictionary.yaml --env-file SETTINGS up -d
+# It mounts that one file, read-only, at the path compose.yaml gives the server.
+# The file must already exist and be readable by FLH_UID; it is never created.
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${FLH_DICTIONARY_FILE:?FLH_DICTIONARY_FILE must name the dictionary file on this machine}
+        target: /run/flh-dictionary/dictionary.jsonl
+        read_only: true
+        bind:
+          create_host_path: false

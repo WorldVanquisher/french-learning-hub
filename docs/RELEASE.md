@@ -96,6 +96,11 @@ disabled extraction and `./data/release`.
   (`off`), and `FLH_AUTH_PASSWORD_FILE`, `FLH_AUTH_TOKEN_FILE`,
   `FLH_AUTH_SESSION_TTL`, `FLH_AUTH_COOKIE_SECURE`, `FLH_AUTH_TRUSTED_PROXIES`
   (empty). `compose.auth.yaml` adds the secrets mount (`FLH_AUTH_SECRETS_DIR`).
+- The local dictionary ([DICTIONARY.md](DICTIONARY.md)): `FLH_DICTIONARY_FILE` names a file on
+  this machine (empty by default: the server is told nothing and reads nothing). When it is set,
+  the server reads `/run/flh-dictionary/dictionary.jsonl`, and
+  `scripts/daily/compose.dictionary.yaml` (which `flh-daily.sh` layers by itself) mounts the file
+  there read-only.
 - Semantic search settings (see [the Qdrant
   profile](#optional-semantic-search-qdrant-profile) and
   [SEMANTIC_SEARCH.md](SEMANTIC_SEARCH.md)): `SEMANTIC_SEARCH` (`disabled`),

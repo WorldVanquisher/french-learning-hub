@@ -17,8 +17,12 @@
    FLH_DICTIONARY_FILE=/仓库之外的路径/fr-dictionary.jsonl
    ```
 
-   用 Docker Compose 时文件必须在容器里面：以只读方式挂载（例如 `./dictionary:/dictionary:ro`），
-   并设 `FLH_DICTIONARY_FILE=/dictionary/fr-dictionary.jsonl`。
+   用 Docker Compose 时，同一个设置写的是**本机上**的文件（仓库外的绝对路径，`FLH_UID` 能读）。
+   `scripts/daily/flh-daily.sh` 会再叠加 `scripts/daily/compose.dictionary.yaml`，把这一个文件以只读方式
+   挂到 `/run/flh-dictionary/dictionary.jsonl`，`compose.yaml` 让服务读这个路径。手动运行：
+   `docker compose -f compose.yaml -f scripts/daily/compose.dictionary.yaml --env-file SETTINGS up -d`。
+   没设这个设置时什么都不挂载，服务什么都不读。路径不存在时 Compose 报错停下（不会自动创建文件）；
+   设了但没叠加这一层时，服务照常启动，面板会说词典文件不存在。
 4. 重启服务。启动日志会写 `dictionary: N entries ...`、`dictionary: off ...` 或
    `dictionary: not usable: <原因>`。
 
@@ -58,8 +62,31 @@ UTF-8 文本文件，**每行一个 JSON 对象**：
 3. 只有查询里有撇号时：取最后一个撇号后面的部分，先完全匹配再忽略重音（`after_elision`），
    所以文件里没有 `l'eau` 这个词条时，`l’eau` 显示 `eau`。页面会说明。
 
-**不做词形还原**：`rendus`、`veulent`、`belles` 除非本身是词条，否则查不到。页面会提示复数、阴性形式和
-动词变位不会还原成原形，请在输入框里查原形。连字符不拆开（`peut-être` 算一个词）。不猜。
+连字符不拆开（`peut-être` 算一个词）。
+
+## 词形
+
+只有上面三步都找不到时，**本机的拼写规则**才会试着把这个词读成文件里某个词的变形。规则在本机运行，
+不看句子：
+
+| 规则（`rules` 的值） | 例子 |
+| --- | --- |
+| `plural` | `clés` → `clé`，`journaux` → `journal`，`travaux` → `travail` |
+| `feminine`、`feminine_plural` | `bonne` → `bon`，`heureuse` → `heureux`，`froides` → `froid` |
+| `verb_er`、`verb_ir`、`verb_re` | 直陈式现在时、未完成过去时、简单将来时、条件式、虚拟式、简单过去时和分词：`parlez`、`montrera` → `parler`；`remplissez` → `remplir`；`attend` → `attendre`（也包括 `mangeons`、`commençons`、`appelle`、`paie`、`achète`） |
+| `irregular_verb` | 一张常见不规则动词表：être、avoir、aller、faire、pouvoir、vouloir、devoir、savoir、venir、tenir、prendre、mettre、dire、voir、écrire、lire、partir、sortir、ouvrir、offrir、recevoir、suivre……以及派生动词（`comprenons` → `comprendre`） |
+| `irregular_adjective` | `nouvel` → `nouveau`，`tous` → `tout`，`vieille` → `vieux` |
+| `elision` | `j'habite` 读成 `habite` → `habiter` |
+| `hyphen` | `avez-vous` 读成 `avez` → `avoir`；`mois-ci` → `mois` |
+
+- 不规则表认识的词形只用表里的答案（`peux` 是 `pouvoir`，不会当成 `peu` 的复数）。
+- **不猜：**规则能找到、文件里也有的原形全部列出，每个写在““…”的变形”下面，并标出用到的规则。
+  有好几个时（`suis`：`être` 和 `suivre`），页面会说明并全部列出（最多 6 个）。`match` 是 `"inflected"`。
+- 前三步已经找到的词保持原来的答案。如果不规则表也认识它（`a` 忽略重音后找到 `à`，它也是 `avoir`），
+  页面会加一句“也可能是另一个词的变形”，列出那个动词。
+- 只有 `-er` 动词词干的重音变化（`achète` → `acheter`）才忽略重音，其他规则不忽略。
+- 规则不管的：人名地名、带连字符的数字（`quarante-cinq`）、缩写，以及表里没有的动词。实测覆盖率：
+  [F38B-wordforms-coverage.md](validation/F38B-wordforms-coverage.md)。
 
 ## 页面上
 
@@ -73,7 +100,8 @@ UTF-8 文本文件，**每行一个 JSON 对象**：
 
 - `GET /dictionary/status` 返回 `{state: "disabled" | "ready" | "error", entries, message, format}`。
   `state` 为 `error` 时 `message` 说明原因，且不含文件路径。
-- `GET /dictionary/lookup?word=…` 返回 `{word, normalized, found, match, entries: [{word, pos, meanings}]}`
-  （没找到时 `entries` 是 `[]`，不是 null）。词为空或超过 100 个字符返回 400；没有可用词典返回 503（带 `state` 和 `message`）。
+- `GET /dictionary/lookup?word=…` 返回 `{word, normalized, found, match, entries: [{word, pos, meanings}], forms: [{lemma, of, rules, entries}]}`
+  （没找到时 `entries` 和 `forms` 都是 `[]`，不是 null）。`match` 是 `exact`、`accent_folded`、`after_elision`、
+  `inflected` 或空；`inflected` 时 `entries` 按顺序包含每个原形的词条。词为空或超过 100 个字符返回 400；没有可用词典返回 503（带 `state` 和 `message`）。
 
 两个都是私人工作台路由（不在公开演示里），只读，不需要迁移，不保存任何状态。

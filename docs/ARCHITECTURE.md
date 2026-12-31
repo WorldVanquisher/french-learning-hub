@@ -2161,15 +2161,24 @@ shows after the answers are revealed, looks it up in a dictionary file the owner
 the repository. Format, rules and set-up: [DICTIONARY.md](DICTIONARY.md).
 
 - **Off by default.** `FLH_DICTIONARY_FILE` (`config.DictionaryConfig`) names the file; empty
-  means nothing is read, and the panel under the text says there is no dictionary file.
+  means nothing is read, and the panel under the text says there is no dictionary file. With
+  Compose, the setting names the host file; `compose.yaml` then gives the server
+  `/run/flh-dictionary/dictionary.jsonl`, which `scripts/daily/compose.dictionary.yaml` (layered by
+  `flh-daily.sh` only when the setting is set) mounts read-only.
 - **`internal/dictionary`** parses `dictionary_v1` (one JSON object per line: `word`, `pos`,
   `meanings`) once at start-up into an in-memory index. A missing, too large (128 MiB), non-regular
   or malformed file leaves the service in the `error` state with a reason (first bad line number,
   never the path); the server still starts. The package imports no network or process package
   (a test checks the imports).
 - **Lookup rules:** normalize (NFC, lower case, `’`/`ʼ` as `'`, outer punctuation removed), then
-  exact, then accent-insensitive, then (only with an apostrophe) the part after the last apostrophe.
-  No lemmatization, no guessing; `match` says which step found it.
+  exact, then accent-insensitive, then (only with an apostrophe) the part after the last apostrophe;
+  `match` says which step found it. Only when all of these find nothing, local word-form rules
+  (`internal/dictionary/forms.go`: plural, feminine, -er/-ir/-re endings, a table of common
+  irregular verbs, elision, a trailing `-vous`/`-moi`…) propose base words and keep those the file
+  has (`match: "inflected"`, `forms: [{lemma, of, rules, entries}]`). Every base word found is
+  listed with its rules, none is picked; a found word that the irregular table also knows (`a`
+  beside `à`) lists that verb in `forms` too. Coverage on the starter course:
+  `docs/validation/F38B-wordforms-coverage.md`.
 - **Read-only:** `GET /dictionary/status` and `GET /dictionary/lookup?word=`; nothing is stored,
   no provider or outbound request is involved, and the routes are not on the public demo allowlist.
 - **UI:** `web/src/components/WordLookup.tsx` wraps only the passage and the revealed transcript;

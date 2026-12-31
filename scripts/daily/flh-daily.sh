@@ -77,7 +77,8 @@ fi
 # compose.auth.yaml (the read-only mount of FLH_AUTH_SECRETS_DIR). Its variables
 # are dropped from the inherited environment like compose.yaml's.
 AUTH_FILE="$REPO/compose.auth.yaml"
-mapfile -t COMPOSE_VARS < <(cat "${COMPOSE_FILES[@]}" "$AUTH_FILE" | grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*' | cut -c3- | sort -u)
+DICT_FILE="$REPO/scripts/daily/compose.dictionary.yaml"
+mapfile -t COMPOSE_VARS < <(cat "${COMPOSE_FILES[@]}" "$AUTH_FILE" "$DICT_FILE" | grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*' | cut -c3- | sort -u)
 UNSET=()
 for v in "${COMPOSE_VARS[@]}" COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_PROFILES; do UNSET+=(-u "$v"); done
 compose() { (cd "$REPO" && env "${UNSET[@]}" docker compose "${PROJECT_ARGS[@]}" --env-file "$ENV_FILE" "$@"); }
@@ -85,6 +86,14 @@ auth_mode=$(compose config --environment 2> /dev/null | sed -n 's/^FLH_AUTH_MODE
 if [ "$auth_mode" = session ]; then
   [ ${#PROJECT_ARGS[@]} -gt 0 ] || PROJECT_ARGS=(-f "$REPO/compose.yaml")
   PROJECT_ARGS+=(-f "$AUTH_FILE")
+fi
+# Local dictionary (docs/DICTIONARY.md): FLH_DICTIONARY_FILE in the settings file
+# (a file on this machine) also layers compose.dictionary.yaml, the read-only
+# mount of that one file. Not set: nothing is mounted and nothing is read.
+dict_file=$(compose config --environment 2> /dev/null | sed -n 's/^FLH_DICTIONARY_FILE=//p' | tail -n 1) || dict_file=
+if [ -n "$dict_file" ]; then
+  [ ${#PROJECT_ARGS[@]} -gt 0 ] || PROJECT_ARGS=(-f "$REPO/compose.yaml")
+  PROJECT_ARGS+=(-f "$DICT_FILE")
 fi
 
 # validate checks the configuration Compose will actually run, reading the

@@ -22,9 +22,17 @@ line saying that no dictionary file is set up, and links here.
    FLH_DICTIONARY_FILE=/path/outside/the/repository/fr-dictionary.jsonl
    ```
 
-   With Docker Compose the file must be inside the container: mount it
-   read-only (for example `./dictionary:/dictionary:ro`) and set
-   `FLH_DICTIONARY_FILE=/dictionary/fr-dictionary.jsonl`.
+   With Docker Compose the same setting names the file **on this machine**
+   (an absolute path outside the repository, readable by `FLH_UID`).
+   `scripts/daily/flh-daily.sh` then also layers
+   `scripts/daily/compose.dictionary.yaml`, which mounts that one file
+   read-only at `/run/flh-dictionary/dictionary.jsonl`, and `compose.yaml`
+   points the server there. By hand:
+   `docker compose -f compose.yaml -f scripts/daily/compose.dictionary.yaml --env-file SETTINGS up -d`.
+   When the setting is not set, nothing is mounted and the server reads
+   nothing. A path that does not exist stops Compose with an error (the file is
+   never created); with the setting set but without the layer, the server starts
+   and the panel says the file does not exist.
 4. Restart the server. The start-up log says `dictionary: N entries ...`,
    `dictionary: off ...` or `dictionary: not usable: <reason>`.
 
@@ -72,10 +80,38 @@ Then, in order, the first that finds anything wins:
    apostrophe, exactly then ignoring accents (`after_elision`), so `l’eau`
    shows `eau` when `l'eau` is not itself an entry. The page says so.
 
-There is **no lemmatization**: `rendus`, `veulent` or `belles` find nothing
-unless they are entries of the file. The page says that plurals, feminine forms
-and conjugated verbs are not reduced; look up the base word in the box. A hyphen
-is not split (`peut-être` is one word). Nothing is guessed.
+A hyphen is not split (`peut-être` is one word).
+
+## Word forms
+
+Only when the three steps above find nothing, **local spelling rules** try to
+read the word as a form of a word the file has. They run on this machine and
+know nothing about the sentence:
+
+| Rule (`rules` value) | Example |
+| --- | --- |
+| `plural` | `clés` → `clé`, `journaux` → `journal`, `travaux` → `travail` |
+| `feminine`, `feminine_plural` | `bonne` → `bon`, `heureuse` → `heureux`, `froides` → `froid` |
+| `verb_er`, `verb_ir`, `verb_re` | present, imperfect, future, conditional, subjunctive, simple past and participles: `parlez`, `montrera` → `parler`; `remplissez` → `remplir`; `attend` → `attendre` (with `mangeons`, `commençons`, `appelle`, `paie`, `achète`) |
+| `irregular_verb` | a table of common irregular verbs: être, avoir, aller, faire, pouvoir, vouloir, devoir, savoir, venir, tenir, prendre, mettre, dire, voir, écrire, lire, partir, sortir, ouvrir, offrir, recevoir, suivre… and derived verbs (`comprenons` → `comprendre`) |
+| `irregular_adjective` | `nouvel` → `nouveau`, `tous` → `tout`, `vieille` → `vieux` |
+| `elision` | `j'habite` read as `habite` → `habiter` |
+| `hyphen` | `avez-vous` read as `avez` → `avoir`; `mois-ci` → `mois` |
+
+- A form the irregular table knows gets only the table's answer (`peux` is
+  `pouvoir`, never a plural of `peu`).
+- **Nothing is guessed:** every base word the rules lead to and the file has
+  is shown, each under "A form of “…”" with the rules used. When there are
+  several (`suis`: `être` and `suivre`), the page says so and shows them all
+  (at most 6). `match` is `"inflected"`.
+- A word found by the plain steps keeps that answer. If the irregular table
+  also knows it (`a`, found as `à` without accents, is also `avoir`), the page
+  adds "may also be a form of" with that verb.
+- Accents are ignored only for an `-er` stem's accent change (`achète` →
+  `acheter`), never for the other rules.
+- What the rules do not cover: names, numbers written with hyphens
+  (`quarante-cinq`), abbreviations, and verbs missing from the table. Measured
+  coverage: [F38B-wordforms-coverage.md](validation/F38B-wordforms-coverage.md).
 
 ## In the page
 
@@ -96,8 +132,10 @@ is not split (`peut-être` is one word). Nothing is guessed.
   entries, message, format}`. `message` says why when `state` is `error` and
   never contains the file's path.
 - `GET /dictionary/lookup?word=…` answers `{word, normalized, found, match,
-  entries: [{word, pos, meanings}]}` (`entries` is `[]`, never null, when not
-  found). 400 for an empty word or one over 100 characters; 503 (with `state`
+  entries: [{word, pos, meanings}], forms: [{lemma, of, rules, entries}]}`
+  (`entries` and `forms` are `[]`, never null, when not found). `match` is
+  `exact`, `accent_folded`, `after_elision`, `inflected` or empty; with
+  `inflected`, `entries` holds every form's entries in order. 400 for an empty word or one over 100 characters; 503 (with `state`
   and `message`) when there is no usable dictionary.
 
 Both are private workbench routes (not in the public demo), read-only, with no
