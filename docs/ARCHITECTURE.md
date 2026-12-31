@@ -2075,8 +2075,10 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 - Approving is the notebook's own retry save, one mark per record. A repeated click, an approval
   retry after an error, or a deliberate second version therefore never adds a second Review Today
   item. A failed save keeps every draft and edit, and approving again resends only what failed.
-- The edited wording, the second versions, the answers and the self-checks stay in the page.
-  Storing an edited prompt needs a table the owner has not allocated: the proposal and its forward
+- The edited wording, the second versions, the answers and the self-checks are never sent or
+  stored on the server. The drafts, the selection and the answers (not the self-checks) are kept on
+  this device ([§10.4](#104-workbench), "Unsaved text kept on this device") so a reload or signing in
+  again finds them. Storing an edited prompt on the server needs a table the owner has not allocated: the proposal and its forward
   and rollback effects are in `docs/validation/NOTEBOOK-PRACTICE.md`.
 - Practising (**Practise these drafts now**) behaves like the notebook's retry: nothing about the
   reference is on the page before **Reveal reference**; after it, a typed answer gets the same
@@ -2084,7 +2086,7 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
   count; an empty answer gets none). The finish page offers **Practise only the N not yet right**
   (the cards self-marked Not yet, same order, answers and self-checks cleared; cards with no
   self-check are counted as not yet and named). The answer and draft-question boxes have the
-  French characters bar. No request is made and nothing is stored.
+  French characters bar. No request is made and nothing is stored on the server.
 
 ### 4.8.2 Saved vocabulary (private workbench, migration 022)
 
@@ -4158,8 +4160,31 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   starter day worked on earlier never hides the learner's own work saved since.
 - **Recent searches:** up to 5 submitted keyword searches (`q` and the status
   filter) are kept in `localStorage` (`flh.library.recent.v1`). They are never
-  sent, and each can be removed or the list cleared. No audio, transcript or
-  answer is ever kept in browser storage.
+  sent, and each can be removed or the list cleared. No audio is ever kept in
+  browser storage; unsaved typed text is, as the next item says.
+- **Unsaved text kept on this device:** `web/src/keptText.ts` keeps text the
+  learner typed but has not saved in `localStorage` under `flh.kept.v1:` (the
+  Writing draft editor, the Speaking transcript editor, and Make practice's
+  drafts, selection and practice answers, never its self-checks), so a reload,
+  a lost connection or signing in again finds it, with a note that it is not
+  saved yet. It is never sent: the page's explicit save is still the only
+  write, and a successful save drops it. A kept text expires after 14 days.
+  Make practice keeps a restored draft only while its record is at the same
+  source version, and an approved stage only while the record is still marked
+  for retry.
+- **No connection:** a request that gets no response, or a read (`GET`) that
+  has not answered after 45 seconds, is a `NetworkError`; writes have no
+  timeout. The page then shows one notice in words (no connection, typed text
+  kept on this device) with a check that asks `GET /readyz` and resends
+  nothing; the next response of any status removes it. Each section keeps its
+  own retry, and a write whose answer was lost is still reported as unknown,
+  never resent automatically.
+- **Signed out:** with `FLH_AUTH_MODE=session`, a `401` shows the one sign-in
+  notice ([A.22](#a22-sign-in-optional)); a section's own error says "signed
+  out" in words instead of the status. Following the sign-in link remembers
+  the page's address (`flh.return.v1`, 30 minutes); the sign-in page leads to
+  `/`, and that load opens the remembered section once (`main.tsx`), where
+  the kept text is found again.
 - **Caching:** content-hashed `/assets/*` are served `immutable`, and
   `index.html` is `no-cache` (`NewWorkbenchHandler`).
 - **First open:** the entry script carries the learning home; the larger
