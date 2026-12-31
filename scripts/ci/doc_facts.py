@@ -1281,6 +1281,17 @@ def check_env_refs(tree):
         for m in re.finditer(rf"`({ENV_NAME})(?:=[^`\n]*)?`", text):
             if m.group(1).split("_")[0] in families and m.group(1) not in local:
                 mentions.append((m.start(1), m.group(1), code if doc in READMES else anywhere))
+        if template:
+            # A template's comments explain its settings: a setting named there without `=`, or a file
+            # it points to, must exist too (F31A-004: a retired FLH_DICTIONARY_DIR and compose file).
+            for c in re.finditer(r"^#.*$", text, re.M):
+                for n in re.finditer(rf"(?<![A-Za-z0-9_$.-])({ENV_NAME})(?![A-Za-z0-9_=])", c.group(0)):
+                    if n.group(1).split("_")[0] in families and n.group(1) not in local:
+                        mentions.append((c.start() + n.start(1), n.group(1), anywhere))
+                for f in re.finditer(r"(?<![\w./:-])((?:[\w-]+/)*[\w.-]+\.(?:ya?ml|md|sh|py|json|toml))(?![\w/])", c.group(0)):
+                    if not any(tree.exists(posixpath.join(b, f.group(1))) for b in ("", posixpath.dirname(doc))):
+                        yield Finding("env-refs", doc, line_of(text, c.start() + f.start(1)), f.group(1),
+                                      f"points to {f.group(1)}, which does not exist")
         seen = set()
         for offset, name, known in mentions:
             if name not in known and name not in seen:
