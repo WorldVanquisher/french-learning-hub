@@ -5,6 +5,7 @@ import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
 import { codeWord } from "../i18n/codeWord";
+import { ReportIssue } from "../components/ReportIssue";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import type {
   ReadingEvidence,
@@ -463,6 +464,7 @@ function LessonScreen({
       <div className="reading-layout">
         <PassageView
           lessonId={v.lesson.id}
+          title={v.lesson.title}
           passage={v.passage}
           highlight={highlight}
           marks={{ on: marksOn, set: setMarksOn, words, empty: passageEmpty, retry: () => setMarksRetry((n) => n + 1), onOpenRecord }}
@@ -505,11 +507,13 @@ const segmentDomId = (lessonId: number, segment: string) => `reading-${lessonId}
 // in its paragraph (validated by the backend), so it is marked where it is.
 function PassageView({
   lessonId,
+  title,
   passage,
   highlight,
   marks,
 }: {
   lessonId: number;
+  title: string;
   passage: ReadingPassage;
   highlight: Highlight;
   marks: { on: boolean; set: (on: boolean) => void; words: ReturnType<typeof useSavedWords>; empty: boolean; retry: () => void; onOpenRecord?: (entryId: number) => void };
@@ -519,6 +523,10 @@ function PassageView({
   return (
     <section className="panel reading-passage" aria-label={t("reading.passage.region")} tabIndex={0}>
       <h3>{t("reading.passage.heading")}</h3>
+      <ReportIssue
+        target={{ kind: "reading", contentId: String(lessonId), title, location: `passage v${passage.version}`, excerpt: passage.segments[0]?.text }}
+        where={t("report.where.passage")}
+      />
       <SavedWordsSwitch on={marks.on} onChange={marks.set} words={marks.words} passageEmpty={marks.empty} onRetry={marks.retry} />
       <SavedWordsOpenScope words={marks.words}>
       {passage.segments.map((s) => {
@@ -677,6 +685,10 @@ function ExerciseView({
             <p lang="fr" className="french">
               {item.question}
             </p>
+            <ReportIssue
+              target={{ kind: "reading", contentId: String(view.lesson.id), title: view.lesson.title, location: `exercise ${exercise.id} question ${i + 1}`, excerpt: item.question }}
+              where={t("report.where.question", { n: i + 1 })}
+            />
             <label htmlFor={`reading-answer-${exercise.id}-${i}`}>{t("reading.answer.label", { n: i + 1 })}</label>
             <textarea
               id={`reading-answer-${exercise.id}-${i}`}

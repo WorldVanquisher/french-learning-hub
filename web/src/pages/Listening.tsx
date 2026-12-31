@@ -4,6 +4,7 @@ import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
 import { MAX_TEXT_FILE_BYTES, readFileText } from "../components/readFileText";
+import { ReportIssue } from "../components/ReportIssue";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords, type SavedWords } from "./reading/SavedWordMarks";
 import { SectionShownContext } from "../speech/frenchVoice";
@@ -1394,6 +1395,10 @@ function ExerciseView({
             <p lang="fr" className="french">
               {item.question}
             </p>
+            <ReportIssue
+              target={{ kind: "listening", contentId: String(material.id), title: material.title, location: `exercise ${exercise.id} question ${i + 1}`, excerpt: item.question }}
+              where={t("report.where.question", { n: i + 1 })}
+            />
             {item.choices && item.choices.length > 0 ? (
               <fieldset className="listening-choices">
                 <legend>{t("listening.answer.choiceLabel", { n: i + 1 })}</legend>
@@ -1487,6 +1492,10 @@ function ExerciseView({
                 passageEmpty={transcriptEmpty}
                 onRetry={() => setMarksRetry((n) => n + 1)}
                 labels={{ switch: "listening.marks.switch", empty: "listening.marks.empty", failed: "listening.marks.failed" }}
+              />
+              <ReportIssue
+                target={{ kind: "listening", contentId: String(material.id), title: material.title, location: `transcript v${transcript.version}`, excerpt: transcript.segments[0]?.text }}
+                where={t("report.where.passage")}
               />
               <TranscriptView material={material} transcript={transcript} marks={lineMarks} />
             </>

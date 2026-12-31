@@ -69,6 +69,7 @@ import { messages as ns_week } from "./en/week";
 import { messages as ns_portable } from "./en/portable";
 import { messages as ns_feedPractice } from "./en/feedPractice";
 import { messages as ns_vocabulary } from "./en/vocabulary";
+import { messages as ns_report } from "./en/report";
 import { messages as ns_home } from "./en/home";
 import { messages as ns_sections } from "./en/sections";
 import { messages as ns_exam } from "./en/exam";
@@ -138,6 +139,7 @@ export const en = {
   ...ns_portable,
   ...ns_feedPractice,
   ...ns_vocabulary,
+  ...ns_report,
   ...ns_home,
   ...ns_sections,
   ...ns_exam,
