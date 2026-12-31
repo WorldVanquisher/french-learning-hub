@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
 import { useI18n } from "../i18n";
@@ -65,6 +65,7 @@ function wordFromPoint(box: HTMLElement, x: number, y: number): string | null {
 export function WordLookup({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const [status, setStatus] = useState<StatusState>({ kind: "loading" });
   const [shown, setShown] = useState<Shown>({ kind: "idle" });
   const [typed, setTyped] = useState("");
@@ -81,6 +82,21 @@ export function WordLookup({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
+
+  // The panel sticks to the bottom of the screen, and so does a select-to-save bar inside
+  // the text: on a phone the panel would cover the bar's Save button. The panel's height
+  // is published as --word-lookup-h and the bar sits above it (styles.css).
+  useLayoutEffect(() => {
+    const el = box.current;
+    const p = panel.current;
+    if (!el) return;
+    const publish = () => el.style.setProperty("--word-lookup-h", `${p ? p.offsetHeight : 0}px`);
+    publish();
+    if (!p || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(publish);
+    ro.observe(p);
+    return () => ro.disconnect();
+  });
 
   const ready = status.kind === "ok" && status.status.state === "ready";
 
@@ -130,7 +146,7 @@ export function WordLookup({ children }: { children: ReactNode }) {
   return (
     <div className="word-lookup" ref={box} onClick={onClick}>
       {children}
-      <section className="word-lookup-panel" aria-label={t("lookup.region")}>
+      <section className="word-lookup-panel" ref={panel} aria-label={t("lookup.region")}>
         {status.kind === "failed" ? (
           <p className="hint">{t("lookup.statusFailed", { message: status.message })}</p>
         ) : status.kind === "ok" && status.status.state === "disabled" ? (

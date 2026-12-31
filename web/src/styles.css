@@ -1290,6 +1290,7 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 
 /* Saved phrases (migration 026): select-to-save bar and the marks it leaves in the text. */
 .save-phrase-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px; background: var(--panel, Canvas); border-top: 1px solid var(--border, #bbb); }
+.word-lookup .save-phrase-bar { bottom: var(--word-lookup-h, 0px); }
 .save-phrase-bar p { margin: 0; overflow-wrap: anywhere; }
 .save-phrase-bar button { min-height: 44px; min-width: 44px; }
 ::highlight(saved-phrase) { background-color: var(--same-bg, rgba(46, 125, 50, 0.25)); text-decoration: underline dotted; }

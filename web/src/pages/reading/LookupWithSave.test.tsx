@@ -97,3 +97,22 @@ describe("lookup and select-to-save together", () => {
     await waitFor(() => expect(lookups).toEqual(["pris un"]));
   });
 });
+
+describe("two sticky bars on a phone", () => {
+  it("publishes the lookup panel's height so the save bar can sit above it, not under it", async () => {
+    const orig = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).classList.contains("word-lookup-panel") ? 120 : 0;
+      },
+    });
+    try {
+      const { container } = mount();
+      await screen.findByText(/3 entries/);
+      expect((container.querySelector(".word-lookup") as HTMLElement).style.getPropertyValue("--word-lookup-h")).toBe("120px");
+    } finally {
+      if (orig) Object.defineProperty(HTMLElement.prototype, "offsetHeight", orig);
+    }
+  });
+});
