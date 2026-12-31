@@ -399,6 +399,8 @@ describe("Writing (private workbench)", () => {
     serve(server);
     await openTask();
     const editor = screen.getByLabelText("Text of version 2") as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "Un " } });
+    expect(screen.getByText(/^1 word$/)).toBeInTheDocument(); // W2A-003: not "1 words"
     fireEvent.change(editor, { target: { value: "Un gar " } });
     expect(screen.getByText(/^2 words/)).toBeInTheDocument();
     editor.focus();

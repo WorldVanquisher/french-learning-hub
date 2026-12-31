@@ -433,7 +433,7 @@ function EditorPanel({
   promptId: string | null;
   onSaved: (version: number) => void;
 }) {
-  const { t } = useI18n();
+  const { t, tp } = useI18n();
   const [text, setText] = useState(latest?.text ?? "");
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const [state, setState] = useState<{ status: "idle" | "saving" } | { status: "error"; message: string }>({ status: "idle" });
@@ -479,7 +479,7 @@ function EditorPanel({
       <textarea id={`writing-editor-${taskId}`} ref={editorRef} lang="fr" rows={10} value={text} required onChange={(e) => setText(e.target.value)} />
       <AccentBar fieldRef={editorRef} value={text} onChange={setText} />
       <p className="hint" role="status">
-        {t("writing.editor.count", { words: countWords(text) })}
+        {tp("writing.editor.count", countWords(text))}
       </p>
       {state.status === "error" ? (
         <div className="banner error" role="alert">
