@@ -33,4 +33,18 @@ describe("saved-words switch target", () => {
     expect(body).toMatch(/min-height:\s*24px/);
     expect(body).toMatch(/gap:/);
   });
+
+  it("is not shrunk again by a later rule in any stylesheet the workbench loads", () => {
+    // A later rule for the switch (in styles.css or a theme) wins the cascade; the check above reads only the first.
+    for (const file of ["src/styles.css", "src/theme-endfield.css", "src/workspace-tokens.css", "src/workspace.css"]) {
+      const text = readFileSync(resolve(process.cwd(), file), "utf8");
+      for (const m of text.matchAll(/([^{}]*saved-marks-switch[^{}]*)\{([^}]*)\}/g)) {
+        for (const d of m[2].matchAll(/(?:^|;)\s*((?:min-|max-)?height)\s*:\s*([^;]+)/g)) {
+          const px = /^(\d+(?:\.\d+)?)px\s*$/.exec(d[2].trim());
+          const ok = d[1] === "min-height" ? px !== null && Number(px[1]) >= 24 : px === null || Number(px[1]) >= 24;
+          expect(ok, `${file}: ${m[1].trim()} { ${d[1]}: ${d[2].trim()} }`).toBe(true);
+        }
+      }
+    }
+  });
 });
