@@ -494,6 +494,11 @@ func scanExercise(scan func(...any) error) (domain.ListeningExercise, error) {
 		if err := json.Unmarshal([]byte(content.String), &c); err != nil {
 			return e, fmt.Errorf("decode exercise %d: %w", e.ID, err)
 		}
+		// An authored script has no vocabulary notes and was stored as "annotations":null; the Listening page reads
+		// .length of it when the learner presses Reveal. Always hand out an array (databases written earlier included).
+		if c.Annotations == nil {
+			c.Annotations = []domain.ListeningAnnotation{}
+		}
 		e.Content = &c
 	}
 	e.CreatedAt, _ = time.Parse(rfc3339, created)

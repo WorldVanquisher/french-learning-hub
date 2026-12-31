@@ -280,3 +280,40 @@ func TestStarterCourseUnavailableWithoutService(t *testing.T) {
 		t.Fatalf("status = %d, want 503", resp.StatusCode)
 	}
 }
+
+// The Listening page reads exercise.content.annotations.length when the learner presses "Reveal answers and
+// evidence". An authored script has no vocabulary notes, and the stored content said "annotations":null, so the
+// page crashed to a blank screen on the first reveal of the first listening lesson (found by the first-use walk).
+// The API must send an array, including for content stored before this fix.
+func TestStarterListeningContentAnnotationsIsAnArray(t *testing.T) {
+	f := newStarterFixture(t)
+	if code, _ := f.do(t, http.MethodPost, "/starter-course/import", nil); code != http.StatusCreated {
+		t.Fatalf("import = %d", code)
+	}
+	code, ov := f.do(t, http.MethodGet, "/starter-course", nil)
+	if code != http.StatusOK {
+		t.Fatalf("overview = %d", code)
+	}
+	lid, ok := partID(t, starterDays(t, ov)[0], "listening", "material_id")
+	if !ok {
+		t.Fatal("day 1 has no listening lesson")
+	}
+	// The same shape as a database written before the fix: null annotations in the stored JSON.
+	if _, err := f.db.Exec(`UPDATE listening_exercises SET content = json_set(content, '$.annotations', json('null')) WHERE material_id = ?`, lid); err != nil {
+		t.Fatal(err)
+	}
+	_, lis := f.do(t, http.MethodGet, fmt.Sprintf("/listening/materials/%d", lid), nil)
+	exercises, _ := lis["exercises"].([]any)
+	if len(exercises) == 0 {
+		t.Fatalf("no exercises in %v", lis)
+	}
+	for _, e := range exercises {
+		content, _ := e.(map[string]any)["content"].(map[string]any)
+		if content == nil {
+			continue
+		}
+		if _, isArray := content["annotations"].([]any); !isArray {
+			t.Fatalf("content.annotations = %#v, want an array", content["annotations"])
+		}
+	}
+}
