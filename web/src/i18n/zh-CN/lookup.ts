@@ -7,7 +7,7 @@ export const messages: Record<keyof typeof en, string> = {
   "lookup.disabled": "还没有设置词典文件，所以这里不能查词。怎么放：docs/DICTIONARY.md。",
   "lookup.unusable": "词典文件用不了：{message}（见 docs/DICTIONARY.md）。",
   "lookup.statusFailed": "无法检查词典：{message}",
-  "lookup.hint": "点一下（手机上轻点）一个词，或选中一个短语，就能在你的本机词典文件里看到释义（共 {entries} 条）。不会向任何地方发送内容。",
+  "lookup.hint": "点一下（手机上轻点）一个词，就能在你的本机词典文件里看到释义（共 {entries} 条）。要查短语，先选中它，再按“查选中的文字”。不会向任何地方发送内容。",
   "lookup.input": "要查的词",
   "lookup.button": "查词",
   "lookup.selection": "查选中的文字",

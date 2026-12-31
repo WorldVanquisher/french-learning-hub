@@ -79,12 +79,14 @@ is not split (`peut-être` is one word). Nothing is guessed.
 
 ## In the page
 
-- Click (or tap) a word of the French text, or select a phrase (double-click,
-  or touch and hold) and click: the meaning appears in a panel under the text.
+- Click (or tap) a word of the French text, or double-click it: the meaning
+  appears in a panel under the text. Dragging over several words is choosing a
+  phrase to save (Reading and Listening show a Save bar for it), so it does not
+  open a lookup by itself: press "Look up the selected text" for that.
   Clicks on buttons, links and fields, on questions, answers and evidence
   quotes, and on text outside the passage or transcript do nothing.
-- Keyboard and phones: type the word in the box and press Enter, or select text
-  and press "Look up the selected text".
+- Keyboard and phones: type the word in the box and press Enter, or select a
+  word or phrase and press "Look up the selected text".
 - The answer for a word appears in under a second (it is a memory lookup).
 - English and 简体中文 interfaces.
 

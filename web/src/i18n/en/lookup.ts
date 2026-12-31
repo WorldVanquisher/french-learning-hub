@@ -5,7 +5,7 @@ export const messages = {
   "lookup.disabled": "No dictionary file is set up yet, so words cannot be looked up here. How to put one in place: docs/DICTIONARY.md.",
   "lookup.unusable": "The dictionary file cannot be used: {message} (see docs/DICTIONARY.md).",
   "lookup.statusFailed": "Could not check the dictionary: {message}",
-  "lookup.hint": "Click or tap a word, or select a phrase, to see its meaning in your local dictionary file ({entries} entries). Nothing is sent anywhere.",
+  "lookup.hint": "Click or tap a word to see its meaning in your local dictionary file ({entries} entries). To look up a phrase, select it and press “Look up the selected text”. Nothing is sent anywhere.",
   "lookup.input": "Word to look up",
   "lookup.button": "Look up",
   "lookup.selection": "Look up the selected text",

@@ -102,7 +102,11 @@ export function WordLookup({ children }: { children: ReactNode }) {
     const target = e.target as HTMLElement;
     if (target.closest("button, a, input, textarea, select, summary, [role='button'], .word-lookup-panel")) return;
     if (!target.closest("[lang='fr']")) return;
-    const word = selectedText(box.current) ?? wordFromPoint(box.current, e.clientX, e.clientY);
+    // A drag over several words is a phrase being chosen (to save it, where the page
+    // offers that): it is not a lookup. The button below still looks a phrase up.
+    const picked = selectedText(box.current);
+    if (picked !== null && /\s/.test(picked)) return;
+    const word = picked ?? wordFromPoint(box.current, e.clientX, e.clientY);
     if (word) look(word);
   };
 
