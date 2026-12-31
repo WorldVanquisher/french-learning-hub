@@ -233,6 +233,7 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/DAILY_USE.md](docs/DAILY_USE.md) | 使用真实提供方的私人日常使用：设置文件、启动/停止、隧道、哪些步骤调用模型、日常流程、备份/恢复、升级与健康检查 |
 | [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`：把部分记录写成 `<vault>/FLH/` 下的 Markdown 笔记；默认不单独导出你的原文，但改正句和解释可能引用它（不是匿名化） |
 | [docs/INVITE.md](docs/INVITE.md) | 邀请制使用：每个受邀人一个独立实例（`scripts/invite/`）；哪些步骤要 root、外部账号或花钱；每实例固定网络、定时备份和清理、恢复、导出和删除。尚未用真实 Docker 和公网入口跑过 |
+| [docs/releases/v1.5.0.md](docs/releases/v1.5.0.md) | v1.5.0 发布说明：15 天入门课程、选中文字即可收藏生词、从本机词典文件点词查义（默认关）、内容报错、“I missed it”后一键存入错题本、迁移 025 和 026 |
 | [docs/releases/v1.4.1.md](docs/releases/v1.4.1.md) | v1.4.1 发布说明（包含 v1.4.0）：本周可看更早的几周、更会认出问过的问题、法语字符栏、听写快捷键、从文件载入文字稿或文章、记录总数和 JSONL 下载、阅读中标出收藏的词、例句填空、跨 Concept 回忆练习和反复出现的错误 |
 | [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 发布说明（随 v1.4.1 一起发布）：口语转写支持 CUDA GPU、邀请制实例脚本、请求体上限、本机朗读和听写、未接线的账户试验 |
 | [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md) | v1.3.0 发布说明：默认打开主页、修复浏览器登录、更严格的历史导出检查、数据库版本较新时告警、滚动区域可用键盘访问 |
