@@ -4111,7 +4111,9 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   exists from the import, not from the learner's start) is dated and ordered by
   its `last_activity_at` from `GET /starter-course` and labelled "Last worked
   on"; one with no action is left out. If the course cannot be read, the lists
-  are used as they are. The learner's own records are dated by their latest
+  are used as they are, but an authored record (`origin` `authored`, an
+  `authored_script` lesson) with no later action of its own shows no date
+  rather than "Started" with its import time. The learner's own records are dated by their latest
   action too (`last_activity_at` on `GET /writing/tasks` and `GET
   /speaking/exercises`: the latest saved version or take; on `GET
   /reading/lessons` and `GET /listening/materials`: the latest saved mistake or

@@ -18,7 +18,9 @@ import { useI18n, type MessageKey } from "../i18n";
 // action on the record (GET /starter-course last_activity_at: a saved writing
 // version, a saved mistake or a saved word), the line says "Last worked on",
 // and a record with no action is left out. When the course cannot be read,
-// the lists are shown as they are.
+// the lists are shown as they are, but an authored record (a starter day, a
+// script or example the learner added) with no action of its own says no date:
+// its created_at may be the import, so "Started" could be wrong (F37E-003).
 //
 // The learner's own record is ordered by their latest action on it as well,
 // so a starter day worked on earlier never hides the learner's own work saved
@@ -36,6 +38,10 @@ export interface ContinueItem {
   // When the learner started it, or, with lastWorked, their latest action on it.
   createdAt: string;
   lastWorked?: boolean;
+  // Authored content (origin "authored", an authored listening script), not the learner's own text.
+  authored?: boolean;
+  // Shown without a date: an authored record while the starter course could not be read.
+  undated?: boolean;
   // The learner's latest action on their own record (null: none), when the list gives it.
   lastActivityAt?: string | null;
   // Extra context for the line: a counted message (plural forms in both catalogs).
@@ -80,6 +86,7 @@ export const defaultFetchers: Fetchers = {
         title: m.material.title,
         createdAt: m.material.created_at,
         lastActivityAt: m.last_activity_at ?? null,
+        authored: m.material.source_kind === "authored_script",
         detail: null,
       })),
   reading: async () =>
@@ -89,6 +96,7 @@ export const defaultFetchers: Fetchers = {
       title: l.lesson.title,
       createdAt: l.lesson.created_at,
       lastActivityAt: l.last_activity_at ?? null,
+      authored: l.lesson.origin === "authored",
       detail: null,
     })),
   writing: async () =>
@@ -98,6 +106,7 @@ export const defaultFetchers: Fetchers = {
       title: w.task.title,
       createdAt: w.task.created_at,
       lastActivityAt: w.last_activity_at ?? null,
+      authored: w.task.origin === "authored",
       detail: { key: "home.continue.writingVersions", count: w.versions },
     })),
   speaking: async () =>
@@ -114,14 +123,16 @@ export const defaultFetchers: Fetchers = {
 
 // withStarterActivity dates starter records by the learner's latest action and
 // drops those with none; the learner's own records are dated by their latest
-// action when it is later than their start.
+// action when it is later than their start. With no course (it could not be
+// read) an authored record with no later action is kept but undated.
 function withStarterActivity(items: ContinueItem[], activity: StarterActivity | null): ContinueItem[] {
   const out: ContinueItem[] = [];
   for (const it of items) {
     const key = `${it.skill}:${it.id}`;
     if (!activity || !activity.has(key)) {
       const at = it.lastActivityAt;
-      out.push(at && cmpInstant(at, it.createdAt) > 0 ? { ...it, createdAt: at, lastWorked: true } : it);
+      if (at && cmpInstant(at, it.createdAt) > 0) out.push({ ...it, createdAt: at, lastWorked: true });
+      else out.push(!activity && it.authored ? { ...it, undated: true } : it);
     } else {
       const at = activity.get(key);
       if (at) out.push({ ...it, createdAt: at, lastWorked: true });
@@ -222,8 +233,12 @@ export function ContinueLearning({ onContinue, fetchers }: { onContinue: (item: 
                     {it.title}
                   </span>
                   <span className="hint continue-meta">
-                    {t(it.lastWorked ? "home.continue.lastWorked" : "home.continue.started", { date: date(it.createdAt) })}
-                    {it.detail ? ` · ${tp(it.detail.key, it.detail.count)}` : ""}
+                    {[
+                      it.lastWorked ? t("home.continue.lastWorked", { date: date(it.createdAt) }) : it.undated ? "" : t("home.continue.started", { date: date(it.createdAt) }),
+                      it.detail ? tp(it.detail.key, it.detail.count) : "",
+                    ]
+                      .filter((s) => s !== "")
+                      .join(" · ")}
                   </span>
                   <button type="button" onClick={() => onContinue(it)} aria-label={t("home.continue.openNamed", { section: t(SKILL_NAME[it.skill]), title: it.title })}>
                     {t("home.continue.open")}

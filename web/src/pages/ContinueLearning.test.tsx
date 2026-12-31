@@ -105,6 +105,58 @@ describe("loadContinue with the starter course", () => {
   });
 });
 
+// F37E-003: when GET /starter-course fails, the lists are still shown, but a starter
+// record (authored) the learner has no action on is not labelled "Started" with its
+// import time; the learner's own record keeps "Started".
+describe("loadContinue when the starter course cannot be read", () => {
+  const imported = "2026-12-01T08:00:00Z";
+  const authored = (skill: ContinueItem["skill"], id: number, title: string, extra: Partial<ContinueItem> = {}): ContinueItem => ({ ...item(skill, id, imported, title), authored: true, ...extra });
+  const lists = {
+    listening: ok([authored("listening", 201, "Jour 1 · Écoute")]),
+    reading: ok([authored("reading", 101, "Jour 1 · Lecture")]),
+    writing: ok([authored("writing", 301, "Jour 1 · Écrire", { detail: { key: "home.continue.writingVersions", count: 0 } })]),
+    speaking: ok([item("speaking", 4, "2026-11-20T08:00:00Z", "Se présenter")]),
+    starter: fail,
+  };
+  it("keeps the lists, and never says Started for an authored record", async () => {
+    const r = await loadContinue(lists);
+    expect(r.items.map((i) => `${i.skill}#${i.id}`)).toEqual(["writing#301", "listening#201", "reading#101", "speaking#4"]);
+    expect(r.failed).toEqual([]);
+    render(
+      <LocaleProvider>
+        <ContinueLearning onContinue={() => {}} fetchers={lists} />
+      </LocaleProvider>,
+    );
+    await screen.findByRole("button", { name: "Continue Reading: Jour 1 · Lecture" });
+    for (const title of ["Jour 1 · Écoute", "Jour 1 · Lecture", "Jour 1 · Écrire"]) {
+      expect(screen.getByText(title).closest("li")!).not.toHaveTextContent(/Started|Last worked/);
+    }
+    expect(screen.getByText("Jour 1 · Écrire").closest("li")!).toHaveTextContent(/0 saved versions/);
+    expect(screen.getByText("Se présenter").closest("li")!).toHaveTextContent(/Started Nov 20, 2026/);
+  });
+  it("still dates an authored record by the learner's own later action", async () => {
+    const r = await loadContinue({ ...lists, reading: ok([authored("reading", 101, "Jour 1 · Lecture", { lastActivityAt: "2026-12-03T09:00:00Z" })]) });
+    expect(r.items.find((i) => i.skill === "reading")).toMatchObject({ createdAt: "2026-12-03T09:00:00Z", lastWorked: true });
+    expect(r.items.find((i) => i.skill === "reading")!.undated).toBeFalsy();
+  });
+  it("reads authored from the reading, listening and writing lists", async () => {
+    const body = (url: string) =>
+      url.includes("/reading/lessons")
+        ? { lessons: [{ lesson: { id: 7, title: "Jour 1", origin: "authored", created_at: imported }, last_activity_at: null }] }
+        : url.includes("/writing/tasks")
+          ? { tasks: [{ task: { id: 9, title: "Ma lettre", origin: "learner", created_at: imported }, versions: 0, last_activity_at: null }] }
+          : { materials: [{ material: { id: 11, title: "Jour 1", source_kind: "authored_script", created_at: imported }, transcript_version: 1, last_activity_at: null }] };
+    vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(body(String(url))), { status: 200, headers: { "Content-Type": "application/json" } }))));
+    try {
+      expect((await defaultFetchers.reading())[0].authored).toBe(true);
+      expect((await defaultFetchers.listening())[0].authored).toBe(true);
+      expect((await defaultFetchers.writing())[0].authored).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // F35A finding 2: the learner's own record is ordered by their latest action on it
 // too (a saved writing version, a speaking take), not by when it was created, so a
 // starter day worked on earlier does not hide the learner's own task saved since.
