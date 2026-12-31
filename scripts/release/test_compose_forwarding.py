@@ -22,6 +22,9 @@ EXCLUDED = {
     "LISTEN_HOST": "the container listens on every interface inside its network; compose publishes 127.0.0.1 only",
     # R6-WB-003 migration gate: the daily path is the backup marker written by flh-daily.sh up (R6-REL-059).
     "FLH_MIGRATE": "manual escape hatch for the migration gate; the daily wrapper writes the backup marker instead",
+    # Local dictionary (v1.5.0): the stock compose.yaml mounts no dictionary file, so the setting would point at nothing
+    # inside the container; a Compose override that mounts the file and sets it is the documented way (docs/DICTIONARY.md).
+    "FLH_DICTIONARY_FILE": "needs a file inside the container; the stock compose.yaml mounts none, an override adds both",
     # FLH_AUTH_* are forwarded since R6-REL-053 (sign-in adopted as an opt-in mode, R6-REL-052).
 }
 
