@@ -24,7 +24,14 @@ type Status = { kind: "saved"; item: SavedPhrase } | { kind: "removed"; phrase: 
 
 const HIGHLIGHT = "saved-phrase";
 
-export function SavePhraseScope({ kind, sourceId, children }: { kind: SavedPhraseSourceKind; sourceId: number; children: ReactNode }) {
+// A selection belongs to the text it was made in: when the text changes (another passage,
+// a newer transcript) without the scope being unmounted, the kept selection must not be
+// saved against the new source. The key drops it.
+export function SavePhraseScope(props: { kind: SavedPhraseSourceKind; sourceId: number; children: ReactNode }) {
+  return <SavePhraseScopeFor key={`${props.kind}-${props.sourceId}`} {...props} />;
+}
+
+function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSourceKind; sourceId: number; children: ReactNode }) {
   const { t } = useI18n();
   const root = useRef<HTMLDivElement>(null);
   const [saved, setSaved] = useState<SavedPhrase[]>([]);

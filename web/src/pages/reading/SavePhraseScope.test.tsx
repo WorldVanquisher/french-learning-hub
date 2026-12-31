@@ -44,10 +44,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderScope() {
+function renderScope(sourceId = 7) {
   return render(
     <LocaleProvider>
-      <SavePhraseScope kind="reading" sourceId={7}>
+      <SavePhraseScope kind="reading" sourceId={sourceId}>
         <p>
           <span lang="fr" data-phrase-unit="" data-phrase-position="p2">On a pris un rendez-vous pour jeudi. Fin.</span>
         </p>
@@ -122,6 +122,43 @@ describe("select to save", () => {
     window.getSelection()!.setBaseAndExtent(a, 3, b, 5);
     await act(async () => void document.dispatchEvent(new Event("selectionchange")));
     expect(screen.getByText("Select inside one paragraph or line.")).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("the same word in another sentence is not 'already saved' and can be saved", async () => {
+    store = [{ id: 1, phrase: "hiver", sentence: "L'hiver est long.", source_kind: "reading", source_id: 7, source_position: "p1", saved: true, saved_at: "t", changed_at: "t" }];
+    renderScope();
+    await waitFor(() => expect(calls.some((c) => c.method === "GET")).toBe(true));
+    await pick("hiver", 1); // "Il aime l’hiver." is another sentence
+    expect(screen.getByRole("button", { name: "Save word" })).toBeTruthy();
+    expect(screen.queryByText(/already saved/)).toBeNull();
+  });
+
+  it("Escape in the bar cancels the kept selection", async () => {
+    renderScope();
+    await pick("jeudi");
+    const bar = screen.getByRole("region");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Save word" }), { key: "Escape" });
+    expect(bar).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save word" })).toBeNull();
+  });
+
+  it("a kept selection is dropped when the text's source changes (never saved against the new source)", async () => {
+    const view = renderScope(7);
+    await pick("jeudi");
+    expect(screen.getByRole("button", { name: "Save word" })).toBeTruthy();
+    view.rerender(
+      <LocaleProvider>
+        <SavePhraseScope kind="reading" sourceId={8}>
+          <p>
+            <span lang="fr" data-phrase-unit="" data-phrase-position="p1">Autre texte.</span>
+          </p>
+        </SavePhraseScope>
+      </LocaleProvider>,
+    );
+    window.getSelection()?.removeAllRanges();
+    await act(async () => void document.dispatchEvent(new Event("selectionchange")));
+    expect(screen.queryByRole("button", { name: "Save word" })).toBeNull();
     expect(posts()).toHaveLength(0);
   });
 
