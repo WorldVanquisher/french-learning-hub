@@ -7,6 +7,7 @@ import { StrictMode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { restoreReturnAddress } from "../signedOut";
 import PublicDemoApp from "../PublicDemoApp";
 import { messages as writingEn } from "../i18n/en/writing";
 import { messages as writingZh } from "../i18n/zh-CN/writing";
@@ -371,6 +372,79 @@ describe("Writing (private workbench)", () => {
     expect(posts[0].body).toBe("");
     expect(JSON.parse(posts[1].body)).toEqual({ confirm_unknown_retry: true });
     expect(posts[1].key).not.toBe(posts[0].key);
+  });
+
+  // A task with no version yet: its editor is the first thing on the page.
+  const openEmptyTask = async () => {
+    const list = await openWriting();
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    return await screen.findByLabelText("Text of version 1");
+  };
+
+  // W2D-001: no network while saving. The typed text says so in words, stays
+  // on this device through a reload, and is dropped once it is saved.
+  it("a draft that could not be saved offline survives a reload and is dropped once saved", async () => {
+    const server = newServer([taskView(1)]);
+    serve(server);
+    const online = globalThis.fetch;
+    let offline = true;
+    globalThis.fetch = vi.fn((input: string | URL | Request, init?: RequestInit) =>
+      offline && init?.method === "POST" ? Promise.reject(new TypeError("Failed to fetch")) : online(input, init),
+    ) as unknown as typeof fetch;
+    await openEmptyTask();
+    fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Bonjour Sophie, merci pour" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    const editor = screen.getByRole("form", { name: "Draft editor" });
+    expect(await within(editor).findByText(/No answer from the server \(your phone may be offline\).*Your text is kept on this device/)).toBeInTheDocument();
+    expect(screen.getByText(/^No connection: your phone may be offline, or the server did not answer\./)).toBeInTheDocument();
+    cleanup();
+    await openEmptyTask();
+    expect(screen.getByLabelText("Text of version 1")).toHaveValue("Bonjour Sophie, merci pour");
+    expect(screen.getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
+    offline = false;
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    await waitFor(() => expect(server.tasks[0].drafts.map((d) => d.text)).toEqual(["Bonjour Sophie, merci pour"]));
+    await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.startsWith("flh.kept.v1:"))).toEqual([]));
+    expect(screen.queryByText(/^No connection:/)).toBeNull();
+  });
+
+  // W2D-002: the service restarted, so the session is gone. One notice; the
+  // sign-in link remembers the page; back from signing in (which lands on "/")
+  // the same task's editor opens with the typed text.
+  it("after a restart a save says sign in, and signing in leads back to the same page with the text", async () => {
+    const server = newServer([taskView(1)]);
+    serve(server);
+    const online = globalThis.fetch;
+    let signedOut = false;
+    globalThis.fetch = vi.fn((input: string | URL | Request, init?: RequestInit) =>
+      signedOut ? Promise.resolve(new Response(JSON.stringify({ error: "authentication required" }), { status: 401 })) : online(input, init),
+    ) as unknown as typeof fetch;
+    await openEmptyTask();
+    fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Chère Sophie, je viendrai" } });
+    signedOut = true;
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    const link = await screen.findByRole("link", { name: "Sign in" });
+    expect(screen.getAllByRole("link", { name: "Sign in" })).toHaveLength(1);
+    expect(screen.getByText(/You are signed out, so nothing was done\./)).toBeInTheDocument();
+    expect(screen.queryByText(/\(401\)/)).toBeNull();
+    const at = window.location.hash;
+    expect(at).toMatch(/^#\/writing/);
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    cleanup();
+    // Signing in leads to "/"; the next load opens the remembered page.
+    window.history.replaceState(null, "", "/");
+    signedOut = false;
+    expect(restoreReturnAddress()).toBe(true);
+    expect(window.location.hash).toBe(at);
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    const list = await screen.findByRole("region", { name: "Saved writing tasks" });
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    expect(await screen.findByLabelText("Text of version 1")).toHaveValue("Chère Sophie, je viendrai");
   });
 
   it("drafting and revising work without a provider, and an unchanged text is not a new version", async () => {

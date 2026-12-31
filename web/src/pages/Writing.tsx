@@ -15,6 +15,8 @@ import type {
   WritingTaskSummary,
   WritingTaskView,
 } from "../types/writing";
+import { describeFailure } from "../signedOut";
+import { useKeptText } from "../keptText";
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 
@@ -35,16 +37,14 @@ import { alreadySaved, sourceRef } from "./notebookLink";
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
 
-const describe = (e: unknown) =>
-  e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e);
-
 function useLoad<T>(key: string, load: () => Promise<T>, epoch: number): Load<T> {
+  const { t } = useI18n();
   const [state, setState] = useState<{ key: string; epoch: number; load: Load<T> }>({ key, epoch, load: { status: "loading" } });
   useEffect(() => {
     let active = true;
     load().then(
       (data) => active && setState({ key, epoch, load: { status: "ready", data } }),
-      (e: unknown) => active && setState({ key, epoch, load: { status: "error", message: describe(e) } }),
+      (e: unknown) => active && setState({ key, epoch, load: { status: "error", message: describeFailure(t, e) } }),
     );
     return () => {
       active = false;
@@ -161,7 +161,7 @@ function TaskList({ epoch, onOpen }: { epoch: number; onOpen: (id: number) => vo
     try {
       onOpen((await api.startWritingPrompt(promptId)).task.id);
     } catch (e) {
-      setError(e instanceof NetworkError ? t("writing.prompts.unknown") : t("writing.prompts.failed", { message: describe(e) }));
+      setError(e instanceof NetworkError ? t("writing.prompts.unknown") : t("writing.prompts.failed", { message: describeFailure(t, e) }));
       setBusy(false);
     }
   };
@@ -243,7 +243,7 @@ function OwnTaskForm({ onSaved }: { onSaved: (id: number) => void }) {
       const requirements = points.split("\n").map((s) => s.trim()).filter(Boolean);
       onSaved((await api.createWritingTask({ title, prompt, requirements })).task.id);
     } catch (e) {
-      setState({ status: "error", message: e instanceof NetworkError ? t("writing.own.unknown") : t("writing.own.failed", { message: describe(e) }) });
+      setState({ status: "error", message: e instanceof NetworkError ? t("writing.own.unknown") : t("writing.own.failed", { message: describeFailure(t, e) }) });
     }
   };
   return (
@@ -434,7 +434,9 @@ function EditorPanel({
   onSaved: (version: number) => void;
 }) {
   const { t, tp } = useI18n();
-  const [text, setText] = useState(latest?.text ?? "");
+  const next = (latest?.version ?? 0) + 1;
+  // The unsaved text of version `next` is kept on this device (keptText.ts).
+  const { text, setText, restored, saved } = useKeptText(`writing:${taskId}:${next}`, latest?.text ?? "");
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const [state, setState] = useState<{ status: "idle" | "saving" } | { status: "error"; message: string }>({ status: "idle" });
   const [example, setExample] = useState<string | null>(null);
@@ -449,18 +451,18 @@ function EditorPanel({
       active = false;
     };
   }, [latest, promptId]);
-  const next = (latest?.version ?? 0) + 1;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setState({ status: "saving" });
     try {
       await api.saveWritingDraft(taskId, text);
+      saved();
       onSaved(next);
     } catch (e) {
       const unchanged = e instanceof ApiError && (e.body as { code?: string } | undefined)?.code === "unchanged";
       setState({
         status: "error",
-        message: unchanged ? t("writing.editor.unchanged") : e instanceof NetworkError ? t("writing.editor.unknown") : t("writing.editor.failed", { message: describe(e) }),
+        message: unchanged ? t("writing.editor.unchanged") : e instanceof NetworkError ? t("writing.editor.unknown") : t("writing.editor.failed", { message: describeFailure(t, e) }),
       });
     }
   };
@@ -478,6 +480,7 @@ function EditorPanel({
       <label htmlFor={`writing-editor-${taskId}`}>{t("writing.editor.label", { version: next })}</label>
       <textarea id={`writing-editor-${taskId}`} ref={editorRef} lang="fr" rows={10} value={text} required onChange={(e) => setText(e.target.value)} />
       <AccentBar fieldRef={editorRef} value={text} onChange={setText} />
+      {restored ? <p className="hint kept-restored">{t("app.kept.restored")}</p> : null}
       <p className="hint" role="status">
         {tp("writing.editor.count", countWords(text))}
       </p>
@@ -547,7 +550,7 @@ function FeedbackSection({
         await check(key, confirm);
         return;
       }
-      setState({ status: "error", message: t("writing.feedback.failed", { message: describe(e) }) });
+      setState({ status: "error", message: t("writing.feedback.failed", { message: describeFailure(t, e) }) });
     }
   };
   const lastFailed = reports[0]?.status === "failed" && !unknown ? reports[0] : null;
@@ -790,7 +793,7 @@ function CaptureMistake({
     } catch (e) {
       const dup = alreadySaved(e);
       if (dup !== null) setState({ status: "saved", entryId: dup, created: false, duplicate: true });
-      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describe(e) });
+      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describeFailure(t, e) });
     }
   };
   if (state.status === "saved")
