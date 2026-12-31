@@ -481,6 +481,48 @@ describe("Mistake Notebook: the seven sections (FLH sections v1)", () => {
     expect(s.calls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 
+  // F35A finding 5: every way into the notebook lands on Mistakes, not only the navigation:
+  // the home card and both Review Today links too, after the notebook was left at Grammar.
+  it("opens the notebook at Mistakes from the home card and from Review Today, after Grammar", async () => {
+    serve(ITEMS);
+    const inner = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path === "/api/learning-week") return new Response(JSON.stringify({ error: "not in this test" }), { status: 503, headers: { "Content-Type": "application/json" } });
+      if (path === "/api/review-today")
+        return new Response(JSON.stringify({ schema_version: "review_today_v1", generated_at: "t", items: [], history: { notebook_items: 2, speaking_exercises: 0, speaking_takes: 0 }, sources: { speaking: true, notebook: true } }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return inner(input, init);
+    }) as typeof fetch;
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    const home = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Home" }));
+      return screen.findByRole("region", { name: "What would you like to practise?" });
+    };
+    const atGrammar = async () => {
+      fireEvent.click(within(await home()).getByRole("button", { name: "Open Grammar" }));
+      expect(await screen.findByText("accord du participe passé")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Grammar" }).getAttribute("aria-pressed")).toBe("true");
+    };
+    const atMistakes = async (how: string) => {
+      await waitFor(() => expect(screen.getByRole("button", { name: "Mistakes" }).getAttribute("aria-pressed"), how).toBe("true"));
+      expect(screen.getByRole("button", { name: "Grammar" }).getAttribute("aria-pressed"), how).toBe("false");
+    };
+    await atGrammar();
+    fireEvent.click(within(await home()).getByRole("button", { name: "Open the Mistake Notebook" }));
+    await atMistakes("home card");
+    for (const link of ["Open the Mistake Notebook", "Mistake Notebook"]) {
+      await atGrammar();
+      fireEvent.click(screen.getAllByRole("button", { name: "Review Today" })[0]);
+      const today = await screen.findByRole("button", { name: "Open the Mistake Notebook" });
+      fireEvent.click(link === "Mistake Notebook" ? within(today.closest("section") ?? document.body).getAllByRole("button", { name: link }).at(-1)! : today);
+      await atMistakes(`Review Today: ${link}`);
+    }
+  });
+
   it("offers the learning home in Simplified Chinese", async () => {
     serve(ITEMS);
     window.localStorage.setItem("flh.ui-locale.v1", "zh-CN");
