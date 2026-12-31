@@ -70,7 +70,10 @@ func starterStored(ctx context.Context, q interface {
 
 // starterActivityQuery lists (starter key, time) for every learner row attached
 // to a starter record (see domain.StarterActivity). Each ?1/?2 pair is the key
-// prefix length and the prefix.
+// prefix length and the prefix. A word event counts only when it saves the word
+// (saved = 1): removing a word is not the learner's latest work on the lesson.
+// Every phrase's first event is a save, so the set of keys present, and with it
+// a day's "done", is the same as counting every event.
 const starterActivityQuery = `
 SELECT l.pack_passage_id, c.created_at FROM learning_capture_sources c
 	JOIN reading_exercises e ON c.source_type = 'reading_item' AND c.record_id = e.id
@@ -78,7 +81,7 @@ SELECT l.pack_passage_id, c.created_at FROM learning_capture_sources c
 	WHERE substr(l.pack_passage_id, 1, ?1) = ?2
 UNION ALL
 SELECT l.pack_passage_id, ev.created_at FROM saved_phrase_events ev
-	JOIN saved_phrases p ON p.id = ev.phrase_id AND p.source_kind = 'reading'
+	JOIN saved_phrases p ON p.id = ev.phrase_id AND p.source_kind = 'reading' AND ev.saved = 1
 	JOIN reading_passages rp ON rp.id = p.source_id
 	JOIN reading_lessons l ON l.id = rp.lesson_id
 	WHERE substr(l.pack_passage_id, 1, ?1) = ?2
@@ -89,7 +92,7 @@ SELECT m.pack_script_id, c.created_at FROM learning_capture_sources c
 	WHERE substr(m.pack_script_id, 1, ?1) = ?2
 UNION ALL
 SELECT m.pack_script_id, ev.created_at FROM saved_phrase_events ev
-	JOIN saved_phrases p ON p.id = ev.phrase_id AND p.source_kind = 'listening'
+	JOIN saved_phrases p ON p.id = ev.phrase_id AND p.source_kind = 'listening' AND ev.saved = 1
 	JOIN listening_transcripts lt ON lt.id = p.source_id
 	JOIN listening_materials m ON m.id = lt.material_id
 	WHERE substr(m.pack_script_id, 1, ?1) = ?2
