@@ -1994,9 +1994,19 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
   their words even without `notes=true`.
   Analyses and the Concept catalogue are **not** exported (a saved term carries its own Concept's
   identity); extending the scope is an owner decision.
-  Saved phrases (§4.8.2) and content error reports (§4.8.3) are **not** in this export either: they
-  live in `app.db` and travel with a whole-database backup; the reports have their own JSON
-  download (`GET /content-error-reports/export`) and the saved phrases an Anki file.
+- Revision 3 (FLHR37, owner T1) adds two more sections, also only on request and only from the
+  server and `cmd/history-export` (the page does not offer them yet): saved phrases
+  (`saved_phrases=true`, §4.8.2; `saved_phrase` records) and the starter course days done
+  (`starter_days=true`; `starter_day` records). A saved phrase is one saved now (a removed one is
+  not exported), with its source (`reading`/`listening`, the passage or transcript `version`, the
+  `position`, and the `starter_key` of a starter course lesson), `saved_at` (the first save) and
+  `state_since`; its key is `saved_phrase:created:<first save>`. The phrase and its sentence are
+  learner text: included only with `phrase_texts=true`, which needs `saved_phrases=true`. A
+  starter day is a day whose `done` is true in `GET /starter-course` (the same
+  `StarterService.Overview`), with each part's `last_activity_at`; titles and themes are not
+  exported. The import preview compares both kinds and checks their `included` flags and counts.
+  Content error reports (§4.8.3) are **not** in this export: they live in `app.db` and travel with
+  a whole-database backup, and have their own JSON download (`GET /content-error-reports/export`).
 - Texts (transcripts; notes and drafts) are included only on request. Each is `included`,
   `omitted` or `absent`. Audio and credentials are never exported.
 - Each Speaking transcript version carries `transcriber` (the provenance of the machine
@@ -2172,8 +2182,12 @@ the repository. Format, rules and set-up: [DICTIONARY.md](DICTIONARY.md).
 `cmd/obsidian-export` (`internal/obsidianexport`) writes part of the learning record as Markdown notes
 into `<vault>/FLH/`. It adds no route, table or setting, and it sends only `GET` requests:
 `/learning-records`, `/analyses/{id}/effective`, `/mistake-notebook/items`, `/vocabulary`,
-`/learning-week`, `/concepts` and `/knowledge-library/concepts/{id}`. A Concept belongs to a record
-only through its CURRENT supporting units.
+`/learning-week`, `/saved-phrases`, `/starter-course`, `/concepts` and
+`/knowledge-library/concepts/{id}`. A Concept belongs to a record only through its CURRENT
+supporting units. `flh-saved-phrases` lists the phrases saved now with their source and date (the
+phrase and its sentence are learner text); `flh-starter` lists the starter course days with the
+server's own `done` (FLHR37). A `404` or `503` from `/saved-phrases` or `/starter-course` means the server
+does not offer that part: its note says so and the export goes on.
 
 - **Privacy:** learner-authored fields only with `-include-original`; never audio or credentials.
   Generated or corrected text is exported, and withheld only when it repeats a whole learner text or
@@ -5219,7 +5233,7 @@ A request has `id`, `operation_id`, `take_id` (transcription) or
 | `GET /content-error-reports/export` | The same list as a JSON download (`content-error-reports.json`) |
 | `PUT /vocabulary/{concept_id}` | Body `{"unit_id": N}`. `200` `{item, changed, saved_now, example_added}`; a repeat changes nothing. `404` unknown Concept or unit; `409` `{error, code}` with `not_vocabulary`, `unit_not_supporting` or `concept_retired`; `400` bad body |
 | `DELETE /vocabulary/{concept_id}` | `200` `{concept_id, saved: false, changed}`; a repeat is `changed: false`; `404` when the Concept was never saved. Examples and history are kept |
-| `GET /saved-phrases` | `saved_phrases_v1`: `rule`, `saved`, `items` (`id`, `phrase`, `sentence`, `source_kind` `reading`/`listening`, `source_id` [passage / transcript id], `source_position`, `source_lesson_id` [the Reading lesson or Listening material id, the number My reports shows; null once the text is gone], `saved`, `saved_at`, `changed_at`), newest first; only phrases saved now. Read-only (§4.8.2) |
+| `GET /saved-phrases` | `saved_phrases_v1`: `rule`, `saved`, `items` (`id`, `phrase`, `sentence`, `source_kind` `reading`/`listening`, `source_id` [passage / transcript id], `source_position`, `source_lesson_id` [the Reading lesson or Listening material id, the number My reports shows; null once the text is gone], `source_version` [the passage or transcript version in that lesson; null once the text is gone], `saved`, `saved_at`, `changed_at`), newest first; only phrases saved now. Read-only (§4.8.2) |
 | `POST /saved-phrases` | Body `{phrase, sentence, source_kind, source_id, position}`. `200` `{item, changed}`; the same phrase in the same sentence (by `phrase_key_v1`) is `changed: false`. `400` for more than 6 words or 120 characters, a phrase not in its sentence, an unknown source kind or an unknown field; `410` when the passage or transcript `source_id` names no longer exists (removed with the starter course while its page stayed open; nothing is written) |
 | `DELETE /saved-phrases/{id}` | `200` `{id, saved: false, changed}`; a repeat is `changed: false`; `404` unknown id. The phrase, its sentence and its source are kept |
 | `GET /dictionary/status` | `{schema_version, format: "dictionary_v1", state: "disabled" \| "ready" \| "error", entries, message}`. `message` is the reason for `error` and never names the file path. Read-only; always `200` (§4.8.4) |
@@ -5235,8 +5249,8 @@ Review Today (§4.8.1):
 | `GET /review-today?zone=Z` | `review_today_v1`: `zone`, `today` (local day in Z; UTC when no zone; `400` unknown zone or a query string that cannot be parsed), `items` (`key`, `source` `speaking`/`notebook`, `reason` [a `speaking_practice_v1` reason or `retry_marked`], `priority`, `since`, `since_day`, `speaking` [a practice queue item] or `notebook` [a Mistake Notebook item], optional `also_entry_ids` [other marked records of the same workbook question], `schedule` [`class`, `due_day`, `rule`, `if_completed`/`if_missed`: `day`, `interval_days`, `rule`]), `history` (`notebook_items`, `speaking_exercises`, `speaking_takes`), `sources`. `503` when neither Speaking nor the notebook is configured. Read-only, no provider call |
 | `GET /learning-week?zone=Z&weeks_ago=N` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `weeks_ago` (optional, 0–52, default 0) moves the seven days back that many weeks. `400` unknown zone, `weeks_ago` not a whole number in range (the message does not repeat it) or a query string that cannot be parsed; `503` not wired. Read-only, private |
 | `GET /learning-week/repeated-mistakes?zone=Z&weeks_ago=N` | `repeated_mistakes_v1`: the correction categories that came back in the week ending `weeks_ago` weeks before today and the `weeks` (4) it is counted with. `rows` [`category`, `total`, `this_week`, `per_week` (oldest first), `confirmed`, `model_only`, `items` (newest first, at most `max_items` = 10: `skill`, `title`, `quote`, `suggestion`, `feedback_id`, `item` (1-based), `version`, `day`, `at`, `generator`, `confirmed`, and `task_id`/`draft_id` or `exercise_id`/`take_id`/`take_number`/`transcript_id`), `more`], `categorised`, `unlisted_categories`, `duplicates_ignored`, `ungrounded_ignored`, `too_few`, `uncategorised`, `unreadable`, `sources`, `from`, `to`, `week_from`, `min_times` (2), `min_for_pattern` (5). A mistake is one correction item of a completed Writing or Speaking feedback report; the category is the provider's, `confirmed` means the learner saved that item to the Mistake Notebook, and the same quote and category on the same draft or transcript version counts once (typographic and straight apostrophes are the same). An item whose quote the server did not find in the draft or transcript (`grounding` `not_found`) is not counted or listed: `ungrounded_ignored`. A category is listed when it occurs at least `min_times` times in the window, once of them in the selected week. Notebook items from Listening and Reading have no correction category: `uncategorised`, never guessed. Derived on every read, nothing stored; no share, level or score. Same `400`s as `/learning-week`; `503` not wired. Read-only, private, never in the public demo |
-| `GET /learning-history/export-preview?transcripts=&notes=&entries=&entry_texts=&vocabulary=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials`, a non-boolean, or `entry_texts` without `entries`. Read-only |
-| `GET /learning-history/export?transcripts=&notes=&entries=&entry_texts=&vocabulary=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
+| `GET /learning-history/export-preview?transcripts=&notes=&entries=&entry_texts=&vocabulary=&saved_phrases=&phrase_texts=&starter_days=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials`, a non-boolean, `entry_texts` without `entries`, or `phrase_texts` without `saved_phrases`. Read-only |
+| `GET /learning-history/export?transcripts=&notes=&entries=&entry_texts=&vocabulary=&saved_phrases=&phrase_texts=&starter_days=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
 | `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `revision`, `uncompared_kinds`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |
 
 ### A.21 Mock Exam (Mock Exam v1)

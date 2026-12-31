@@ -1004,7 +1004,13 @@ number of different exams is small.
    file. `-transcripts` and `-notes` add those texts. `-entries` adds every
    learning entry without its texts, `-entry-texts` adds their original input
    and context, and `-vocabulary` adds saved terms (the same choices the page
-   offers). With sign-in on, set
+   offers). Two more are offered here only, not on the page yet, and are off by
+   default too: `-saved-phrases` adds the words you saved straight from a
+   Reading or Listening text (only those still saved), each with its lesson,
+   text version, position and date, but without the word and its sentence;
+   `-phrase-texts` adds those (and implies `-saved-phrases`). `-starter-days`
+   adds the starter course days you have done, by the same rule as the starter
+   course page. With sign-in on, set
    `FRENCH_HUB_TOKEN_FILE` to a file holding the command-line token
    ([RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)). The file must be
    readable by you alone (`chmod 600`). On Windows that cannot be told from the
@@ -1063,6 +1069,8 @@ The vault directory must exist. Only its `FLH/` folder is written:
 | `FLH/flh-mistakes.md` | Mistake Notebook records: source ids, retry mark, reference answer, explanation, hint |
 | `FLH/flh-vocabulary.md` | saved vocabulary: Concept, example unit, meaning, example sentence |
 | `FLH/flh-week.md` | the last seven days' practice counts and your own corrections, by id |
+| `FLH/flh-saved-phrases.md` | words saved straight from a Reading or Listening text and still saved: lesson, text version, position, starter course day, date |
+| `FLH/flh-starter.md` | every starter course day with its level and theme, whether you have done it (the starter course page's rule) and each part's latest activity |
 | `FLH/questions/flh-question-N.md` | one record: its effective explanation (a human correction is marked; a rejected one is not shown) and its Concepts |
 | `FLH/concepts/flh-concept-N.md` | a Concept that a record or a saved word belongs to, with the records |
 
@@ -1070,14 +1078,18 @@ Note text is in Chinese; the French content and the explanations are as stored.
 Every note starts with frontmatter (`type`, `source: FLH`, `flh_ids`,
 `export_version: flh_obsidian_v1`, `includes_original`). `flh_ids` are record
 ids on question and mistake notes, Concept ids on vocabulary and Concept notes,
-and empty on the index and the week, which name ids in their rows. `[[...]]` links
+saved phrase ids on the saved phrases note, the day numbers done on the starter
+note, and empty on the index and the week, which name ids in their rows. A server
+that does not offer saved phrases or the starter course gets those two notes
+saying so. `[[...]]` links
 point only at notes of the same export. The same data gives the same bytes: no
 export time is written. The week is the one the server computes today.
 
 Options:
 
 - `-include-original` adds your own texts: questions and contexts, quoted words,
-  recorded answers, Mistake Notebook record texts, and exercise or task titles and prompts. Without
+  recorded answers, Mistake Notebook record texts, exercise or task titles and prompts, and
+  each saved phrase with the sentence you saved it from. Without
   it they are left out, and a generated or corrected text that repeats one of
   them word for word (12 characters or more) is replaced by a notice. **This is
   not anonymization:** explanations, corrections you typed yourself, corrected
@@ -1087,7 +1099,7 @@ Options:
   quote it with a word changed, or repeat something shorter than 12 characters.
   The check also errs the other way: when a whole text of yours, or one line of
   it (a question or its context, quoted words, a recorded answer, an exercise or
-  task title or prompt), is only a phrase of 12 characters or more
+  task title or prompt, a saved phrase's sentence), is only a phrase of 12 characters or more
   (`après il faut que`), every Concept field, explanation or other generated text
   containing that phrase is replaced by the notice too. `-include-original`
   exports them.
