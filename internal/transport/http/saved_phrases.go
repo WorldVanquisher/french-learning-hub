@@ -118,7 +118,7 @@ func (h *Handler) handleSaveSavedPhrase(w http.ResponseWriter, r *http.Request) 
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, `the body must be {"phrase","sentence","source_kind","source_id","position"}`)
+		writeBodyError(w, err, `the body must be {"phrase","sentence","source_kind","source_id","position"}`)
 		return
 	}
 	p, changed, err := h.savedPhrases.Save(r.Context(), body.Phrase, body.Sentence, body.SourceKind, body.SourceID, body.Position)

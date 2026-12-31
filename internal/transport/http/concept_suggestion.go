@@ -218,12 +218,12 @@ func (h *Handler) handleCreateSuggestionRun(w http.ResponseWriter, r *http.Reque
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		writeBodyError(w, err, "invalid JSON body")
 		return
 	}
 	var extra any
 	if err := dec.Decode(&extra); err != io.EOF {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		writeBodyError(w, err, "invalid JSON body")
 		return
 	}
 	run, replay, err := h.suggestions.Generate(r.Context(), keys[0], req.UnitIDs)
@@ -325,7 +325,7 @@ func (h *Handler) handleConfirmSuggestion(w http.ResponseWriter, r *http.Request
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		writeBodyError(w, err, "invalid JSON body")
 		return
 	}
 	item, link, replay, err := h.suggestions.Confirm(r.Context(), itemID, req.ConceptID)

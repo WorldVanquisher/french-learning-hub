@@ -212,7 +212,7 @@ func decodeListening(w http.ResponseWriter, r *http.Request, into any) bool {
 	}
 	var extra any
 	if err := dec.Decode(&extra); err != io.EOF {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		writeBodyError(w, err, "invalid JSON body")
 		return false
 	}
 	return true

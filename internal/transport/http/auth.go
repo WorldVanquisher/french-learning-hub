@@ -464,14 +464,14 @@ func (g *authGate) handleLogin(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	if form {
 		if err := r.ParseForm(); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid sign-in request")
+			writeBodyError(w, err, "invalid sign-in request")
 			return
 		}
 		password = r.PostForm.Get("password")
 	} else {
 		var req loginRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid sign-in request")
+			writeBodyError(w, err, "invalid sign-in request")
 			return
 		}
 		password = req.Password

@@ -3992,7 +3992,10 @@ and after reading at most the limit when it does not (chunked). The limits are
 256 KiB by default, 8 KiB for `POST /auth/login`, 1 MiB for `POST /captures`
 (the capture CLI's file limit), and the route's own limit plus 64 KiB for the
 history import preview (8 MiB file) and speaking transcription (8 MiB audio,
-base64). Handlers with a smaller limit of their own still apply it. The listener
+base64). Handlers with a smaller limit of their own still apply it, and a body
+above it answers the same `413` (4 KiB for sign-in, suggestion confirmation and
+`PUT /vocabulary/{concept_id}`; 16 KiB for saved phrases, content error reports
+and suggestion runs). The listener
 allows 10 seconds for request headers and keeps an idle connection for 60
 seconds; the read and write timeouts are configurable below.
 

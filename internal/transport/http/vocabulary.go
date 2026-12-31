@@ -188,7 +188,7 @@ func (h *Handler) handleSaveVocabulary(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil || body.UnitID < 1 {
-		writeError(w, http.StatusBadRequest, `the body must be {"unit_id": N} with the example's unit id`)
+		writeBodyError(w, err, `the body must be {"unit_id": N} with the example's unit id`)
 		return
 	}
 	it, saved, added, err := h.vocabulary.Save(r.Context(), id, body.UnitID)
