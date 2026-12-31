@@ -19,8 +19,11 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
   const [category, setCategory] = useState<ReportCategory>("wrong_answer");
   const [note, setNote] = useState("");
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
-  // One id per opening of the form: a double click or a retry after a lost answer saves once.
+  // One id per report: a double click or a retry after a lost answer saves once. The server may
+  // already hold the id with the words last sent (the answer was lost), so changed words are
+  // another report and take a new id: the same id with other words is a 409 on every retry.
   const [reportId, setReportId] = useState(() => randomOperationId());
+  const sentWith = useRef<{ id: string; words: string } | null>(null);
   const [save, setSave] = useState<{ status: "idle" | "saving" | "saved" } | { status: "failed"; message: string }>({ status: "idle" });
   const opener = useRef<HTMLButtonElement>(null);
   const text = buildReportText(target, category, note);
@@ -43,14 +46,22 @@ export function ReportIssue({ target, where }: { target: ReportTarget; where?: s
   };
 
   const store = async () => {
+    const words = `${category}\u0000${note}`;
+    let rid = reportId;
+    if (sentWith.current && sentWith.current.id === rid && sentWith.current.words !== words) {
+      rid = randomOperationId();
+      setReportId(rid);
+    }
+    sentWith.current = { id: rid, words };
     setSave({ status: "saving" });
     try {
       await api.saveContentErrorReport({
-        report_id: reportId, kind: target.kind, content_id: target.contentId, title: target.title, location: target.location,
+        report_id: rid, kind: target.kind, content_id: target.contentId, title: target.title, location: target.location,
         category, note, excerpt: target.excerpt ?? "",
       });
       setSave({ status: "saved" });
       setReportId(randomOperationId());
+      sentWith.current = null;
     } catch (e) {
       setSave({ status: "failed", message: e instanceof Error ? e.message : String(e) });
     }

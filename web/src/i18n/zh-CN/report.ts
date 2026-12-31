@@ -18,7 +18,7 @@ export const messages: Record<keyof typeof en, string> = {
   "report.manual": "选中并复制这份报告",
   "report.manualHint": "浏览器不允许复制。请选中下面的文字，自己复制。",
   "report.close": "关闭",
-  "report.hint": "报告是一段纯文字，由你自己粘贴。不会发送到任何地方，课文也不会被改动。",
+  "report.hint": "“复制报告”得到一段纯文字，由你自己粘贴；“保存报告”把它存在这个服务器上，在“我的报告”里能看到。不会发送到别处，课文也不会被改动。",
   "report.where.passage": "这篇文章",
   "report.where.question": "第 {n} 题",
   "report.where.line": "第 {n} 行",

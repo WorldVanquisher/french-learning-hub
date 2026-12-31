@@ -17,7 +17,7 @@ export const messages = {
   "report.manual": "Select and copy this report",
   "report.manualHint": "The browser did not allow copying. Select the text below and copy it yourself.",
   "report.close": "Close",
-  "report.hint": "The report is plain text for you to paste. Nothing is sent anywhere and the lesson is not changed.",
+  "report.hint": "Copy report gives plain text for you to paste. Save report keeps it on this server, under My reports. Nothing is sent anywhere else and the lesson is not changed.",
   "report.where.passage": "the passage",
   "report.where.question": "question {n}",
   "report.where.line": "line {n}",

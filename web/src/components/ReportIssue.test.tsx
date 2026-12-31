@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LocaleProvider } from "../i18n";
+import { LocaleProvider, loadCatalog } from "../i18n";
 import { ReportIssue } from "./ReportIssue";
 import { buildReportText, MAX_NOTE, REPORT_CATEGORIES } from "./reportText";
 
@@ -73,6 +73,26 @@ describe("ReportIssue (F22D-001)", () => {
     expect((box as HTMLTextAreaElement).value).toContain("content_id: 12");
   });
 
+  // The form offers Save report next to Copy report: the hint must not say the report is only
+  // text to paste and that nothing is kept.
+  it("the hint names both ways: copy to paste, or save to My reports (both languages)", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /report an error/i }));
+    const hint = document.querySelector(".report-form > p.hint")!.textContent!;
+    expect(hint).toMatch(/Copy report/);
+    expect(hint).toMatch(/Save report/);
+    expect(hint).toMatch(/My reports/);
+    cleanup();
+    await loadCatalog("zh-CN");
+    localStorage.setItem("flh.ui-locale.v1", "zh-CN");
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /报告错误/ }));
+    const zh = document.querySelector(".report-form > p.hint")!.textContent!;
+    expect(zh).toMatch(/复制/);
+    expect(zh).toMatch(/保存/);
+    expect(zh).toMatch(/我的报告/);
+  });
+
   it("closes with Escape and returns focus to the opener", async () => {
     show();
     const open = screen.getByRole("button", { name: /report an error/i });
@@ -134,5 +154,35 @@ describe("ReportIssue: Save report (F22D-002)", () => {
     fireEvent.click(screen.getByRole("button", { name: /save report/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(body(fetchMock.mock.calls[1]).report_id).toBe(body(fetchMock.mock.calls[0]).report_id);
+  });
+
+  // F31A-005: the answer to a save was lost (the server stored it), then the learner changed the
+  // note. Retrying under the same report_id with other words is a 409 conflict, again on every try,
+  // until the form is reopened. Changed words are another report: they get a new report_id.
+  it("saves changed words after a lost answer under a new report_id, not a 409 on every retry", async () => {
+    const stored = new Map<string, string>();
+    let lose = true;
+    const fetchMock = vi.fn(async (_input: string, init?: RequestInit) => {
+      const b = JSON.parse(String(init?.body));
+      const have = stored.get(b.report_id);
+      if (have !== undefined && have !== b.note) return new Response(JSON.stringify({ error: "conflict" }), { status: 409, headers: { "Content-Type": "application/json" } });
+      stored.set(b.report_id, b.note);
+      if (lose) {
+        lose = false;
+        throw new TypeError("Failed to fetch");
+      }
+      return new Response(JSON.stringify({ report: {}, created: have === undefined }), { status: have === undefined ? 201 : 200, headers: { "Content-Type": "application/json" } });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /report an error/i }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Deux réponses" } });
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/not saved/i);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Deux réponses possibles" } });
+    fireEvent.click(screen.getByRole("button", { name: /save report/i }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/saved/i));
+    expect(body(fetchMock.mock.calls[1]).report_id).not.toBe(body(fetchMock.mock.calls[0]).report_id);
+    expect(body(fetchMock.mock.calls[1]).note).toBe("Deux réponses possibles");
   });
 });
