@@ -71,6 +71,9 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
   const imported = course.imported > 0;
   const present = (d: StarterDay) => d.reading.lesson_id !== null || d.listening.material_id !== null || d.writing.task_id !== null;
   const anyDone = course.days.some((d) => d.done === true);
+  // Every day worked on (not merely: no stored day left to continue with, which
+  // is also the case after Remove kept only the days worked on).
+  const allDone = course.days.length > 0 && course.days.every((d) => d.done === true);
   // The day to continue with: the first one still stored that was not worked on.
   const next = course.days.find((d) => present(d) && d.done !== true) ?? null;
   const openDay = (d: StarterDay) =>
@@ -95,7 +98,7 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
             <button type="button" className="primary" onClick={() => openDay(next)}>
               {t("home.starter.continue", { day: next.day })}
             </button>
-          ) : anyDone ? (
+          ) : allDone ? (
             <p>{t("home.starter.allDone", { days: course.days.length })}</p>
           ) : null}
           {course.imported < course.total ? (

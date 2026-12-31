@@ -130,6 +130,24 @@ describe("StarterCourse on Home", () => {
     expect(screen.queryByRole("button", { name: /^Continue with day/ })).toBeNull();
   });
 
+  it("after Remove kept only the days worked on, it does not say every day was worked on", async () => {
+    // Remove keeps a record the learner worked on and deletes the rest: here only
+    // day 3's writing is left, so no stored day remains to continue with.
+    const kept = course(true, [3]);
+    kept.imported = 1;
+    kept.days = kept.days.map((d) => ({
+      ...d,
+      reading: { ...d.reading, lesson_id: null },
+      listening: { ...d.listening, material_id: null },
+      writing: { ...d.writing, task_id: d.day === 3 ? d.writing.task_id : null },
+    }));
+    setup(kept);
+    expect(await screen.findByRole("button", { name: "Add the missing starter items" })).toBeTruthy();
+    expect(screen.queryByText(/You have worked on all/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Continue with day/ })).toBeNull();
+    expect(document.querySelectorAll(".starter-done")).toHaveLength(1);
+  });
+
   it("says the same in Chinese", async () => {
     await loadCatalog("zh-CN");
     setup(course(true, [1, 2]), "zh-CN");
