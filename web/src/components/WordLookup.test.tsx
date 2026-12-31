@@ -120,6 +120,30 @@ describe("WordLookup", () => {
     const css = readFileSync("src/components/WordLookup.css", "utf8");
     expect(css).toMatch(/\.word-lookup-panel\.settling\s*\{[^}]*pointer-events:\s*none/);
   });
+  // The second click of a double-click can follow the first within a millisecond, before any effect has run: the class has to be
+  // in the very first render of the answer (a real browser blocked step 19 of the first-use walk when it came a render later).
+  it("the first render of a new answer already carries the settling class", async () => {
+    serve(status("ready"));
+    page();
+    const panel = await screen.findByRole("region", { name: "Look up a word" });
+    await screen.findByText(/Click or tap a word/);
+    const seen: string[] = [];
+    // every class value the panel had, in order: each record's old value is the class before that change
+    const mo = new MutationObserver((records) => records.forEach((r) => seen.push(r.oldValue ?? "")));
+    mo.observe(panel, { attributes: true, attributeFilter: ["class"], attributeOldValue: true });
+    try {
+      caretAt("rendre");
+      fireEvent.click(screen.getByTestId("fr"));
+      await screen.findByText("to give back");
+      await new Promise((r) => setTimeout(r, 0));
+      mo.takeRecords().forEach((r) => seen.push(r.oldValue ?? ""));
+      seen.push(panel.className);
+      // idle, then settling at once; never a plain clickable panel before settling
+      expect(seen.slice(0, 2)).toEqual(["word-lookup-panel idle", "word-lookup-panel settling"]);
+    } finally {
+      mo.disconnect();
+    }
+  });
   it("with no dictionary file says so and points at the document; a click asks nothing", async () => {
     const calls = serve(status("disabled", "", 0));
     page();

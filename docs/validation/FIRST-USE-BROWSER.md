@@ -16,8 +16,8 @@ Three walks are recorded here. All used `scripts/validation/first_use/walk.mjs` 
 - Instance: `go build ./cmd/server` of the tree, a new empty SQLite file per run, `LISTEN_HOST=127.0.0.1`, a free
   port above 18600, `READING_PROVIDER`, `WRITING_PROVIDER` and `LISTENING_PROVIDER` set to `disabled`, the
   workbench built with `vite build` and served by the server (`-web-dir`). Every request to a host other than the
-  instance is blocked and counted: 0 in the runs reported here. No dictionary file was configured in walks 1 and 2
-  (`WITH_DICTIONARY=1` in walk 3 only). The daily
+  instance is blocked and counted: 0 in the runs reported here. No dictionary file was configured, except for the dictionary
+  runs named below (a run of walk 2, see its "known remaining limit", and walk 3, `WITH_DICTIONARY=1`). The daily
   instance, its data and its Docker container were not touched.
 
 ## How it was run
