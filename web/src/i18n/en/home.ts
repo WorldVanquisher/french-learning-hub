@@ -33,7 +33,7 @@ export const messages = {
   "home.grammar.body": "Concepts whose supporting units are all grammar. Open one to see its source records and start Recall practice.",
   "home.grammar.action": "Open Grammar",
   "home.vocabulary.title": "Vocabulary",
-  "home.vocabulary.body": "Concepts whose supporting units are all vocabulary. Open one to see its source records and start Recall practice.",
+  "home.vocabulary.body": "Words you saved while reading or listening, and the Concepts whose supporting units are all vocabulary. Open a Concept to see its source records and start Recall practice.",
   "home.vocabulary.action": "Open Vocabulary",
   "home.notebook.title": "Mistake Notebook",
   "home.notebook.body": "The misses you saved from the four skills, each linked to the exact item and version it came from.",

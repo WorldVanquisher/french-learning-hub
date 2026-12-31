@@ -35,7 +35,7 @@ export const messages: Record<keyof typeof en, string> = {
   "home.grammar.body": "其支持单元全部为语法的概念。打开一个即可查看其来源记录并开始回忆练习。",
   "home.grammar.action": "打开语法",
   "home.vocabulary.title": "词汇",
-  "home.vocabulary.body": "其支持单元全部为词汇的概念。打开一个即可查看其来源记录并开始回忆练习。",
+  "home.vocabulary.body": "你在阅读和听力里收藏的词，以及支持单元全部为词汇的概念。打开一个概念即可查看其来源记录并开始回忆练习。",
   "home.vocabulary.action": "打开词汇",
   "home.notebook.title": "错题本",
   "home.notebook.body": "你从四项技能中保存的错误，每一条都链接到它所来自的确切题目和版本。",

@@ -535,6 +535,21 @@ describe("Mistake Notebook: the seven sections (FLH sections v1)", () => {
     const home = await screen.findByRole("region", { name: "你想练习什么？" });
     expect(within(home).getByRole("button", { name: "打开语法" })).toBeTruthy();
     expect(within(home).getByRole("button", { name: "打开词汇" })).toBeTruthy();
+    expect(within(home).getByText(/你在阅读和听力里收藏的词/)).toBeTruthy();
+  });
+
+  // W2A-003: a word saved while reading is listed in Vocabulary; the card has to say so.
+  it("tells on Home that Vocabulary holds the words saved while reading or listening", async () => {
+    serve(ITEMS);
+    window.localStorage.setItem("flh.ui-locale.v1", "en");
+    render(
+      <LocaleProvider>
+        <App />
+      </LocaleProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    const home = await screen.findByRole("region", { name: "What would you like to practise?" });
+    expect(within(home).getByText(/^Words you saved while reading or listening/)).toBeTruthy();
   });
 });
 
