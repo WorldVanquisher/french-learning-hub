@@ -180,3 +180,8 @@
 :root[data-shell="workspace"]:not([data-theme]) .tag.unit-state-historical { color: var(--history); border-color: var(--history); }
 :root[data-shell="workspace"]:not([data-theme]) .tag.extraction-basis.reviewed { color: var(--same); border-color: var(--same); }
 :root[data-shell="workspace"]:not([data-theme]) .tag.extraction-basis.unreviewed { color: var(--caution); border-color: var(--caution); }
+
+/* Before any request has succeeded, each view's error is the same 401: the one
+   sign-in notice (signedOut.tsx) says it once. Here, not in styles.css, so the
+   public demo's build holds no workspace class (R6-DEM-034). */
+:root[data-shell="workspace"] .ws-main[data-never-signed-in] .banner.error { display: none; }

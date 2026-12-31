@@ -24,7 +24,7 @@ import { useFocusRescue, useWorkspaceShell, WorkspaceBrand, WorkspaceNav, Worksp
 import { isPortalPreview, PortalPreview } from "./portal";
 import { addressFor, DEFAULT_VIEW, NO_LIBRARY_SEARCH, parseAddress, sameLibrarySearch, sectionHash, type Address, type LibraryAddress } from "./sectionAddress";
 import { useNewerVersion, VersionNotice } from "./freshness";
-import { SignedOutNotice } from "./signedOut";
+import { SignedOutNotice, useAccess } from "./signedOut";
 import { ContinueLearning, type ContinueItem } from "./pages/ContinueLearning";
 import { StarterCourse } from "./pages/StarterCourse";
 
@@ -88,6 +88,7 @@ function Workbench() {
   useWorkspaceShell();
   useFocusRescue();
   const newer = useNewerVersion();
+  const access = useAccess();
   // The section comes from the address (sectionAddress.ts), so a reload
   // reopens it; an empty or unknown fragment opens the default section.
   const [initialAddress] = useState<Address>(() => {
@@ -413,7 +414,9 @@ function Workbench() {
           <ThemeSelect />
         </WorkspaceSettings>
       </div>
-      <div className="ws-main">
+      {/* A page that never signed in: every view's read failure is the same 401,
+          so the one SignedOutNotice stands in for them (workspace.css). */}
+      <div className="ws-main" data-never-signed-in={access === "never-signed-in" ? "" : undefined}>
         <header className="app-header">
           <div>
             <p className="ws-kicker">{t(groupOf(view).label)}</p>

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -42,6 +44,13 @@ describe("SignedOutNotice", () => {
     expect(link).not.toHaveAttribute("target");
     expect(link.closest("[role=alert]")).toHaveTextContent("You are not signed in.");
     expect(screen.getAllByRole("link", { name: "Sign in" })).toHaveLength(1);
+    // Each view's own "(401) authentication required" is hidden behind the one notice.
+    expect(document.querySelector(".ws-main")).toHaveAttribute("data-never-signed-in");
+  });
+
+  it("hides every view's error banner on a page that never signed in", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/workspace.css"), "utf8");
+    expect(css).toContain(':root[data-shell="workspace"] .ws-main[data-never-signed-in] .banner.error { display: none; }');
   });
 
   it("goes away with the next request that succeeds", async () => {
@@ -68,5 +77,12 @@ describe("SignedOutNotice", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     await act(async () => void (await getStarterCourse(signedOut).catch(() => undefined)));
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+  });
+
+  it("keeps the views' errors once the page was in use, since they may report a save that failed", async () => {
+    vi.stubGlobal("fetch", signedOut);
+    render(<App />);
+    await screen.findByRole("link", { name: "Sign in" });
+    expect(document.querySelector(".ws-main")).not.toHaveAttribute("data-never-signed-in");
   });
 });
