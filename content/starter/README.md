@@ -25,4 +25,4 @@ it (`POST /starter-course/import`, no model call; a second import adds nothing) 
 removes the starter records the learner has not worked on
 (`POST /starter-course/remove`). Listening scripts have no recording: the Listening
 page reads them aloud with the device's French voice. See `docs/ARCHITECTURE.md`
-§4.8.4.
+§4.8.6.
