@@ -186,7 +186,6 @@ const (
 	ReadingStateUnknown    = "outcome_unknown"
 )
 
-// ReadingRepository stores reading records.
 // ReadingLessonOverview is one lesson as the lesson list reads it in one pass:
 // its latest passage, the exercises on that passage (newest first, Content not
 // read) and its latest preparation (nil: none).
@@ -197,6 +196,7 @@ type ReadingLessonOverview struct {
 	Preparation *ReadingPreparation
 }
 
+// ReadingRepository stores reading records.
 type ReadingRepository interface {
 	// LessonActivity maps a lesson ID to the time of the learner's latest action
 	// on it: a saved mistake from one of its exercises, or a word saved (not
