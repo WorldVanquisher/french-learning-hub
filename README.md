@@ -413,7 +413,8 @@ internal/                  domain, application, storage/sqlite, transport/http, 
                            providers: analyzer, extractor, suggester, llm,
                            embedding, vectorindex; practice: listening, reading,
                            writing, speaking, exam; captureclient, clientauth,
-                           historyexport, obsidianexport, learningunits, publicdemo; internal/tenancy
+                           historyexport, obsidianexport, learningunits, publicdemo,
+                           starter (the starter course pack); internal/tenancy
                            is an unwired per-account database experiment
 migrations/                embedded, forward-only SQL migrations
 tools/extraction/          extraction-model data preparation and evaluation harness
