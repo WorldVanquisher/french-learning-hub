@@ -268,7 +268,8 @@ export function ReviewToday({
                 </>
               ) : it.notebook ? (
                 <>
-                  <p>{t("today.reason.retry_marked", { date: when(it.since) })}</p>
+                  {/* The same calendar day as the Based on line below (the zone's day), not a second format (F32B-004). */}
+                  <p>{t("today.reason.retry_marked", { date: it.since_day ?? when(it.since) })}</p>
                   <p className="hint">
                     <span lang="fr" className="french">
                       {it.notebook.prompt}

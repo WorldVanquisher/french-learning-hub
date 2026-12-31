@@ -724,3 +724,22 @@ describe("Mistake Notebook: a source type in words (F14A)", () => {
     expect(await screen.findByText(/podcast_item #100/)).toBeInTheDocument();
   });
 });
+
+describe("Mistake Notebook retry: the end of a session points only at what is there (F32B-004)", () => {
+  it("does not say 'remove them below' when no card was had and nothing is listed below", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]]);
+    pass(1, false, "Not yet");
+    pass(2, true, "Not yet");
+    expect(within(s.session()).getByText("Nothing about this session was saved.")).toBeInTheDocument();
+    expect(s.session().textContent).not.toMatch(/remove them below/);
+    expect(within(s.session()).queryByRole("button", { name: "Marked for retry: remove" })).toBeNull();
+  });
+
+  it("says 'remove them below' when a card that was had is listed below", async () => {
+    const s = await startRetry([ITEMS[0], ITEMS[1]]);
+    pass(1, false, "I had it");
+    pass(2, true, "Not yet");
+    expect(s.session()).toHaveTextContent("Nothing about this session was saved. To take items you had off the retry list, remove them below.");
+    expect(within(s.session()).getAllByRole("button", { name: "Marked for retry: remove" })).toHaveLength(1);
+  });
+});

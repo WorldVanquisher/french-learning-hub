@@ -784,7 +784,11 @@ function RetrySession({
             {t("notebook.retry.unchecked", { count: unchecked })}
           </p>
         ) : null}
-        <p className="hint">{t("notebook.retry.notSaved")}</p>
+        <p className="hint">
+          {t("notebook.retry.notSaved")}
+          {/* Only point below when something is listed there (F32B-004). */}
+          {removable.length > 0 ? <> {t("notebook.retry.removeBelow")}</> : null}
+        </p>
         {removable.length > 0 ? (
           <ul className="listening-steps">
             {removable.map((it) => {

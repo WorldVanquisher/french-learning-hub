@@ -26,7 +26,7 @@ export const messages: Record<keyof typeof en, string> = {
   "today.nothingYet": "还没有可复习的内容。开始一道口语题或一课练习册；需要你处理的事项会出现在这里。",
   "today.startSpeaking": "开始一道口语题",
   "today.startWorkbook": "打开练习册课程",
-  "today.history": "历史（不在这里列出）：{notebook} 条已保存的错题，{takes} 段口语录音。",
+  "today.history": "目前已保存（包括上面列出的）：{notebook} 条错题，{takes} 段口语录音。",
   "today.historyNotebook": "错题本",
   "today.historySpeaking": "口语",
   "today.basedOn.speakingTake": "依据：口语练习 #{exercise}，第 {take} 次录音：{why}（自 {day} 起）。",

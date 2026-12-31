@@ -83,7 +83,7 @@ describe("Review Today", () => {
     fireEvent.click(within(rows[1]).getByRole("button", { name: "Open the lesson" }));
     expect(props.onOpenSource).toHaveBeenCalledWith(expect.objectContaining({ skill: "listening", materialId: 7, exerciseId: 900, item: 2 }));
     // History is counted and linked, never queued.
-    expect(screen.getByText(/History \(not listed here\): 2 saved mistakes, 2 Speaking takes\./)).toBeInTheDocument();
+    expect(screen.getByText(/Saved so far, including anything listed above: 2 saved mistakes, 2 Speaking takes\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Mistake Notebook" }));
     expect(props.onShow).toHaveBeenCalledWith("notebook");
   });
@@ -147,5 +147,34 @@ describe("Review Today", () => {
     expect(screen.queryByText(/Nothing to review yet/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open the Mistake Notebook" }));
     expect(props.onShow).toHaveBeenCalledWith("notebook");
+  });
+});
+
+// F32B-004 (docs/validation/FIFTEEN-DAYS.md): on every day of the fifteen-day walk the card said the same day twice
+// in two formats (browser locale and the zone's calendar day), and the history line called a count that includes the
+// listed items "not listed here".
+describe("Review Today: one day per card, and an honest history count (F32B-004)", () => {
+  it("names the zone's calendar day in the reason, the same day as in the Based on line", async () => {
+    serve({
+      items: [{ key: "notebook:entry:41", source: "notebook", reason: "retry_marked", priority: 6, since: "2026-11-18T03:00:00Z", since_day: "2026-11-17", speaking: null, notebook: notebookItem(41, true) }],
+      history: { notebook_items: 1, speaking_exercises: 0, speaking_takes: 0 },
+    });
+    renderPage();
+    const queue = await screen.findByRole("list", { name: "Due now" });
+    const row = within(queue).getAllByRole("listitem")[0];
+    expect(row).toHaveTextContent("You marked this for retry on 2026-11-17.");
+    expect(row).toHaveTextContent("marked for retry on 2026-11-17.");
+    expect(row.textContent).not.toMatch(/11\/1[78]\/2026/);
+  });
+
+  it("does not call a count that includes the listed items 'not listed here'", async () => {
+    serve({
+      items: [{ key: "notebook:entry:41", source: "notebook", reason: "retry_marked", priority: 6, since: "2026-11-18T10:00:00Z", since_day: "2026-11-18", speaking: null, notebook: notebookItem(41, true) }],
+      history: { notebook_items: 10, speaking_exercises: 0, speaking_takes: 0 },
+    });
+    renderPage();
+    await screen.findByRole("list", { name: "Due now" });
+    expect(screen.getByText(/Saved so far, including anything listed above: 10 saved mistakes, 0 Speaking takes\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/not listed here/);
   });
 });
