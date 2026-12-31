@@ -236,3 +236,50 @@ func TestPackageHasNoNetworkOrProcessImports(t *testing.T) {
 		}
 	}
 }
+
+// Review fixes (flh-dictrev): ligatures, last apostrophe, space runs, meaning count.
+func TestLookupLigaturesFoldBothWays(t *testing.T) {
+	d := mustParse(t, `{"word":"cœur","meanings":["heart"]}
+{"word":"soeur","meanings":["sister"]}
+{"word":"ex æquo","meanings":["tied"]}
+`)
+	for q, want := range map[string]string{"coeur": "cœur", "CŒUR": "cœur", "cœur": "cœur", "sœur": "soeur", "soeur": "soeur", "ex aequo": "ex æquo"} {
+		r := d.Lookup(q)
+		if len(r.Entries) != 1 || r.Entries[0].Word != want {
+			t.Fatalf("%q = %+v, want %q", q, r, want)
+		}
+	}
+	if r := d.Lookup("coeur"); r.Match != MatchAccentFolded {
+		t.Fatalf("coeur should be reported as found by folding: %+v", r)
+	}
+	if r := d.Lookup("cœur"); r.Match != MatchExact {
+		t.Fatalf("cœur is exact: %+v", r)
+	}
+}
+
+func TestLookupElisionUsesTheLastApostrophe(t *testing.T) {
+	d := mustParse(t, `{"word":"il","meanings":["he"]}
+{"word":"qu'il","meanings":["that he"]}
+`)
+	// A chain of apostrophes splits at the LAST one.
+	if r := d.Lookup("x'y'il"); r.Match != MatchAfterElision || r.Entries[0].Word != "il" {
+		t.Fatalf("x'y'il must fall back to the part after the last apostrophe: %+v", r)
+	}
+}
+
+func TestNormalizeCollapsesSpaceRunsAndNoBreakSpace(t *testing.T) {
+	if got := Normalize("  se \t rendre\u00a0 "); got != "se rendre" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestParseMeaningCountLimit(t *testing.T) {
+	many := strings.Repeat(`"m",`, MaxMeanings) + `"m"`
+	if _, err := Parse(strings.NewReader(`{"word":"a","meanings":[` + many + `]}`)); err == nil || !strings.Contains(err.Error(), "line 1") {
+		t.Fatalf("51 meanings must be refused with the line number, got %v", err)
+	}
+	ok := strings.Repeat(`"m",`, MaxMeanings-1) + `"m"`
+	if _, err := Parse(strings.NewReader(`{"word":"a","meanings":[` + ok + `]}`)); err != nil {
+		t.Fatalf("50 meanings are allowed: %v", err)
+	}
+}

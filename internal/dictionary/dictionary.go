@@ -94,10 +94,15 @@ func Normalize(s string) string {
 	return strings.TrimFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 }
 
-// Fold removes the accents of an already normalized key.
+// ligatures are written as two letters by anyone without a French keyboard
+// (coeur for cœur), so Fold reads them as the two letters.
+var ligatures = strings.NewReplacer("\u0153", "oe", "\u00e6", "ae")
+
+// Fold removes the accents of an already normalized key, and reads the ligatures
+// œ and æ as oe and ae (a dictionary's cœur is found by coeur).
 func Fold(s string) string {
 	var b strings.Builder
-	for _, r := range norm.NFD.String(s) {
+	for _, r := range norm.NFD.String(ligatures.Replace(s)) {
 		if !unicode.Is(unicode.Mn, r) {
 			b.WriteRune(r)
 		}

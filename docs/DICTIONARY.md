@@ -64,7 +64,8 @@ apostrophe) removed from both ends. Accents are kept at this step.
 Then, in order, the first that finds anything wins:
 
 1. the whole query, exactly (`match: "exact"`);
-2. the whole query ignoring accents (`accent_folded`): `paques` finds `Pâques`,
+2. the whole query ignoring accents, and reading the ligatures `œ` `æ` as `oe` `ae`
+   (`accent_folded`): `paques` finds `Pâques` and `coeur` finds `cœur`,
    but `ou` never finds `où` while `ou` itself is in the file, because step 1
    comes first. The page says when this step was used;
 3. only if the query contains an apostrophe: the part after the last
