@@ -225,17 +225,58 @@ describe("Listening: marking cost", () => {
     expect(drawn.n - afterOpen).toBeLessThanOrEqual(2);
   }, 20000);
 
-  it("finds 500 saved words in a long transcript quickly (recorded, generous bound)", () => {
+  // Not a stopwatch: a wall-clock bound goes red when the machine is loaded. The
+  // work is counted instead. findMarks indexes the terms by first word, so it
+  // must (1) read each term once, (2) normalise each word of the text and of the
+  // terms once, and (3) cost the same per line however many lines or terms there
+  // are. A scan of every term at every position (terms x words) breaks all three.
+  it("finds 500 saved words in a long transcript with work linear in the text (counted, not timed)", () => {
     const words = Array.from({ length: 500 }, (_, i) => `mot${i}`);
-    const terms = words.map((w, i) => ({ term: i % 5 === 0 ? `${w} rare` : w, id: String(i) }));
-    const lines = Array.from({ length: 400 }, (_, n) => `Ligne ${n} : ${words.slice(n % 400, (n % 400) + 25).join(" ")}, la bibliothèque ouvre samedi.`);
-    const t0 = performance.now();
-    let found = 0;
-    for (const l of lines) found += findMarks(l, terms).length;
-    const ms = performance.now() - t0;
-    console.log(`findMarks: 500 terms x ${lines.length} lines (${lines.join("").length} chars): ${ms.toFixed(1)} ms, ${found} marks`);
-    expect(found).toBeGreaterThan(0);
-    expect(ms).toBeLessThan(2000);
+    const makeTerms = (n: number) => words.slice(0, n).map((w, i) => ({ term: i % 5 === 0 ? `${w} rare` : w, id: String(i) }));
+    const makeLines = (n: number) => Array.from({ length: n }, (_, k) => `Ligne ${k} : ${words.slice(k % 400, (k % 400) + 25).join(" ")}, la bibliothèque ouvre samedi.`);
+    const measure = (nTerms: number, nLines: number) => {
+      const terms = makeTerms(nTerms);
+      let termReads = 0;
+      const counted = terms.map((t) => ({
+        get term() { termReads++; return t.term; },
+        id: t.id,
+      }));
+      const lines = makeLines(nLines);
+      const calls = { normalize: 0, test: 0, get: 0 };
+      const spies = [
+        vi.spyOn(String.prototype, "normalize").mockImplementation(function (this: string, ...a) { calls.normalize++; return origNormalize.apply(this, a as []); }),
+        vi.spyOn(RegExp.prototype, "test").mockImplementation(function (this: RegExp, s: string) { calls.test++; return origTest.call(this, s); }),
+        vi.spyOn(Map.prototype, "get").mockImplementation(function (this: Map<unknown, unknown>, k: unknown) { calls.get++; return origGet.call(this, k); }),
+      ];
+      let found = 0;
+      try {
+        for (const l of lines) found += findMarks(l, counted).length;
+      } finally {
+        spies.forEach((s) => s.mockRestore());
+      }
+      return { ...calls, termReads, found, lines: nLines };
+    };
+    const origNormalize = String.prototype.normalize;
+    const origTest = RegExp.prototype.test;
+    const origGet = Map.prototype.get;
+
+    const one = measure(500, 200);
+    const two = measure(500, 400);
+    console.log(`findMarks counted: 500 terms x 200 lines ${JSON.stringify(one)}; x 400 lines ${JSON.stringify(two)}`);
+    expect(one.found).toBeGreaterThan(0);
+    // (1) every term is read once per call (one call per line), never per position.
+    expect(one.termReads).toBe(500 * 200);
+    expect(two.termReads).toBe(500 * 400);
+    // (2)+(3) doubling the lines doubles the work: no term x text growth.
+    expect(two.normalize).toBeLessThanOrEqual(one.normalize * 2 + 2);
+    expect(two.test).toBeLessThanOrEqual(one.test * 2 + 2);
+    expect(two.get).toBeLessThanOrEqual(one.get * 2 + 2);
+    // Per line: the 500 terms are normalised (<= 2 words each), the text words once
+    // (<= 40 words per line), the index is asked once per word and the gap pattern
+    // only for a phrase whose first word matched.
+    expect(one.normalize / one.lines).toBeLessThanOrEqual(500 * 2 + 40);
+    expect(one.get / one.lines).toBeLessThanOrEqual(500 + 40 * 2);
+    expect(one.test / one.lines).toBeLessThanOrEqual(40);
   });
 });
 
