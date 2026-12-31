@@ -84,6 +84,12 @@ SUITES = {
                 "scripts/invite/systemd/render.py",
                 "scripts/invite/proxy/render.py", "scripts/daily/flh-daily.sh",
                 "compose.yaml", "compose.auth.yaml"]),
+    "upgrade-nodocker": ("", ["-B", "-m", "unittest", "discover", "-s", "scripts/validation/upgrade_nodocker",
+                              "-p", "test_*.py", "-v"],
+                         ["scripts/validation/upgrade_nodocker/test_snapshot.py",
+                          "scripts/validation/upgrade_nodocker/test_serve_probe.py",
+                          "scripts/validation/upgrade_nodocker/snapshot.py",
+                          "scripts/validation/upgrade_nodocker/serve_probe.py"]),
 }
 
 # Optional suites: label -> the entry file whose presence enables the suite.

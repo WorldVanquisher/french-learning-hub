@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import sys
 import tempfile
 import unittest
 
@@ -133,7 +134,15 @@ class Committed(unittest.TestCase):
         self.assertTrue(doc["hermetic"])
         self.assertEqual(doc["trapped_calls"], [])
         self.assertEqual(sorted(s["label"] for s in doc["suites"]),
-                         ["ci-runner", "extraction", "invite", "private-staging", "release", "speaking", "workbooks"])
+                         ["ci-runner", "extraction", "invite", "private-staging", "release", "speaking",
+                          "upgrade-nodocker", "workbooks"])
+
+    def test_committed_results_list_exactly_the_registered_suites(self):
+        # A suite added to python_suites.SUITES (or dropped) without refreshing the committed counts.
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ci"))
+        import python_suites
+        doc = json.load(open(COMMITTED))
+        self.assertEqual(sorted(s["label"] for s in doc["suites"]), sorted(python_suites.SUITES))
 
 
 if __name__ == "__main__":

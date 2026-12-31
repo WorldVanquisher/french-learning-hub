@@ -124,6 +124,25 @@
    "unittest": "OK"
   },
   {
+   "cpu_seconds": 0.63,
+   "detail": "",
+   "errors": 0,
+   "exit": 0,
+   "expected_failures": 0,
+   "failures": 0,
+   "label": "upgrade-nodocker",
+   "max_rss_mb": 26.7,
+   "ran": 7,
+   "seconds": 1.705207109451294,
+   "skip_reasons": {},
+   "skipped": 0,
+   "skipped_other": 0,
+   "started_at": "2026-12-31T05:31:23Z",
+   "status": "PASS",
+   "unexpected_successes": 0,
+   "unittest": "OK"
+  },
+  {
    "cpu_seconds": 15.32,
    "detail": "",
    "errors": 0,
