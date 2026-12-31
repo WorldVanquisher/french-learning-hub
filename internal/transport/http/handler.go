@@ -90,6 +90,7 @@ type Handler struct {
 	notebook            MistakeNotebookService
 	vocabulary          VocabularyService
 	contentErrorReports ContentErrorReportService
+	savedPhrases        SavedPhraseService
 	priorQuestions      PriorQuestionService
 	week                LearningWeekService
 	history             HistoryExportService
@@ -229,6 +230,7 @@ func (h *Handler) Routes() http.Handler {
 	h.registerNotebookRoutes(mux)
 	h.registerVocabularyRoutes(mux)
 	h.registerContentErrorReportRoutes(mux)
+	h.registerSavedPhraseRoutes(mux)
 	h.registerPriorQuestionRoutes(mux)
 	h.registerReviewTodayRoutes(mux)
 	h.registerRevisionStudioRoutes(mux)

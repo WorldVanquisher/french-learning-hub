@@ -78,6 +78,8 @@ var bodyLimits = map[string]int64{
 	"POST /content-error-reports":                          defaultBodyLimit,
 	"DELETE /vocabulary/{concept_id}":                      defaultBodyLimit,
 	"PUT /vocabulary/{concept_id}":                         defaultBodyLimit,
+	"POST /saved-phrases":                                  defaultBodyLimit, // the handler itself reads at most 16 KiB
+	"DELETE /saved-phrases/{id}":                           defaultBodyLimit,
 	"POST /writing/drafts/{id}/feedback":                   defaultBodyLimit,
 	"POST /writing/prompts/{prompt_id}":                    defaultBodyLimit,
 	"POST /writing/tasks":                                  defaultBodyLimit,

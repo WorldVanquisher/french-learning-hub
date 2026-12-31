@@ -180,6 +180,7 @@ func run() error {
 		transporthttp.WithMistakeNotebook(application.NewMistakeNotebookService(sqlite.NewNotebookRepository(db), sourceResolver, entryRepo, libraryService)),
 		transporthttp.WithVocabulary(application.NewVocabularyService(sqlite.NewVocabularyRepository(db), libraryService)),
 		transporthttp.WithContentErrorReports(application.NewContentErrorReportService(sqlite.NewContentErrorReportRepository(db))),
+		transporthttp.WithSavedPhrases(application.NewSavedPhraseService(sqlite.NewSavedPhraseRepository(db))),
 		// FLH-158 "have I asked this before?": read-only keyword lookup over the
 		// stored questions; no provider is involved.
 		transporthttp.WithPriorQuestions(application.NewPriorQuestionService(entryRepo, analysisRepo, feedbackRepo, knowledgeRepo, conceptRepo)),

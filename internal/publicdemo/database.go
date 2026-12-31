@@ -121,8 +121,8 @@ var orderedTables = []string{"analysis_feedback", "knowledge_admission_recommend
 // Daily Listening receipts (migration 015), Reading lessons (migration 016),
 // Writing tasks (migration 017), Speaking exercises (migration 018) and the
 // Mistake Notebook's capture sources and retry marks (migration 019), Mock
-// Exam sessions (migration 020), saved Vocabulary (migration 022) and content error
-// reports (migration 025) are
+// Exam sessions (migration 020), saved Vocabulary (migration 022), content error
+// reports (migration 025) and saved phrases (migration 026) are
 // private workbench features: the demo holds none and serves no route.
 var emptyTables = []string{"annotation_operations", "semantic_embedding_cache", "semantic_index_collections",
 	"semantic_index_manifest", "semantic_index_physical_collections", "semantic_index_points", "semantic_index_spaces",
@@ -135,7 +135,8 @@ var emptyTables = []string{"annotation_operations", "semantic_embedding_cache", 
 	"speaking_transcripts", "speaking_feedback", "speaking_feedback_requests",
 	"learning_capture_sources", "mistake_retry_marks",
 	"exam_sessions", "exam_session_items", "exam_answers", "exam_submissions",
-	"vocabulary_marks", "vocabulary_examples", "content_error_reports"}
+	"vocabulary_marks", "vocabulary_examples", "content_error_reports",
+	"saved_phrases", "saved_phrase_events"}
 
 // unfingerprintedTables are bookkeeping, checked elsewhere or not data.
 var unfingerprintedTables = map[string]string{

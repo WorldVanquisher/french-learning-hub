@@ -25,8 +25,8 @@ func populated(t *testing.T) string {
 	if _, err := db.Exec(`INSERT INTO learning_entries (original_input, original_context, created_at, updated_at) VALUES ('x', '', '2026-11-22T00:00:00Z', '2026-11-22T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
-	// Drop 022's and 025's tables and ledger rows: the database is then at 021.
-	for _, q := range []string{`DROP TABLE vocabulary_examples`, `DROP TABLE vocabulary_marks`, `DROP TABLE content_error_reports`, `DELETE FROM schema_migrations WHERE name IN ('022_vocabulary.sql', '025_content_error_reports.sql')`} {
+	// Drop 022's, 025's and 026's tables and ledger rows: the database is then at 021.
+	for _, q := range []string{`DROP TABLE saved_phrase_events`, `DROP TABLE saved_phrases`, `DROP TABLE vocabulary_examples`, `DROP TABLE vocabulary_marks`, `DROP TABLE content_error_reports`, `DELETE FROM schema_migrations WHERE name IN ('022_vocabulary.sql', '025_content_error_reports.sql', '026_saved_phrases.sql')`} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
@@ -44,7 +44,7 @@ func runCmd(args ...string) (int, string, string) {
 func TestStatusReportsRefusal(t *testing.T) {
 	path := populated(t)
 	code, out, _ := runCmd("status", "-db", path)
-	if code != 1 || !strings.Contains(out, "pending: 2 022_vocabulary.sql 025_content_error_reports.sql") || !strings.Contains(out, "server would: refused: migration_backup_required") {
+	if code != 1 || !strings.Contains(out, "pending: 3 022_vocabulary.sql 025_content_error_reports.sql 026_saved_phrases.sql") || !strings.Contains(out, "server would: refused: migration_backup_required") {
 		t.Fatalf("code %d\n%s", code, out)
 	}
 }
