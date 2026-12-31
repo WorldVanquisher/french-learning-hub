@@ -100,7 +100,7 @@ export const messages = {
   "listening.check.missed": "I missed it",
   "listening.save.open": "Save as a learning question…",
   "listening.quick.region": "Save question {n} to the Mistake Notebook",
-  "listening.quick.hint": "Not saved yet: marking a question only helps you on this page. To keep it, save it to your Mistake Notebook (one click; the question, its transcript lines and the reference answer are stored, and your typed answer only if you tick the box).",
+  "listening.quick.hint": "Not saved yet: marking a question only helps you on this page. To keep it, save it to your Mistake Notebook (one tap; the question, its transcript lines and the reference answer are stored, and your typed answer only if you tick the box).",
   "listening.quick.save": "Save to Mistake Notebook",
   "listening.quick.saved": "Saved to your Mistake Notebook as learning record #{id}. Find it under Mistake Notebook → Mistakes.",
   "listening.save.region": "Save a missed point from question {n}",

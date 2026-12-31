@@ -338,6 +338,7 @@ describe("Reading (private workbench)", () => {
     fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
     expect(writes(server)).toEqual([]); // the self-check alone stores nothing
     expect(within(q3).getByText(/Not saved yet/)).toBeInTheDocument();
+    expect(within(q3).getByText(/\(one tap;/)).toBeInTheDocument(); // W2A-003: phones tap
     fireEvent.click(within(q3).getByRole("button", { name: "Save to Mistake Notebook" }));
     expect(await within(q3).findByText(/Saved to your Mistake Notebook as learning record #88/)).toBeInTheDocument();
     const posts = writes(server);

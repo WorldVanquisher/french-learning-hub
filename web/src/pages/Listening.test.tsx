@@ -386,6 +386,7 @@ describe("Listening (private workbench)", () => {
     fireEvent.click(within(second).getByRole("button", { name: "I missed it" }));
     expect(writes(server)).toEqual([]);
     expect(within(second).getByText(/Not saved yet/)).toBeInTheDocument();
+    expect(within(second).getByText(/\(one tap;/)).toBeInTheDocument(); // W2A-003: phones tap
     expect(within(second).getByRole("checkbox", { name: "Include my answer in the record: réponse-secrète-xyz" })).not.toBeChecked();
     fireEvent.click(within(second).getByRole("button", { name: "Save to Mistake Notebook" }));
     expect(await within(second).findByText(/Saved to your Mistake Notebook as learning record #77/)).toBeInTheDocument();
