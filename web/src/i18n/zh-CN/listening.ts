@@ -104,7 +104,7 @@ export const messages: Record<keyof typeof en, string> = {
   "listening.quick.region": "把第 {n} 题存进错题本",
   "listening.quick.hint": "尚未保存：标记“我没答对”只在本页面有效。要留下它，请存进错题本（一下就存，保存这道题、对应的文字稿和参考答案；只有勾选下面的框，才会一起保存你输入的答案）。",
   "listening.quick.save": "存进错题本",
-  "listening.quick.saved": "已存进错题本，学习记录 #{id}。可在“错题本 → Mistakes”中看到。",
+  "listening.quick.saved": "已存进错题本，学习记录 #{id}。可在“错题本 → 错误”中看到。",
   "listening.save.region": "保存第 {n} 题中没掌握的点",
   "listening.save.label": "你没掌握什么，或想问什么？",
   "listening.save.attached": "作为该记录的上下文附加：",
