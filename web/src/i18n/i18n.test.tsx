@@ -357,3 +357,24 @@ describe("switching keeps drafts and unknown outcomes", () => {
     expect(posts()).toBe(1); // switching re-renders; it never resends
   });
 });
+
+// Found in the fifteen-day walk in 简体中文 (F34A, docs/validation/FIFTEEN-DAYS.md): one thing
+// must carry one name across the Chinese interface.
+describe("zh-CN names things as the interface shows them", () => {
+  const keys = Object.keys(en) as (keyof typeof en)[];
+  it("calls a view by its navigation label, not by its English name", () => {
+    // Multi-word view names only: a one-word English name can be a key name ("Home" in today.keys).
+    const views = (Object.keys(en) as (keyof typeof en)[]).filter((k) => k.startsWith("nav.") && k !== "nav.label" && en[k].includes(" ") && zhCN[k] !== en[k]);
+    const left = keys.flatMap((k) => views.filter((v) => zhCN[k].includes(en[v])).map((v) => `${k}: “${en[v]}” (shown as “${zhCN[v]}”)`));
+    expect(left).toEqual([]);
+  });
+  it("says 重练 wherever English says marked for retry, as the Mark for retry button does", () => {
+    expect(zhCN["notebook.retry.mark"]).toContain("重练");
+    const other = keys.filter((k) => /for retry/i.test(en[k]) && !zhCN[k].includes("重练")).map((k) => `${k}: ${zhCN[k]}`);
+    expect(other).toEqual([]);
+  });
+  it("quotes the I missed it button by its own words in the Reading and Listening save hints", () => {
+    expect(zhCN["reading.quick.hint"]).toContain(`“${zhCN["reading.check.missed"]}”`);
+    expect(zhCN["listening.quick.hint"]).toContain(`“${zhCN["listening.check.missed"]}”`);
+  });
+});

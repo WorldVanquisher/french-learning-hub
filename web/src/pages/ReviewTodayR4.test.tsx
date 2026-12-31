@@ -309,7 +309,7 @@ describe("Review Today (R4)", () => {
     const row = within(q).getByRole("listitem");
     expect(row).toHaveTextContent("你还从这节课的其他修订版本中保存过 1 次这个问题。“今天完成了”会全部清除。");
     expect(row.querySelector('[data-if="completed"]')).toHaveTextContent("如果你今天完成：下次复习在 2026-11-23（3 天后）。");
-    expect(row.textContent).toMatch(/你在 .+ 把它标记为重做。/);
+    expect(row.textContent).toMatch(/你在 .+ 把它标记为重练。/);
     fireEvent.click(within(row).getAllByRole("button")[1]);
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("could not record the retry decision");

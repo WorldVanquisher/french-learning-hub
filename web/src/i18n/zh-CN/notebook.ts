@@ -95,7 +95,7 @@ export const messages: Record<keyof typeof en, string> = {
   "notebook.kinds.searchButton": "搜索",
   "notebook.kinds.failed": "无法加载这个视图：{message}",
   "notebook.kinds.empty": "这个视图中没有 Concept。",
-  "notebook.kinds.emptyNone": "这个类型还没有 Concept。学习记录中的单元要先在 Concept Review 里归到某个 Concept 之下，它才会出现在这里；新数据库一开始是空的。",
+  "notebook.kinds.emptyNone": "这个类型还没有 Concept。学习记录中的单元要先在“概念审阅”里归到某个 Concept 之下，它才会出现在这里；新数据库一开始是空的。",
   "notebook.kinds.count.one": "{count} 个 Concept。",
   "notebook.kinds.count.other": "{count} 个 Concept。",
   "notebook.kinds.classified": "（已对 {n} 个活跃 Concept 分类。）",
