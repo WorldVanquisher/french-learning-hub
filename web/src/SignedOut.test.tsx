@@ -32,7 +32,14 @@ describe("SignedOutNotice", () => {
   it("is absent while nothing has answered 401, whatever else fails", async () => {
     notice();
     for (const status of [403, 404, 429, 500, 503]) await read(answer(status, { error: "x" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    // No answer at all is not "signed out": the no-connection notice shows
+    // instead (W2D-001), with no sign-in link, until the next answer.
     await read(vi.fn(async () => Promise.reject(new TypeError("offline"))) as unknown as typeof fetch);
+    expect(document.querySelector(".signed-out-notice")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    expect(screen.getByRole("alert")).toHaveClass("connection-notice");
+    await read(answer(404, { error: "x" }));
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

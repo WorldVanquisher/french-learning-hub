@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import PublicDemoApp from "./PublicDemoApp";
 import { installKeepFieldInView } from "./keepFieldInView";
+import { restoreReturnAddress } from "./signedOut";
 import "./styles.css";
 // The opt-in Endfield theme travels with the workbench (workspace.tsx), so the
 // public demo, which never sets data-theme, does not ship it (RST-003).
@@ -20,6 +21,10 @@ if (import.meta.env.VITE_FLH_BUILD_ID) {
 
 // A focused text field stays in view when a phone keyboard opens.
 installKeepFieldInView();
+
+// Back from the sign-in page (which leads to "/"): open the section the
+// learner was on before the workbench reads its address.
+if (!publicDemo) restoreReturnAddress();
 
 const rootEl = document.getElementById("root");
 if (!rootEl) {

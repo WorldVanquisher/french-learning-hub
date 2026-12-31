@@ -27,3 +27,25 @@ export function onAccessChange(notify: () => void): () => void {
   listeners.add(notify);
   return () => void listeners.delete(notify);
 }
+
+// Whether the last request got an answer at all. "lost" means no response
+// arrived (offline, the server did not answer, or a read timed out); any
+// response, whatever its status, means the connection is back. ConnectionNotice
+// (signedOut.tsx) shows it; nothing is ever resent automatically.
+export type Connection = "ok" | "lost";
+
+let connection: Connection = "ok";
+const connectionListeners = new Set<() => void>();
+
+export function noteConnection(next: Connection): void {
+  if (next === connection) return;
+  connection = next;
+  connectionListeners.forEach((notify) => notify());
+}
+
+export const currentConnection = (): Connection => connection;
+
+export function onConnectionChange(notify: () => void): () => void {
+  connectionListeners.add(notify);
+  return () => void connectionListeners.delete(notify);
+}

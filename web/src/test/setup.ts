@@ -21,6 +21,9 @@ afterEach(() => {
   // localStorage; each test starts without them.
   try {
     window.localStorage.removeItem("flh.library.recent.v1");
+    // Unsaved text kept on this device (keptText.ts) and the address to
+    // return to after signing in (signedOut.tsx): each test starts without them.
+    for (const key of Object.keys(window.localStorage)) if (key.startsWith("flh.kept.v1:") || key === "flh.return.v1") window.localStorage.removeItem(key);
   } catch {
     // storage unavailable: nothing to reset
   }

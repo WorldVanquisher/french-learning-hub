@@ -1,5 +1,5 @@
 import { noteAccess } from "./access";
-import { ApiError, NetworkError } from "./client";
+import { ApiError, fetchOrNetworkError } from "./client";
 
 // Starter course (flh_starter_course_v1): machine-written daily practice the
 // server imports into Reading, Listening and Writing with no model call.
@@ -44,13 +44,8 @@ export interface StarterRemoval extends StarterCourse {
 const BASE = import.meta.env.VITE_FLH_API_BASE || "/api";
 
 async function call<T>(method: string, path: string, fetchImpl: typeof fetch): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetchImpl(`${BASE}${path}`, { method, headers: {} });
-  } catch {
-    throw new NetworkError(method);
-  }
-  noteAccess(res.status);
+  const res = await fetchOrNetworkError(fetchImpl, `${BASE}${path}`, { method, headers: {} }, method);
+  noteAccess(res.status, method);
   const text = await res.text();
   let parsed: unknown = undefined;
   try {
