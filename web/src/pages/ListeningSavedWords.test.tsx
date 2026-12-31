@@ -232,7 +232,7 @@ describe("Listening: marking cost", () => {
   // are. A scan of every term at every position (terms x words) breaks all three.
   it("finds 500 saved words in a long transcript with work linear in the text (counted, not timed)", () => {
     const words = Array.from({ length: 500 }, (_, i) => `mot${i}`);
-    const makeTerms = (n: number) => words.slice(0, n).map((w, i) => ({ term: i % 5 === 0 ? `${w} rare` : w, id: String(i) }));
+    const makeTerms = (n: number) => words.slice(0, n).map((w, i) => ({ term: i % 5 === 0 ? `${w} mot${i + 1}` : w, id: String(i) }));
     const makeLines = (n: number) => Array.from({ length: n }, (_, k) => `Ligne ${k} : ${words.slice(k % 400, (k % 400) + 25).join(" ")}, la bibliothèque ouvre samedi.`);
     const measure = (nTerms: number, nLines: number) => {
       const terms = makeTerms(nTerms);
@@ -276,7 +276,13 @@ describe("Listening: marking cost", () => {
     // only for a phrase whose first word matched.
     expect(one.normalize / one.lines).toBeLessThanOrEqual(500 * 2 + 40);
     expect(one.get / one.lines).toBeLessThanOrEqual(500 + 40 * 2);
+    // Lower bound: the first-word index really is used. Without it (a scan of all
+    // terms at each position) nothing above changes, since term reads, normalising
+    // and gap tests all stay the same, but the per-word index lookups disappear.
+    expect(one.get / one.lines).toBeGreaterThanOrEqual(500 + 25);
     expect(one.test / one.lines).toBeLessThanOrEqual(40);
+    // Phrases do match here (mot5 mot6 ...), so the gap pattern is really exercised.
+    expect(one.test).toBeGreaterThan(0);
   });
 });
 
