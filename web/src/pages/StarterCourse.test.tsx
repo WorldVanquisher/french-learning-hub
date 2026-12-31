@@ -64,6 +64,29 @@ describe("StarterCourse on Home", () => {
     expect(await screen.findByText("Removed 44 starter items; kept 1 that you have worked on.")).toBeTruthy();
   });
 
+  // Removal keeps a day only when learner work is stored against it (a saved draft, a new
+  // version, a saved word or mistake, a report). The confirmation must not promise more:
+  // text typed in a starter writing task but not saved is lost with the task, and a day where
+  // the learner only did a dictation or a practice is removed.
+  it("the confirmation says what is not kept (unsaved text, dictation-only and practice-only days)", async () => {
+    setup(course(true));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove the starter course" }));
+    const text = screen.getByRole("button", { name: "Remove" }).parentElement!.textContent!;
+    expect(text).toMatch(/not save/);
+    expect(text).toMatch(/only (did )?a dictation/);
+    expect(text).toMatch(/practi[cs]e/);
+    expect(text).not.toMatch(/drafts .*are kept/);
+  });
+  it("the Chinese confirmation says the same", async () => {
+    await loadCatalog("zh-CN");
+    setup(course(true), "zh-CN");
+    fireEvent.click(await screen.findByRole("button", { name: "移除入门课程" }));
+    const text = screen.getByRole("button", { name: "移除" }).parentElement!.textContent!;
+    expect(text).toMatch(/没保存/);
+    expect(text).toMatch(/只做过听写/);
+    expect(text).toMatch(/练习/);
+  });
+
   it("shows the source notice and the day themes in Chinese", async () => {
     await loadCatalog("zh-CN");
     setup(course(true), "zh-CN");
