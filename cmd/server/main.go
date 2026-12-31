@@ -16,6 +16,7 @@ import (
 	"french-learning-app/internal/analyzer"
 	"french-learning-app/internal/application"
 	"french-learning-app/internal/config"
+	"french-learning-app/internal/dictionary"
 	"french-learning-app/internal/embedding"
 	"french-learning-app/internal/exam"
 	"french-learning-app/internal/extractor"
@@ -167,6 +168,16 @@ func run() error {
 		cfg.ListeningDaily.Source, onOff(cfg.ListeningDaily.AutoPrepare), cfg.ListeningDaily.Notify, cfg.ListeningDaily.Location)
 	log.Printf("embedding provider: %s", cfg.Embedding.Provider)
 
+	dictionaryService := dictionary.NewService(cfg.Dictionary.File, 0)
+	switch st := dictionaryService.Status(); st.State {
+	case dictionary.StateReady:
+		log.Printf("dictionary: %d entries from the configured file", st.Entries)
+	case dictionary.StateError:
+		log.Printf("dictionary: not usable: %s", st.Message)
+	default:
+		log.Printf("dictionary: off (FLH_DICTIONARY_FILE is not set)")
+	}
+
 	libraryService := application.NewKnowledgeLibraryService(
 		conceptRepo, knowledgeRepo, entryRepo, analysisRepo, feedbackRepo, effectiveAnnotationSvc,
 	)
@@ -178,6 +189,9 @@ func run() error {
 		// Mistake Notebook v1: read-only views plus explicit retry marks; its
 		// Grammar/Vocabulary views reuse the library search and support rules.
 		transporthttp.WithMistakeNotebook(application.NewMistakeNotebookService(sqlite.NewNotebookRepository(db), sourceResolver, entryRepo, libraryService)),
+		// Local dictionary for click-a-word lookup: read once here, never
+		// fetched; a bad file leaves the lookup saying why, not the server down.
+		transporthttp.WithDictionary(dictionaryService),
 		transporthttp.WithVocabulary(application.NewVocabularyService(sqlite.NewVocabularyRepository(db), libraryService)),
 		transporthttp.WithContentErrorReports(application.NewContentErrorReportService(sqlite.NewContentErrorReportRepository(db))),
 		transporthttp.WithSavedPhrases(application.NewSavedPhraseService(sqlite.NewSavedPhraseRepository(db))),
