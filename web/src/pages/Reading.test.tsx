@@ -239,6 +239,33 @@ describe("Reading (private workbench)", () => {
     expect(screen.getByLabelText("Your answer to question 3")).toHaveValue("réponse-privée-123");
   });
 
+  it("I missed it saves nothing by itself, then one click saves it to the Mistake Notebook", async () => {
+    const server = newServer([lessonView()]);
+    serve(server);
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    fireEvent.change(await screen.findByLabelText("Your answer to question 3"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const q3 = screen.getByRole("group", { name: "Reference for question 3" });
+    expect(within(q3).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+    fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+    expect(writes(server)).toEqual([]); // the self-check alone stores nothing
+    expect(within(q3).getByText(/Not saved yet/)).toBeInTheDocument();
+    fireEvent.click(within(q3).getByRole("button", { name: "Save to Mistake Notebook" }));
+    expect(await within(q3).findByText(/Saved to your Mistake Notebook as learning record #88/)).toBeInTheDocument();
+    const posts = writes(server);
+    expect(posts.map((c) => c.path)).toEqual(["/api/captures"]);
+    const doc = JSON.parse(posts[0].body) as { original_input: string; source_ref: unknown; source: string };
+    expect(doc.source).toBe("manual");
+    expect(doc.original_input).toBe(items[2].question);
+    expect(doc.source_ref).toEqual({ type: "reading_item", record_id: 1, item: 3 });
+    expect(within(q3).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+    // "I got it" never offers the save.
+    const q1 = screen.getByRole("group", { name: "Reference for question 1" });
+    fireEvent.click(within(q1).getByRole("button", { name: "I got it" }));
+    expect(within(q1).queryByRole("button", { name: "Save to Mistake Notebook" })).toBeNull();
+  });
+
   it("sends the typed answer with the record only when the learner ticks it (Mistake Notebook)", async () => {
     const server = newServer([lessonView()]);
     serve(server);

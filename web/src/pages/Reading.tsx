@@ -765,6 +765,7 @@ function Revealed({
 }) {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
+  const [quickSaved, setQuickSaved] = useState(false);
   return (
     <div className="listening-reveal" role="group" aria-label={t("reading.reveal.region", { n: index + 1 })}>
       <p>
@@ -821,12 +822,15 @@ function Revealed({
         <button type="button" aria-pressed={check === "missed"} onClick={() => onCheck("missed")}>
           {t("reading.check.missed")}
         </button>
-        {!saving ? (
+        {!saving && !quickSaved ? (
           <button type="button" className="ghost" onClick={() => setSaving(true)}>
             {t("reading.save.open")}
           </button>
         ) : null}
       </div>
+      {check === "missed" && !saving ? (
+        <QuickSaveMissed view={view} exercise={exercise} item={item} index={index} onSaved={() => setQuickSaved(true)} onOpenRecord={onOpenRecord} />
+      ) : null}
       {saving ? (
         <SaveMissedPoint view={view} exercise={exercise} item={item} index={index} answer={answer} onCancel={() => setSaving(false)} onOpenRecord={onOpenRecord} />
       ) : null}
@@ -848,6 +852,76 @@ export function missedPointContext(view: ReadingLessonView, exercise: ReadingExe
   lines.push(`Reference answer: ${item.reference_answer}`);
   lines.push(`Exercise #${exercise.id} (${exercise.generator}); practice material, not an official exam item.`);
   return lines.join("\n");
+}
+
+// QuickSaveMissed is the one-step save offered after "I missed it". The
+// self-check itself stores nothing; this button is the explicit confirmation.
+// The record's original input is the question as stored, the context and
+// source_ref are the same as the full form's (no typed answer is sent).
+function QuickSaveMissed({
+  view,
+  exercise,
+  item,
+  index,
+  onSaved,
+  onOpenRecord,
+}: {
+  view: ReadingLessonView;
+  exercise: ReadingExercise;
+  item: ReadingItem;
+  index: number;
+  onSaved: () => void;
+  onOpenRecord?: (entryId: number) => void;
+}) {
+  const { t } = useI18n();
+  const [captureId] = useState(() => `reading-${view.lesson.id}-${exercise.id}-${index + 1}-${randomOperationId()}`);
+  const [state, setState] = useState<SaveState>({ status: "editing" });
+  const send = async () => {
+    setState({ status: "saving" });
+    try {
+      const result = await api.importCapture(
+        JSON.stringify({
+          schema_version: "learning_capture_v1",
+          capture_id: captureId,
+          source: "manual",
+          original_input: item.question,
+          original_context: missedPointContext(view, exercise, item),
+          source_ref: sourceRef("reading_item", exercise.id, index),
+        }),
+      );
+      setState({ status: "saved", entryId: result.entry_id, created: result.created });
+      onSaved();
+    } catch (e) {
+      const dup = alreadySaved(e);
+      if (dup !== null) {
+        setState({ status: "saved", entryId: dup, created: false, duplicate: true });
+        onSaved();
+      } else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describe(e) });
+    }
+  };
+  if (state.status === "saved")
+    return (
+      <div className="banner success" role="status">
+        {t(state.duplicate ? "notebook.save.duplicate" : "reading.quick.saved", { id: state.entryId })}{" "}
+        {onOpenRecord ? (
+          <button type="button" className="ghost" onClick={() => onOpenRecord(state.entryId)}>
+            {t("reading.save.openRecord", { id: state.entryId })}
+          </button>
+        ) : null}
+      </div>
+    );
+  return (
+    <div className="banner info" role="group" aria-label={t("reading.quick.region", { n: index + 1 })}>
+      <p className="hint">{t("reading.quick.hint")}</p>
+      {state.status === "unknown" ? <p role="alert">{t("reading.save.unknown")}</p> : null}
+      {state.status === "error" ? <p role="alert">{t("reading.save.failed", { message: state.message })}</p> : null}
+      <div className="actions">
+        <button type="button" className="primary" onClick={() => void send()} disabled={state.status === "saving"}>
+          {t("reading.quick.save")}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 type SaveState =
