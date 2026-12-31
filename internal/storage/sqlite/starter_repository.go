@@ -168,7 +168,10 @@ func (r *StarterRepository) Remove(ctx context.Context) (domain.StarterRemoval, 
 			(SELECT COUNT(*) FROM reading_exercises WHERE lesson_id = ?1 AND generator <> ?2) +
 			(SELECT COUNT(*) FROM reading_preparations WHERE lesson_id = ?1) +
 			(SELECT COUNT(*) FROM learning_capture_sources WHERE source_type = 'reading_item'
-				AND record_id IN (SELECT id FROM reading_exercises WHERE lesson_id = ?1))`, 2,
+				AND record_id IN (SELECT id FROM reading_exercises WHERE lesson_id = ?1)) +
+			(SELECT COUNT(*) FROM saved_phrases WHERE source_kind = 'reading'
+				AND source_id IN (SELECT id FROM reading_passages WHERE lesson_id = ?1)) +
+			(SELECT COUNT(*) FROM content_error_reports WHERE kind = 'reading' AND content_id = CAST(?1 AS TEXT))`, 2,
 			[]string{`DELETE FROM reading_exercises WHERE lesson_id = ?`, `DELETE FROM reading_passages WHERE lesson_id = ?`, `DELETE FROM reading_lessons WHERE id = ?`}},
 		{stored.Listening, `SELECT
 			(SELECT COUNT(*) FROM listening_transcripts WHERE material_id = ?1 AND version <> 1) +
@@ -177,7 +180,10 @@ func (r *StarterRepository) Remove(ctx context.Context) (domain.StarterRemoval, 
 			(SELECT COUNT(*) FROM listening_playlist_items WHERE material_id = ?1) +
 			(SELECT COUNT(*) FROM listening_notifications WHERE exercise_id IN (SELECT id FROM listening_exercises WHERE material_id = ?1)) +
 			(SELECT COUNT(*) FROM learning_capture_sources WHERE source_type = 'listening_item'
-				AND record_id IN (SELECT id FROM listening_exercises WHERE material_id = ?1))`, 2,
+				AND record_id IN (SELECT id FROM listening_exercises WHERE material_id = ?1)) +
+			(SELECT COUNT(*) FROM saved_phrases WHERE source_kind = 'listening'
+				AND source_id IN (SELECT id FROM listening_transcripts WHERE material_id = ?1)) +
+			(SELECT COUNT(*) FROM content_error_reports WHERE kind = 'listening' AND content_id = CAST(?1 AS TEXT))`, 2,
 			[]string{`DELETE FROM listening_exercises WHERE material_id = ?`, `DELETE FROM listening_transcripts WHERE material_id = ?`, `DELETE FROM listening_materials WHERE id = ?`}},
 		{stored.Writing, `SELECT (SELECT COUNT(*) FROM writing_drafts WHERE task_id = ?1)`, 1,
 			[]string{`DELETE FROM writing_tasks WHERE id = ?`}},

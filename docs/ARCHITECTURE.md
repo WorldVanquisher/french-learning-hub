@@ -1979,6 +1979,9 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
   their words even without `notes=true`.
   Analyses and the Concept catalogue are **not** exported (a saved term carries its own Concept's
   identity); extending the scope is an owner decision.
+  Saved phrases (§4.8.2) and content error reports (§4.8.3) are **not** in this export either: they
+  live in `app.db` and travel with a whole-database backup; the reports have their own JSON
+  download (`GET /content-error-reports/export`) and the saved phrases an Anki file.
 - Texts (transcripts; notes and drafts) are included only on request. Each is `included`,
   `omitted` or `absent`. Audio and credentials are never exported.
 - Each Speaking transcript version carries `transcriber` (the provenance of the machine
@@ -2200,7 +2203,8 @@ provider off. No migration: it uses only the Reading, Listening and Writing tabl
 - **Removal** (`POST /starter-course/remove`) deletes a starter row with its starter
   passage, transcript and exercise only when the learner has not worked on it (no
   writing draft, no new passage or transcript version, no generated exercise or
-  preparation, no playlist item or notification, no saved mistake); the others are
+  preparation, no playlist item or notification, no saved mistake, no saved phrase taken from it
+  and no content error report about it); the others are
   kept and listed. The learner's own records are never touched.
 - **Home** shows the course with its source notice, "Start day 1" and each day's
   three parts; Reading and Listening label a starter exercise as machine-written.
