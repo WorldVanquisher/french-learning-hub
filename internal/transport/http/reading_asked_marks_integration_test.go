@@ -96,7 +96,10 @@ func setupAskedMarks(t *testing.T) *askedFixture {
 		}
 		unitOf[q] = view.Units[0].Unit.ID
 	}
-	for target, q := range map[string]string{"depuis": askedQ1, "en train de": askedQ2, "chaudière": askedQ3, "il y a": askedQ4} {
+	// A slice, not a map: the Concept IDs (and so the order of "concepts") must not
+	// depend on map iteration order.
+	for _, tq := range [][2]string{{"depuis", askedQ1}, {"en train de", askedQ2}, {"chaudière", askedQ3}, {"il y a", askedQ4}} {
+		target, q := tq[0], tq[1]
 		unit := unitOf[q]
 		c, _, err := concepts.CreateConcept(ctx, domain.ConceptIdentity{Target: target, PedagogicalIntent: "intent " + target}, &unit, true)
 		if err != nil {

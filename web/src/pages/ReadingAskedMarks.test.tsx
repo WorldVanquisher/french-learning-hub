@@ -4,6 +4,7 @@
 // learner's own question with a link to its record. Overlapping saved-word marks
 // and asked marks are one button, so neither hides the other.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n";
 import { Reading } from "./Reading";
@@ -172,5 +173,32 @@ describe("Reading: mark the structures I asked about", () => {
     fireEvent.click(askedToggle());
     await screen.findByText("None of the structures you asked about appears in this passage.");
     expect(asked(passage)).toEqual([]);
+  });
+
+  // Review of flh-marks2: `all: unset` on an asked-only mark (higher specificity) used
+  // to wipe the dashed underline set by the lower-specificity `.asked-mark` rule, so
+  // an asked-only mark showed no extent. The rule that unsets must set it again.
+  it("keeps the dashed underline on a mark that is only an asked structure", () => {
+    const css = readFileSync("src/styles.css", "utf8");
+    const rule = css.match(/\.reading-paragraph \.asked-mark:not\(\.saved-mark\)\s*\{([^}]*)\}/);
+    expect(rule).not.toBeNull();
+    const body = rule![1];
+    expect(body).toMatch(/all:\s*unset/);
+    expect(body.slice(body.search(/all:\s*unset/))).toMatch(/border-bottom:\s*2px dashed/);
+  });
+
+  // Review of flh-marks2: the date shown is the learner's local day, as Prior
+  // questions shows it, not the UTC day cut from the timestamp.
+  it("shows the local day the question was asked", async () => {
+    const late = "2026-12-02T03:30:00Z";
+    const fixture = askedFixture();
+    fixture.concepts[1].questions = [{ ...question(32, "technicien ou technicienne ?"), created_at: late }];
+    serve(fixture);
+    const passage = await open();
+    fireEvent.click(askedToggle());
+    fireEvent.click(await within(passage).findByRole("button", { name: "You asked about: technicien" }));
+    const d = new Date(late);
+    const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    expect(within(passage).getByRole("group", { name: "Your questions about technicien" }).textContent).toContain(`You asked on ${local}:`);
   });
 });

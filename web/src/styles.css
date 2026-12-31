@@ -1283,7 +1283,8 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 /* Structures the learner asked about (Reading only): a dashed underline in another colour and a raised "?", so they are
    told apart from saved words (dotted underline, green tint) and from saved phrases (CSS highlight). A span that is
    both is one button with both looks. */
-.reading-paragraph .asked-mark:not(.saved-mark) { all: unset; cursor: pointer; border-radius: 3px; padding: 0 1px; }
+/* `all: unset` here outranks the rule below, so the underline is set again after it. */
+.reading-paragraph .asked-mark:not(.saved-mark) { all: unset; cursor: pointer; border-radius: 3px; padding: 0 1px; border-bottom: 2px dashed var(--asked-mark, #7b4fa6); }
 .reading-paragraph .asked-mark { border-bottom: 2px dashed var(--asked-mark, #7b4fa6); }
 .reading-paragraph .asked-mark::after { content: "?"; font-size: 0.7em; vertical-align: super; margin-left: 1px; color: var(--asked-mark, #7b4fa6); }
 .reading-paragraph .asked-mark:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

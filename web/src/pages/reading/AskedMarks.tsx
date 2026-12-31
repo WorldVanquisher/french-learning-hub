@@ -110,6 +110,14 @@ export function AskedMarksSwitch({
   );
 }
 
+// localDay is the learner's own calendar day of a timestamp (YYYY-MM-DD), as Prior
+// questions shows it; the UTC day would be the next one for an evening question.
+const localDay = (at: string) => {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return at.slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 // AskedCards is the part of an open mark's card about the learner's questions: each
 // Concept with the records it came from, each linked to its record.
 export function AskedCards({ ids, concepts, onOpenRecord }: { ids: number[]; concepts: Map<number, ReadingAskedConcept>; onOpenRecord?: (entryId: number) => void }) {
@@ -125,7 +133,7 @@ export function AskedCards({ ids, concepts, onOpenRecord }: { ids: number[]; con
             {c.questions.map((q) => (
               <Fragment key={q.entry_id}>
                 <span className="hint saved-mark-source">
-                  {t("reading.asked.youAsked", { date: q.created_at.slice(0, 10) })} <span className="asked-mark-question">{q.original_input}</span>
+                  {t("reading.asked.youAsked", { date: localDay(q.created_at) })} <span className="asked-mark-question">{q.original_input}</span>
                   {onOpenRecord ? (
                     <>
                       {" "}

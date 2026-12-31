@@ -1488,8 +1488,9 @@ only through §4.1. Migration `016`.
   says so); at most 2000 terms. A mark carries its Concepts; each Concept lists
   its supporting units' records (one per record, by entry ID, at most 5, with
   the count before the cut): the learner's original input and context and when it
-  was asked. Clicking or pressing a mark opens them, each with a button that
-  opens the record. No exercise is read, so a mark never depends on a question
+  was asked. Clicking or pressing a mark opens a card with each question's
+  original input and the local day it was asked (the context is in the answer but
+  not shown), each with a button that opens the record. No exercise is read, so a mark never depends on a question
   or its answer; until the shown exercise's answers are revealed the page draws
   no asked mark that overlaps one of its evidence excerpts (and says so), and
   marks are never put on questions, answers or evidence quotes. An asked mark has
