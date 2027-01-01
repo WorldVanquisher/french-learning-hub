@@ -495,6 +495,7 @@ function Workbench() {
             }}
             onOpenSource={(open) => openSource(open, { kind: "today" })}
             onShow={showFromNav}
+            onOpenVocabulary={() => openHome("vocabulary")}
           />
         ) : null}
         {view === "home" ? <LearningHome<HomeTarget | "exam"> sections={HOME_WITH_EXAM} onOpen={openHome} lead={

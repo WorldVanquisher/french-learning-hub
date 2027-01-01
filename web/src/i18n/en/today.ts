@@ -24,6 +24,8 @@ export const messages = {
   "today.nothingYet": "Nothing to review yet. Start a Speaking prompt or a workbook lesson; what needs your action will appear here.",
   "today.startSpeaking": "Start a Speaking prompt",
   "today.startWorkbook": "Open the workbook lessons",
+  "today.vocabularyHint": "Words you save are kept in Vocabulary, and mistakes you save in the Mistake Notebook; a mistake comes here once you mark it for retry.",
+  "today.openVocabulary": "Open Vocabulary",
   "today.history": "Saved so far, including anything listed above: {notebook} saved mistakes, {takes} Speaking takes.",
   "today.historyNotebook": "Mistake Notebook",
   "today.historySpeaking": "Speaking",

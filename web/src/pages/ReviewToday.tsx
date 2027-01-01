@@ -62,10 +62,14 @@ export function ReviewToday({
   onOpenSpeaking,
   onOpenSource,
   onShow,
+  onOpenVocabulary,
 }: {
   onOpenSpeaking: (exerciseId: number, takeId?: number) => void;
   onOpenSource: (open: SourceOpen) => void;
   onShow: (view: "speaking" | "listening" | "notebook") => void;
+  // Opens the Mistake Notebook's Vocabulary view (saved words), as Home's
+  // Vocabulary card does. Saved words are never part of this queue.
+  onOpenVocabulary?: () => void;
 }) {
   const { t, tp, locale } = useI18n();
   const word = (prefix: string, code: string) => {
@@ -288,6 +292,24 @@ export function ReviewToday({
         </p>
       ) : null;
     if (items.length === 0 && hiddenHere > 0) return showHidden;
+    // An empty queue also says where saved words are (DF-001): a learner who
+    // saved words yesterday would otherwise think they were lost.
+    // withNotebook: the "nothing yet" state has no notebook button of its own.
+    const vocabulary = (withNotebook: boolean) => (
+      <p className="hint today-vocabulary">
+        {t("today.vocabularyHint")}{" "}
+        {onOpenVocabulary ? (
+          <button type="button" className="ghost" onClick={onOpenVocabulary}>
+            {t("today.openVocabulary")}
+          </button>
+        ) : null}{" "}
+        {withNotebook ? (
+          <button type="button" className="ghost" onClick={() => onShow("notebook")}>
+            {t("today.openNotebook")}
+          </button>
+        ) : null}
+      </p>
+    );
     if (items.length === 0)
       return hasHistory ? (
         <div className="today-empty" data-empty="all-done">
@@ -300,6 +322,7 @@ export function ReviewToday({
               {t("today.openSpeaking")}
             </button>
           </div>
+          {vocabulary(false)}
         </div>
       ) : (
         <div className="today-empty" data-empty="nothing-yet">
@@ -312,6 +335,7 @@ export function ReviewToday({
               {t("today.startWorkbook")}
             </button>
           </div>
+          {vocabulary(true)}
         </div>
       );
     return (
