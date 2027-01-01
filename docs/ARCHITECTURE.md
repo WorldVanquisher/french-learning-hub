@@ -4207,7 +4207,12 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   drafts, selection and practice answers, never its self-checks), so a reload,
   a lost connection or signing in again finds it, with a note that it is not
   saved yet. It is never sent: the page's explicit save is still the only
-  write, and a successful save drops it. A kept text expires after 14 days.
+  write, and a successful save drops it, except text typed while that save
+  was on its way, which stays kept for the next version. In the Writing and
+  Speaking editors, when nothing is kept for the version being edited, the
+  newest text kept for an earlier version (saved meanwhile on another device,
+  or by a save whose answer was lost) is taken over and moved, unless it is
+  already one of the saved versions. A kept text expires after 14 days.
   Make practice keeps a restored draft only while its record is at the same
   source version, and an approved stage only while the record is still marked
   for retry.

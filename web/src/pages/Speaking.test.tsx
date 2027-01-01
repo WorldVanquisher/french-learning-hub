@@ -859,6 +859,31 @@ describe("Speaking: lost answers and retries never stack a second attempt", () =
     expect(server.exercises[0].transcripts).toHaveLength(1);
   });
 
+  // OS-005: the confirmation was saved but its answer was lost, and the learner
+  // went on typing. After a reload the editor is at version 2; the text kept
+  // under version 1 is not that saved version, so version 2 takes it over.
+  it("text typed after a confirmation whose answer was lost comes back in the next version after a reload", async () => {
+    installMedia("grant");
+    const server = newServer({ exercises: [typedTake(exerciseView(1))] });
+    serve(server);
+    await openExercise(server);
+    const take = screen.getByRole("region", { name: "Take 1" });
+    fireEvent.change(within(take).getByLabelText("Transcript of take 1, version 1"), { target: { value: transcriptV1 } });
+    server.lose = /\/transcripts$/;
+    fireEvent.click(within(take).getByRole("button", { name: "Confirm as version 1" }));
+    await within(take).findByRole("alert");
+    const more = `${transcriptV1} Et toi ?`;
+    fireEvent.change(within(take).getByLabelText("Transcript of take 1, version 1"), { target: { value: more } });
+    cleanup();
+    server.lose = undefined;
+    window.history.replaceState(null, "", "/"); // a fresh start through the list
+    await openExercise(server);
+    const again = screen.getByRole("region", { name: "Take 1" });
+    expect(server.exercises[0].transcripts.map((x) => x.text)).toEqual([transcriptV1]);
+    expect(within(again).getByLabelText("Transcript of take 1, version 2")).toHaveValue(more);
+    expect(within(again).getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
+  });
+
   it("after a reload, says how to retry a failed transcription and keeps the typing path open", async () => {
     installMedia("grant");
     const v = exerciseView(1);

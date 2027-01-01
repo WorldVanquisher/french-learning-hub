@@ -301,6 +301,32 @@ describe("Notebook to practice", () => {
     expect(screen.getByLabelText("Try again (not saved)")).toHaveValue("Parce qu'elle préfere l'");
   });
 
+  // OS-005 check: Make practice keeps one entry per page, not per version, and
+  // an approval never drops it, so an edit made while the approval is on its
+  // way is neither replaced nor lost.
+  it("an edit made while the approval is on its way stays, in the practice and on this device", async () => {
+    serve([accentItem(1)]);
+    const online = globalThis.fetch;
+    let release!: () => void;
+    const answered = new Promise<void>((r) => (release = r));
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if ((init?.method ?? "GET").toUpperCase() === "PUT") await answered;
+      return online(input, init);
+    }) as unknown as typeof fetch;
+    renderPage();
+    await screen.findByRole("heading", { name: "Make practice from your notes" });
+    fireEvent.click(checkbox(1));
+    fireEvent.click(screen.getByRole("button", { name: "Preview 1 draft" }));
+    await screen.findByRole("heading", { name: "1 practice draft" });
+    fireEvent.click(screen.getByRole("button", { name: "Approve and add 1 record to Review Today" }));
+    fireEvent.change(screen.getByLabelText("Practice question (you can edit it)"), { target: { value: "Pourquoi Hélène étudie-t-elle le soir ?" } });
+    await act(async () => release());
+    await screen.findByRole("heading", { name: "Added to Review Today" });
+    expect(window.localStorage.getItem("flh.kept.v1:notebook-practice")).toContain("Pourquoi Hélène étudie-t-elle le soir ?");
+    fireEvent.click(screen.getByRole("button", { name: "Practise these drafts now" }));
+    expect(document.querySelector(".practice-question")!.textContent).toBe("Pourquoi Hélène étudie-t-elle le soir ?");
+  });
+
   describe("after Reveal: differences, and practising only what is not yet right", () => {
     const REF = "Parce qu'elle travaille à l'hôpital la journée — « c'est ça » !";
     async function practise(items: NotebookItem[]) {
@@ -406,6 +432,21 @@ describe("Notebook to practice", () => {
       await practise([accentItem(1, { title: "T1" }), accentItem(2, { title: "T2" })]);
       answer("Parce qu'elle travaille à l'hôpi");
       cleanup();
+      renderPage();
+      expect(await screen.findByText(/Your practice drafts and answers from earlier on this device are back/)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Item 1 of 2" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Try again (not saved)")).toHaveValue("Parce qu'elle travaille à l'hôpi");
+    });
+
+    // OS-005 check: a newer version of the source saved since (another device)
+    // does not change the record's own link, so nothing kept is left out.
+    it("keeps the drafts and the answers when a newer version of the source was saved since", async () => {
+      const items = [accentItem(1, { title: "T1" }), accentItem(2, { title: "T2" })];
+      await practise(items);
+      answer("Parce qu'elle travaille à l'hôpi");
+      cleanup();
+      items[0].latest_version = 2;
+      serve(items);
       renderPage();
       expect(await screen.findByText(/Your practice drafts and answers from earlier on this device are back/)).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Item 1 of 2" })).toBeInTheDocument();

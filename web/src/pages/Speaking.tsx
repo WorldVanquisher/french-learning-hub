@@ -2,7 +2,7 @@ import { OperatorHint } from "../components/OperatorHint";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
-import { useKeptText } from "../keptText";
+import { useKeptText, versionKeys } from "../keptText";
 import { describeFailure, useBackOnline } from "../signedOut";
 import { AboutThisPage, useNarrowScreen } from "../components/AboutThisPage";
 import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
@@ -1379,7 +1379,11 @@ function TranscriptEditor({
   const fromMachine = !latest && machine?.text ? machine : null;
   const next = (latest?.version ?? 0) + 1;
   // The unconfirmed text of version `next` is kept on this device (keptText.ts).
-  const { text, setText, restored, saved } = useKeptText(`speaking:${take.id}:${next}`, latest?.text ?? fromMachine?.text ?? "");
+  const kept = versionKeys(`speaking:${take.id}`, next);
+  const { text, setText, restored, saved } = useKeptText(kept.key, latest?.text ?? fromMachine?.text ?? "", {
+    earlier: kept.earlier,
+    saved: view.transcripts.filter((s) => s.take_id === take.id).map((s) => s.text),
+  });
   // `unknown`: no answer arrived, so this version may or may not be saved
   // until it is checked.
   const [state, setState] = useState<{ status: "idle" | "saving" | "checking" } | { status: "error"; message: string; unknown?: boolean }>({ status: "idle" });

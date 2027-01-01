@@ -17,7 +17,7 @@ import type {
   WritingTaskView,
 } from "../types/writing";
 import { describeFailure } from "../signedOut";
-import { useKeptText } from "../keptText";
+import { useKeptText, versionKeys } from "../keptText";
 import { AboutThisPage } from "../components/AboutThisPage";
 import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { randomOperationId } from "./annotationOperation";
@@ -377,6 +377,7 @@ function TaskScreen({
         key={latest?.id ?? 0}
         taskId={v.task.id}
         latest={latest}
+        savedTexts={v.drafts.map((d) => d.text)}
         promptId={v.task.prompt_id}
         justSaved={justSaved}
         onSaved={(version) => {
@@ -454,12 +455,14 @@ function ComparePanel({ drafts, current }: { drafts: WritingDraft[]; current: Wr
 function EditorPanel({
   taskId,
   latest,
+  savedTexts,
   promptId,
   justSaved = null,
   onSaved,
 }: {
   taskId: number;
   latest: WritingDraft | null;
+  savedTexts: string[];
   promptId: string | null;
   justSaved?: number | null;
   onSaved: (version: number) => void;
@@ -467,7 +470,8 @@ function EditorPanel({
   const { t, tp } = useI18n();
   const next = (latest?.version ?? 0) + 1;
   // The unsaved text of version `next` is kept on this device (keptText.ts).
-  const { text, setText, restored, saved } = useKeptText(`writing:${taskId}:${next}`, latest?.text ?? "");
+  const kept = versionKeys(`writing:${taskId}`, next);
+  const { text, setText, restored, saved } = useKeptText(kept.key, latest?.text ?? "", { earlier: kept.earlier, saved: savedTexts });
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const [state, setState] = useState<{ status: "idle" | "saving" } | { status: "error"; message: string }>({ status: "idle" });
   const [example, setExample] = useState<string | null>(null);

@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { restoreReturnAddress } from "../signedOut";
+import { writeKept } from "../keptText";
 import PublicDemoApp from "../PublicDemoApp";
 import { messages as writingEn } from "../i18n/en/writing";
 import { messages as writingZh } from "../i18n/zh-CN/writing";
@@ -411,6 +412,62 @@ describe("Writing (private workbench)", () => {
     await waitFor(() => expect(server.tasks[0].drafts.map((d) => d.text)).toEqual(["Bonjour Sophie, merci pour"]));
     await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.startsWith("flh.kept.v1:"))).toEqual([]));
     expect(screen.queryByText(/^No connection:/)).toBeNull();
+  });
+
+  // OS-005: a text kept for version 1 stays under that version's key when
+  // version 1 was saved without this page knowing (another device, a lost
+  // answer). The editor then opens version 2 and takes the kept text over.
+  it("a text kept for a version that was saved meanwhile comes back in the next version's editor", async () => {
+    const mine = "Bonjour Sophie, merci pour ton invitation. Je viendrai samedi.";
+    writeKept("writing:1:1", mine);
+    serve(newServer([taskView(1, ["Bonjour Sophie."])]));
+    await openTask();
+    expect(await screen.findByLabelText("Text of version 2")).toHaveValue(mine);
+    expect(screen.getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
+    cleanup();
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByLabelText("Text of version 2")).toHaveValue(mine);
+  });
+
+  it("a kept text that is already a saved version is not brought back", async () => {
+    writeKept("writing:1:1", "Bonjour Sophie.");
+    serve(newServer([taskView(1, ["Bonjour Sophie.", "Bonjour Sophie, à samedi."])]));
+    await openTask();
+    expect(await screen.findByLabelText("Text of version 3")).toHaveValue("Bonjour Sophie, à samedi.");
+    expect(screen.queryByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeNull();
+  });
+
+  // OS-005: text typed while the save is on its way is neither replaced by the
+  // saved version nor dropped from this device.
+  it("text typed while a save is on its way stays, in the next version's editor and through a reload", async () => {
+    const server = newServer([taskView(1)]);
+    serve(server);
+    const online = globalThis.fetch;
+    let release!: () => void;
+    const answered = new Promise<void>((r) => (release = r));
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const res = await online(input, init);
+      if (init?.method === "POST") await answered;
+      return res;
+    }) as unknown as typeof fetch;
+    await openEmptyTask();
+    fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Bonjour Sophie." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Bonjour Sophie. Je viendrai samedi." } });
+    await act(async () => release());
+    expect(await screen.findByLabelText("Text of version 2")).toHaveValue("Bonjour Sophie. Je viendrai samedi.");
+    expect(server.tasks[0].drafts.map((d) => d.text)).toEqual(["Bonjour Sophie."]);
+    cleanup();
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByLabelText("Text of version 2")).toHaveValue("Bonjour Sophie. Je viendrai samedi.");
   });
 
   // W2D-002: the service restarted, so the session is gone. One notice; the

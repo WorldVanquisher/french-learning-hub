@@ -1116,6 +1116,35 @@ describe("ST-002/ST-003: a lesson stays put on reload and phone Back leads to th
     expect(screen.getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
     // Nothing typed was sent anywhere.
   });
+
+  // OS-005 check: the typed answers are kept per exercise, not per saved
+  // version, and saving a mistake never drops them; an answer changed while
+  // that save is on its way is still there after a reload.
+  it("an answer changed while a mistake is being saved is kept through a reload", async () => {
+    const server = newServer([lessonView()]);
+    serve(server);
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    const release = holdCaptures();
+    const answer = await screen.findByLabelText("Your answer to question 3");
+    fireEvent.change(answer, { target: { value: "le mardi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const group = screen.getByRole("group", { name: "Reference for question 3" });
+    fireEvent.click(within(group).getByRole("button", { name: "I missed it" }));
+    fireEvent.click(within(group).getByRole("checkbox", { name: "Include my answer in the record: le mardi" }));
+    fireEvent.click(within(group).getByRole("button", { name: "Save to Mistake Notebook" }));
+    fireEvent.change(answer, { target: { value: "le jeudi, je crois" } });
+    await act(async () => release());
+    expect(await within(group).findByText(/Saved to your Mistake Notebook as learning record/)).toBeInTheDocument();
+    expect(answer).toHaveValue("le jeudi, je crois");
+    cleanup();
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByLabelText("Your answer to question 3")).toHaveValue("le jeudi, je crois");
+  });
 });
 
 describe("ST-004: on a phone the lesson's French comes first", () => {

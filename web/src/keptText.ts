@@ -44,32 +44,60 @@ export function dropKept(key: string): void {
   }
 }
 
+// A text kept for version N stays under that key when N was saved without this
+// page knowing (a lost answer, another device): the editor then opens N+1. So
+// when nothing is kept for `key`, the newest text kept for an earlier version is
+// taken over, unless it is already one of the saved versions.
+export type KeptVersions = { earlier: string[]; saved: string[] };
+
+const plain = (text: string) => text.replace(/\r\n/g, "\n").trim();
+
+// versionKeys names `next` and the versions before it, newest first.
+export function versionKeys(prefix: string, next: number): { key: string; earlier: string[] } {
+  return { key: `${prefix}:${next}`, earlier: Array.from({ length: next - 1 }, (_, i) => `${prefix}:${next - 1 - i}`) };
+}
+
+// Opened: `from` is the earlier key the text was taken from, dropped once the
+// text is kept under `key`.
+type Opened = { key: string; text: string; restored: boolean; from?: string };
+
+function openKept(key: string, initial: string, versions?: KeptVersions): Opened {
+  const own = readKept<string>(key);
+  if (typeof own === "string" && own !== initial) return { key, text: own, restored: true };
+  const saved = (versions?.saved ?? []).map(plain);
+  for (const from of versions?.earlier ?? []) {
+    const kept = readKept<string>(from);
+    if (typeof kept === "string" && plain(kept) && !saved.includes(plain(kept))) return { key, text: kept, restored: true, from };
+  }
+  return { key, text: initial, restored: false };
+}
+
 // useKeptText is useState for one text field whose unsaved text is kept under
 // `key`. It starts from the kept text when there is one that differs from
 // `initial` (`restored` says so, for the page to tell the learner), otherwise
 // from `initial`. Typing keeps the text; typing it back to `initial` drops it.
-// `saved()` is called after the explicit save succeeded.
-export function useKeptText(key: string, initial: string) {
-  const [state, setState] = useState(() => {
-    const kept = readKept<string>(key);
-    return typeof kept === "string" && kept !== initial ? { key, text: kept, restored: true } : { key, text: initial, restored: false };
-  });
+// `saved()` is called after the explicit save succeeded; text typed while that
+// save was on its way stays kept, so the editor of the next version takes it over.
+export function useKeptText(key: string, initial: string, versions?: KeptVersions) {
+  const [state, setState] = useState<Opened>(() => openKept(key, initial, versions));
   const initialRef = useRef(initial);
   initialRef.current = initial;
   // A new key (another task, take or version) starts again from its own kept text.
   let current = state;
   if (state.key !== key) {
-    const kept = readKept<string>(key);
-    current = typeof kept === "string" && kept !== initial ? { key, text: kept, restored: true } : { key, text: initial, restored: false };
+    current = openKept(key, initial, versions);
     setState(current);
   }
+  const textRef = useRef(current.text);
+  textRef.current = current.text;
   useEffect(() => {
     if (current.text === initialRef.current) dropKept(current.key);
     else writeKept(current.key, current.text);
+    if (current.from) dropKept(current.from);
   }, [current.key, current.text]);
   const setText = (text: string) => setState((s) => ({ key: s.key, text, restored: s.restored && text.length > 0 }));
   const saved = () => {
-    dropKept(current.key);
+    if (textRef.current === current.text) dropKept(current.key);
     setState((s) => ({ ...s, restored: false }));
   };
   return { text: current.text, setText, restored: current.restored, saved };
