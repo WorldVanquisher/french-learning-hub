@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { useKeptText } from "../keptText";
-import { describeFailure } from "../signedOut";
+import { describeFailure, useBackOnline } from "../signedOut";
 import { AboutThisPage, useNarrowScreen } from "../components/AboutThisPage";
 import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { AccentBar } from "../components/AccentBar";
@@ -62,17 +62,36 @@ type Load<T> = { status: "loading" } | { status: "error"; message: string } | { 
 function useLoad<T>(key: string, load: () => Promise<T>, epoch: number): Load<T> {
   const { t } = useI18n();
   const [state, setState] = useState<{ key: string; epoch: number; load: Load<T> }>({ key, epoch, load: { status: "loading" } });
+  // OBA-005: a read that failed is read again, once, when the connection comes
+  // back (useBackOnline); nothing is resent and a loaded part is left alone.
+  // While a read is on its way, a second signal (its own answer bringing the
+  // connection back) does not start another.
+  const [again, setAgain] = useState(0);
+  const inFlight = useRef(false);
+  useBackOnline(() => {
+    if (!inFlight.current) setAgain((n) => n + 1);
+  }, state.load.status === "error");
   useEffect(() => {
     let active = true;
+    inFlight.current = true;
+    const settle = () => {
+      if (active) inFlight.current = false;
+    };
     load().then(
-      (data) => active && setState({ key, epoch, load: { status: "ready", data } }),
-      (e: unknown) => active && setState({ key, epoch, load: { status: "error", message: describeFailure(t, e) } }),
+      (data) => {
+        settle();
+        if (active) setState({ key, epoch, load: { status: "ready", data } });
+      },
+      (e: unknown) => {
+        settle();
+        if (active) setState({ key, epoch, load: { status: "error", message: describeFailure(t, e) } });
+      },
     );
     return () => {
       active = false;
     };
-    // `load` is recreated each render; `key` and `epoch` identify the request.
-  }, [key, epoch]);
+    // `load` is recreated each render; `key`, `epoch` and `again` identify the request.
+  }, [key, epoch, again]);
   // A reload of the same key keeps showing the last data, so an open editor or
   // a take being played back is never unmounted by a refresh.
   if (state.key === key && (state.epoch === epoch || state.load.status === "ready")) return state.load;

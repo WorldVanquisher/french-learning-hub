@@ -1328,3 +1328,65 @@ describe("ST-004: on a phone the record button comes sooner", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("OBA-005: back online, Speaking reads again by itself", () => {
+  const offlineFirst = (server: Server) => {
+    serve(server);
+    const base = globalThis.fetch;
+    const net = { offline: true };
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (net.offline) throw new TypeError("Failed to fetch");
+      return base(input, init);
+    }) as unknown as typeof fetch;
+    return net;
+  };
+
+  it("the browser's online event: the overview, the prompts and the list load without a press", async () => {
+    const server = newServer();
+    const net = offlineFirst(server);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Speaking" }));
+    expect(await screen.findByText(/Could not load the prompts/)).toBeInTheDocument();
+    const before = server.calls.length;
+    net.offline = false;
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+    const promptsRegion = await screen.findByRole("region", { name: "Speaking prompts" });
+    expect(await within(promptsRegion).findByText(invitation.title)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/Could not load/)).toBeNull());
+    // Reads only, once each: nothing is sent.
+    const after = server.calls.slice(before);
+    expect(after.every((c) => c.method === "GET")).toBe(true);
+    expect(after.filter((c) => c.path === "/api/speaking/prompts")).toHaveLength(1);
+  });
+
+  it("another request getting an answer again (connection back) does the same", async () => {
+    const { noteConnection } = await import("../api/access");
+    const server = newServer();
+    const net = offlineFirst(server);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Speaking" }));
+    expect(await screen.findByText(/Could not load the prompts/)).toBeInTheDocument();
+    net.offline = false;
+    await act(async () => {
+      noteConnection("ok");
+    });
+    const promptsRegion = await screen.findByRole("region", { name: "Speaking prompts" });
+    expect(await within(promptsRegion).findByText(invitation.title)).toBeInTheDocument();
+  });
+
+  it("nothing is read again while the page loaded fine", async () => {
+    const server = newServer();
+    serve(server);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Speaking" }));
+    const promptsRegion = await screen.findByRole("region", { name: "Speaking prompts" });
+    await within(promptsRegion).findByText(invitation.title);
+    const before = server.calls.length;
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(server.calls.slice(before).filter((c) => c.path.startsWith("/api/speaking"))).toHaveLength(0);
+  });
+});

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { currentAccess, currentConnection, onAccessChange, onConnectionChange } from "./api/access";
 import { ApiError, checkConnection, getDictionaryStatus, NetworkError } from "./api/client";
 import { useI18n, type MessageKey } from "./i18n";
@@ -100,6 +100,31 @@ function useRecheckWhenShown(signedOut: boolean) {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [signedOut]);
+}
+
+// useBackOnline calls `again` once each time the connection comes back: the
+// browser says it is online again, or a request gets an answer after none did.
+// For a section whose reads failed with no connection (Speaking, OBA-005): it
+// reads again, once; nothing is ever resent, and `enabled` is false while
+// nothing failed.
+export function useBackOnline(again: () => void, enabled: boolean): void {
+  const ref = useRef(again);
+  ref.current = again;
+  useEffect(() => {
+    if (!enabled) return;
+    let was = currentConnection();
+    const onOnline = () => ref.current();
+    const off = onConnectionChange(() => {
+      const now = currentConnection();
+      if (was === "lost" && now === "ok") ref.current();
+      was = now;
+    });
+    window.addEventListener("online", onOnline);
+    return () => {
+      off();
+      window.removeEventListener("online", onOnline);
+    };
+  }, [enabled]);
 }
 
 // ConnectionNotice: one notice for "no answer at all", in words, with a check
