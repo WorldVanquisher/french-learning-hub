@@ -374,13 +374,15 @@ class Operate(Case):
             self.assertIn(self.path(name, "override.yaml"), c)
             if c[c.index("--env-file") + 2] != "config":  # the first call decides whether to layer it
                 self.assertIn(os.path.join(REPO, "compose.auth.yaml"), c)
-        self.assertEqual(self.verbs(), [("alice", "up"), ("bruno", "up"), ("alice", "stop"), ("bruno", "logs")])
+        # flh-daily.sh up builds the image before anything else (UWA-001)
+        self.assertEqual(self.verbs(), [("alice", "build"), ("alice", "up"), ("bruno", "build"), ("bruno", "up"),
+                                        ("alice", "stop"), ("bruno", "logs")])
 
     def test_inherited_selectors_do_not_leak(self):
         self.ok("new", "alice")
         self.ok("up", "alice", env={"FLH_COMPOSE_PROJECT": "french-learning-hub", "FLH_COMPOSE_OVERRIDE": "/nonexistent",
                                     "FLH_DAILY_ENV": "/nonexistent", "COMPOSE_FILE": "/nonexistent"})
-        self.assertEqual(self.verbs(), [("alice", "up")])
+        self.assertEqual(self.verbs(), [("alice", "build"), ("alice", "up")])
 
     def test_check_runs_the_real_script_validation(self):
         self.ok("new", "alice")
@@ -461,7 +463,7 @@ class Operate(Case):
     def test_upgrade_without_a_database_just_starts(self):
         self.ok("new", "alice")
         self.ok("upgrade", "alice")
-        self.assertEqual(self.verbs("alice"), ["up"])
+        self.assertEqual(self.verbs("alice"), ["build", "up"])
 
     def test_unknown_instance_and_all_on_empty_root(self):
         self.ok("new", "alice")
