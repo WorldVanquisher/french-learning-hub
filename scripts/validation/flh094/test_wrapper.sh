@@ -32,13 +32,18 @@ echo "docker \$*" >> "$WORK/shim.log"
 echo "  inherited AI_PROVIDER=\${AI_PROVIDER-<unset>} FLH_DATA_DIR=\${FLH_DATA_DIR-<unset>}" >> "$WORK/shim.log"
 case " \$* " in
   *" config "*) exec "$REAL_DOCKER" "\$@" ;;
-  # state/build_fails: the image build fails.
+  # state/build_fails: the image build fails. state/created: a container an up
+  # that was cut off left in state "created"; while it is there, up starts nothing
+  # (what Docker Compose does), until it is removed.
   *" build app "*) [ ! -f "$WORK/state/build_fails" ] || { echo "fake build failure" >&2; exit 17; }; exit 0 ;;
+  *" ps -a --status created -q app "*) [ -f "$WORK/state/created" ] && echo createdid; exit 0 ;;
+  " rm createdid ") [ ! -f "$WORK/state/rm_fails" ] || { echo "fake rm failure" >&2; exit 1; }; rm -f "$WORK/state/created"; exit 0 ;;
+  *" up "*) [ -f "$WORK/state/created" ] || touch "$WORK/state/running"; exit 0 ;;
   *" ps --status running -q app "*) [ -f "$WORK/state/running" ] && echo fakeid; exit 0 ;;
   *" ps -q app "*) echo fakeid; exit 0 ;;
   *" ps -aq app "*) [ -f "$WORK/state/mounts" ] && echo fakeid; exit 0 ;;
   " inspect --format {{range .Mounts}}"*) cat "$WORK/state/mounts"; exit 0 ;;
-  " inspect "*) echo healthy; exit 0 ;;
+  " inspect "*) if [ -f "$WORK/state/created" ]; then echo created; else echo healthy; fi; exit 0 ;;
   *" stop "*) rm -f "$WORK/state/running"; exit 0 ;;
   *" up "*|*" start "*|*" restart "*) touch "$WORK/state/running"; exit 0 ;;
   *" exec "*) exit "\$(cat "$WORK/state/pull_rc" 2> /dev/null || echo 0)" ;;
@@ -648,6 +653,19 @@ if [ -n "$s_build" ] && [ -n "$s_stop" ] && [ -n "$s_up" ] && [ "$s_build" -lt "
   pass "UWA-001: the build comes before the pre-upgrade stop and backup, the start after them"
 else fail "UWA-001: build order :: $(head -c 400 "$WORK/shim.log")"; fi
 
+# ---- UWA-002: a container a cut-off up left in state "created" is removed first. ----
+# While it is there Docker Compose starts nothing (the shim does the same).
+rm -f "$WORK/state/running"; touch "$WORK/state/created"; : > "$WORK/shim.log"
+run "UWA-002: up with a container left in state created still starts" 0 "ready at" "$WORK/daily.env" up
+s_rm=$(grep -n '^docker rm createdid' "$WORK/shim.log" | head -1 | cut -d: -f1); s_up=$(grep -n ' up -d --build' "$WORK/shim.log" | head -1 | cut -d: -f1)
+if [ -f "$WORK/state/running" ] && [ ! -e "$WORK/state/created" ] && [ -n "$s_rm" ] && [ -n "$s_up" ] && [ "$s_rm" -lt "$s_up" ] \
+  && ! grep -qE "^docker rm .*(fakeid|-f)" "$WORK/shim.log"; then
+  pass "UWA-002: only the created container is removed, before the start, and the service runs"
+else fail "UWA-002: created container :: $(head -c 400 "$WORK/shim.log")"; fi
+rm -f "$WORK/state/running"; touch "$WORK/state/created" "$WORK/state/rm_fails"; : > "$WORK/shim.log"
+run "UWA-002: a created container that cannot be removed is reported and nothing is started" 2 "could not remove the app container an interrupted up left in state created" "$WORK/daily.env" up
+grep -q " up -d" "$WORK/shim.log" && fail "UWA-002: no start after a failed removal" || pass "UWA-002: no start after a failed removal"
+rm -f "$WORK/state/created" "$WORK/state/rm_fails"
 
 # ---- FLHX-OPS-005: up says when the database is newer than the checkout. ----
 NEW="$WORK/newer-data"; mkdir -m 700 "$NEW"

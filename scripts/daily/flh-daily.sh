@@ -492,6 +492,10 @@ case "$CMD" in
     # stops the old service, so the running version stays up and nothing changes.
     compose build app || die "the build failed; nothing was stopped or changed. Fix the cause, then run up again"
     preupgrade_backup
+    # UWA-002: an up that was cut off halfway can leave an app container in state
+    # "created"; while it is there, up starts nothing. Remove only that one.
+    compose ps -a --status created -q app | xargs -r docker rm > /dev/null \
+      || die "could not remove the app container an interrupted up left in state created (see the message above); the new version was not started"
     compose up -d --build || die "the build or start failed; if a pre-upgrade backup was taken, the old service is stopped and its data is unchanged. Fix the cause, then run up again"
     wait_healthy
     port=$(validate port)

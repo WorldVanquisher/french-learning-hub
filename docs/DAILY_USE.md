@@ -396,6 +396,11 @@ fails, nothing is upgraded ("pre-upgrade backup FAILED; nothing was started or
 migrated"). The manual backup above is still the one to note down, together
 with the image tag.
 
+An `up` that was cut off halfway (a closed terminal, a reboot) can leave an app
+container in Docker's state "created", and the next `up` would then start
+nothing. `up` removes such a container (only one in state "created") before it
+starts the service.
+
 When `up` fails, it says so after 60 s: "the service did not become healthy
 … See: … logs". `bash scripts/daily/flh-daily.sh logs --tail 50` shows why.
 
