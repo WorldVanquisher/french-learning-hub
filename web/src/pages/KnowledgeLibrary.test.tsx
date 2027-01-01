@@ -432,7 +432,7 @@ describe("Knowledge Library: no match points to the saved words", () => {
     expect(await screen.findByText("没有概念匹配“nothing”。")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "打开我收藏的词（错题本 → 词汇）" })).toHaveAttribute("href", "#/notebook");
   });
-  it("in the workbench as it is wired today, the link still leads to the Mistake Notebook", async () => {
+  it("in the workbench, the link opens the Mistake Notebook at Vocabulary, where the saved words are", async () => {
     window.history.replaceState(null, "", "/");
     library();
     await openLibrary();
@@ -440,5 +440,7 @@ describe("Knowledge Library: no match points to the saved words", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Open my saved words (Mistake Notebook → Vocabulary)" }));
     await waitFor(() => expect(window.location.hash).toBe("#/notebook"));
     expect(await screen.findByRole("heading", { name: "Mistake Notebook" })).toBeInTheDocument();
+    const views = await screen.findByRole("group", { name: "Mistake Notebook views" });
+    await waitFor(() => expect(within(views).getByRole("button", { name: "Vocabulary" })).toHaveAttribute("aria-pressed", "true"));
   });
 });

@@ -469,6 +469,7 @@ function Workbench() {
             onOpenRecord={(entryId) => openRecord(entryId, { kind: "library" })}
             searchRequest={librarySearchRequest}
             onSearchChange={keepLibrarySearch}
+            onOpenSavedWords={() => openHome("vocabulary")}
           />
         </Kept>
         <Kept view="listening" shown={view} mounted={mounted}>
