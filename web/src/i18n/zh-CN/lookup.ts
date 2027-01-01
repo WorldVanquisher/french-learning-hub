@@ -34,6 +34,8 @@ export const messages: Record<keyof typeof en, string> = {
   "lookup.folded": "忽略重音后找到了“{entry}”。",
   "lookup.elision": "显示的是“{entry}”，即“{word}”里撇号后面的词。",
   "lookup.failed": "查词失败：{message}",
+  "lookup.signedOut": "登录已失效：时间到了，或者服务重启过，所以没有查这个词。请先登录，再点一次这个词。",
+  "lookup.statusSignedOut": "无法检查词典：登录已失效（时间到了，或者服务重启过）。请先登录；回到这个标签页时会再检查一次词典。",
   "lookup.tools": "输入或选中要查的词",
   "lookup.source": "词典：{source}。",
   "lookup.licence": "许可：{licence}",

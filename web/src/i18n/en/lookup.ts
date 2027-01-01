@@ -32,6 +32,8 @@ export const messages = {
   "lookup.folded": "Found “{entry}” by ignoring accents.",
   "lookup.elision": "Showing “{entry}”, the word after the apostrophe in “{word}”.",
   "lookup.failed": "The lookup failed: {message}",
+  "lookup.signedOut": "You are signed out: the session ended, or the service restarted, so the word was not looked up. Sign in, then tap the word again.",
+  "lookup.statusSignedOut": "Could not check the dictionary: you are signed out (the session ended, or the service restarted). Sign in; when you come back to this tab the dictionary is checked again.",
   "lookup.close": "Close",
   "lookup.tools": "Type or select a word",
   "lookup.source": "Dictionary: {source}.",

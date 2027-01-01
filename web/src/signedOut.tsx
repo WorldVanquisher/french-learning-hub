@@ -1,6 +1,6 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { currentAccess, currentConnection, onAccessChange, onConnectionChange } from "./api/access";
-import { ApiError, checkConnection, NetworkError } from "./api/client";
+import { ApiError, checkConnection, getDictionaryStatus, NetworkError } from "./api/client";
 import { useI18n, type MessageKey } from "./i18n";
 
 const SIGN_IN = `${import.meta.env.VITE_FLH_API_BASE || "/api"}/auth/login`;
@@ -52,20 +52,48 @@ export function restoreReturnAddress(now = Date.now()): boolean {
 // opens a new tab; the notice goes away with the next request that succeeds.
 // Either way signing in opens this page's section again (rememberReturnAddress).
 // While no request gets an answer at all it shows ConnectionNotice instead.
+// When the tab is shown again (the learner may have signed in in another tab),
+// the session is asked once: a success clears the notice (useRecheckWhenShown).
 export function SignedOutNotice() {
   const { t } = useI18n();
   const access = useAccess();
   const connection = useConnection();
+  useRecheckWhenShown(access !== "ok");
   if (access === "ok") return connection === "lost" ? <ConnectionNotice /> : null;
   const ended = access === "session-ended";
   return (
     <div className="banner info signed-out-notice" role="alert">
-      {t(ended ? "app.signedOut.ended" : "app.signedOut.never")} {t("app.signedOut.returns")}{" "}
-      <a href={SIGN_IN} onClick={() => rememberReturnAddress()} {...(ended ? { target: "_blank", rel: "noopener" } : {})}>
-        {t("app.signedOut.link")}
-      </a>
+      {t(ended ? "app.signedOut.ended" : "app.signedOut.never")} {t("app.signedOut.returns")} <SignInLink />
     </div>
   );
+}
+
+// SignInLink is the notice's "Sign in" link, for a part of the page that says
+// "signed out" where the learner is looking (the dictionary panel): the notice
+// itself may be far above the screen.
+export function SignInLink() {
+  const { t } = useI18n();
+  const ended = useAccess() === "session-ended";
+  return (
+    <a href={SIGN_IN} onClick={() => rememberReturnAddress()} {...(ended ? { target: "_blank", rel: "noopener" } : {})}>
+      {t("app.signedOut.link")}
+    </a>
+  );
+}
+
+// While signed out, each time the tab becomes visible one authenticated read asks
+// whether the session is back (signed in in another tab). The dictionary status
+// is used because it is a small read from memory that every signed-in page may
+// make; its answer reaches access.ts like any request. Nothing runs while signed in.
+function useRecheckWhenShown(signedOut: boolean) {
+  useEffect(() => {
+    if (!signedOut) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void getDictionaryStatus().catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [signedOut]);
 }
 
 // ConnectionNotice: one notice for "no answer at all", in words, with a check
@@ -97,6 +125,9 @@ export function failureKey(e: unknown): MessageKey | null {
   if (e instanceof ApiError && e.status === 401) return "app.failure.signedOut";
   return null;
 }
+
+// isSignedOut: the failure is a 401 (the session ended, or the service restarted).
+export const isSignedOut = (e: unknown): boolean => failureKey(e) === "app.failure.signedOut";
 
 // describeFailure is a section's error detail: plain words for no answer, a
 // timeout or a session that ended, otherwise the server's status and message.

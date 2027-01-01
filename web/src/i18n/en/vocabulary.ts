@@ -149,6 +149,7 @@ export const messages = {
   "vocabulary.phrase.saved": "Saved “{phrase}” to My vocabulary.",
   "vocabulary.phrase.removed": "Removed “{phrase}”. Its history is kept.",
   "vocabulary.phrase.failed": "Not saved: {message}",
+  "vocabulary.phrase.signedOut": "Not saved: you are signed out (the session ended, or the service restarted). Sign in, then press “Save word” again; the word stays selected.",
   "vocabulary.phrase.sourceGone": "Not saved: This text no longer exists (it was removed, for example with the starter course). Reload the page to see the current texts.",
   "vocabulary.phrase.listHeading": "Saved from texts ({count})",
   "vocabulary.phrase.listHint": "Words and phrases you saved while reading or listening, each with its sentence. They are not Concepts and are not extracted or explained.",

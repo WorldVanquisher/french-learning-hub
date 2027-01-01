@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { LookupSlotContext, type LookupSlot } from "./lookupSlot";
 import * as api from "../api/client";
-import { ApiError } from "../api/client";
 import { useI18n, type MessageKey } from "../i18n";
+import { describeFailure, isSignedOut, SignInLink, useAccess } from "../signedOut";
 import type { DictionaryEntry, DictionaryForm, DictionaryFormRule, DictionaryLookup, DictionaryStatus } from "../types/dictionary";
 import { wordBefore, wordSpanAt } from "./wordAt";
 import "./WordLookup.css";
@@ -21,15 +21,15 @@ const SETTLE_MS = 600;
 // How far below the tap point the tapped line may reach (about one line of text and a gap): the panel must not lie over it.
 const LINE_PX = 28;
 
-const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
-
 type Shown =
   | { kind: "idle" }
   | { kind: "loading"; word: string }
   | { kind: "done"; word: string; result: DictionaryLookup }
-  | { kind: "error"; message: string };
+  | { kind: "error"; failure: unknown };
 
-type StatusState = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "ok"; status: DictionaryStatus };
+// A failure is kept as it came and put into words when shown (describeFailure, signedOut.tsx), so a language switch
+// re-renders it and a 401 is said in words with the way to sign in, never as "(401) …".
+type StatusState = { kind: "loading" } | { kind: "failed"; failure: unknown } | { kind: "ok"; status: DictionaryStatus };
 
 type CaretDoc = Document & {
   caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
@@ -118,16 +118,25 @@ export function WordLookup({ children }: { children: ReactNode }) {
   const [looked, setLooked] = useState<{ seq: number; range: Range | null }>({ seq: 0, range: null });
   const slotValue = useMemo<LookupSlot>(() => ({ slot, ...looked }), [slot, looked]);
 
+  // The dictionary status is read again once the page is signed in again (another tab; signedOut.tsx asks when this tab
+  // is shown again) if the first read failed: a 401 there must not leave the panel dead until a reload.
+  const access = useAccess();
+  const [statusRead, setStatusRead] = useState(0);
+  const failedRef = useRef(false);
+  failedRef.current = status.kind === "failed";
+  useEffect(() => {
+    if (access === "ok" && failedRef.current) setStatusRead((n) => n + 1);
+  }, [access]);
   useEffect(() => {
     let active = true;
     api.getDictionaryStatus().then(
       (s) => active && setStatus({ kind: "ok", status: s }),
-      (e: unknown) => active && setStatus({ kind: "failed", message: describe(e) }),
+      (e: unknown) => active && setStatus({ kind: "failed", failure: e }),
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [statusRead]);
 
   // At most one bar at the bottom edge (FLHR44 SP-001): while the panel shows an answer, the save bar's content is drawn
   // inside it (the .word-lookup-save slot, lookupSlot.ts) and the bar in the text stays static; the panel is the one thing
@@ -219,7 +228,7 @@ export function WordLookup({ children }: { children: ReactNode }) {
     setLooked({ seq: mine, range });
     api.lookupWord(word, fetch, before ?? undefined).then(
       (result) => mine === seq.current && setShown({ kind: "done", word, result }),
-      (e: unknown) => mine === seq.current && setShown({ kind: "error", message: describe(e) }),
+      (e: unknown) => mine === seq.current && setShown({ kind: "error", failure: e }),
     );
   };
 
@@ -267,6 +276,13 @@ export function WordLookup({ children }: { children: ReactNode }) {
     setNote(null);
   };
 
+  // Signed in again (another tab): the panel's "signed out" goes with the page's notice.
+  const signedOutShown = shown.kind === "error" && isSignedOut(shown.failure);
+  useEffect(() => {
+    if (access === "ok" && signedOutShown) close();
+    // close only reads refs and setters
+  }, [access, signedOutShown]);
+
   const showTools = toolsOpen ?? idle;
   const st = status.kind === "ok" ? status.status : null;
 
@@ -275,7 +291,13 @@ export function WordLookup({ children }: { children: ReactNode }) {
       <LookupSlotContext.Provider value={slotValue}>{children}</LookupSlotContext.Provider>
       <section ref={panel} className={idle ? "word-lookup-panel idle" : settling ? "word-lookup-panel settling" : "word-lookup-panel"} aria-label={t("lookup.region")}>
         {status.kind === "failed" ? (
-          <p className="hint">{t("lookup.statusFailed", { message: status.message })}</p>
+          isSignedOut(status.failure) ? (
+            <p className="hint">
+              {t("lookup.statusSignedOut")} <SignInLink />
+            </p>
+          ) : (
+            <p className="hint">{t("lookup.statusFailed", { message: describeFailure(t, status.failure) })}</p>
+          )
         ) : status.kind === "ok" && status.status.state === "disabled" ? (
           <p className="hint">{t("lookup.disabled")}</p>
         ) : status.kind === "ok" && status.status.state === "error" ? (
@@ -356,7 +378,16 @@ function Result({ shown, onClose }: { shown: Shown; onClose: () => void }) {
   const { t } = useI18n();
   if (shown.kind === "idle") return null;
   if (shown.kind === "loading") return <p className="hint" role="status">{t("lookup.searching", { word: shown.word })}</p>;
-  if (shown.kind === "error") return <p className="banner error" role="alert">{t("lookup.failed", { message: shown.message })}</p>;
+  if (shown.kind === "error")
+    return isSignedOut(shown.failure) ? (
+      <p className="banner error" role="alert">
+        {t("lookup.signedOut")} <SignInLink />
+      </p>
+    ) : (
+      <p className="banner error" role="alert">
+        {t("lookup.failed", { message: describeFailure(t, shown.failure) })}
+      </p>
+    );
   const r = shown.result;
   const forms = r.forms ?? [];
   return (

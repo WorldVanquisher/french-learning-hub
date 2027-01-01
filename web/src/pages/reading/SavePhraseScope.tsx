@@ -4,6 +4,7 @@ import * as api from "../../api/client";
 import { ApiError } from "../../api/client";
 import { LookupSlotContext } from "../../components/lookupSlot";
 import { useI18n } from "../../i18n";
+import { describeFailure, isSignedOut, SignInLink } from "../../signedOut";
 import type { SavedPhrase, SavedPhraseSourceKind } from "../../types/savedPhrases";
 import { markRanges, MAX_PHRASE_WORDS, phraseKey, phraseProblem, pickRange, pickSelection, wordCount, type Picked } from "./phraseSelection";
 import { highlightsAvailable, publishMarks, savedPhrasesChanged, useSavedPhrasesFresh } from "./savedPhrasesSync";
@@ -25,12 +26,11 @@ import { highlightsAvailable, publishMarks, savedPhrasesChanged, useSavedPhrases
 // - Inside the dictionary panel (components/WordLookup.tsx, lookupSlot.ts): at most one bar at the bottom of the screen.
 //   While the panel shows an answer, this bar's content is drawn inside the panel, and the tapped word is offered for
 //   saving there (no long press needed). Each new lookup drops the previous "Saved … Undo"; closing the panel drops it too.
-
-const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
+// - A failure is put into words when shown (describeFailure); a 401 says "signed out" with the Sign in link beside it.
 
 // tapped: picked from the word tapped for the dictionary, not from a selection.
 type Pending = { kind: "picked"; picked: Picked; tapped?: boolean } | { kind: "several" } | null;
-type Status = { kind: "saved"; item: SavedPhrase } | { kind: "removed"; phrase: string } | { kind: "error"; message: string } | { kind: "gone" } | null;
+type Status = { kind: "saved"; item: SavedPhrase } | { kind: "removed"; phrase: string } | { kind: "error"; failure: unknown } | { kind: "gone" } | null;
 
 // A selection belongs to the text it was made in: when the text changes (another passage,
 // a newer transcript) without the scope being unmounted, the kept selection must not be
@@ -150,7 +150,7 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
         setStatus({ kind: "gone" });
         setPending(null);
         window.getSelection()?.removeAllRanges();
-      } else setStatus({ kind: "error", message: describe(e) });
+      } else setStatus({ kind: "error", failure: e });
     } finally {
       setBusy(false);
     }
@@ -165,7 +165,7 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
       setStatus({ kind: "removed", phrase: p.phrase });
       savedPhrasesChanged();
     } catch (e) {
-      setStatus({ kind: "error", message: describe(e) });
+      setStatus({ kind: "error", failure: e });
     } finally {
       setBusy(false);
     }
@@ -177,7 +177,9 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
       : status?.kind === "removed"
         ? t("vocabulary.phrase.removed", { phrase: status.phrase })
         : status?.kind === "error"
-          ? t("vocabulary.phrase.failed", { message: status.message })
+          ? isSignedOut(status.failure)
+            ? t("vocabulary.phrase.signedOut")
+            : t("vocabulary.phrase.failed", { message: describeFailure(t, status.failure) })
           : status?.kind === "gone"
             ? t("vocabulary.phrase.sourceGone")
             : pending?.kind === "several"
@@ -193,6 +195,12 @@ function SavePhraseScopeFor({ kind, sourceId, children }: { kind: SavedPhraseSou
     <>
       <p className="hint" role="status" aria-live="polite" aria-atomic="true">
         {message}
+        {status?.kind === "error" && isSignedOut(status.failure) ? (
+          <>
+            {" "}
+            <SignInLink />
+          </>
+        ) : null}
       </p>
       <span className="actions">
         {picked && !problem && !existing ? (
