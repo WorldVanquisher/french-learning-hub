@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useI18n } from "./i18n";
 import { VIEW_COPY, VIEW_GROUPS, type View } from "./workbenchViews";
 // The workspace styles travel with the workbench module, so the public demo
@@ -91,10 +91,60 @@ export function WorkspaceBrand() {
   );
 }
 
-export function WorkspaceSettings({ children }: { children: ReactNode }) {
+// The display settings (explanation language, theme) and, on a phone, the one
+// button in the top row that shows them (OBA-003). The button is always in the
+// page, a real button with aria-expanded; workspace.css shows it, and hides the
+// closed group, only at 640 px and below, so wide screens keep the settings in
+// view as before. The selectors themselves are unchanged and store each choice.
+export interface SettingsDisclosure {
+  id: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  toggleRef: RefObject<HTMLButtonElement>;
+}
+
+export function useSettingsDisclosure(): SettingsDisclosure {
+  const id = `ws-settings-${useId().replace(/:/g, "")}`;
+  const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  return { id, open, setOpen, toggleRef };
+}
+
+export function SettingsToggle({ disclosure }: { disclosure: SettingsDisclosure }) {
   const { t } = useI18n();
+  const { id, open, setOpen, toggleRef } = disclosure;
   return (
-    <div className="ws-settings" role="group" aria-label={t("ws.settings")}>
+    <button
+      ref={toggleRef}
+      type="button"
+      className="ghost ws-settings-toggle"
+      aria-expanded={open}
+      aria-controls={id}
+      aria-label={t("ws.settings")}
+      onClick={() => setOpen(!open)}
+    >
+      {t("ws.settings.toggle")}
+    </button>
+  );
+}
+
+export function WorkspaceSettings({ children, disclosure }: { children: ReactNode; disclosure?: SettingsDisclosure }) {
+  const { t } = useI18n();
+  // Escape inside the open group closes it and returns to the button.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!disclosure?.open || e.key !== "Escape") return;
+    disclosure.setOpen(false);
+    disclosure.toggleRef.current?.focus();
+  };
+  return (
+    <div
+      className="ws-settings"
+      role="group"
+      aria-label={t("ws.settings")}
+      id={disclosure?.id}
+      data-open={disclosure?.open ? "" : undefined}
+      onKeyDown={onKeyDown}
+    >
       {children}
     </div>
   );

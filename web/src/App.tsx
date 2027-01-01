@@ -20,7 +20,7 @@ import { ExplanationLanguageProvider, ExplanationLanguageSelect } from "./explan
 import { ThemeSelect } from "./theme";
 import { SectionShownContext } from "./speech/frenchVoice";
 import { groupOf, isKeptView, ORIGIN_TRAIL, trailVars, VIEW_COPY, type KeptView, type Origin, type View } from "./workbenchViews";
-import { useFocusRescue, useWorkspaceShell, WorkspaceBrand, WorkspaceNav, WorkspaceSettings } from "./workspace";
+import { SettingsToggle, useFocusRescue, useSettingsDisclosure, useWorkspaceShell, WorkspaceBrand, WorkspaceNav, WorkspaceSettings } from "./workspace";
 import { isPortalPreview, PortalPreview } from "./portal";
 import { addressFor, announceSectionAddress, DEFAULT_VIEW, NO_LIBRARY_SEARCH, parseAddress, sameLibrarySearch, sectionHash, type Address, type LibraryAddress } from "./sectionAddress";
 import { useNewerVersion } from "./freshness";
@@ -112,6 +112,7 @@ function Workbench() {
   useFocusRescue();
   const newer = useNewerVersion();
   const access = useAccess();
+  const settings = useSettingsDisclosure();
   // The section comes from the address (sectionAddress.ts), so a reload
   // reopens it; an empty or unknown fragment opens the default section.
   const [initialAddress] = useState<Address>(() => {
@@ -434,13 +435,15 @@ function Workbench() {
       </button>
       <div className="ws-sidebar">
         {/* The interface language stays in view at the top; the other display
-            settings follow the sections. */}
+            settings follow the sections. On a phone they open from one button
+            in the top row (OBA-003, workspace.css). */}
         <div className="ws-top">
           <WorkspaceBrand />
           <LanguageSelect />
+          <SettingsToggle disclosure={settings} />
         </div>
         <WorkspaceNav view={view} onShow={showFromNav} />
-        <WorkspaceSettings>
+        <WorkspaceSettings disclosure={settings}>
           <ExplanationLanguageSelect />
           <ThemeSelect />
         </WorkspaceSettings>

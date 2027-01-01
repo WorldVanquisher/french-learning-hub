@@ -21,6 +21,27 @@
 :root[data-shell="workspace"] .ws-settings .language-select { font-size: 12.5px; }
 :root[data-shell="workspace"] .ws-settings select { max-width: 100%; min-height: 32px; }
 
+/* The button that opens the display settings on a phone (OBA-003): not shown
+   on wider screens, where the settings stay in view. */
+:root[data-shell="workspace"] .ws-settings-toggle {
+  display: none;
+}
+@media (max-width: 640px) {
+  /* OBA-003: the explanation language and the theme fold behind one small
+     button in the top row, so the header stays short on every page. */
+  :root[data-shell="workspace"] .ws-settings-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  :root[data-shell="workspace"] .ws-settings-toggle[aria-expanded="true"] { font-weight: 650; }
+  :root[data-shell="workspace"] .ws-settings:not([data-open]) {
+    display: none;
+  }
+}
+
 /* Phones. */
 @media (max-width: 620px) {
   :root[data-shell="workspace"] li.extracted-unit { padding: 8px 10px 10px; }
