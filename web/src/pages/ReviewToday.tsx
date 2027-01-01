@@ -48,6 +48,14 @@ function browserDay(zone: string): string | null {
   }
 }
 
+// sentFor is the day and zone a read sent now asks for (the server answers
+// for UTC when the browser names no zone).
+type Basis = { today?: string; zone?: string } | null;
+function sentFor(zone: string): Basis {
+  const z = zone || "UTC";
+  return { zone: z, today: browserDay(z) ?? undefined };
+}
+
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: ReviewTodayData };
 
 export function ReviewToday({
@@ -100,17 +108,31 @@ export function ReviewToday({
   shown.current = load;
   const readSeq = useRef(0);
   const [stale, setStale] = useState<string | null>(null);
+  // The day and zone that being shown again is compared with: those of the
+  // answer on screen, or, while a read is on its way, those it was sent for (so
+  // a return before the first answer lands is not missed, and one in the same
+  // day and zone reads nothing more). After a failed read, those of the answer
+  // still shown (none: no comparison; the error page has its Retry).
+  const basis = useRef<Basis>(null);
+  const answeredBasis = useRef<Basis>(null);
+  const applied = (data: ReviewTodayData) => {
+    basis.current = answeredBasis.current = { today: data.today, zone: data.zone };
+  };
   useEffect(() => {
     let live = true;
     const mine = ++readSeq.current;
-    api.getReviewToday().then(
+    const zone = api.learnerZone();
+    basis.current = sentFor(zone);
+    api.getReviewToday(zone).then(
       (data) => {
         if (!live || readSeq.current !== mine) return;
+        applied(data);
         setStale(null);
         setLoad({ status: "ready", data });
       },
       (e) => {
         if (!live || readSeq.current !== mine) return;
+        basis.current = answeredBasis.current;
         const message = e instanceof Error ? e.message : String(e);
         if (shown.current.status === "ready") setStale(t("today.failed", { message }));
         else setLoad({ status: "error", message });
@@ -127,12 +149,15 @@ export function ReviewToday({
   // just changed (a laptop moved from Tokyo to Toronto), would keep the day it
   // was read for. Shown again with another browser day or zone than the one
   // the server answered for, the page reads again (the week under it too);
-  // otherwise it reads nothing more. Not while a save is running.
+  // otherwise it reads nothing more. Not while a save is running. Listening
+  // starts with the page, not with the first answer: a phone shown again while
+  // that read is still on its way compares with what it was sent for.
+  const saving = useRef(busy);
+  saving.current = busy;
   useEffect(() => {
-    if (load.status !== "ready" || busy !== null) return;
-    const { today, zone } = load.data;
     const recheck = () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || saving.current !== null || basis.current === null) return;
+      const { today, zone } = basis.current;
       const now = api.learnerZone() || "UTC";
       const day = browserDay(now);
       if ((zone !== undefined && zone !== now) || (today !== undefined && day !== null && day !== today)) setEpoch((e) => e + 1);
@@ -143,7 +168,7 @@ export function ReviewToday({
       document.removeEventListener("visibilitychange", recheck);
       window.removeEventListener("pageshow", recheck);
     };
-  }, [load, busy]);
+  }, []);
 
   // Coming back from an item's lesson or take (the BackBanner): focus goes to
   // that item's first button, or, when it has left the queue, to the heading.
@@ -208,6 +233,7 @@ export function ReviewToday({
       }
       const data = await api.getReviewToday();
       readSeq.current++;
+      applied(data);
       setStale(null);
       setLoad({ status: "ready", data });
       setAnnounce(t("today.doneAnnounce", { title: it.notebook.title }));
@@ -222,6 +248,7 @@ export function ReviewToday({
         await api.getReviewToday().then(
           (data) => {
             readSeq.current++;
+            applied(data);
             setLoad({ status: "ready", data });
           },
           () => undefined,

@@ -24,7 +24,10 @@ afterEach(() => {
 const dayIn = (zone: string, at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 
 // Like the backend: today and zone are those of the ?zone= sent (UTC without one).
-function serve() {
+// While gate.hold is set, an answer to Review Today waits for it (a slow first
+// request on a phone that has just woken up); it still names what was true
+// when the request arrived.
+function serve(gate: { hold: Promise<void> | null } = { hold: null }) {
   const reads: string[] = [];
   globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
     const url = new URL(String(input), "http://localhost");
@@ -32,8 +35,11 @@ function serve() {
     const zone = url.searchParams.get("zone") || "UTC";
     if (url.pathname === "/api/review-today") {
       reads.push(zone);
-      return json(200, { schema_version: "review_today_v1", generated_at: new Date().toISOString(), zone, today: dayIn(zone, new Date()), items: [],
-        history: { notebook_items: 0, speaking_exercises: 0, speaking_takes: 0 }, sources: { speaking: true, notebook: true } });
+      const body = { schema_version: "review_today_v1", generated_at: new Date().toISOString(), zone, today: dayIn(zone, new Date()), items: [],
+        history: { notebook_items: 0, speaking_exercises: 0, speaking_takes: 0 }, sources: { speaking: true, notebook: true } };
+      const hold = gate.hold;
+      if (hold) await hold;
+      return json(200, body);
     }
     if (url.pathname === "/api/learning-week") {
       reads.push(`week ${zone} ${url.searchParams.get("weeks_ago") ?? 0}`);
@@ -52,8 +58,8 @@ const renderPage = () =>
     </LocaleProvider>,
   );
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
-// The page listens for being shown again only once an answer is on screen;
-// a read that was sent is not yet one that landed.
+// Waits until an answer is on screen (the page also listens before that; see
+// "before its first answer has landed" below).
 const answered = () => waitFor(() => expect(screen.queryByText("Loading what is due…")).toBeNull());
 // The tab is hidden (phone locked, laptop asleep), then shown again.
 const showAgain = async () => {
@@ -102,6 +108,68 @@ describe("Review Today across days and zones", () => {
     vi.stubEnv("TZ", "America/Vancouver"); // 12-31 07:00 there
     await showAgain();
     await waitFor(() => expect(todayReads(reads)).toEqual(["Asia/Tokyo", "America/Toronto", "America/Vancouver"]));
+  });
+});
+
+// A phone woken up in another zone can be shown again while the first read is
+// still on its way: the page listens from the start, so that return is not
+// missed, and it compares with the day and zone that read was sent for, so a
+// return in the same zone and day reads nothing more.
+describe("Review Today shown again before its first answer has landed", () => {
+  it("reads again in the new zone, and the old answer landing late does not replace the new one", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    vi.setSystemTime(new Date("2026-12-31T15:00:00Z")); // 01-01 00:00 Tokyo, 12-31 10:00 Toronto
+    let release!: () => void;
+    const gate = { hold: new Promise<void>((r) => (release = r)) as Promise<void> | null };
+    const reads = serve(gate);
+    renderPage();
+    await waitFor(() => expect(todayReads(reads)).toEqual(["Asia/Tokyo"]));
+    gate.hold = null; // only the first answer is held
+
+    vi.stubEnv("TZ", "America/Toronto");
+    await showAgain();
+    await waitFor(() => expect(todayReads(reads)).toEqual(["Asia/Tokyo", "America/Toronto"]));
+    await answered();
+    release(); // the Tokyo answer lands after the Toronto one
+    await settle();
+    await settle();
+    expect(todayReads(reads)).toEqual(["Asia/Tokyo", "America/Toronto"]);
+    // The Toronto answer stays: shown again in Toronto reads nothing more.
+    await showAgain();
+    expect(todayReads(reads)).toEqual(["Asia/Tokyo", "America/Toronto"]);
+  });
+
+  it("reads nothing more when shown again in the same zone and day before the answer lands", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    vi.setSystemTime(new Date("2026-12-31T15:00:00Z"));
+    let release!: () => void;
+    const gate = { hold: new Promise<void>((r) => (release = r)) as Promise<void> | null };
+    const reads = serve(gate);
+    renderPage();
+    await waitFor(() => expect(todayReads(reads)).toEqual(["Asia/Tokyo"]));
+    await showAgain();
+    await showAgain();
+    expect(todayReads(reads)).toEqual(["Asia/Tokyo"]);
+    release();
+    await answered();
+    await showAgain();
+    expect(todayReads(reads)).toEqual(["Asia/Tokyo"]);
+  });
+
+  it("reads again after midnight even while the first answer is on its way", async () => {
+    vi.stubEnv("TZ", "America/Toronto");
+    vi.setSystemTime(new Date("2027-01-01T04:59:00Z")); // 12-31 23:59 in Toronto
+    let release!: () => void;
+    const gate = { hold: new Promise<void>((r) => (release = r)) as Promise<void> | null };
+    const reads = serve(gate);
+    renderPage();
+    await waitFor(() => expect(todayReads(reads)).toEqual(["America/Toronto"]));
+    gate.hold = null;
+    vi.setSystemTime(new Date("2027-01-01T05:01:00Z")); // 01-01 00:01
+    await showAgain();
+    await waitFor(() => expect(todayReads(reads)).toEqual(["America/Toronto", "America/Toronto"]));
+    release();
+    await answered();
   });
 });
 
