@@ -2322,7 +2322,12 @@ provider off. No migration: it uses only the Reading, Listening and Writing tabl
   "Start day 1" until the learner has done something, then "Continue with day N"
   (N the first stored day not `done`; its reading, else listening, else writing),
   a "✓ worked on" mark on each `done` day with one sentence saying what the mark
-  means, and a sentence instead of the button once every day is `done`; Reading and Listening label a starter exercise as machine-written.
+  means, and a sentence instead of the button once every day is `done`. Before the
+  button, the latest `done` day with a stored part whose `last_activity_at` is null
+  says which parts are left, with a button for each (a server without that field
+  gets no such sentence); `done` itself is unchanged. A starter day's reading lesson
+  ends with that day's listening and writing (`GET /starter-course`, read only;
+  nothing when it fails). Reading and Listening label a starter exercise as machine-written.
   A starter script has no recording: Listening reads it with the device voice
   (`listening.md`). A starter script has no workbook pack to compare with: its
   lesson's `script_revision` is null (`GET /listening/materials/{id}`), so the page
@@ -4206,7 +4211,13 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   sections (`deferredSection` in `web/src/App.tsx`) are files of their own,
   fetched once the page has loaded and the browser is idle, and a section whose
   file has arrived renders at once. The Mock Exam and the Experiment Dashboard
-  still load on first use. All styles stay in the one entry stylesheet, and a
+  still load on first use. A section whose file fails to load says so with one
+  button: the first press asks for the file again in place; once that failed
+  too, the button reloads the page (unsaved text kept by `web/src/keptText.ts`
+  comes back). With no connection at all it keeps asking in place and offers no
+  reload; going to another section and back asks for the file again. It asks
+  `GET /auth/session` once, and a session that has ended shows the sign-in link
+  instead (`web/src/LazySection.tsx`). Nothing is retried by itself. All styles stay in the one entry stylesheet, and a
   workbench build leaves the public demo out (`web/vite.config.ts`,
   `WorkbenchBuild.test.ts`). Measured sizes: `docs/validation/SPEED.md`.
 - **Newer version:** `web/src/freshness.tsx` compares the running entry script
