@@ -136,6 +136,18 @@ describe("Saved from texts", () => {
     expect(asked!.searchParams.get("word")).toBe("tire");
     expect(asked!.searchParams.get("before")).toBe("la");
   });
+  it("takes the word in front of the phrase where it stands on its own, not inside an earlier word", async () => {
+    let asked: URL | null = null;
+    lookup = (url) => {
+      asked = url;
+      return found("tire", [entry("tire", "noun", ["pull"])]);
+    };
+    store = [p(1, "tire", "Il retire la tire.")];
+    renderList();
+    fireEvent.click(await screen.findByRole("button", { name: "Meaning of tire" }));
+    await screen.findByText("pull");
+    expect(asked!.searchParams.get("before")).toBe("la");
+  });
   it("shows the base word the spelling rules lead to for an inflected form", async () => {
     lookup = () => found("fermée", [], { match: "inflected", forms: [{ lemma: "fermer", of: "fermée", rules: ["verb_er"], entries: [entry("fermer", "verb", ["to close"])] }] });
     store = [p(1, "fermée", "La station sera fermée.")];

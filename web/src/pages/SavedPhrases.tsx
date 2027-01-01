@@ -175,6 +175,16 @@ export function SavedPhrases({ hidden }: { hidden?: boolean }) {
   );
 }
 
+// phraseAt: where the phrase stands in its sentence as a word of its own (tire in "Il retire la tire" is the
+// second one, not the end of retire), so the word sent in front of it is the right one; -1 when it is not there.
+const WORD_CHAR = /[\p{L}\p{M}\p{N}]/u;
+function phraseAt(sentence: string, phrase: string): number {
+  for (let at = sentence.indexOf(phrase); at >= 0; at = sentence.indexOf(phrase, at + 1)) {
+    if (at === 0 || !WORD_CHAR.test(sentence[at - 1])) return at;
+  }
+  return -1;
+}
+
 type Meaning = { kind: "closed" } | { kind: "loading" } | { kind: "error"; message: string } | { kind: "done"; result: DictionaryLookup; status: DictionaryStatus | null };
 
 // PhraseMeaning: a press looks the saved word up in the local dictionary, with the word in front of it in
@@ -197,7 +207,7 @@ function PhraseMeaning({ phrase, sentence, readStatus }: { phrase: string; sente
       return;
     }
     setMeaning({ kind: "loading" });
-    const at = sentence.indexOf(phrase);
+    const at = phraseAt(sentence, phrase);
     try {
       const [result, status] = await Promise.all([api.lookupWord(phrase, undefined, (at >= 0 ? wordBefore(sentence, at) : null) ?? undefined), readStatus()]);
       if (n === seq.current) setMeaning({ kind: "done", result, status });
