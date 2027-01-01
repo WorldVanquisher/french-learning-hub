@@ -91,7 +91,13 @@ const failureKey: Record<ReadingFailureCode, MessageKey> = {
 export function Reading({
   onOpenRecord,
   openRequest,
-}: { onOpenRecord?: (entryId: number) => void; openRequest?: { lessonId: number; nonce: number; target?: NotebookTarget } | null } = {}) {
+  onOpenStarter,
+}: {
+  onOpenRecord?: (entryId: number) => void;
+  openRequest?: { lessonId: number; nonce: number; target?: NotebookTarget } | null;
+  // Opens another part of a starter course day (the end of a starter reading, DF-002).
+  onOpenStarter?: (item: ContinueItem) => void;
+} = {}) {
   const [screen, setScreen] = useState<{ kind: "list" } | { kind: "lesson"; id: number }>({ kind: "list" });
   // A Mistake Notebook link opens the lesson its item came from.
   useEffect(() => {
@@ -111,6 +117,7 @@ export function Reading({
             setScreen({ kind: "list" });
           }}
           onOpenRecord={onOpenRecord}
+          onOpenStarter={onOpenStarter}
           target={openRequest && openRequest.lessonId === screen.id ? openRequest.target ?? null : null}
         />
       )}
@@ -394,11 +401,13 @@ function LessonScreen({
   id,
   onBack,
   onOpenRecord,
+  onOpenStarter,
   target = null,
 }: {
   id: number;
   onBack: () => void;
   onOpenRecord?: (entryId: number) => void;
+  onOpenStarter?: (item: ContinueItem) => void;
   target?: NotebookTarget | null;
 }) {
   const { t } = useI18n();
@@ -519,6 +528,7 @@ function LessonScreen({
           )}
         </div>
       </div>
+      {onOpenStarter && v.lesson.pack_passage_id?.startsWith(STARTER_PACK_PREFIX) ? <StarterDayNext lessonId={v.lesson.id} onOpen={onOpenStarter} /> : null}
     </div>
   );
 }

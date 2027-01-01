@@ -476,7 +476,7 @@ function Workbench() {
           <Listening shown={view === "listening"} onOpenRecord={(entryId) => openRecord(entryId, { kind: "listening" })} openRequest={listeningOpen} />
         </Kept>
         <Kept view="reading" shown={view} mounted={mounted}>
-          <Reading onOpenRecord={(entryId) => openRecord(entryId, { kind: "reading" })} openRequest={readingOpen} />
+          <Reading onOpenRecord={(entryId) => openRecord(entryId, { kind: "reading" })} openRequest={readingOpen} onOpenStarter={continueWith} />
         </Kept>
         <Kept view="writing" shown={view} mounted={mounted}>
           <Writing onOpenRecord={(entryId) => openRecord(entryId, { kind: "writing" })} openRequest={writingOpen} />

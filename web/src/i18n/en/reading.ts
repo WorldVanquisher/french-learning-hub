@@ -65,6 +65,8 @@ export const messages = {
   "reading.lesson.loading": "Loading the lesson…",
   "reading.lesson.failed": "Could not load the lesson: {message}",
   "reading.lesson.authored": "Authored example with a reviewed exercise.",
+  "reading.starterNext.region": "Next on day {day}",
+  "reading.starterNext.body": "That was the reading of day {day}. The other parts of the same day:",
   "reading.lesson.starter": "Starter course passage: machine-written, not reviewed by a teacher.",
   "reading.lesson.version": "Passage version {version}: {count} paragraphs.",
   "reading.source.open": "Open the source ↗",

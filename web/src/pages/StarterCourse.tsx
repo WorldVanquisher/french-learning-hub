@@ -159,3 +159,51 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
     </section>
   );
 }
+
+// StarterDayNext ends a starter course day's reading lesson (DF-002): it names
+// the day and opens that day's listening and writing, exactly as the buttons on
+// Home do. It reads the course once (GET /starter-course, read only); when that
+// fails, or no stored day has this reading, it shows nothing.
+export function StarterDayNext({
+  lessonId,
+  onOpen,
+  api = starterApi,
+}: {
+  lessonId: number;
+  onOpen: (item: ContinueItem) => void;
+  api?: Pick<typeof starterApi, "getStarterCourse">;
+}) {
+  const { t } = useI18n();
+  const [day, setDay] = useState<StarterDay | null>(null);
+  useEffect(() => {
+    let active = true;
+    api.getStarterCourse().then(
+      (c) => active && setDay((Array.isArray(c?.days) ? c.days.find((d) => d.reading?.lesson_id === lessonId) : undefined) ?? null),
+      () => active && setDay(null),
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, lessonId]);
+  if (!day) return null;
+  const listening = day.listening.material_id;
+  const writing = day.writing.task_id;
+  if (listening === null && writing === null) return null;
+  return (
+    <section className="panel starter-next" aria-label={t("reading.starterNext.region", { day: day.day })}>
+      <p>{t("reading.starterNext.body", { day: day.day })}</p>
+      <div className="actions">
+        {listening !== null ? (
+          <button type="button" onClick={() => onOpen({ skill: "listening", id: listening, title: day.listening.title, createdAt: "", detail: null })}>
+            {t("home.starter.openListeningNamed", { day: day.day })}
+          </button>
+        ) : null}
+        {writing !== null ? (
+          <button type="button" onClick={() => onOpen({ skill: "writing", id: writing, title: day.writing.title, createdAt: "", detail: null })}>
+            {t("home.starter.openWritingNamed", { day: day.day })}
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
