@@ -1314,3 +1314,38 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 /* F37F-002 (docs/validation/A11Y.md): the saved-words switch is a target at least 24px high (WCAG 2.5.8); its
    13px checkbox in a 20px label sat beside "Report an error in the passage". */
 .saved-marks-switch > label { display: inline-flex; align-items: center; gap: 0.35em; min-height: 24px; }
+/* ST-006/ST-007: on a phone (≤640 px) every control is a target at least
+   44 px high (buttons also 44 px wide), and no field is below 16 px, which
+   makes iOS zoom the page. Measured before in Chromium at 390 px: lesson titles
+   and "Go to question" 23 px, Review Today's history links 19 px, the French
+   letter keys 34×32, most buttons 40–41 px. !important so that no later or more
+   specific rule (themes, component sheets) takes the floor away; wide screens
+   are unchanged. This block stays the last rule in the file (styles.test.ts). */
+@media (max-width: 640px) {
+  button,
+  select,
+  summary,
+  input[type="text"],
+  input[type="search"],
+  input[type="url"],
+  input[type="email"],
+  input[type="number"],
+  input[type="password"],
+  input[type="file"],
+  input:not([type]),
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]),
+  .hint a,
+  .actions a,
+  .records-totals a { min-height: 44px !important; }
+  button { min-width: 44px !important; }
+  button.link-button,
+  .hint a,
+  .actions a,
+  .records-totals a,
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) { display: inline-flex; align-items: center; }
+  input,
+  textarea,
+  select { font-size: 16px !important; }
+}
