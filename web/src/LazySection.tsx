@@ -1,4 +1,4 @@
-import { Component, Suspense, useEffect, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useState, type ReactNode } from "react";
 import { noteAccess } from "./api/access";
 import { fetchOrNetworkError } from "./api/client";
 import { useI18n } from "./i18n";
@@ -49,11 +49,19 @@ function SectionFailed({ retried, onRetry }: { retried: boolean; onRetry?: () =>
   const connection = useConnection();
   // One read-only question: has the session ended? (401 = yes; sign-in off
   // answers 404 and says nothing.) The answer goes where every request's goes.
+  // Until it has answered (or failed), no reload is offered: with no connection
+  // the check can take up to READ_TIMEOUT_MS to fail, and a reload then would
+  // lose the page the connection notice says to keep.
+  const [checked, setChecked] = useState(false);
   useEffect(() => {
     let active = true;
     fetchOrNetworkError(fetch, `${BASE}/auth/session`, { method: "GET", headers: {}, cache: "no-store" }, "GET").then(
-      (res) => active && noteAccess(res.status, "GET"),
-      () => undefined,
+      (res) => {
+        if (!active) return;
+        noteAccess(res.status, "GET");
+        setChecked(true);
+      },
+      () => active && setChecked(true),
     );
     return () => {
       active = false;
@@ -86,7 +94,7 @@ function SectionFailed({ retried, onRetry }: { retried: boolean; onRetry?: () =>
         </button>
       </div>
     );
-  if (!retried && onRetry)
+  if ((!retried || !checked) && onRetry)
     return (
       <div className="banner error" role="alert">
         {t("app.lazy.failed")}{" "}

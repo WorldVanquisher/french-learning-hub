@@ -255,6 +255,31 @@ describe("deferredSection: a failed load (DF-005)", () => {
     noteConnection("ok");
   });
 
+  it("after a failed retry, no reload is offered until the connection check has answered", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    serveSession(404);
+    const reload = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload } as Location);
+    const Section = deferredSection(failOnce(99));
+    render(
+      <LocaleProvider>
+        <Section label="eleven" />
+      </LocaleProvider>,
+    );
+    fireEvent.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" }));
+    // The connection drops now: the check hangs (a server that does not answer), then fails.
+    let drop: () => void = () => {};
+    globalThis.fetch = vi.fn(() => new Promise<Response>((_, reject) => (drop = () => reject(new TypeError("Failed to fetch"))))) as unknown as typeof fetch;
+    const alert = await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: "Reload the page" })).toBeNull();
+    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    await act(async () => drop());
+    expect(await screen.findByText(/there is no connection/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reload the page" })).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+    noteConnection("ok");
+  });
+
   it("a session that has ended shows the sign-in link that leads back to this page", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     noteAccess(200, "GET"); // this page had loaded something before
