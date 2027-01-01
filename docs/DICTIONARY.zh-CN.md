@@ -26,6 +26,14 @@
    会查这个文件在不在、`FLH_UID` 读不读得了；不行就写出是哪个路径。除了 `stop` 和 `logs`，
    `flh-daily.sh` 的其他命令都会先做同样的检查，不通过就拒绝，什么都不停、不启动；服务正在运行时也一样
    （包括 `status`、`backup` 和每天的听力拉取）。
+
+   查词面板最后一行的来源和许可，服务器从词典文件旁边的 `LICENCE.txt` 读。用 Docker Compose 时，
+   如果本机上 `FLH_DICTIONARY_FILE` 旁边有 `LICENCE.txt`（就是这个文件名）且 `FLH_UID` 读得了，
+   `flh-daily.sh` 会把 `FLH_DICTIONARY_LICENCE` 设成这个路径，并再叠加
+   `scripts/daily/compose.dictionary-licence.yaml`，把这一个文件以只读方式挂到
+   `/run/flh-dictionary/LICENCE.txt`。没有这个文件时什么都不多挂；`FLH_UID` 读不了时也不挂，
+   每条 `flh-daily.sh` 命令会打印一行 `flh-daily: note:`。`check` 和 `status` 会写
+   `dictionary licence: LICENCE.txt mounted next to it` 或 `dictionary licence: none mounted`。
 4. 重启服务。启动日志会写 `dictionary: N entries ...`、`dictionary: off ...` 或
    `dictionary: not usable: <原因>`。
 

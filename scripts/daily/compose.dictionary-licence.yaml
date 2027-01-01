@@ -1,0 +1,14 @@
+# Layered over compose.yaml and compose.dictionary.yaml only when a LICENCE.txt
+# sits next to FLH_DICTIONARY_FILE (scripts/daily/flh-daily.sh sets
+# FLH_DICTIONARY_LICENCE to that path). It mounts that one file, read-only, next
+# to the dictionary inside the container, where the server reads the source and
+# licence line for the lookup panel (docs/DICTIONARY.md "Source and licence line").
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${FLH_DICTIONARY_LICENCE:?FLH_DICTIONARY_LICENCE must name the LICENCE.txt next to the dictionary file}
+        target: /run/flh-dictionary/LICENCE.txt
+        read_only: true
+        bind:
+          create_host_path: false

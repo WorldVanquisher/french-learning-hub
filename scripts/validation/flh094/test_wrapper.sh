@@ -492,6 +492,39 @@ else
   run "a dictionary file whose owner bits forbid FLH_UID is refused, even if others may read it" 2 "FLH_DICTIONARY_FILE cannot be read by FLH_UID $(id -u): $DICT/ownerdenied.jsonl" "$WORK/dictownerdenied.env" check
 fi
 
+# ---- DF-006: a LICENCE.txt next to the dictionary is mounted beside it (source and licence line). ----
+# Made-up licence lines, never a real dictionary's.
+LIC="$WORK/dictlicence"
+mkdir -p "$LIC"
+cp "$DICT/good.jsonl" "$LIC/dictionary.jsonl"
+printf '%s\n' 'Source: made-up test words (not a real dictionary)' 'Licence: test only, https://example.invalid/licence' > "$LIC/LICENCE.txt"
+chmod 644 "$LIC/LICENCE.txt"
+good "$WORK/dictlic.env"; echo "FLH_DICTIONARY_FILE=$LIC/dictionary.jsonl" >> "$WORK/dictlic.env"
+: > "$WORK/shim.log"
+run "a LICENCE.txt next to the dictionary: check reports it mounted" 0 "dictionary licence: LICENCE.txt mounted next to it" "$WORK/dictlic.env" check
+if grep -q -- "-f $REPO/scripts/daily/compose.dictionary-licence.yaml" "$WORK/shim.log"; then pass "a readable LICENCE.txt layers compose.dictionary-licence.yaml"; else fail "a readable LICENCE.txt layers compose.dictionary-licence.yaml"; fi
+: > "$WORK/shim.log"
+run "no LICENCE.txt next to the dictionary: check reports none mounted" 0 "dictionary licence: none mounted" "$WORK/dictgood.env" check
+if grep -q "compose.dictionary-licence.yaml" "$WORK/shim.log"; then fail "without a LICENCE.txt nothing more is mounted"; else pass "without a LICENCE.txt nothing more is mounted"; fi
+if FLH_DICTIONARY_LICENCE=/etc/hostname FLH_DAILY_ENV="$WORK/dictgood.env" bash "$W" check > /dev/null 2>&1 && ! grep -q "compose.dictionary-licence.yaml" "$WORK/shim.log"; then
+  pass "an inherited FLH_DICTIONARY_LICENCE mounts nothing"
+else fail "an inherited FLH_DICTIONARY_LICENCE mounts nothing"; fi
+: > "$WORK/shim.log"
+run "no dictionary at all: no licence line either" 0 "dictionary: off" "$WORK/dictoff.env" check
+if grep -q "compose.dictionary-licence.yaml" "$WORK/shim.log"; then fail "no dictionary: no licence mount"; else pass "no dictionary: no licence mount"; fi
+LIC2="$WORK/dictlicence-private"
+mkdir -p "$LIC2"
+cp "$DICT/good.jsonl" "$LIC2/dictionary.jsonl"; cp "$LIC/LICENCE.txt" "$LIC2/LICENCE.txt"; chmod 044 "$LIC2/LICENCE.txt"
+good "$WORK/dictlicunreadable.env"; echo "FLH_DICTIONARY_FILE=$LIC2/dictionary.jsonl" >> "$WORK/dictlicunreadable.env"
+if [ "$(id -u)" = 0 ]; then
+  pass "a LICENCE.txt FLH_UID cannot read is not mounted (not exercised: FLH_UID is root here, which reads any file)"
+else
+  : > "$WORK/shim.log"
+  run "a LICENCE.txt FLH_UID cannot read: one note, check still passes, none mounted" 0 "flh-daily: note: $LIC2/LICENCE.txt cannot be read by FLH_UID $(id -u), so it is not mounted" "$WORK/dictlicunreadable.env" check
+  run "a LICENCE.txt FLH_UID cannot read: check reports none mounted" 0 "dictionary licence: none mounted" "$WORK/dictlicunreadable.env" check
+  if grep -q "compose.dictionary-licence.yaml" "$WORK/shim.log"; then fail "an unreadable LICENCE.txt is not mounted"; else pass "an unreadable LICENCE.txt is not mounted"; fi
+fi
+
 # ---- Daily Listening pull: only inside the running container, never started here. ----
 rm -f "$WORK/state/running"; : > "$WORK/shim.log"
 run "listening-pull refuses when the service is not running" 2 "the service is not running" "$WORK/dailyon.env" listening-pull

@@ -2207,7 +2207,10 @@ the repository. Format, rules and set-up: [DICTIONARY.md](DICTIONARY.md).
   means nothing is read, and the panel under the text says there is no dictionary file. With
   Compose, the setting names the host file; `compose.yaml` then gives the server
   `/run/flh-dictionary/dictionary.jsonl`, which `scripts/daily/compose.dictionary.yaml` (layered by
-  `flh-daily.sh` only when the setting is set) mounts read-only.
+  `flh-daily.sh` only when the setting is set) mounts read-only. A `LICENCE.txt` next to the host file
+  that `FLH_UID` can read is mounted read-only beside it (`/run/flh-dictionary/LICENCE.txt`) by
+  `scripts/daily/compose.dictionary-licence.yaml`, which `flh-daily.sh` layers only then
+  (`FLH_DICTIONARY_LICENCE`).
 - **`internal/dictionary`** parses `dictionary_v1` (one JSON object per line: `word`, `pos`,
   `meanings`) once at start-up into an in-memory index. A missing, too large (128 MiB), non-regular
   or malformed file leaves the service in the `error` state with a reason (first bad line number,

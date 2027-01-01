@@ -78,10 +78,13 @@ fi
 # are dropped from the inherited environment like compose.yaml's.
 AUTH_FILE="$REPO/compose.auth.yaml"
 DICT_FILE="$REPO/scripts/daily/compose.dictionary.yaml"
-mapfile -t COMPOSE_VARS < <(cat "${COMPOSE_FILES[@]}" "$AUTH_FILE" "$DICT_FILE" | grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*' | cut -c3- | sort -u)
+LICENCE_FILE="$REPO/scripts/daily/compose.dictionary-licence.yaml"
+mapfile -t COMPOSE_VARS < <(cat "${COMPOSE_FILES[@]}" "$AUTH_FILE" "$DICT_FILE" "$LICENCE_FILE" | grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*' | cut -c3- | sort -u)
 UNSET=()
 for v in "${COMPOSE_VARS[@]}" COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_PROFILES; do UNSET+=(-u "$v"); done
-compose() { (cd "$REPO" && env "${UNSET[@]}" docker compose "${PROJECT_ARGS[@]}" --env-file "$ENV_FILE" "$@"); }
+# LICENCE_ENV: FLH_DICTIONARY_LICENCE, set by this script only (below), never inherited.
+LICENCE_ENV=()
+compose() { (cd "$REPO" && env "${UNSET[@]}" "${LICENCE_ENV[@]}" docker compose "${PROJECT_ARGS[@]}" --env-file "$ENV_FILE" "$@"); }
 auth_mode=$(compose config --environment 2> /dev/null | sed -n 's/^FLH_AUTH_MODE=//p' | tail -n 1) || auth_mode=
 if [ "$auth_mode" = session ]; then
   [ ${#PROJECT_ARGS[@]} -gt 0 ] || PROJECT_ARGS=(-f "$REPO/compose.yaml")
@@ -94,6 +97,30 @@ dict_file=$(compose config --environment 2> /dev/null | sed -n 's/^FLH_DICTIONAR
 if [ -n "$dict_file" ]; then
   [ ${#PROJECT_ARGS[@]} -gt 0 ] || PROJECT_ARGS=(-f "$REPO/compose.yaml")
   PROJECT_ARGS+=(-f "$DICT_FILE")
+fi
+# Source and licence line (docs/DICTIONARY.md): the server reads LICENCE.txt next
+# to the dictionary file. When one sits next to FLH_DICTIONARY_FILE on this
+# machine and FLH_UID can read it, compose.dictionary-licence.yaml mounts that one
+# file, read-only, next to the dictionary in the container (FLH_DICTIONARY_LICENCE
+# is its path). No such file: nothing more is mounted. One FLH_UID cannot read:
+# it is not mounted either (Docker would start, the server could not read it),
+# and a note says so; the panel then shows its "your own file" line.
+if [ -n "$dict_file" ] && [ -f "$(dirname "$dict_file")/LICENCE.txt" ]; then
+  licence="$(dirname "$dict_file")/LICENCE.txt"
+  ids_env=$(compose config --environment 2> /dev/null) || ids_env=
+  lic_uid=$(sed -n 's/^FLH_UID=//p' <<< "$ids_env" | tail -n 1); lic_uid=${lic_uid:-1000}
+  lic_gid=$(sed -n 's/^FLH_GID=//p' <<< "$ids_env" | tail -n 1); lic_gid=${lic_gid:-1000}
+  read -r lic_owner lic_group lic_mode < <(stat -L -c '%u %g %a' "$licence")
+  if [ "$lic_uid" = 0 ]; then lic_bit=0
+  elif [ "$lic_uid" = "$lic_owner" ]; then lic_bit=$((8#400))
+  elif [ "$lic_gid" = "$lic_group" ]; then lic_bit=$((8#40))
+  else lic_bit=$((8#4)); fi
+  if [ "$lic_bit" = 0 ] || [ $((8#$lic_mode & lic_bit)) -ne 0 ]; then
+    LICENCE_ENV=("FLH_DICTIONARY_LICENCE=$licence")
+    PROJECT_ARGS+=(-f "$LICENCE_FILE")
+  else
+    echo "flh-daily: note: $licence cannot be read by FLH_UID $lic_uid, so it is not mounted; the lookup panel shows the fallback source and licence line" >&2
+  fi
 fi
 
 # validate checks the configuration Compose will actually run, reading the
@@ -313,6 +340,10 @@ if mode in ("summary", "status"):
     print(f"database:   {data}/app.db")
     print(f"browser:    http://127.0.0.1:{host_port}/  (loopback only)")
     print("dictionary: " + ("on" if dmounts else "off"))
+    if dmounts:
+        lmounts = [v for v in app.get("volumes", []) if v.get("target") == "/run/flh-dictionary/LICENCE.txt"]
+        print("dictionary licence: " + ("LICENCE.txt mounted next to it (the lookup panel names its source and licence)" if lmounts
+              else "none mounted (the lookup panel shows its fallback source and licence line)"))
     if auth == "session":
         proxies = "set" if envr.get("FLH_AUTH_TRUSTED_PROXIES") else "none"
         token = "set" if auth_token else "not set"

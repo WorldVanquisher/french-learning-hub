@@ -51,9 +51,17 @@ sits next to the dictionary file, the server reads its first line starting
 `Licence:` or `License:` (the text up to the first comma, and the first
 `https://` address on that line). The panel shows them in one line, with the
 licence linked to that address. Without that file the line says that the
-source and licence are those of your own file. With Docker Compose only the
-dictionary file itself is mounted, so this line shows the "your own file"
-wording there until `LICENCE.txt` is mounted next to it.
+source and licence are those of your own file. With Docker Compose,
+`scripts/daily/flh-daily.sh` mounts a `LICENCE.txt` that sits next to
+`FLH_DICTIONARY_FILE` on this machine (that exact name) and that `FLH_UID` can
+read: it sets `FLH_DICTIONARY_LICENCE` to that path and also layers
+`scripts/daily/compose.dictionary-licence.yaml`, which mounts that one file
+read-only at `/run/flh-dictionary/LICENCE.txt`. Without such a file nothing
+more is mounted; one `FLH_UID` cannot read is not mounted either, and every
+`flh-daily.sh` command prints one `flh-daily: note:` line about it. `check`
+and `status` say `dictionary licence: LICENCE.txt mounted next to it` or
+`dictionary licence: none mounted`. Without the mount the line shows the
+"your own file" wording.
 
 ## File format: `dictionary_v1`
 
