@@ -206,7 +206,9 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   from it.
 - Bookmark or reload a workbench section: each section has its own address
   (`#/home`, `#/library`, `#/speaking`, …; a library search is kept in it as
-  `#/library?q=…`), and Back and Forward move between sections. A page left
+  `#/library?q=…`), and Back and Forward move between sections. An open
+  lesson or task is one more step: Back returns to its list, and a reload
+  opens the same lesson or task again. A page left
   open across an upgrade says when a newer version is on the server and offers
   a reload.
 - Pick up where you left off from the learning home, which opens the item

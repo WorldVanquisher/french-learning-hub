@@ -1447,7 +1447,9 @@ only through §4.1. Migration `016`.
   - **Show in the passage** scrolls to the paragraph and marks the excerpt.
   - Inference items are labelled as such; the material is labelled practice,
     not an official assessment.
-  - Answers and self-checks stay in component state.
+  - Typed answers are never sent; they are kept on this device only
+    (`web/src/keptText.ts`, 14 days) so a reload keeps them. Self-checks stay
+    in component state.
   - A missed point becomes a `learning_capture_v1` (`source: manual`) only on
     **Save learning record**; its context names the lesson, passage version,
     question and excerpts.
@@ -4172,8 +4174,15 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   - Choosing a section adds a history entry; a new search replaces it.
   - An empty fragment opens Home; an unknown one opens Home and is corrected
     in place (R6-WB-017).
-  - The address names the section and the search only: drafts, recorded audio
-    and open items stay in memory.
+  - The address names the section and the search only. An open lesson or
+    task in Reading, Listening, Writing or Speaking is one more history entry
+    on its section's address (`history.state`, key `flhOpen`): Back from it
+    shows the list, the next Back leaves the section, and a reload opens the
+    same lesson or task again. Recorded audio stays in memory; unsaved typed
+    text is kept by `web/src/keptText.ts`.
+  - On a phone (≤640 px) a lesson's or task's notes fold into a closed
+    "About this page" (`web/src/components/AboutThisPage.tsx`), word for word;
+    every control is at least 44 px high and every field at least 16 px.
 - **Continue where you left off:** the learning home reads the existing
   Listening, Reading, Writing and Speaking lists, and opens the most recent
   item the learner started in each section. A starter course record (which
