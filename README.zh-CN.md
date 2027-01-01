@@ -236,6 +236,7 @@ Knowledge Library 在 Linux 上的验收和在 macOS 真实浏览器中的演练
 | [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`：把部分记录写成 `<vault>/FLH/` 下的 Markdown 笔记；默认不单独导出你的原文，但改正句和解释可能引用它（不是匿名化） |
 | [docs/INVITE.md](docs/INVITE.md) | 邀请制使用：每个受邀人一个独立实例（`scripts/invite/`）；哪些步骤要 root、外部账号或花钱；每实例固定网络、定时备份和清理、恢复、导出和删除。尚未用真实 Docker 和公网入口跑过 |
 | [docs/releases/v1.6.0.md](docs/releases/v1.6.0.md) | v1.6.0 发布说明：首页从第一天没做过的入门课接着做，Continue 打开你最后做过的内容，听力也能一键存进错题本，加了十五天的浏览器走查；没有迁移 |
+| [docs/releases/v1.7.0.md](docs/releases/v1.7.0.md) | v1.7.0 发布说明：手机上用一天不丢打的字（刷新、断网、重启、升级后都留在这台设备上），一次只出一个提示，收藏按钮在查词面板里，存下的词显示日期和意思，Review Today 跨天跨时区重读，Docker Compose 也能用本地词典 |
 | [docs/releases/v1.5.0.md](docs/releases/v1.5.0.md) | v1.5.0 发布说明：15 天入门课程、选中文字即可收藏生词、从本机词典文件点词查义（默认关）、内容报错、“I missed it”后一键存入错题本、迁移 025 和 026 |
 | [docs/releases/v1.4.1.md](docs/releases/v1.4.1.md) | v1.4.1 发布说明（包含 v1.4.0）：本周可看更早的几周、更会认出问过的问题、法语字符栏、听写快捷键、从文件载入文字稿或文章、记录总数和 JSONL 下载、阅读中标出收藏的词、例句填空、跨 Concept 回忆练习和反复出现的错误 |
 | [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 发布说明（随 v1.4.1 一起发布）：口语转写支持 CUDA GPU、邀请制实例脚本、请求体上限、本机朗读和听写、未接线的账户试验 |
