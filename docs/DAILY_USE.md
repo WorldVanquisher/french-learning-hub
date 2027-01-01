@@ -740,8 +740,10 @@ in the passage (at most 6 words, inside one paragraph) and press **Save word**:
 it is kept with its sentence and where it came from. **Undo** removes it at once.
 It works the same in a Listening lesson's full transcript once you have revealed
 the answers. Saved words are marked in the text, listed under **Saved from texts**
-on the Vocabulary page (remove one there), and can be practised there as a cloze
-round, a dictation round or downloaded for Anki. They are not Concepts: nothing
+on the Vocabulary page with the day you saved them (remove one there; press
+**Meaning** to see it in your local dictionary), and can be practised there as a cloze
+round, a dictation round or downloaded for Anki. A Knowledge Library search finds
+only Concepts; when it finds nothing it links to these saved words. They are not Concepts: nothing
 is extracted or explained, and accents matter (`café` is not `cafe`). Saving the
 same word in the same sentence again changes nothing.
 

@@ -2179,6 +2179,12 @@ request, no model). The list sits under "Saved from texts" on the Vocabulary pag
 - **Practice:** the cloze round, the dictation round (needs a local French voice) and the Anki file reuse
   the saved-word code; the Anki file has one note per phrase with every sentence and source. Nothing is
   saved or sent by a round.
+- **In the list:** each word shows the day it was first saved (`saved_at`) and a **Meaning** button: one
+  press is one `GET /dictionary/lookup` (with the word in front of it in its sentence, as the Reading
+  lookup sends it) and shows the entries or the base word, with the dictionary's source and licence line
+  (`GET /dictionary/status`, read once per list); nothing is looked up before the press, nothing stored.
+- **From the Knowledge Library:** a workbench keyword search that finds no Concept says that saved words
+  are not Concepts and links to Mistake Notebook → Vocabulary.
 - **Not on the public demo:** no route is allowlisted; both tables are classified empty for the demo
   artifact. No outbound request is made by any of this.
 
