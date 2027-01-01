@@ -37,6 +37,7 @@ case " \$* " in
   # (what Docker Compose does), until it is removed.
   *" build app "*) [ ! -f "$WORK/state/build_fails" ] || { echo "fake build failure" >&2; exit 17; }; exit 0 ;;
   *" ps -a --status created -q app "*) [ -f "$WORK/state/created" ] && echo createdid; exit 0 ;;
+  " rm ") echo '"docker rm" requires at least 1 argument.' >&2; exit 1 ;;
   " rm createdid ") [ ! -f "$WORK/state/rm_fails" ] || { echo "fake rm failure" >&2; exit 1; }; rm -f "$WORK/state/created"; exit 0 ;;
   *" up "*) [ -f "$WORK/state/created" ] || touch "$WORK/state/running"; exit 0 ;;
   *" ps --status running -q app "*) [ -f "$WORK/state/running" ] && echo fakeid; exit 0 ;;
@@ -627,7 +628,7 @@ sleep 1; : > "$WORK/shim.log"
 out=$( (cd "$WORK" && ulimit -c 0 && ulimit -f 4 && FLH_DAILY_ENV="$WORK/upgrade.env" bash "$W" up) 2>&1); rc=$?
 echo "$out" >> "$WORK/outputs.log"
 if [ $rc != 0 ] && grep -q "pre-upgrade backup FAILED; nothing was started or migrated" <<< "$out" && ! grep -q " up -d --build" "$WORK/shim.log"; then
-  pass "a failed pre-upgrade backup stops the upgrade before any build or start"
+  pass "a failed pre-upgrade backup stops the upgrade before any start"
 else fail "failed pre-upgrade backup :: rc=$rc :: $(head -c 300 <<< "$out")"; fi
 rm -rf "$UP.backups"/flh-*.incomplete
 

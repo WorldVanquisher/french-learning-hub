@@ -520,9 +520,11 @@ migrations.
   matters (R6-REL-033): if `app.db` exists and its `schema_migrations` lacks a
   migration this checkout ships, it prints "this version applies N pending
   migration(s) to …/app.db when it starts: …", takes the normal verified backup
-  (stop, copy, `integrity_check` = `ok`, `SHA256SUMS`) and only then builds and
-  starts. A failed backup ends with "pre-upgrade backup FAILED; nothing was
-  built, started or migrated". Plain `docker compose up` has no such step.
+  (stop, copy, `integrity_check` = `ok`, `SHA256SUMS`) after the image is built
+  and only then starts. A failed build stops before anything is stopped ("the
+  build failed; nothing was stopped or changed"); a failed backup ends with
+  "pre-upgrade backup FAILED; nothing was started or migrated (only the new
+  image was built)". Plain `docker compose up` has no such step.
   A running service is stopped first and stays stopped until the new version
   starts, so nothing writes between the copy and the upgrade (R6-REL-059). The
   wrapper then records the backup in `app.db.migrate-backup.json` (`0600`,

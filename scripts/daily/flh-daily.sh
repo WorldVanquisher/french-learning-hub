@@ -401,8 +401,8 @@ integrity_ok() { [ "$(sqlite3 -readonly "$1/app.db" 'PRAGMA integrity_check;')" 
 # R6-REL-033: the server applies pending migrations when it opens the database,
 # so `up` of a newer version would migrate the daily database before any backup
 # (DAILY_USE.md section 6 asks for one first). When app.db exists and its ledger
-# lacks migrations this checkout ships, take the normal verified backup BEFORE
-# building and starting; if it fails, nothing is upgraded. A first start (no
+# lacks migrations this checkout ships, take the normal verified backup after the
+# image is built (UWA-001) and BEFORE starting; if it fails, nothing is upgraded. A first start (no
 # app.db) and an up-to-date ledger need no backup.
 pending_migrations() { # pending_migrations ACTIVE_DIR: names this checkout ships that the ledger lacks
   local applied
@@ -495,7 +495,7 @@ case "$CMD" in
     # UWA-002: an up that was cut off halfway can leave an app container in state
     # "created"; while it is there, up starts nothing. Remove only that one.
     compose ps -a --status created -q app | xargs -r docker rm > /dev/null \
-      || die "could not remove the app container an interrupted up left in state created (see the message above); the new version was not started"
+      || die "could not remove the app container an interrupted up left in state created (see the message above); the new version was not started (if a pre-upgrade backup was taken, the old service is stopped). Fix the cause, then run up again"
     compose up -d --build || die "the build or start failed; if a pre-upgrade backup was taken, the old service is stopped and its data is unchanged. Fix the cause, then run up again"
     wait_healthy
     port=$(validate port)
