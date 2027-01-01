@@ -137,7 +137,7 @@ describe("Review Today re-read on coming back, when it fails or is slow", () => 
       source_status: "resolved", reference_origin: "authored", generator: "authored:flh_listening_script_pack_v1", latest_version: null,
     },
   };
-  type State = { marked: boolean; fail: boolean; hold: Promise<void> | null };
+  type State = { marked: boolean; fail: boolean; hold: Promise<void> | null; holdSave?: Promise<void> | null };
   function serveItem(state: State) {
     const reads: string[] = [];
     globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -155,6 +155,7 @@ describe("Review Today re-read on coming back, when it fails or is slow", () => 
         return json(200, body);
       }
       if (url.pathname === "/api/mistake-notebook/items/41/retry" && init?.method === "PUT") {
+        if (state.holdSave) await state.holdSave;
         state.marked = false;
         return json(200, { item: { ...item.notebook, retry: { marked: false, since: null } }, changed: true });
       }
@@ -207,5 +208,22 @@ describe("Review Today re-read on coming back, when it fails or is slow", () => 
     await settle();
     await settle();
     expect(row()).toBeNull();
+  });
+
+  it("does not read again while a save is running; the save's own read names the new day", async () => {
+    vi.stubEnv("TZ", "America/Toronto");
+    vi.setSystemTime(new Date("2027-01-01T04:30:00Z"));
+    let release!: () => void;
+    const state: State = { marked: true, fail: false, hold: null, holdSave: new Promise<void>((r) => (release = r)) };
+    const reads = serveItem(state);
+    renderPage();
+    await waitFor(() => expect(row()).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /^Done/ })); // the save is held
+    vi.setSystemTime(new Date("2027-01-01T05:10:00Z"));
+    await showAgain();
+    expect(todayReads(reads)).toHaveLength(1);
+    release();
+    await waitFor(() => expect(row()).toBeNull());
+    expect(todayReads(reads)).toHaveLength(2);
   });
 });
