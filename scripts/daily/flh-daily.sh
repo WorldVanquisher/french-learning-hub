@@ -3,8 +3,9 @@
 # settings file, every time. See docs/DAILY_USE.md.
 #
 #   bash scripts/daily/flh-daily.sh check | up | stop | start | restart | status | logs
-#     (up first takes a verified backup when the database lacks migrations this
-#      checkout ships: the new server would apply them on start; R6-REL-033)
+#     (up first builds the image, stopping nothing if that fails; then it takes a
+#      verified backup when the database lacks migrations this checkout ships:
+#      the new server would apply them on start; R6-REL-033, UWA-001)
 #   bash scripts/daily/flh-daily.sh backup
 #   bash scripts/daily/flh-daily.sh restore BACKUP_DIR
 #   bash scripts/daily/flh-daily.sh listening-pull [--scheduled]
@@ -471,7 +472,7 @@ preupgrade_backup() {
     echo "flh-daily: stopping the running service for the upgrade; up starts the new version after the backup"
     compose stop
   fi
-  bash "$SELF" backup || die "pre-upgrade backup FAILED; nothing was built, started or migrated. Fix the cause, then run up again"
+  bash "$SELF" backup || die "pre-upgrade backup FAILED; nothing was started or migrated (only the new image was built). Fix the cause, then run up again"
   local latest
   latest=$(ls -1d "$active.backups"/flh-*Z 2> /dev/null | LC_ALL=C sort | tail -n 1)
   if [ -n "$latest" ] && write_migrate_marker "$active" "$latest"; then
@@ -487,6 +488,9 @@ case "$CMD" in
     ;;
   up)
     validate summary
+    # UWA-001: build first. A failed build stops here, before the pre-upgrade backup
+    # stops the old service, so the running version stays up and nothing changes.
+    compose build app || die "the build failed; nothing was stopped or changed. Fix the cause, then run up again"
     preupgrade_backup
     compose up -d --build || die "the build or start failed; if a pre-upgrade backup was taken, the old service is stopped and its data is unchanged. Fix the cause, then run up again"
     wait_healthy

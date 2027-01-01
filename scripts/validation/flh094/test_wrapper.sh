@@ -32,6 +32,8 @@ echo "docker \$*" >> "$WORK/shim.log"
 echo "  inherited AI_PROVIDER=\${AI_PROVIDER-<unset>} FLH_DATA_DIR=\${FLH_DATA_DIR-<unset>}" >> "$WORK/shim.log"
 case " \$* " in
   *" config "*) exec "$REAL_DOCKER" "\$@" ;;
+  # state/build_fails: the image build fails.
+  *" build app "*) [ ! -f "$WORK/state/build_fails" ] || { echo "fake build failure" >&2; exit 17; }; exit 0 ;;
   *" ps --status running -q app "*) [ -f "$WORK/state/running" ] && echo fakeid; exit 0 ;;
   *" ps -q app "*) echo fakeid; exit 0 ;;
   *" ps -aq app "*) [ -f "$WORK/state/mounts" ] && echo fakeid; exit 0 ;;
@@ -619,10 +621,33 @@ sqlite3 "$UP/app.db" "DELETE FROM schema_migrations WHERE name = '022_vocabulary
 sleep 1; : > "$WORK/shim.log"
 out=$( (cd "$WORK" && ulimit -c 0 && ulimit -f 4 && FLH_DAILY_ENV="$WORK/upgrade.env" bash "$W" up) 2>&1); rc=$?
 echo "$out" >> "$WORK/outputs.log"
-if [ $rc != 0 ] && grep -q "pre-upgrade backup FAILED; nothing was built, started or migrated" <<< "$out" && ! grep -q " up -d --build" "$WORK/shim.log"; then
+if [ $rc != 0 ] && grep -q "pre-upgrade backup FAILED; nothing was started or migrated" <<< "$out" && ! grep -q " up -d --build" "$WORK/shim.log"; then
   pass "a failed pre-upgrade backup stops the upgrade before any build or start"
 else fail "failed pre-upgrade backup :: rc=$rc :: $(head -c 300 <<< "$out")"; fi
 rm -rf "$UP.backups"/flh-*.incomplete
+
+# ---- UWA-001: up builds the image before it backs up or stops anything. ----
+# A failed build (a migration is pending on UP here) leaves the old service
+# running and the data, its backups and the migration-gate marker as they were.
+snapshot() { (cd "$WORK" && find upgrade-data upgrade-data.backups -printf '%p %s %T@ %m\n' 2> /dev/null | LC_ALL=C sort; sha256sum upgrade-data/app.db* 2> /dev/null); }
+sleep 1; touch "$WORK/state/running" "$WORK/state/build_fails"; : > "$WORK/shim.log"
+before=$(snapshot)
+out=$(FLH_DAILY_ENV="$WORK/upgrade.env" bash "$W" up 2>&1); rc=$?
+echo "$out" >> "$WORK/outputs.log"
+acted=$(grep -E "^docker .* (stop|start|restart|up|rm|kill|down)( |$)" "$WORK/shim.log")
+if [ $rc != 0 ] && grep -q "the build failed; nothing was stopped or changed" <<< "$out" && ! grep -q "pending migration" <<< "$out" \
+  && [ -f "$WORK/state/running" ] && [ -z "$acted" ] && grep -q "^docker compose --env-file $WORK/upgrade.env build app" "$WORK/shim.log" \
+  && [ "$(snapshot)" = "$before" ]; then
+  pass "UWA-001: a failed build with a migration pending stops nothing, takes no backup and changes nothing"
+else fail "UWA-001: failed build :: rc=$rc :: acted=$acted :: $(head -c 300 <<< "$out")"; fi
+rm -f "$WORK/state/build_fails"; sleep 1; : > "$WORK/shim.log"
+run "UWA-001: after the build is fixed, the same up upgrades" 0 "ready at" "$WORK/upgrade.env" up
+s_build=$(grep -n ' build app' "$WORK/shim.log" | head -1 | cut -d: -f1); s_stop=$(grep -n ' stop' "$WORK/shim.log" | head -1 | cut -d: -f1)
+s_up=$(grep -n ' up -d --build' "$WORK/shim.log" | head -1 | cut -d: -f1)
+if [ -n "$s_build" ] && [ -n "$s_stop" ] && [ -n "$s_up" ] && [ "$s_build" -lt "$s_stop" ] && [ "$s_stop" -lt "$s_up" ]; then
+  pass "UWA-001: the build comes before the pre-upgrade stop and backup, the start after them"
+else fail "UWA-001: build order :: $(head -c 400 "$WORK/shim.log")"; fi
+
 
 # ---- FLHX-OPS-005: up says when the database is newer than the checkout. ----
 NEW="$WORK/newer-data"; mkdir -m 700 "$NEW"

@@ -385,12 +385,16 @@ bash scripts/daily/flh-daily.sh up              # rebuilds the image, starts, wa
 curl -fsS http://127.0.0.1:8080/readyz
 ```
 
+`up` builds the new image first. If the build fails, it stops there and the
+old version keeps running ("the build failed; nothing was stopped or changed").
+
 `up` also protects you when you forget the first line: if the database lacks a
 migration the new version ships, it prints "this version applies N pending
-migration(s) … when it starts" and takes the same verified backup before it
-builds anything. If that backup fails, nothing is upgraded ("pre-upgrade backup
-FAILED; nothing was built, started or migrated"). The manual backup above is
-still the one to note down, together with the image tag.
+migration(s) … when it starts"; after the build it stops the old service and
+takes the same verified backup before it starts the new version. If that backup
+fails, nothing is upgraded ("pre-upgrade backup FAILED; nothing was started or
+migrated"). The manual backup above is still the one to note down, together
+with the image tag.
 
 When `up` fails, it says so after 60 s: "the service did not become healthy
 … See: … logs". `bash scripts/daily/flh-daily.sh logs --tail 50` shows why.
