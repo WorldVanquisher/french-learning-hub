@@ -168,4 +168,13 @@ export const messages: Record<keyof typeof en, string> = {
   "vocabulary.phrase.ankiExample": "例句",
   "vocabulary.phrase.ankiSource": "来源：{source}",
   "vocabulary.phrase.noneUsable": "没有可做填空的句子：句子里没有原样出现这个词。已略过 {count} 条。",
+  "vocabulary.phrase.savedOn": "收藏于 {date}",
+  "vocabulary.phrase.meaning": "释义",
+  "vocabulary.phrase.meaningHide": "收起释义",
+  "vocabulary.phrase.meaningLabel": "{phrase} 的释义",
+  "vocabulary.phrase.meaningHideLabel": "收起 {phrase} 的释义",
+  "vocabulary.phrase.meaningLoading": "正在本地词典里查“{phrase}”…",
+  "vocabulary.phrase.meaningNone": "本地词典里没有“{phrase}”。",
+  "vocabulary.phrase.meaningFailed": "没能查到释义：{message}",
+  "vocabulary.phrase.meaningFormOf": "“{lemma}”的一种形式",
 };

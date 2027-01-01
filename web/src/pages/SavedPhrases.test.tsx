@@ -11,16 +11,25 @@ const p = (id: number, phrase: string, sentence: string, extra: Partial<SavedPhr
 let store: SavedPhrase[];
 let calls: string[];
 let listFails: boolean;
+let lookup: (url: URL) => Response;
+let dictStatus: () => Response;
+const entry = (word: string, pos: string, meanings: string[]) => ({ word, pos, meanings });
+const found = (word: string, entries: ReturnType<typeof entry>[], extra: Record<string, unknown> = {}) =>
+  json({ schema_version: "dictionary_lookup_v1", word, normalized: word, found: true, match: "exact", entries, forms: [], ...extra });
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 
 beforeEach(() => {
   calls = [];
   listFails = false;
+  dictStatus = () => json({ schema_version: "dictionary_status_v1", format: "jsonl", state: "ready", entries: 3, message: "", source: "Test Wiktionary", licence: "CC BY-SA 4.0", licence_url: "https://example.org/licence" });
+  lookup = (url) => found(url.searchParams.get("word") ?? "", [entry("rendez-vous", "noun", ["appointment", "meeting"])]);
   store = [p(2, "l’hiver", "Il aime l'hiver.", { source_kind: "listening", source_id: 9, source_position: "4" }), p(1, "rendez-vous", "On a pris un rendez-vous pour jeudi.")];
   globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
     const method = (init?.method ?? "GET").toUpperCase();
     calls.push(`${method} ${url.pathname}`);
+    if (url.pathname === "/api/dictionary/lookup") return lookup(url);
+    if (url.pathname === "/api/dictionary/status") return dictStatus();
     if (method === "GET") return listFails ? json({ error: "down" }, 500) : json({ schema_version: "saved_phrases_v1", rule: "r", saved: store.length, items: store });
     const id = Number(url.pathname.split("/").pop());
     store = store.filter((x) => x.id !== id);
@@ -85,5 +94,88 @@ describe("Saved from texts", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Cloze round (2)" }));
     expect(await screen.findByRole("region", { name: "Cloze round" })).toBeTruthy();
     expect(calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
+  });
+
+  // SW-001: each saved word says the day it was saved (saved_at, the first save), in the interface language.
+  it("shows the day each word was saved, and nothing for a date it cannot read", async () => {
+    store = [p(1, "rendez-vous", "On a pris un rendez-vous.", { saved_at: "2027-01-04T15:00:00Z", changed_at: "2027-01-09T15:00:00Z" }), p(2, "hiver", "Il aime l'hiver.", { saved_at: "not a date" })];
+    renderList();
+    const row = (await screen.findByText("rendez-vous")).closest("li") as HTMLElement;
+    expect(within(row).getByText("Saved Jan 4, 2027")).toBeTruthy();
+    const other = document.querySelector('[data-saved-phrase="2"]') as HTMLElement;
+    expect(within(other).queryByText(/^Saved /)).toBeNull();
+  });
+
+  // SW-001: the meaning comes from the local dictionary (GET /dictionary/lookup, the Reading lookup's source),
+  // read only when asked for, and shown under the word.
+  it("looks the word up in the local dictionary only when asked, and shows its meanings", async () => {
+    renderList();
+    const row = (await screen.findByText("rendez-vous")).closest("li") as HTMLElement;
+    expect(calls.filter((c) => c.includes("/dictionary/"))).toEqual([]);
+    fireEvent.click(within(row).getByRole("button", { name: "Meaning of rendez-vous" }));
+    const card = await within(row).findByRole("group", { name: "Meaning of rendez-vous" });
+    expect(within(card).getByText("appointment")).toBeTruthy();
+    expect(within(card).getByText("meeting")).toBeTruthy();
+    expect(within(card).getByText("noun")).toBeTruthy();
+    expect(calls.filter((c) => c.includes("/dictionary/")).sort()).toEqual(["GET /api/dictionary/lookup", "GET /api/dictionary/status"]);
+    // A second press hides it again without another request.
+    fireEvent.click(within(row).getByRole("button", { name: "Hide the meaning of rendez-vous" }));
+    expect(within(row).queryByRole("group", { name: "Meaning of rendez-vous" })).toBeNull();
+    expect(calls.filter((c) => c.includes("/dictionary/"))).toHaveLength(2);
+  });
+  it("sends the word in front of it in its sentence, as the Reading lookup does", async () => {
+    let asked: URL | null = null;
+    lookup = (url) => {
+      asked = url;
+      return found("tire", [entry("tire", "noun", ["pull"])]);
+    };
+    store = [p(1, "tire", "Elle prend la tire.")];
+    renderList();
+    fireEvent.click(await screen.findByRole("button", { name: "Meaning of tire" }));
+    await screen.findByText("pull");
+    expect(asked!.searchParams.get("word")).toBe("tire");
+    expect(asked!.searchParams.get("before")).toBe("la");
+  });
+  it("shows the base word the spelling rules lead to for an inflected form", async () => {
+    lookup = () => found("fermée", [], { match: "inflected", forms: [{ lemma: "fermer", of: "fermée", rules: ["verb_er"], entries: [entry("fermer", "verb", ["to close"])] }] });
+    store = [p(1, "fermée", "La station sera fermée.")];
+    renderList();
+    fireEvent.click(await screen.findByRole("button", { name: "Meaning of fermée" }));
+    expect(await screen.findByText("A form of “fermer”")).toBeTruthy();
+    expect(screen.getByText("to close")).toBeTruthy();
+  });
+  it("says so when the dictionary has no entry, and does not invent one", async () => {
+    lookup = () => json({ schema_version: "dictionary_lookup_v1", word: "pouvez", normalized: "pouvez", found: false, match: "", entries: [], forms: [] });
+    store = [p(1, "pouvez", "Vous pouvez venir.")];
+    renderList();
+    fireEvent.click(await screen.findByRole("button", { name: "Meaning of pouvez" }));
+    expect(await screen.findByText("“pouvez” is not in your local dictionary.")).toBeTruthy();
+  });
+  it("says why when the lookup fails (no dictionary file), and keeps the list", async () => {
+    lookup = () => json({ error: "there is no usable dictionary file", state: "disabled" }, 503);
+    renderList();
+    fireEvent.click(await screen.findByRole("button", { name: "Meaning of rendez-vous" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not look up the meaning: (503) there is no usable dictionary file");
+    expect(screen.getByRole("heading", { name: "Saved from texts (2)" })).toBeTruthy();
+  });
+
+  // docs/DICTIONARY.md: the lookup names the dictionary's source and licence; the status is read once per list.
+  it("names the dictionary's source and licence under the meaning, reading the status once for the list", async () => {
+    renderList();
+    fireEvent.click(await screen.findByRole("button", { name: "Meaning of rendez-vous" }));
+    const card = await screen.findByRole("group", { name: "Meaning of rendez-vous" });
+    expect(within(card).getByText("Dictionary: Test Wiktionary.")).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Licence: CC BY-SA 4.0" }).getAttribute("href")).toBe("https://example.org/licence");
+    fireEvent.click(screen.getByRole("button", { name: "Meaning of l’hiver" }));
+    await screen.findByRole("group", { name: "Meaning of l’hiver" });
+    expect(calls.filter((c) => c === "GET /api/dictionary/status")).toHaveLength(1);
+  });
+  it("still shows the meaning when the dictionary status cannot be read", async () => {
+    dictStatus = () => json({ error: "down" }, 500);
+    renderList();
+    fireEvent.click(await screen.findByRole("button", { name: "Meaning of rendez-vous" }));
+    const card = await screen.findByRole("group", { name: "Meaning of rendez-vous" });
+    expect(within(card).getByText("appointment")).toBeTruthy();
+    expect(within(card).getByText(/its source and licence are in the file's LICENCE.txt/)).toBeTruthy();
   });
 });

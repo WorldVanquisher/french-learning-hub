@@ -166,4 +166,13 @@ export const messages = {
   "vocabulary.phrase.ankiExample": "Example sentence",
   "vocabulary.phrase.ankiSource": "Source: {source}",
   "vocabulary.phrase.noneUsable": "No cloze sentence: the word is not in its sentence as written. {count} skipped.",
+  "vocabulary.phrase.savedOn": "Saved {date}",
+  "vocabulary.phrase.meaning": "Meaning",
+  "vocabulary.phrase.meaningHide": "Hide meaning",
+  "vocabulary.phrase.meaningLabel": "Meaning of {phrase}",
+  "vocabulary.phrase.meaningHideLabel": "Hide the meaning of {phrase}",
+  "vocabulary.phrase.meaningLoading": "Looking up “{phrase}” in your local dictionary…",
+  "vocabulary.phrase.meaningNone": "“{phrase}” is not in your local dictionary.",
+  "vocabulary.phrase.meaningFailed": "Could not look up the meaning: {message}",
+  "vocabulary.phrase.meaningFormOf": "A form of “{lemma}”",
 } satisfies Record<string, string>;

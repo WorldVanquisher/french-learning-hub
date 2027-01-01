@@ -1309,6 +1309,7 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 .saved-phrases ul { list-style: none; padding: 0; }
 .saved-phrases li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border, #ddd); overflow-wrap: anywhere; }
 .saved-phrases .saved-phrase-sentence { flex: 1 1 100%; }
+.saved-phrases .saved-phrase-meaning { flex: 1 1 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 
 /* F37F-002 (docs/validation/A11Y.md): the saved-words switch is a target at least 24px high (WCAG 2.5.8); its
    13px checkbox in a 20px label sat beside "Report an error in the passage". */
