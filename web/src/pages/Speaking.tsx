@@ -5,7 +5,7 @@ import { ApiError, NetworkError } from "../api/client";
 import { useKeptText } from "../keptText";
 import { describeFailure } from "../signedOut";
 import { AboutThisPage, useNarrowScreen } from "../components/AboutThisPage";
-import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemPop } from "../sectionAddress";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { AccentBar } from "../components/AccentBar";
 import { StoredText } from "../components/ExplanationText";
 import { codeWord } from "../i18n/codeWord";
@@ -195,6 +195,7 @@ export function Speaking({
     setEpoch((n) => n + 1);
     setScreen({ kind: "list" });
   };
+  useOpenedItemKept("speaking", screen.kind === "list" ? null : screen.id);
   useOpenedItemPop("speaking", (id) => {
     if (id === null) {
       if (screen.kind !== "list") toList();

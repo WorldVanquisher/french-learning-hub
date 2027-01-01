@@ -19,7 +19,7 @@ import type {
 import { describeFailure } from "../signedOut";
 import { useKeptText } from "../keptText";
 import { AboutThisPage } from "../components/AboutThisPage";
-import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemPop } from "../sectionAddress";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 
@@ -141,6 +141,7 @@ export function Writing({
     setEpoch((n) => n + 1);
     setScreen({ kind: "list" });
   };
+  useOpenedItemKept("writing", screen.kind === "list" ? null : screen.id);
   useOpenedItemPop("writing", (id) => {
     if (id === null) {
       if (screen.kind !== "list") toList();

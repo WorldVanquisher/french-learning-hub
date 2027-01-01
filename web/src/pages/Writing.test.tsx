@@ -617,6 +617,27 @@ describe("ST-003: an open task is one history entry", () => {
   });
 });
 
+describe("ST-003: a task still shown after another section is an entry again", () => {
+  it("Writing, Review Today, Writing: phone Back shows the list, the next Back leaves Writing", async () => {
+    window.history.replaceState(null, "", "#/today");
+    serve(newServer([taskView(1, [draftV1])]));
+    const list = await openWriting();
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    await screen.findByRole("region", { name: "Saved versions" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Review Today" })[0]);
+    await waitFor(() => expect(window.location.hash).toBe("#/today"));
+    fireEvent.click(screen.getByRole("button", { name: "Writing" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/writing"));
+    expect(screen.getByRole("region", { name: "Saved versions" })).toBeInTheDocument();
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(await screen.findByRole("region", { name: "Saved writing tasks" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/writing");
+  });
+});
+
 describe("ST-004: on a phone the writing box comes sooner", () => {
   const phone = (matches: boolean) =>
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: matches && query === "(max-width: 640px)", media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));

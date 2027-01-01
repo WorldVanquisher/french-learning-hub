@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "reac
 import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
 import * as api from "../api/client";
 import { describeFailure } from "../signedOut";
-import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemPop } from "../sectionAddress";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
@@ -175,6 +175,7 @@ export function Listening({
     setEpoch((n) => n + 1);
     setScreen({ kind: "list" });
   };
+  useOpenedItemKept("listening", screen.kind === "list" ? null : screen.id);
   useOpenedItemPop("listening", (id) => {
     if (id === null) {
       if (screen.kind !== "list") toList();

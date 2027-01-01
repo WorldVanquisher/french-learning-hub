@@ -7,7 +7,7 @@ import * as api from "../api/client";
 import { describeFailure } from "../signedOut";
 import { AboutThisPage, useNarrowScreen } from "../components/AboutThisPage";
 import { readKept, writeKept, dropKept } from "../keptText";
-import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemPop } from "../sectionAddress";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
@@ -120,6 +120,7 @@ export function Reading({
     setEpoch((n) => n + 1);
     setScreen({ kind: "list" });
   };
+  useOpenedItemKept("reading", screen.kind === "list" ? null : screen.id);
   useOpenedItemPop("reading", (id) => {
     if (id === null) {
       if (screen.kind !== "list") toList();

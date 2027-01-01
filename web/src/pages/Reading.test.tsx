@@ -1072,6 +1072,33 @@ describe("ST-002/ST-003: a lesson stays put on reload and phone Back leads to th
     await waitFor(() => expect(window.location.hash).not.toBe("#/reading"));
   });
 
+  it("after another section and back, the lesson still shown is an entry again: Back shows the list, a reload reopens it", async () => {
+    window.history.replaceState(null, "", "#/today");
+    serve(newServer([lessonView()]));
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    await screen.findByRole("button", { name: "Reveal answers and evidence" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Review Today" })[0]);
+    await waitFor(() => expect(window.location.hash).toBe("#/today"));
+    fireEvent.click(screen.getByRole("button", { name: "Reading" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/reading"));
+    // Reading was kept, so the lesson is still shown, and its entry names it.
+    expect(screen.getByRole("button", { name: "Reveal answers and evidence" })).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state?.flhOpen?.id ?? null).toBe(lessonView().lesson.id));
+    cleanup(); // reload
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByRole("button", { name: "Reveal answers and evidence" })).toBeInTheDocument();
+    await back();
+    expect(await screen.findByRole("region", { name: "Saved reading lessons" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/reading");
+    await back();
+    await waitFor(() => expect(window.location.hash).toBe("#/today"));
+  });
+
   it("a reload reopens the same lesson with the typed answer kept on this device", async () => {
     serve(newServer([lessonView()]));
     await openReading();

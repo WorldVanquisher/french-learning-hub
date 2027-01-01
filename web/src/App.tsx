@@ -22,7 +22,7 @@ import { SectionShownContext } from "./speech/frenchVoice";
 import { groupOf, isKeptView, ORIGIN_TRAIL, trailVars, VIEW_COPY, type KeptView, type Origin, type View } from "./workbenchViews";
 import { useFocusRescue, useWorkspaceShell, WorkspaceBrand, WorkspaceNav, WorkspaceSettings } from "./workspace";
 import { isPortalPreview, PortalPreview } from "./portal";
-import { addressFor, DEFAULT_VIEW, NO_LIBRARY_SEARCH, parseAddress, sameLibrarySearch, sectionHash, type Address, type LibraryAddress } from "./sectionAddress";
+import { addressFor, announceSectionAddress, DEFAULT_VIEW, NO_LIBRARY_SEARCH, parseAddress, sameLibrarySearch, sectionHash, type Address, type LibraryAddress } from "./sectionAddress";
 import { useNewerVersion, VersionNotice } from "./freshness";
 import { SignedOutNotice, useAccess } from "./signedOut";
 import { ContinueLearning, type ContinueItem } from "./pages/ContinueLearning";
@@ -309,7 +309,10 @@ function Workbench() {
     const shown = parseAddress(window.location.hash);
     if (shown !== "unknown" && shown.view === view && (view !== "library" || sameLibrarySearch(shown.library, librarySearch))) return;
     if (previous === null || previous === view) window.history.replaceState(window.history.state, "", address);
-    else window.history.pushState(null, "", address);
+    else {
+      window.history.pushState(null, "", address);
+      announceSectionAddress();
+    }
   }, [address, view, librarySearch]);
   // Back and Forward reopen the section in the address. Returning to the view a
   // cross-view link or a unit opened from a record left behaves like that

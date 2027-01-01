@@ -143,6 +143,32 @@ export function leaveOpenedItem(view: ItemView): "back" | "replaced" {
   return "replaced";
 }
 
+// A new section entry that App adds (a section chosen in the menu) is
+// announced with ADDRESS_EVENT, since pushState fires no event of its own.
+export const ADDRESS_EVENT = "flh:section-address";
+export function announceSectionAddress(): void {
+  window.dispatchEvent(new Event(ADDRESS_EVENT));
+}
+
+// useOpenedItemKept: a section stays mounted while another is shown, so coming
+// back to it through the menu shows the lesson or task it left open on a new
+// entry that names nothing. That entry becomes the list and one entry for the
+// item is added over it, so phone Back shows the list and a reload reopens the
+// item, as when it was opened from the list.
+export function useOpenedItemKept(view: ItemView, shownId: number | null): void {
+  const shown = useRef(shownId);
+  shown.current = shownId;
+  useEffect(() => {
+    const handler = () => {
+      const a = parseAddress(window.location.hash);
+      if (a === "unknown" || a.view !== view || shown.current === null || openedItem(view) !== null) return;
+      recordOpenedItem(view, shown.current);
+    };
+    window.addEventListener(ADDRESS_EVENT, handler);
+    return () => window.removeEventListener(ADDRESS_EVENT, handler);
+  }, [view]);
+}
+
 // useOpenedItemPop calls `onPop` with the item the entry names (null: the list)
 // after Back or Forward within `view`'s address; a move to another section is
 // App's and is ignored here.
