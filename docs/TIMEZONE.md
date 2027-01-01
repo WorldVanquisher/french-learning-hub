@@ -48,6 +48,9 @@ overnight, shown again in the morning, kept the previous day's `today`, its
 `due_day`s and This week. Now the page reads again when it is shown
 (`visibilitychange`, `pageshow`) and the browser's day in its zone is no longer
 the answer's `today`. Shown again on the same day, it reads nothing more.
+The page listens from the moment it opens: shown again while its read is
+still on the way (a phone woken up with a slow network), it compares with the
+day and zone that read was sent for, so that return is not missed either.
 
 Reproduce: `web/src/pages/ReviewTodayZone.test.tsx`, "reads again when shown
 after the learner's midnight" (TZ America/Toronto, 23:30, then 00:10).
