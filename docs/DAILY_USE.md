@@ -738,6 +738,8 @@ and only when `READING_PROVIDER=anthropic` (it uses your `ANTHROPIC_MODEL`) or
 **Save a word you meet (no provider, nothing billed).** Select a word or phrase
 in the passage (at most 6 words, inside one paragraph) and press **Save word**:
 it is kept with its sentence and where it came from. **Undo** removes it at once.
+With the dictionary on, tapping a word shows **Save word** inside its answer
+panel, so no long press is needed and nothing covers the line you tapped.
 It works the same in a Listening lesson's full transcript once you have revealed
 the answers. Saved words are marked in the text, listed under **Saved from texts**
 on the Vocabulary page with the day you saved them (remove one there; press

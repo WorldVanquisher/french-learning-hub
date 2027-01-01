@@ -2156,7 +2156,10 @@ approved vocabulary term, find it again, review it and remove it.
 
 A learner with no extracted Concept can still keep a word: in a Reading passage, or in a Listening
 transcript once the answers are revealed, selecting a word or phrase offers **Save word** (one press, one
-request, no model). The list sits under "Saved from texts" on the Vocabulary page.
+request, no model); so does the dictionary panel's answer for a tapped word. While the panel shows an
+answer the save row is inside it (`web/src/components/lookupSlot.ts`), so at most one bar is stuck to
+the bottom edge; each new lookup, and Close, drops the last "Saved … Undo". The list sits under "Saved
+from texts" on the Vocabulary page.
 
 - **Not a Concept.** A saved phrase takes no part in Concept identity, support or resolution
   (`fr_l2_concept_identity_v1` is untouched). If the same word is later extracted, the two lists stay
@@ -2244,8 +2247,10 @@ the repository. Format, rules and set-up: [DICTIONARY.md](DICTIONARY.md).
   the meanings come first, the page (or the passage's own scroll box, as Reading's on a wide screen)
   moves the tapped line out from under the sticky panel after the 600 ms double-click moment, and the last line names the source and licence the server read from a
   `LICENCE.txt` next to the file. A query with no letter or digit (a selected comma or
-  `«`) is not sent; the panel says it is punctuation, not a word. Messages are in the `lookup`
-  catalog namespace.
+  `«`) is not sent; the panel says it is punctuation, not a word. The line is kept clear again
+  whenever the panel grows. A 401 is said in words with the page notice's Sign in link inside the
+  panel; while signed out, the tab being shown again asks the session once (`signedOut.tsx`).
+  Messages are in the `lookup` catalog namespace.
 
 ### 4.8.5 Obsidian export (FLH-159)
 
