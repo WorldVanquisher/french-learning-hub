@@ -80,7 +80,7 @@ func (h *Handler) handleCreateContentErrorReport(w http.ResponseWriter, r *http.
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "the body must be a JSON content error report")
+		writeBodyError(w, err, "the body must be a JSON content error report")
 		return
 	}
 	rep, created, err := h.contentErrorReports.Create(r.Context(), domain.ContentErrorReport{ReportID: body.ReportID, Kind: body.Kind,

@@ -1,29 +1,31 @@
-import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { KnowledgeLibrary } from "./pages/KnowledgeLibrary";
-import { Listening } from "./pages/Listening";
-import { Reading } from "./pages/Reading";
-import { Writing } from "./pages/Writing";
-import { Speaking } from "./pages/Speaking";
-import { MistakeNotebook, type NotebookMode } from "./pages/MistakeNotebook";
+// The deferred sections' stylesheets stay in the entry stylesheet, in the order
+// they always had (first in it), so a section's file arriving later never
+// reorders the cascade (WorkbenchBuild.test.ts).
+import "./components/AccentBar.css";
+import "./pages/Dictation.css";
+import "./components/WordLookup.css";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { HOME_SECTIONS, LearningHome, type HomeSection, type HomeTarget } from "./pages/LearningHome";
-import { LazySection } from "./LazySection";
-import { ReviewToday } from "./pages/ReviewToday";
+import { deferredSection, prefetchWhenIdle } from "./deferredSection";
+import type { NotebookMode } from "./pages/MistakeNotebook";
+import type { ReviewResume } from "./pages/ReviewQueue";
+// Small, and shown in the same render as the click that opens them (the AI
+// suggestions tab, the inspector): kept in the entry script.
+import { ConceptSuggestions } from "./pages/ConceptSuggestions";
 import { AnnotationInspector } from "./pages/AnnotationInspector";
 import type { SourceOpen } from "./types/notebook";
-import { RecordsBrowser } from "./pages/RecordsBrowser";
-import { ReviewQueue, type ReviewResume } from "./pages/ReviewQueue";
-import { ConceptSuggestions } from "./pages/ConceptSuggestions";
-import { UnitInspection } from "./pages/UnitInspection";
 import { recordHeadingId, unitFocusId, type UnitTarget } from "./navigation";
 import { LanguageSelect, LocaleProvider, useI18n } from "./i18n";
 import { ExplanationLanguageProvider, ExplanationLanguageSelect } from "./explanationLanguage";
 import { ThemeSelect } from "./theme";
 import { SectionShownContext } from "./speech/frenchVoice";
 import { groupOf, isKeptView, ORIGIN_TRAIL, trailVars, VIEW_COPY, type KeptView, type Origin, type View } from "./workbenchViews";
-import { useFocusRescue, useWorkspaceShell, WorkspaceBrand, WorkspaceNav, WorkspaceSettings } from "./workspace";
+import { SettingsToggle, useFocusRescue, useSettingsDisclosure, useWorkspaceShell, WorkspaceBrand, WorkspaceNav, WorkspaceSettings } from "./workspace";
 import { isPortalPreview, PortalPreview } from "./portal";
-import { addressFor, DEFAULT_VIEW, NO_LIBRARY_SEARCH, parseAddress, sameLibrarySearch, sectionHash, type Address, type LibraryAddress } from "./sectionAddress";
-import { useNewerVersion, VersionNotice } from "./freshness";
+import { addressFor, announceSectionAddress, DEFAULT_VIEW, NO_LIBRARY_SEARCH, parseAddress, sameLibrarySearch, sectionHash, type Address, type LibraryAddress } from "./sectionAddress";
+import { useNewerVersion } from "./freshness";
+import { PageNotice } from "./pageNotice";
+import { useAccess } from "./signedOut";
 import { ContinueLearning, type ContinueItem } from "./pages/ContinueLearning";
 import { StarterCourse } from "./pages/StarterCourse";
 
@@ -31,8 +33,30 @@ import { StarterCourse } from "./pages/StarterCourse";
 // downloads and runs less: the Mock Exam and the Experiment Dashboard. (The
 // Annotation Inspector stays in the main file: a unit inspection opened from a
 // record uses part of it.)
-const MockExam = lazy(() => import("./pages/MockExam").then((m) => ({ default: m.MockExam })));
-const ExperimentDashboard = lazy(() => import("./pages/ExperimentDashboard").then((m) => ({ default: m.ExperimentDashboard })));
+const MockExam = deferredSection(() => import("./pages/MockExam").then((m) => m.MockExam));
+const ExperimentDashboard = deferredSection(() => import("./pages/ExperimentDashboard").then((m) => m.ExperimentDashboard));
+
+// The larger sections a first open does not show (the learning home is the
+// default) are their own files too, so a phone on mobile data downloads, parses
+// and runs less before the first screen. Unlike the two above, they are
+// prefetched once the page has loaded and the browser is idle (see the effect
+// in App), so opening one later is as immediate as before; only a section
+// opened before its file has arrived shows LazySection's loading line. Their
+// styles stay in the one entry stylesheet (WorkbenchBuild.test.ts).
+const RecordsBrowser = deferredSection(() => import("./pages/RecordsBrowser").then((m) => m.RecordsBrowser));
+const KnowledgeLibrary = deferredSection(() => import("./pages/KnowledgeLibrary").then((m) => m.KnowledgeLibrary));
+const Listening = deferredSection(() => import("./pages/Listening").then((m) => m.Listening));
+const Reading = deferredSection(() => import("./pages/Reading").then((m) => m.Reading));
+const Writing = deferredSection(() => import("./pages/Writing").then((m) => m.Writing));
+const Speaking = deferredSection(() => import("./pages/Speaking").then((m) => m.Speaking));
+const MistakeNotebook = deferredSection(() => import("./pages/MistakeNotebook").then((m) => m.MistakeNotebook));
+const ReviewQueue = deferredSection(() => import("./pages/ReviewQueue").then((m) => m.ReviewQueue));
+const UnitInspection = deferredSection(() => import("./pages/UnitInspection").then((m) => m.UnitInspection));
+const ReviewToday = deferredSection(() => import("./pages/ReviewToday").then((m) => m.ReviewToday));
+const PREFETCHED_SECTIONS = [
+  RecordsBrowser, KnowledgeLibrary, Listening, Reading, Writing, Speaking, MistakeNotebook,
+  ReviewQueue, UnitInspection, ReviewToday,
+].map((section) => section.preload);
 
 // The learning home lists the seven sections, then the Mock Exam.
 const HOME_WITH_EXAM: { target: HomeTarget | "exam"; title: HomeSection["title"]; body: HomeSection["body"]; action: HomeSection["action"] }[] = [
@@ -87,6 +111,8 @@ function Workbench() {
   useWorkspaceShell();
   useFocusRescue();
   const newer = useNewerVersion();
+  const access = useAccess();
+  const settings = useSettingsDisclosure();
   // The section comes from the address (sectionAddress.ts), so a reload
   // reopens it; an empty or unknown fragment opens the default section.
   const [initialAddress] = useState<Address>(() => {
@@ -105,7 +131,9 @@ function Workbench() {
   const keepLibrarySearch = useCallback((next: LibraryAddress) => setLibrarySearch((prev) => (sameLibrarySearch(prev, next) ? prev : next)), []);
   // Views kept mounted once opened (KEPT_VIEWS): Learning Records keeps its
   // record, filters and drafts; the library its query and open Concept;
-  // Listening and Reading a lesson's typed answers and reveal (never stored);
+  // Listening and Reading a lesson's typed answers and reveal (Reading's typed
+  // answers are also kept on this device, keptText.ts; an open lesson or task
+  // is a history entry, sectionAddress.ts);
   // Writing an unsaved revision and an open mistake form; Speaking its takes'
   // audio (memory only); the Mistake Notebook its filter and retry session;
   // Mock Exam a running exam's choices and countdown.
@@ -156,6 +184,9 @@ function Workbench() {
   useEffect(() => {
     document.title = t("app.documentTitleSection", { section: t(VIEW_COPY[view].tab) });
   }, [t, view]);
+
+  // The deferred sections' files, fetched after the first screen (see above).
+  useEffect(() => prefetchWhenIdle(PREFETCHED_SECTIONS), []);
 
   const show = (next: View) => {
     setFocus(null);
@@ -280,7 +311,10 @@ function Workbench() {
     const shown = parseAddress(window.location.hash);
     if (shown !== "unknown" && shown.view === view && (view !== "library" || sameLibrarySearch(shown.library, librarySearch))) return;
     if (previous === null || previous === view) window.history.replaceState(window.history.state, "", address);
-    else window.history.pushState(null, "", address);
+    else {
+      window.history.pushState(null, "", address);
+      announceSectionAddress();
+    }
   }, [address, view, librarySearch]);
   // Back and Forward reopen the section in the address. Returning to the view a
   // cross-view link or a unit opened from a record left behaves like that
@@ -401,18 +435,22 @@ function Workbench() {
       </button>
       <div className="ws-sidebar">
         {/* The interface language stays in view at the top; the other display
-            settings follow the sections. */}
+            settings follow the sections. On a phone they open from one button
+            in the top row (OBA-003, workspace.css). */}
         <div className="ws-top">
           <WorkspaceBrand />
           <LanguageSelect />
+          <SettingsToggle disclosure={settings} />
         </div>
         <WorkspaceNav view={view} onShow={showFromNav} />
-        <WorkspaceSettings>
+        <WorkspaceSettings disclosure={settings}>
           <ExplanationLanguageSelect />
           <ThemeSelect />
         </WorkspaceSettings>
       </div>
-      <div className="ws-main">
+      {/* A page that never signed in: every view's read failure is the same 401,
+          so the one PageNotice stands in for them (workspace.css). */}
+      <div className="ws-main" data-never-signed-in={access === "never-signed-in" ? "" : undefined}>
         <header className="app-header">
           <div>
             <p className="ws-kicker">{t(groupOf(view).label)}</p>
@@ -422,7 +460,10 @@ function Workbench() {
             <p className="subtitle">{copy.subtitle}</p>
           </div>
         </header>
-        <VersionNotice newer={newer} keepsDrafts />
+        {/* One notice at a time, kept in view at the top (OBA-001, OBA-004). */}
+        <div className="page-notice">
+          <PageNotice newer={newer} view={view} />
+        </div>
         {origin && origin.on === view && !focus ? <BackBanner origin={origin.from} onBack={() => goBack(origin.from)} /> : null}
         <Kept view="records" shown={view} mounted={mounted}>
           <RecordsBrowser
@@ -439,13 +480,14 @@ function Workbench() {
             onOpenRecord={(entryId) => openRecord(entryId, { kind: "library" })}
             searchRequest={librarySearchRequest}
             onSearchChange={keepLibrarySearch}
+            onOpenSavedWords={() => openHome("vocabulary")}
           />
         </Kept>
         <Kept view="listening" shown={view} mounted={mounted}>
           <Listening shown={view === "listening"} onOpenRecord={(entryId) => openRecord(entryId, { kind: "listening" })} openRequest={listeningOpen} />
         </Kept>
         <Kept view="reading" shown={view} mounted={mounted}>
-          <Reading onOpenRecord={(entryId) => openRecord(entryId, { kind: "reading" })} openRequest={readingOpen} />
+          <Reading onOpenRecord={(entryId) => openRecord(entryId, { kind: "reading" })} openRequest={readingOpen} onOpenStarter={continueWith} />
         </Kept>
         <Kept view="writing" shown={view} mounted={mounted}>
           <Writing onOpenRecord={(entryId) => openRecord(entryId, { kind: "writing" })} openRequest={writingOpen} />
@@ -464,6 +506,7 @@ function Workbench() {
             }}
             onOpenSource={(open) => openSource(open, { kind: "today" })}
             onShow={showFromNav}
+            onOpenVocabulary={() => openHome("vocabulary")}
           />
         ) : null}
         {view === "home" ? <LearningHome<HomeTarget | "exam"> sections={HOME_WITH_EXAM} onOpen={openHome} lead={
@@ -473,9 +516,7 @@ function Workbench() {
               </>
             } /> : null}
         <Kept view="exam" shown={view} mounted={mounted}>
-          <LazySection>
-            <MockExam onOpenRecord={(entryId) => openRecord(entryId, { kind: "exam" })} />
-          </LazySection>
+          <MockExam onOpenRecord={(entryId) => openRecord(entryId, { kind: "exam" })} />
         </Kept>
         <Kept view="notebook" shown={view} mounted={mounted}>
           <MistakeNotebook
@@ -486,37 +527,43 @@ function Workbench() {
             modeRequest={notebookMode}
           />
         </Kept>
-        {view === "review" ? (
-          focus ? (
-            <ReviewQueue
-              key={`review-${focus.entryId}-${focus.unitId}`}
-              focus={focus}
-              onBack={backToRecord}
-              onInspect={(unitId) => openUnit({ ...focus, kind: "inspect", unitId })}
-            />
-          ) : (
-            <>
-              <div className="view-tabs review-modes" role="group" aria-label={t("review.mode.label")}>
-                <button type="button" aria-pressed={reviewMode === "queue"} onClick={() => setReviewMode("queue")}>
-                  {t("review.mode.queue")}
-                </button>
-                <button type="button" aria-pressed={reviewMode === "suggestions"} onClick={() => setReviewMode("suggestions")}>
-                  {t("review.mode.suggestions")}
-                </button>
+        {/* Concept Review's one main landmark: the mode switch, the queue and the kept-mounted AI suggestions
+            (hidden with the rest of the view when another view is shown). */}
+        {view === "review" || suggestionsMounted ? (
+          <main className="concept-review" hidden={view !== "review"}>
+            {view === "review" ? (
+              focus ? (
+                <ReviewQueue
+                  key={`review-${focus.entryId}-${focus.unitId}`}
+                  focus={focus}
+                  onBack={backToRecord}
+                  onInspect={(unitId) => openUnit({ ...focus, kind: "inspect", unitId })}
+                />
+              ) : (
+                <>
+                  <div className="view-tabs review-modes" role="group" aria-label={t("review.mode.label")}>
+                    <button type="button" aria-pressed={reviewMode === "queue"} onClick={() => setReviewMode("queue")}>
+                      {t("review.mode.queue")}
+                    </button>
+                    <button type="button" aria-pressed={reviewMode === "suggestions"} onClick={() => setReviewMode("suggestions")}>
+                      {t("review.mode.suggestions")}
+                    </button>
+                  </div>
+                  {reviewMode === "queue" ? <ReviewQueue resume={reviewResume} onResumeChange={keepReviewResume} /> : null}
+                </>
+              )
+            ) : null}
+            {/* After the review-mode tabs; kept mounted once opened (see suggestionsMounted). */}
+            {suggestionsMounted ? (
+              <div hidden={!suggestionsVisible}>
+                <ConceptSuggestions
+                  refreshEpoch={suggestionsEpoch}
+                  onOpenRecord={(entryId) => openRecord(entryId, { kind: "suggestions" })}
+                  onOpenConcept={(conceptId) => openConcept(conceptId, { kind: "suggestions" })}
+                />
               </div>
-              {reviewMode === "queue" ? <ReviewQueue resume={reviewResume} onResumeChange={keepReviewResume} /> : null}
-            </>
-          )
-        ) : null}
-        {/* After the review-mode tabs; kept mounted once opened (see suggestionsMounted). */}
-        {suggestionsMounted ? (
-          <div hidden={!suggestionsVisible}>
-            <ConceptSuggestions
-              refreshEpoch={suggestionsEpoch}
-              onOpenRecord={(entryId) => openRecord(entryId, { kind: "suggestions" })}
-              onOpenConcept={(conceptId) => openConcept(conceptId, { kind: "suggestions" })}
-            />
-          </div>
+            ) : null}
+          </main>
         ) : null}
         {view === "inspector" ? (
           focus ? (
@@ -531,9 +578,7 @@ function Workbench() {
             <AnnotationInspector />
           )
         ) : view === "experiments" ? (
-          <LazySection>
-            <ExperimentDashboard />
-          </LazySection>
+          <ExperimentDashboard />
         ) : null}
       </div>
     </div>

@@ -41,6 +41,12 @@ import (
 // name is unchanged and the header carries "revision": 2; a header without it
 // is revision 1. A reader that has no rules for a kind still checks the file's
 // integrity over every line and lists that kind's lines without comparing them.
+//
+// Revision 3 (FLHR37 F37D-002…004, owner T1) adds two more kinds, each only on
+// request: `saved_phrase` (every word or phrase saved straight from a Reading
+// passage or Listening transcript and not removed, migration 026; its phrase
+// and sentence are a further request) and `starter_day` (every starter course
+// day done, by the rule of GET /starter-course: StarterService.Overview).
 
 const (
 	HistoryExportFormat        = "learning_history_export_v1"
@@ -51,7 +57,7 @@ const (
 
 // HistoryExportRevision is the revision of learning_history_export_v1 this
 // server writes, and the highest it has comparison rules for every kind of.
-const HistoryExportRevision = 2
+const HistoryExportRevision = 3
 
 // Text states of a record's optional text.
 const (
@@ -68,6 +74,22 @@ type HistoryExportOptions struct {
 	Entries     bool // `entry` records (learning entries), texts omitted unless EntryTexts
 	EntryTexts  bool // the entries' original input and context
 	Vocabulary  bool // `vocabulary_term` records (saved terms)
+	// Revision 3. PhraseTexts has an effect only with SavedPhrases.
+	SavedPhrases bool // `saved_phrase` records (saved phrases), texts omitted unless PhraseTexts
+	PhraseTexts  bool // the saved phrases' phrase and sentence
+	StarterDays  bool // `starter_day` records (starter course days done)
+}
+
+// HistorySavedPhraseLister lists the phrases saved now (removed ones are not
+// listed), as the SQLite saved phrase repository does.
+type HistorySavedPhraseLister interface {
+	List(ctx context.Context) ([]domain.SavedPhrase, error)
+}
+
+// HistoryStarterReader is the starter course overview (StarterService): its
+// Done is the one GET /starter-course answers.
+type HistoryStarterReader interface {
+	Overview(ctx context.Context) (*StarterOverview, error)
 }
 
 // historyEntryLister and historyVocabularyLister are the optional parts of
@@ -105,7 +127,21 @@ type HistoryExportService struct {
 	notebook  weekNotebookReader
 	entries   historyEntryReader
 	listening historyListeningReader
+	phrases   HistorySavedPhraseLister // revision 3; nil: the section is absent
+	starter   HistoryStarterReader     // revision 3; nil: the section is absent
 	now       func() time.Time
+}
+
+// WithSavedPhrases adds the saved phrases section (revision 3).
+func (s *HistoryExportService) WithSavedPhrases(l HistorySavedPhraseLister) *HistoryExportService {
+	s.phrases = l
+	return s
+}
+
+// WithStarterCourse adds the starter days section (revision 3).
+func (s *HistoryExportService) WithStarterCourse(o HistoryStarterReader) *HistoryExportService {
+	s.starter = o
+	return s
 }
 
 // NewHistoryExportService builds the service.
@@ -157,8 +193,14 @@ func (s *HistoryExportService) records(ctx context.Context, opts HistoryExportOp
 	entryLister, _ := s.entries.(historyEntryLister)
 	vocabularyLister, _ := s.entries.(historyVocabularyLister)
 	parts := map[string]any{"speaking": s.speaking != nil, "writing": s.writing != nil, "notebook": s.notebook != nil && s.entries != nil, "listening": s.listening != nil,
-		"entries": entryLister != nil, "vocabulary": entryLister != nil && vocabularyLister != nil}
+		"entries": entryLister != nil, "vocabulary": entryLister != nil && vocabularyLister != nil,
+		"saved_phrases": s.phrases != nil, "starter_days": s.starter != nil}
 	more, err := s.entryAndVocabularyRecords(ctx, opts, entryLister, vocabularyLister)
+	if err != nil {
+		return nil, nil, err
+	}
+	out = append(out, more...)
+	more, err = s.phraseAndStarterRecords(ctx, opts)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -393,6 +435,93 @@ func (s *HistoryExportService) entryAndVocabularyRecords(ctx context.Context, op
 	return out, nil
 }
 
+// phraseAndStarterRecords reads the revision-3 sections that were asked for.
+func (s *HistoryExportService) phraseAndStarterRecords(ctx context.Context, opts HistoryExportOptions) ([]HistoryRecord, error) {
+	wantPhrases, wantDays := opts.SavedPhrases && s.phrases != nil, opts.StarterDays && s.starter != nil
+	if !wantPhrases && !wantDays {
+		return nil, nil
+	}
+	// The starter course names the lessons it imported, so a phrase saved in
+	// one of them carries that lesson's portable starter key.
+	var days []StarterDay
+	if s.starter != nil {
+		ov, err := s.starter.Overview(ctx)
+		if err != nil {
+			return nil, err
+		}
+		days = ov.Days
+	}
+	var out []HistoryRecord
+	if wantPhrases {
+		starterKey := map[string]string{}
+		for _, d := range days {
+			if d.ReadingLessonID != nil {
+				starterKey[fmt.Sprintf("reading:%d", *d.ReadingLessonID)] = domain.StarterKey(d.Day, "reading")
+			}
+			if d.ListeningMaterialID != nil {
+				starterKey[fmt.Sprintf("listening:%d", *d.ListeningMaterialID)] = domain.StarterKey(d.Day, "listening")
+			}
+		}
+		ps, err := s.phrases.List(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ordered := append([]domain.SavedPhrase(nil), ps...)
+		sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
+		seen := map[string]int{}
+		for _, p := range ordered {
+			if !p.Saved { // a removed phrase is not exported
+				continue
+			}
+			// The key is the first save, with "#2", "#3" … on a tie (in ID order):
+			// row IDs are not portable, and a hash of the text would give it away.
+			key := "saved_phrase:created:" + rfc(p.CreatedAt)
+			seen[key]++
+			if n := seen[key]; n > 1 {
+				key = fmt.Sprintf("%s#%d", key, n)
+			}
+			textKind, lessonKind := "passage", "lesson"
+			if p.SourceKind == domain.SavedPhraseFromListening {
+				textKind, lessonKind = "transcript", "material"
+			}
+			src := map[string]any{"kind": p.SourceKind, "version": nil, "position": p.SourcePosition, "starter_key": nil}
+			rec := HistoryRecord{"kind": "saved_phrase", "ref": fmt.Sprintf("saved_phrase:%d", p.ID), "key": key,
+				"saved_at": rfc(p.CreatedAt), "state_since": rfc(p.ChangedAt), "source": src,
+				"text_ref": fmt.Sprintf("%s:%s:%d", p.SourceKind, textKind, p.SourceID), "lesson_ref": nil}
+			if p.SourceVersion > 0 {
+				src["version"] = p.SourceVersion
+			}
+			if p.SourceLessonID > 0 {
+				rec["lesson_ref"] = fmt.Sprintf("%s:%s:%d", p.SourceKind, lessonKind, p.SourceLessonID)
+				if k, ok := starterKey[fmt.Sprintf("%s:%d", p.SourceKind, p.SourceLessonID)]; ok {
+					src["starter_key"] = k
+				}
+			}
+			textField(rec, "phrase", p.Phrase, opts.PhraseTexts)
+			textField(rec, "sentence", p.Sentence, opts.PhraseTexts)
+			out = append(out, rec)
+		}
+	}
+	if wantDays {
+		for _, d := range days {
+			if !d.Done { // only the days done
+				continue
+			}
+			part := func(name string, at *time.Time) map[string]any {
+				m := map[string]any{"key": domain.StarterKey(d.Day, name), "last_activity_at": nil}
+				if at != nil {
+					m["last_activity_at"] = rfc(*at)
+				}
+				return m
+			}
+			out = append(out, HistoryRecord{"kind": "starter_day", "ref": fmt.Sprintf("starter:day:%d", d.Day),
+				"key": fmt.Sprintf("starter:%s:day:%02d", domain.StarterCourseID, d.Day), "day": d.Day, "level": d.Level, "done": true,
+				"parts": map[string]any{"reading": part("reading", d.ReadingActivity), "listening": part("listening", d.ListeningActivity), "writing": part("writing", d.WritingActivity)}})
+		}
+	}
+	return out, nil
+}
+
 // Export builds the NDJSON export.
 func (s *HistoryExportService) Export(ctx context.Context, opts HistoryExportOptions) (*HistoryExport, error) {
 	recs, parts, err := s.records(ctx, opts)
@@ -409,7 +538,7 @@ func (s *HistoryExportService) Export(ctx context.Context, opts HistoryExportOpt
 		if r.str("kind") == "entry" {
 			prefix = "entry_"
 		}
-		for _, f := range []string{"transcripts_state", "text_state", "original_input_state", "original_context_state", "attempt_state"} {
+		for _, f := range []string{"transcripts_state", "text_state", "original_input_state", "original_context_state", "attempt_state", "phrase_state", "sentence_state"} {
 			if r.str(f) == TextOmitted {
 				omitted[prefix+strings.TrimSuffix(f, "_state")]++
 			}
@@ -417,7 +546,8 @@ func (s *HistoryExportService) Export(ctx context.Context, opts HistoryExportOpt
 	}
 	header := map[string]any{"kind": "header", "format": HistoryExportFormat, "revision": HistoryExportRevision, "exported_at": exportedAt(s.now()),
 		"included": map[string]any{"transcripts": opts.Transcripts, "notes": opts.Notes, "audio": false, "credentials": false,
-			"entries": opts.Entries, "entry_texts": opts.Entries && opts.EntryTexts, "vocabulary": opts.Vocabulary},
+			"entries": opts.Entries, "entry_texts": opts.Entries && opts.EntryTexts, "vocabulary": opts.Vocabulary,
+			"saved_phrases": opts.SavedPhrases, "phrase_texts": opts.SavedPhrases && opts.PhraseTexts, "starter_days": opts.StarterDays},
 		"never_exported": []string{"audio bytes (never stored)", "credentials and configuration (never read)"},
 		"parts":          parts, "counts": counts, "omitted_texts": omitted}
 	var body bytes.Buffer
@@ -504,6 +634,38 @@ func HistoryText(x *HistoryExport) string {
 			c, _ := r["concept"].(map[string]any)
 			examples, _ := r["examples"].([]map[string]any)
 			fmt.Fprintf(&b, "Vocabulary · %v (%v) · saved %v · %d example(s)\n", c["target"], c["pedagogical_intent"], r["saved_at"], len(examples))
+		case "saved_phrase":
+			src, _ := r["source"].(map[string]any)
+			where := fmt.Sprint(src["kind"])
+			if l, ok := r["lesson_ref"].(string); ok {
+				where = l
+			}
+			if v, ok := src["version"].(int64); ok {
+				where += fmt.Sprintf(" version %d", v)
+			}
+			if k, ok := src["starter_key"].(string); ok {
+				where += " (" + k + ")"
+			}
+			fmt.Fprintf(&b, "Saved phrase · %s, at %v · saved %v\n", where, src["position"], r["saved_at"])
+			if t, ok := r["phrase"].(string); ok {
+				fmt.Fprintf(&b, "  %s\n", t)
+				if s, ok := r["sentence"].(string); ok {
+					fmt.Fprintf(&b, "  sentence: %s\n", s)
+				}
+			} else {
+				fmt.Fprintf(&b, "  [phrase %s]\n", r.str("phrase_state"))
+			}
+		case "starter_day":
+			parts, _ := r["parts"].(map[string]any)
+			var acts []string
+			for _, name := range []string{"reading", "listening", "writing"} {
+				at := "—"
+				if p, ok := parts[name].(map[string]any); ok && p["last_activity_at"] != nil {
+					at = fmt.Sprint(p["last_activity_at"])
+				}
+				acts = append(acts, name+" "+at)
+			}
+			fmt.Fprintf(&b, "Starter course · day %v (%v) · done · %s\n", r["day"], r["level"], strings.Join(acts, ", "))
 		}
 	}
 	fmt.Fprintf(&b, "\n%v records; SHA-256 of the record lines %v\n", x.Footer["records"], x.Footer["sha256"])
@@ -562,7 +724,15 @@ var comparedFields = map[string][]string{
 	// created when it is imported, so two databases differ there by design.
 	"entry":           {"capture_id", "original_input", "original_context"},
 	"vocabulary_term": {"concept", "examples"},
+	// Revision 3. A phrase's save times are not compared (a re-save moves
+	// state_since); its source is portable (no row IDs).
+	"saved_phrase": {"source", "phrase", "sentence"},
+	"starter_day":  {"day", "level", "parts"},
 }
+
+// optionalTexts are compared fields that an export leaves out unless asked, so
+// a file without them is not missing anything.
+var optionalTexts = map[string]bool{"original_input": true, "original_context": true, "attempt": true, "phrase": true, "sentence": true}
 
 func canon(v any) string {
 	b, _ := json.Marshal(v)
@@ -740,7 +910,8 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 		p.Problems = append(p.Problems, "the first line is not a learning_history_export_v1 header or a speaking_attempt_export_v1 line")
 		return p, nil
 	}
-	current, _, err := s.records(ctx, HistoryExportOptions{Transcripts: true, Notes: true, Entries: true, EntryTexts: true, Vocabulary: true})
+	current, _, err := s.records(ctx, HistoryExportOptions{Transcripts: true, Notes: true, Entries: true, EntryTexts: true, Vocabulary: true,
+		SavedPhrases: true, PhraseTexts: true, StarterDays: true})
 	if err != nil {
 		return nil, err
 	}
@@ -769,7 +940,7 @@ func (s *HistoryExportService) PreviewImport(ctx context.Context, data []byte) (
 			uncompared[kind] = true
 		}
 		for _, f := range comparedFields[kind] {
-			if _, ok := l.rec[f]; !ok && !strings.HasSuffix(f, "text") && f != "original_input" && f != "original_context" && f != "attempt" {
+			if _, ok := l.rec[f]; !ok && !strings.HasSuffix(f, "text") && !optionalTexts[f] {
 				missing[kind+"."+f] = true
 			}
 		}
@@ -866,6 +1037,11 @@ var includedCovers = []struct {
 	}},
 	{"entries", func(r HistoryRecord) bool { return r.str("kind") == "entry" }},
 	{"vocabulary", func(r HistoryRecord) bool { return r.str("kind") == "vocabulary_term" }},
+	{"phrase_texts", func(r HistoryRecord) bool {
+		return r.str("kind") == "saved_phrase" && hasAny(r, "phrase", "sentence")
+	}},
+	{"saved_phrases", func(r HistoryRecord) bool { return r.str("kind") == "saved_phrase" }},
+	{"starter_days", func(r HistoryRecord) bool { return r.str("kind") == "starter_day" }},
 }
 
 func hasAny(m map[string]any, fields ...string) bool {

@@ -96,6 +96,11 @@ disabled extraction and `./data/release`.
   (`off`), and `FLH_AUTH_PASSWORD_FILE`, `FLH_AUTH_TOKEN_FILE`,
   `FLH_AUTH_SESSION_TTL`, `FLH_AUTH_COOKIE_SECURE`, `FLH_AUTH_TRUSTED_PROXIES`
   (empty). `compose.auth.yaml` adds the secrets mount (`FLH_AUTH_SECRETS_DIR`).
+- The local dictionary ([DICTIONARY.md](DICTIONARY.md)): `FLH_DICTIONARY_FILE` names a file on
+  this machine (empty by default: the server is told nothing and reads nothing). When it is set,
+  the server reads `/run/flh-dictionary/dictionary.jsonl`, and
+  `scripts/daily/compose.dictionary.yaml` (which `flh-daily.sh` layers by itself) mounts the file
+  there read-only.
 - Semantic search settings (see [the Qdrant
   profile](#optional-semantic-search-qdrant-profile) and
   [SEMANTIC_SEARCH.md](SEMANTIC_SEARCH.md)): `SEMANTIC_SEARCH` (`disabled`),
@@ -245,9 +250,9 @@ owner's confirmation.
 4. In the browser open `/api/auth/login`, sign in, and you are sent to the
    workbench. Sign out with `POST /api/auth/logout`; `GET /api/auth/session`
    shows how the request is signed in and when the session ends. The workbench
-   offers no control for signing in or out: after a session ends its requests answer
-   `401` until you open `/api/auth/login` again, and a wrong password there
-   shows the JSON error.
+   has no control for signing out. While its requests answer `401` it shows one
+   notice with a link to `/api/auth/login` (in a new tab when the page was in
+   use, so unsaved text stays); a wrong password there shows the JSON error.
 
 To turn it off again, remove `FLH_AUTH_MODE` (or set `off`) and the other
 `FLH_AUTH_*` lines, then `flh-daily.sh up`. `check` refuses `FLH_AUTH_*` values
@@ -515,9 +520,11 @@ migrations.
   matters (R6-REL-033): if `app.db` exists and its `schema_migrations` lacks a
   migration this checkout ships, it prints "this version applies N pending
   migration(s) to …/app.db when it starts: …", takes the normal verified backup
-  (stop, copy, `integrity_check` = `ok`, `SHA256SUMS`) and only then builds and
-  starts. A failed backup ends with "pre-upgrade backup FAILED; nothing was
-  built, started or migrated". Plain `docker compose up` has no such step.
+  (stop, copy, `integrity_check` = `ok`, `SHA256SUMS`) after the image is built
+  and only then starts. A failed build stops before anything is stopped ("the
+  build failed; nothing was stopped or changed"); a failed backup ends with
+  "pre-upgrade backup FAILED; nothing was started or migrated (only the new
+  image was built)". Plain `docker compose up` has no such step.
   A running service is stopped first and stays stopped until the new version
   starts, so nothing writes between the copy and the upgrade (R6-REL-059). The
   wrapper then records the backup in `app.db.migrate-backup.json` (`0600`,

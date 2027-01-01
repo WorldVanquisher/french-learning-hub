@@ -1,6 +1,6 @@
 {
   "schema_version": "flh_speaking_prompts_v1",
-  "notice": "Authored practice prompts (FLH speaking prompts v1). Not official exam items; no score and no certified CEFR level. Names, places and the phone number are invented. Feedback reads the confirmed transcript only and cannot judge pronunciation.",
+  "notice": "Authored practice prompts (FLH speaking prompts v1). Not official exam items; no score and no certified CEFR level. The prompts marked machine_unreviewed are machine-written and no teacher has reviewed them. Names, places and the phone number are invented. Feedback reads the confirmed transcript only and cannot judge pronunciation.",
   "prompts": [
     {
       "id": "sp-invitation-reponse",
@@ -49,6 +49,290 @@
       "seconds_min": 30,
       "seconds_max": 90,
       "example_transcript": "Bonjour Nadia, c'est Sam. Je suis désolé, mais je ne peux pas venir jeudi à dix-huit heures, parce que mon train pour Lille est changé et je pars mercredi soir. Est-ce qu'on peut se voir vendredi matin à la place ? Si tu préfères, on peut aussi faire une visio lundi. Encore désolé pour le changement. Tu me dis si vendredi te va ? À bientôt !"
+    },
+    {
+      "id": "sp-voisin-colis",
+      "format": "message vocal",
+      "style_level": "A2",
+      "title": "Demander un service à un voisin",
+      "situation": "Vous partez ce week-end et vous attendez un colis vendredi après-midi. Vous ne serez pas chez vous. Laissez un message vocal à votre voisin, M. Girard, pour lui demander de le récupérer.",
+      "requirements": [
+        "Saluez M. Girard et dites pourquoi vous appelez.",
+        "Expliquez quand le colis doit arriver.",
+        "Demandez-lui s'il peut le garder jusqu'à votre retour.",
+        "Dites quand vous passerez le chercher et remerciez-le."
+      ],
+      "seconds_min": 30,
+      "seconds_max": 90,
+      "example_transcript": "Bonjour monsieur Girard, c'est Sam, votre voisin du troisième. Je vous appelle parce que je pars ce week-end. J'attends un colis vendredi après-midi, mais je ne suis pas là. Est-ce que vous pouvez le récupérer pour moi et le garder jusqu'à dimanche ? Je rentre dimanche soir, alors je passe chez vous lundi matin, si ça vous va. Je vous remercie beaucoup pour m'aider. Bonne journée !",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Leave your neighbour a voice message asking him to take in a parcel while you are away.",
+      "brief_zh": "给邻居留一条语音，请他在你外出时帮你代收包裹。"
+    },
+    {
+      "id": "sp-reservation-restaurant",
+      "format": "message vocal",
+      "style_level": "A2",
+      "title": "Réserver une table au restaurant",
+      "situation": "Vous voulez fêter l'anniversaire d'un ami samedi soir. Vous appelez le restaurant Le Petit Jardin, mais personne ne répond. Laissez un message pour réserver.",
+      "requirements": [
+        "Dites pour combien de personnes, quel jour et à quelle heure.",
+        "Demandez une table en terrasse ou dans un coin calme.",
+        "Posez une question sur le menu.",
+        "Demandez une confirmation par message."
+      ],
+      "seconds_min": 30,
+      "seconds_max": 90,
+      "example_transcript": "Bonjour, je m'appelle Sam Martin. Je voudrais réserver une table pour six personnes samedi soir, à vingt heures. C'est pour l'anniversaire d'un ami. Si c'est possible, nous préférons une table dans la terrasse, ou alors dans un coin calme. Est-ce que vous avez un plat végétarien ? Une amie ne mange pas la viande. Vous pouvez me confirmer la réservation par message ? Merci, et à samedi !",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Leave a restaurant a voice message to book a table for a birthday dinner.",
+      "brief_zh": "给餐厅留一条语音，为朋友的生日晚餐订位。"
+    },
+    {
+      "id": "sp-objet-perdu",
+      "format": "message vocal",
+      "style_level": "A2",
+      "title": "Signaler un objet perdu",
+      "situation": "Hier, vous avez oublié votre écharpe dans le bus 42. Vous appelez le service des objets trouvés de la compagnie de bus. Laissez un message.",
+      "requirements": [
+        "Dites ce que vous avez perdu et décrivez l'objet.",
+        "Dites où et quand vous l'avez perdu.",
+        "Demandez comment et quand vous pouvez le récupérer."
+      ],
+      "seconds_min": 30,
+      "seconds_max": 90,
+      "example_transcript": "Bonjour, je vous appelle parce que j'ai perdu mon écharpe hier, dans le bus quarante-deux. C'est une grande écharpe en laine, bleu foncé, avec des rayures blanches. Je suis pris le bus vers dix-sept heures trente, de la gare jusqu'à l'arrêt Victor-Hugo. Je pense que je l'ai laissée sur un siège au fond du bus. Est-ce que quelqu'un a la trouvée ? Si oui, où est-ce que je peux aller la chercher, et à quelle heure ? Merci beaucoup, au revoir.",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Call the bus company's lost-property office and describe a scarf you left on the bus.",
+      "brief_zh": "给公交公司的失物招领处打电话，描述你落在车上的围巾。"
+    },
+    {
+      "id": "sp-proposer-cinema",
+      "format": "message vocal",
+      "style_level": "A2",
+      "title": "Proposer une sortie au cinéma",
+      "situation": "Un nouveau film d'animation sort cette semaine. Laissez un message vocal à votre ami Hugo pour lui proposer d'aller le voir avec vous.",
+      "requirements": [
+        "Proposez la sortie et dites de quel film il s'agit.",
+        "Proposez un jour, une heure et un cinéma.",
+        "Proposez de faire autre chose avant ou après le film.",
+        "Demandez-lui de vous répondre avant une date précise."
+      ],
+      "seconds_min": 30,
+      "seconds_max": 90,
+      "example_transcript": "Salut Hugo, c'est Sam. Il y a un nouveau film d'animation qui sort mercredi, tout le monde en parle. Tu veux venir à le voir avec moi ? Je propose samedi, à la séance de seize heures, au cinéma du centre-ville. Après, on peut manger une crêpe, si tu as le temps. Il y a une petite crêperie juste à côté, elle est très bon. Tu peux me répondre avant jeudi ? Comme ça, j'achète les billets sur internet. Allez, à plus !",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Leave a friend a voice message inviting him to see a new film with you.",
+      "brief_zh": "给朋友留一条语音，约他一起去看一部新电影。"
+    },
+    {
+      "id": "sp-raconter-week-end",
+      "format": "prise de parole",
+      "style_level": "A2",
+      "title": "Raconter son week-end",
+      "situation": "Lundi matin, à la pause café, une collègue vous demande comment s'est passé votre week-end. Racontez-lui. Vous pouvez inventer les détails.",
+      "requirements": [
+        "Dites ce que vous avez fait samedi et dimanche.",
+        "Dites avec qui et où.",
+        "Dites ce que vous avez aimé ou pas aimé, et pourquoi.",
+        "Posez-lui une question sur son week-end."
+      ],
+      "seconds_min": 30,
+      "seconds_max": 90,
+      "example_transcript": "Alors, mon week-end, c'était super. Samedi matin, j'ai allé au marché avec ma sœur, et on a acheté des fruits et du fromage. L'après-midi, il a plu, donc nous sommes restés à la maison et nous avons regardé une série. Dimanche, il faisait beau, alors j'ai fait du vélo au bord du canal. C'était très agréable, parce que il n'y avait pas beaucoup de monde. Le soir, j'ai fait la cuisine pour des amis. Et toi, qu'est-ce que tu as fait ce week-end ?",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Tell a colleague what you did last weekend (you may invent the details) and ask about theirs.",
+      "brief_zh": "向同事讲讲你上周末做了什么（细节可以编），再问问对方的周末。"
+    },
+    {
+      "id": "sp-reclamation-commande",
+      "format": "message vocal",
+      "style_level": "B1",
+      "title": "Faire une réclamation",
+      "situation": "Vous avez commandé une lampe de bureau sur un site internet. Elle est arrivée cassée. Vous appelez le service client, qui est fermé. Laissez un message.",
+      "requirements": [
+        "Dites ce que vous avez commandé et quand.",
+        "Expliquez le problème.",
+        "Dites ce que vous souhaitez : un échange ou un remboursement.",
+        "Demandez ce que vous devez faire maintenant."
+      ],
+      "seconds_min": 45,
+      "seconds_max": 90,
+      "example_transcript": "Bonjour, je vous appelle au sujet d'une commande que j'ai passée sur votre site la semaine dernière. J'ai commandé une lampe de bureau noire, et je l'ai reçue hier. Malheureusement, quand j'ai ouvert le carton, j'ai vu que le pied est cassé, et la lampe ne marche pas. Je suis un peu déçu, parce que je l'attendais depuis dix jours. Je préférerais recevoir une nouvelle lampe, mais si ce n'est pas possible, je voudrais que vous me remboursez. Est-ce que je dois renvoyer le colis par la poste, ou est-ce que quelqu'un passe le chercher ? Merci de me rappeler pour me dire ce que je dois faire.",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Leave customer service a message about a lamp that arrived broken and ask for an exchange or a refund.",
+      "brief_zh": "给客服留言：网购的台灯到货时已损坏，要求换货或退款。"
+    },
+    {
+      "id": "sp-conseils-visite",
+      "format": "message vocal",
+      "style_level": "B1",
+      "title": "Donner des conseils à une visiteuse",
+      "situation": "Votre amie Julie va passer trois jours dans une ville que vous connaissez bien. Elle vous demande des conseils. Laissez-lui un message vocal. Vous pouvez choisir n'importe quelle ville.",
+      "requirements": [
+        "Proposez deux ou trois choses à voir ou à faire.",
+        "Conseillez un endroit pour manger.",
+        "Expliquez comment se déplacer.",
+        "Donnez un conseil pratique (météo, horaires, réservation…)."
+      ],
+      "seconds_min": 60,
+      "seconds_max": 120,
+      "example_transcript": "Coucou Julie, c'est Sam. Alors, pour ton séjour à Lyon, j'ai quelques idées. D'abord, monte absolument à Fourvière : la vue sur la ville est magnifique, surtout le soir. Ensuite, je te conseille de te promener dans le Vieux-Lyon et de chercher les traboules, ce sont des passages entre les immeubles. Pour manger, va dans un bouchon, c'est un petit restaurant typique ; il y a un très bon dans la rue Mercière. Pour te déplacer, le métro est pratique, mais tu peux aussi faire beaucoup des choses à pied. Un conseil : réserve le restaurant à l'avance, parce que le week-end, c'est souvent complet. Si tu as des questions, appelle-moi !",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Leave a friend a voice message with tips for a three-day visit to a city you know.",
+      "brief_zh": "给要去某个城市玩三天的朋友留一条语音，给她一些建议。"
+    },
+    {
+      "id": "sp-avis-teletravail",
+      "format": "prise de parole",
+      "style_level": "B1",
+      "title": "Donner son avis sur le télétravail",
+      "situation": "Dans votre cours de français, le professeur pose la question : « Le télétravail, est-ce une bonne idée ? » Donnez votre avis en une ou deux minutes.",
+      "requirements": [
+        "Dites clairement ce que vous pensez.",
+        "Donnez au moins un avantage et un inconvénient.",
+        "Illustrez votre avis avec un exemple, vrai ou inventé.",
+        "Concluez."
+      ],
+      "seconds_min": 60,
+      "seconds_max": 120,
+      "example_transcript": "À mon avis, le télétravail est une bonne idée, mais pas tous les jours. Le grand avantage, c'est qu'on ne perd pas du temps dans les transports. Par exemple, une amie habite à une heure de son bureau : quand elle travaille chez elle, elle gagne deux heures par jour, et elle est moins fatiguée. Par contre, il y a aussi des inconvénients. On voit moins ses collègues, et c'est plus difficile à séparer le travail et la vie privée. Moi, quand je travaille à la maison, je lis mes mails jusqu'à dix heures du soir. Donc, je pense que la meilleure solution, c'est de faire deux ou trois jours de télétravail par semaine, et le reste au bureau.",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Give your opinion on working from home: one advantage, one drawback, an example and a conclusion.",
+      "brief_zh": "谈谈你对居家办公的看法：一个优点、一个缺点、一个例子，再做个总结。"
+    },
+    {
+      "id": "sp-probleme-voyage",
+      "format": "prise de parole",
+      "style_level": "B1",
+      "title": "Raconter un problème en voyage",
+      "situation": "Un ami vous demande comment s'est passé votre dernier voyage. Racontez-lui un petit problème qui vous est arrivé et comment vous l'avez résolu. Vous pouvez inventer l'histoire.",
+      "requirements": [
+        "Dites où vous étiez et quand.",
+        "Racontez le problème.",
+        "Expliquez ce que vous avez fait.",
+        "Dites comment l'histoire s'est terminée et ce que vous en pensez aujourd'hui."
+      ],
+      "seconds_min": 60,
+      "seconds_max": 120,
+      "example_transcript": "L'été dernier, je suis parti une semaine en Bretagne avec deux amis. Le deuxième jour, on voulait prendre le bateau pour aller sur une île. Mais quand nous sommes arrivés au port, le bateau est déjà parti : on avait mal lu les horaires ! Le bateau suivant partait seulement trois heures plus tard. Au début, on était énervés, mais un pêcheur nous a conseillé un petit restaurant sur le port. On a mangé des délicieux crêpes et on s'est promenés sur la plage. Finalement, on a pris le bateau de l'après-midi, et l'île était magnifique. Aujourd'hui, ça me fait rire, et je vérifie toujours les horaires deux fois.",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Tell a friend about a small problem on a trip (real or invented) and how you solved it.",
+      "brief_zh": "向朋友讲一次旅行中遇到的小麻烦（真实或虚构）以及你是怎么解决的。"
+    },
+    {
+      "id": "sp-benevolat-renseignements",
+      "format": "message vocal",
+      "style_level": "B1",
+      "title": "Proposer son aide à une association",
+      "situation": "Vous avez vu une affiche : l'association Les Paniers solidaires cherche des bénévoles pour distribuer des repas le samedi. Vous appelez et vous laissez un message.",
+      "requirements": [
+        "Dites où vous avez vu l'annonce et pourquoi elle vous intéresse.",
+        "Dites quand vous êtes disponible.",
+        "Parlez d'une expérience utile, vraie ou inventée.",
+        "Posez deux questions sur l'organisation."
+      ],
+      "seconds_min": 45,
+      "seconds_max": 90,
+      "example_transcript": "Bonjour, je m'appelle Sam. J'ai vu votre affiche à la bibliothèque du quartier, et je voudrais devenir bénévole. Ça fait longtemps que j'ai envie d'aider une association, et la distribution de repas me semble très utile. Je suis disponible presque tous les samedis matin, sauf le premier du mois. J'ai déjà travaillé dans un restaurant quand j'ai été étudiant, donc j'ai l'habitude de servir beaucoup de monde. J'ai deux questions : à quelle heure est-ce qu'il faut arriver, et est-ce qu'il y a une formation avant de commencer ? Merci, et j'espère que vous me rappelez bientôt.",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Leave a charity a voice message offering to volunteer at its Saturday meal distribution.",
+      "brief_zh": "给一个公益组织留一条语音，表示愿意周六去帮忙分发餐食。"
+    },
+    {
+      "id": "sp-voitures-centre-ville",
+      "format": "prise de parole",
+      "style_level": "B2",
+      "title": "Prendre position : un centre-ville sans voitures",
+      "situation": "Votre mairie envisage d'interdire les voitures dans le centre-ville le week-end. Lors d'une réunion de quartier, vous prenez la parole pour donner votre position.",
+      "requirements": [
+        "Annoncez clairement votre position.",
+        "Présentez deux arguments, chacun avec un exemple.",
+        "Répondez à une objection possible.",
+        "Proposez une solution ou un compromis."
+      ],
+      "seconds_min": 60,
+      "seconds_max": 120,
+      "example_transcript": "Bonsoir à tous. Je voudrais dire que je suis plutôt favorable à ce projet, à condition qu'il est bien préparé. D'abord, un centre-ville sans voitures, c'est un centre-ville plus calme et moins pollué : les familles pourraient s'y promener sans s'inquiéter pour leurs enfants. Ensuite, ce serait peut-être bon pour les commerces : quand la rue principale a été fermée aux voitures pour la fête de la musique, les terrasses étaient pleines. Certains diront que les personnes âgées ou les livreurs seront pénalisés. C'est vrai, et c'est pourquoi il faudrait prévoir des exceptions, ainsi que des navettes gratuites depuis les parkings. Je propose donc qu'on fasse un essai pendant trois mois, et qu'on fait le bilan ensemble avant de décider.",
+      "authorship": "machine_unreviewed",
+      "brief_en": "At a neighbourhood meeting, take a position on closing the town centre to cars at weekends.",
+      "brief_zh": "在社区会议上，就周末市中心禁止汽车通行一事表明你的立场。"
+    },
+    {
+      "id": "sp-recommander-livre",
+      "format": "prise de parole",
+      "style_level": "B2",
+      "title": "Recommander un livre ou un film",
+      "situation": "Dans un club de lecture en ligne, chacun présente en deux minutes un livre ou un film qui l'a marqué. C'est votre tour. L'œuvre peut être réelle ou inventée.",
+      "requirements": [
+        "Présentez l'œuvre sans raconter la fin.",
+        "Expliquez ce qui vous a marqué.",
+        "Mentionnez une réserve ou un point faible.",
+        "Dites à qui vous la recommandez et pourquoi."
+      ],
+      "seconds_min": 60,
+      "seconds_max": 120,
+      "example_transcript": "Je voudrais vous parler d'un roman que j'ai lu cet hiver. C'est l'histoire d'une femme qui revient dans son village natal après la mort de son père, et qui découvre peu à peu un secret de famille. Je ne vous dirai pas la fin, bien sûr ! Ce qui m'a le plus marqué, c'est la façon que l'autrice décrit les paysages : on a l'impression d'y être. Les personnages sont aussi très nuancés ; personne n'est pas complètement bon ni complètement mauvais. Si je devais faire une critique, je dirais que le milieu du livre est un peu lent. Malgré ça, je le recommande à tous ceux qui aiment les histoires de famille et qui ne sont pas pressés. C'est le genre de livre qu'on lit lentement, le soir, avec une tasse de thé.",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Present a book or film (real or invented) to an online club: what struck you, one reservation, who should read or see it.",
+      "brief_zh": "在线上读书会上介绍一本书或一部电影（真实或虚构）：打动你的地方、一点保留意见、推荐给谁。"
+    },
+    {
+      "id": "sp-chauffage-proprietaire",
+      "format": "message vocal",
+      "style_level": "B2",
+      "title": "Relancer sa propriétaire",
+      "situation": "Depuis deux semaines, le chauffage de votre appartement fonctionne mal. Vous avez déjà écrit un courriel à votre propriétaire, Mme Roux, mais elle n'a pas répondu. Laissez-lui un message vocal ferme mais poli.",
+      "requirements": [
+        "Rappelez le problème et depuis quand il dure.",
+        "Expliquez les conséquences pour vous.",
+        "Rappelez ce que vous avez déjà fait.",
+        "Demandez une intervention avant une date précise et dites ce que vous ferez sinon."
+      ],
+      "seconds_min": 60,
+      "seconds_max": 120,
+      "example_transcript": "Bonjour madame Roux, c'est Sam Martin, votre locataire du deuxième étage. Je vous appelle de nouveau au sujet du chauffage. Comme je vous l'ai écrit il y a dix jours, les radiateurs du salon et de la chambre ne chauffent presque plus depuis deux semaines. Avec le froid de ces derniers jours, il fait à peine seize degrés dans l'appartement, et je dois travailler avec un pull et une couverture. Je n'ai pas encore reçu une réponse à mon courriel. Je vous demande donc d'envoyer un technicien avant la fin de la semaine prochaine. Si rien n'est fait d'ici là, je serais obligé de contacter l'association des locataires. Je reste disponible pour ouvrir au technicien n'importe quel jour. Merci d'avance de me rappeler.",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Leave your landlady a firm but polite voice message about heating that has been working badly for two weeks.",
+      "brief_zh": "给房东留一条语音，语气坚定但礼貌，催她修理已经两周不正常的暖气。"
+    },
+    {
+      "id": "sp-changer-habitude",
+      "format": "prise de parole",
+      "style_level": "B2",
+      "title": "Expliquer un changement d'habitude",
+      "situation": "Pour un podcast d'apprenants, on vous demande de raconter une habitude que vous avez changée (transport, écrans, cuisine, sommeil…) et ce que ce changement vous a appris. Vous pouvez inventer.",
+      "requirements": [
+        "Décrivez l'ancienne habitude et la nouvelle.",
+        "Expliquez ce qui vous a poussé à changer.",
+        "Parlez d'une difficulté rencontrée.",
+        "Tirez un bilan nuancé."
+      ],
+      "seconds_min": 60,
+      "seconds_max": 120,
+      "example_transcript": "Il y a un an, je regardais mon téléphone dès le réveil, et souvent jusqu'à minuit. Je ne m'en rendais pas vraiment compte, jusqu'au jour où une application m'a indiqué que j'y passe plus de quatre heures par jour. Ça m'a fait un choc. J'ai donc décidé de laisser mon téléphone dans l'entrée le soir, et de lire avant de dormir. Les deux premières semaines ont été difficiles : j'avais peur de rater des messages importants. En fait, il ne s'est presque rien passé ! Aujourd'hui, je dors mieux et je lis à nouveau des romans. Cela dit, je ne suis pas parfait : le week-end, il m'arrive encore de passer des heures sur les réseaux. Ce que j'ai appris, c'est qu'il vaut mieux de changer petit à petit plutôt que de tout s'interdire.",
+      "authorship": "machine_unreviewed",
+      "brief_en": "For a learners' podcast, explain a habit you changed (you may invent it), what made you change and what you learned.",
+      "brief_zh": "为学习者播客讲一个你改掉的习惯（可以虚构）：为什么改、遇到什么困难、学到了什么。"
+    },
+    {
+      "id": "sp-idee-fete-equipe",
+      "format": "message vocal",
+      "style_level": "B2",
+      "title": "Proposer une idée à son équipe",
+      "situation": "Votre équipe prépare la fête de fin d'année. Votre responsable, Karim, demande des idées à tout le monde. Laissez-lui un message vocal pour proposer une activité.",
+      "requirements": [
+        "Présentez votre idée.",
+        "Justifiez-la avec deux arguments.",
+        "Anticipez un problème (budget, date, accessibilité…) et proposez une solution.",
+        "Proposez d'en discuter."
+      ],
+      "seconds_min": 60,
+      "seconds_max": 120,
+      "example_transcript": "Salut Karim, c'est Sam. Je t'appelle à propos de la fête de fin d'année. J'ai une idée : au lieu d'aller au restaurant comme d'habitude, on pourrait faire un atelier de cuisine tous ensemble, puis manger ce qu'on a préparé. D'une part, ça permettrait aux gens des différents services de se parler, que nous n'avons pas souvent l'occasion de faire. D'autre part, ça coûterait à peu près le même prix qu'un repas au restaurant. Le seul problème, c'est que certains collègues ne mangent pas de tout. On pourrait leur demander à l'avance ce qu'ils ne mangent pas, et choisir un menu adapté. Si l'idée te plairait, je peux me renseigner sur les prix et on en parle à la réunion de lundi. Bonne soirée !",
+      "authorship": "machine_unreviewed",
+      "brief_en": "Leave your manager a voice message proposing an activity for the team's end-of-year party.",
+      "brief_zh": "给主管留一条语音，为团队年末聚会提议一个活动。"
     }
   ]
 }

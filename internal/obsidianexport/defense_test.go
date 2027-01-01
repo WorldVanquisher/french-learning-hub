@@ -237,7 +237,7 @@ func reverseLists(t *testing.T, f *fakeFLH) {
 		case map[string]any:
 			for key, child := range x {
 				list, ok := child.([]any)
-				if ok && slices.Contains([]string{"records", "items", "examples", "supporting_units", "concepts"}, key) && len(list) > 1 {
+				if ok && slices.Contains([]string{"records", "items", "examples", "supporting_units", "concepts", "days"}, key) && len(list) > 1 {
 					slices.Reverse(list)
 					reversed[key]++
 				}
@@ -261,8 +261,9 @@ func reverseLists(t *testing.T, f *fakeFLH) {
 		}
 		f.responses[key] = string(out)
 	}
-	// records twice (two pages), items twice (mistakes and saved words).
-	for key, n := range map[string]int{"records": 2, "items": 2, "examples": 1, "supporting_units": 1, "concepts": 1} {
+	// records twice (two pages), items three times (mistakes, saved words and
+	// saved phrases), days once (the starter course; the week has one day).
+	for key, n := range map[string]int{"records": 2, "items": 3, "examples": 1, "supporting_units": 1, "concepts": 1, "days": 1} {
 		if reversed[key] != n {
 			t.Fatalf("reversed %d lists of %s, want %d", reversed[key], key, n)
 		}

@@ -34,6 +34,7 @@ func (h *Handler) registerReadingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /reading/lessons", h.handleListReading)
 	mux.HandleFunc("POST /reading/lessons", h.handleCreateReading)
 	mux.HandleFunc("GET /reading/lessons/{id}", h.handleGetReading)
+	mux.HandleFunc("GET /reading/lessons/{id}/asked-marks", h.handleReadingAskedMarks)
 	mux.HandleFunc("POST /reading/lessons/{id}/passages", h.handleAddReadingPassage)
 	mux.HandleFunc("POST /reading/lessons/{id}/exercises", h.handlePrepareReading)
 	mux.HandleFunc("GET /reading/preparations/{operation_id}", h.handleGetReadingPreparation)

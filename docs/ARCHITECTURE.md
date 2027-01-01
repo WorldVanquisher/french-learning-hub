@@ -1447,7 +1447,9 @@ only through §4.1. Migration `016`.
   - **Show in the passage** scrolls to the paragraph and marks the excerpt.
   - Inference items are labelled as such; the material is labelled practice,
     not an official assessment.
-  - Answers and self-checks stay in component state.
+  - Typed answers are never sent; they are kept on this device only
+    (`web/src/keptText.ts`, 14 days) so a reload keeps them. Self-checks stay
+    in component state.
   - A missed point becomes a `learning_capture_v1` (`source: manual`) only on
     **Save learning record**; its context names the lesson, passage version,
     question and excerpts.
@@ -1473,6 +1475,34 @@ only through §4.1. Migration `016`.
   highlight stays one plain highlight. At most 2000 terms are used (the page says
   when more were saved); an empty passage disables the switch and reads nothing.
   Code: `web/src/pages/reading/vocabMarks.ts` (matcher), `SavedWordMarks.tsx`.
+- **Mark the structures I asked about** (second switch above the passage, off by
+  default; no migration, setting or stored data). Switching it on reads
+  `GET /reading/lessons/{id}/asked-marks` each time (a failed read shows an error
+  with Retry and leaves the passage as it was). The server derives the marks on
+  each read, for the lesson's latest passage: the structures are the active
+  Concepts with at least one supporting unit (CURRENT extraction, effective
+  admission active, CURRENT SAME); an orphaned or retired Concept, or one whose
+  units are all suppressed, is not marked. Each is matched by its target and by
+  the canonical wording of its supporting units, with the saved-word rules
+  (whole words and phrases, case and accents ignored, `'` `’` hyphen and space
+  equal, a line break ends a phrase, the longest match wins, then the earliest;
+  no lemmatisation, so a conjugated, plural or elided form is missed and the page
+  says so); at most 2000 terms. A mark carries its Concepts; each Concept lists
+  its supporting units' records (one per record, by entry ID, at most 5, with
+  the count before the cut): the learner's original input and context and when it
+  was asked. Clicking or pressing a mark opens a card with each question's
+  original input and the local day it was asked (the context is in the answer but
+  not shown), each with a button that opens the record. No exercise is read, so a mark never depends on a question
+  or its answer; until the shown exercise's answers are revealed the page draws
+  no asked mark that overlaps one of its evidence excerpts (and says so), and
+  marks are never put on questions, answers or evidence quotes. An asked mark has
+  a dashed underline and a raised "?"; a span that is both a saved word and an
+  asked structure is one button with both looks whose card shows both, so neither
+  covers the other; saved-phrase highlights are untouched. One card is open at a
+  time, and switching either set of marks closes it. Code:
+  `internal/application/reading_asked_marks.go`,
+  `internal/transport/http/reading_asked_marks.go`,
+  `web/src/pages/reading/AskedMarks.tsx`.
 - **Not in the public demo:** the routes are not allowlisted and the four
   tables must be empty in demo artifacts.
 
@@ -1561,12 +1591,20 @@ through §4.1. Migration `018`.
 
 - **Exercise** (`speaking_exercises`): one per prompt of the embedded set
   `internal/speaking/prompts/speaking_prompts_v1.json`
-  (`flh_speaking_prompts_v1`, validated at startup). The set has three
+  (`flh_speaking_prompts_v1`, validated at startup). The set starts with three
   original practical prompts: respond to an invitation, ask for information,
-  explain a change of plan. Each has content points, a duration range (at most
-  120 s) and an example transcript with deliberate mistakes. They are not
-  official exam items and carry no certified CEFR level. Starting a prompt
-  again returns the same exercise.
+  explain a change of plan. Fifteen machine-written prompts follow (F38C-002:
+  five each aimed at A2, B1 and B2; voice messages and short talks on everyday
+  topics). Each has `authorship: machine_unreviewed` (no teacher has reviewed
+  it, and the page says so, like the starter course) and a `brief_en` and
+  `brief_zh` saying what the task asks. Every prompt has content points, a
+  duration range (at most 120 s) and an example transcript with deliberate
+  mistakes. They are not official exam items and carry no certified CEFR level.
+  Starting a prompt again returns the same exercise. Authorship and briefs are
+  not part of the fingerprint below; a new prompt is a new `id` appended to the
+  set, and the published fingerprints are pinned by
+  `internal/domain/speaking_prompts_set_test.go`, so adding prompts never
+  changes a started exercise.
   - The exercise stores the wording it was started with, and its takes belong
     to that wording. Reads compare it with the set (`content_fingerprint`:
     SHA-256 of Go's `encoding/json` encoding of `{title, situation,
@@ -1799,7 +1837,8 @@ Reading, Writing and Speaking. A notebook item is an ordinary learning record
     **Open record**, and **Mark for retry**. Each item says the day it was saved
     (`saved_at`). A starter course reading or listening item names its source by
     its title ("Starter course · Jour N · …, question n"), not by lesson ID or as
-    a workbook script.
+    a workbook script; so does an item from the learner's own exercise on a
+    starter lesson (`starter_course`).
   - The navigation link opens the notebook at **Mistakes** (a Home shortcut to
     Grammar or Vocabulary no longer sticks), but leaves a running retry session
     or practice where it was.
@@ -1976,7 +2015,11 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 - **Last 8 weeks** (page only) reads `weeks_ago` 0 to 7 one after another, only when opened, and
   lists each week's four counts. A week that cannot be read says so in its own row; closing the
   table or leaving the page aborts the reads. The weeks are separate reads, so work saved while
-  they run can appear in some rows only.
+  they run can appear in some rows only. Each round of eight reads takes the browser's zone at its
+  start.
+- Review Today reads again when the tab is shown and the browser's day or zone is no longer the
+  answer's `today` or `zone` (a tab left open past midnight, a device whose zone changed). Which
+  clock names each day, and what a zone change does to past records: `docs/TIMEZONE.md`.
 - A query string that cannot be parsed (a bad percent escape, a `;`) is `400` on both routes; the
   message does not repeat it.
 - Details: `docs/validation/LEARNING-WEEK.md`.
@@ -1994,9 +2037,19 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
   their words even without `notes=true`.
   Analyses and the Concept catalogue are **not** exported (a saved term carries its own Concept's
   identity); extending the scope is an owner decision.
-  Saved phrases (§4.8.2) and content error reports (§4.8.3) are **not** in this export either: they
-  live in `app.db` and travel with a whole-database backup; the reports have their own JSON
-  download (`GET /content-error-reports/export`) and the saved phrases an Anki file.
+- Revision 3 (FLHR37, owner T1) adds two more sections, also only on request and only from the
+  server and `cmd/history-export` (the page does not offer them yet): saved phrases
+  (`saved_phrases=true`, §4.8.2; `saved_phrase` records) and the starter course days done
+  (`starter_days=true`; `starter_day` records). A saved phrase is one saved now (a removed one is
+  not exported), with its source (`reading`/`listening`, the passage or transcript `version`, the
+  `position`, and the `starter_key` of a starter course lesson), `saved_at` (the first save) and
+  `state_since`; its key is `saved_phrase:created:<first save>`. The phrase and its sentence are
+  learner text: included only with `phrase_texts=true`, which needs `saved_phrases=true`. A
+  starter day is a day whose `done` is true in `GET /starter-course` (the same
+  `StarterService.Overview`), with each part's `last_activity_at`; titles and themes are not
+  exported. The import preview compares both kinds and checks their `included` flags and counts.
+  Content error reports (§4.8.3) are **not** in this export: they live in `app.db` and travel with
+  a whole-database backup, and have their own JSON download (`GET /content-error-reports/export`).
 - Texts (transcripts; notes and drafts) are included only on request. Each is `included`,
   `omitted` or `absent`. Audio and credentials are never exported.
 - Each Speaking transcript version carries `transcriber` (the provenance of the machine
@@ -2028,8 +2081,10 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
 - Approving is the notebook's own retry save, one mark per record. A repeated click, an approval
   retry after an error, or a deliberate second version therefore never adds a second Review Today
   item. A failed save keeps every draft and edit, and approving again resends only what failed.
-- The edited wording, the second versions, the answers and the self-checks stay in the page.
-  Storing an edited prompt needs a table the owner has not allocated: the proposal and its forward
+- The edited wording, the second versions, the answers and the self-checks are never sent or
+  stored on the server. The drafts, the selection and the answers (not the self-checks) are kept on
+  this device ([§10.4](#104-workbench), "Unsaved text kept on this device") so a reload or signing in
+  again finds them. Storing an edited prompt on the server needs a table the owner has not allocated: the proposal and its forward
   and rollback effects are in `docs/validation/NOTEBOOK-PRACTICE.md`.
 - Practising (**Practise these drafts now**) behaves like the notebook's retry: nothing about the
   reference is on the page before **Reveal reference**; after it, a typed answer gets the same
@@ -2037,7 +2092,7 @@ Details: `docs/plans/R4-WORKBOOKS-DAILY-PRACTICE.md`.
   count; an empty answer gets none). The finish page offers **Practise only the N not yet right**
   (the cards self-marked Not yet, same order, answers and self-checks cleared; cards with no
   self-check are counted as not yet and named). The answer and draft-question boxes have the
-  French characters bar. No request is made and nothing is stored.
+  French characters bar. No request is made and nothing is stored on the server.
 
 ### 4.8.2 Saved vocabulary (private workbench, migration 022)
 
@@ -2103,7 +2158,10 @@ approved vocabulary term, find it again, review it and remove it.
 
 A learner with no extracted Concept can still keep a word: in a Reading passage, or in a Listening
 transcript once the answers are revealed, selecting a word or phrase offers **Save word** (one press, one
-request, no model). The list sits under "Saved from texts" on the Vocabulary page.
+request, no model); so does the dictionary panel's answer for a tapped word. While the panel shows an
+answer the save row is inside it (`web/src/components/lookupSlot.ts`), so at most one bar is stuck to
+the bottom edge; each new lookup, and Close, drops the last "Saved … Undo". The list sits under "Saved
+from texts" on the Vocabulary page.
 
 - **Not a Concept.** A saved phrase takes no part in Concept identity, support or resolution
   (`fr_l2_concept_identity_v1` is untouched). If the same word is later extracted, the two lists stay
@@ -2126,6 +2184,12 @@ request, no model). The list sits under "Saved from texts" on the Vocabulary pag
 - **Practice:** the cloze round, the dictation round (needs a local French voice) and the Anki file reuse
   the saved-word code; the Anki file has one note per phrase with every sentence and source. Nothing is
   saved or sent by a round.
+- **In the list:** each word shows the day it was first saved (`saved_at`) and a **Meaning** button: one
+  press is one `GET /dictionary/lookup` (with the word in front of it in its sentence, as the Reading
+  lookup sends it) and shows the entries or the base word, with the dictionary's source and licence line
+  (`GET /dictionary/status`, read once per list); nothing is looked up before the press, nothing stored.
+- **From the Knowledge Library:** a workbench keyword search that finds no Concept says that saved words
+  are not Concepts and links to Mistake Notebook → Vocabulary.
 - **Not on the public demo:** no route is allowlisted; both tables are classified empty for the demo
   artifact. No outbound request is made by any of this.
 
@@ -2151,29 +2215,56 @@ shows after the answers are revealed, looks it up in a dictionary file the owner
 the repository. Format, rules and set-up: [DICTIONARY.md](DICTIONARY.md).
 
 - **Off by default.** `FLH_DICTIONARY_FILE` (`config.DictionaryConfig`) names the file; empty
-  means nothing is read, and the panel under the text says there is no dictionary file.
+  means nothing is read, and the panel under the text says there is no dictionary file. With
+  Compose, the setting names the host file; `compose.yaml` then gives the server
+  `/run/flh-dictionary/dictionary.jsonl`, which `scripts/daily/compose.dictionary.yaml` (layered by
+  `flh-daily.sh` only when the setting is set) mounts read-only. A `LICENCE.txt` next to the host file
+  that `FLH_UID` can read is mounted read-only beside it (`/run/flh-dictionary/LICENCE.txt`) by
+  `scripts/daily/compose.dictionary-licence.yaml`, which `flh-daily.sh` layers only then
+  (`FLH_DICTIONARY_LICENCE`).
 - **`internal/dictionary`** parses `dictionary_v1` (one JSON object per line: `word`, `pos`,
   `meanings`) once at start-up into an in-memory index. A missing, too large (128 MiB), non-regular
   or malformed file leaves the service in the `error` state with a reason (first bad line number,
   never the path); the server still starts. The package imports no network or process package
   (a test checks the imports).
 - **Lookup rules:** normalize (NFC, lower case, `’`/`ʼ` as `'`, outer punctuation removed), then
-  exact, then accent-insensitive, then (only with an apostrophe) the part after the last apostrophe.
-  No lemmatization, no guessing; `match` says which step found it.
-- **Read-only:** `GET /dictionary/status` and `GET /dictionary/lookup?word=`; nothing is stored,
+  exact, then accent-insensitive, then (only with an apostrophe) the part after the last apostrophe;
+  `match` says which step found it. Only when all of these find nothing, local word-form rules
+  (`internal/dictionary/forms.go`: plural, feminine, -er/-ir/-re endings, a table of common
+  irregular verbs, elision, a trailing `-vous`/`-moi`…) propose base words and keep those the file
+  has (`match: "inflected"`, `forms: [{lemma, of, rules, entries}]`). Every base word found is
+  listed with its rules, none is picked; a found word that the irregular table also knows (`a`
+  beside `à`) lists that verb in `forms` too, and so does a found `-é`/`-ée`/`-és`/`-ées` word whose
+  `-er` verb the file has (`arrivée`: `arriver`). An imperative with a hyphen-joined pronoun
+  (`va-t'en`) is read as its verb before the part after the apostrophe. After an article (`before`
+  = le, la, les, un, une, des, or `l'` in the word) the noun lines come first (`noun_first`;
+  `internal/dictionary/context.go`), nothing dropped. Coverage on the starter course:
+  `docs/validation/F38B-wordforms-coverage.md`.
+- **Read-only:** `GET /dictionary/status` and `GET /dictionary/lookup?word=&before=`; nothing is stored,
   no provider or outbound request is involved, and the routes are not on the public demo allowlist.
 - **UI:** `web/src/components/WordLookup.tsx` wraps only the passage and the revealed transcript;
   only `lang="fr"` text outside buttons, links and fields is clickable, so questions, answers and
   evidence stay inert and the reveal rule is unchanged. A typed box and a "look up the selected
-  text" button cover the keyboard and phones. Messages are in the `lookup` catalog namespace.
+  text" button cover the keyboard and phones; once an answer is shown they fold behind one toggle so
+  the meanings come first, the page (or the passage's own scroll box, as Reading's on a wide screen)
+  moves the tapped line out from under the sticky panel after the 600 ms double-click moment, and the last line names the source and licence the server read from a
+  `LICENCE.txt` next to the file. A query with no letter or digit (a selected comma or
+  `«`) is not sent; the panel says it is punctuation, not a word. The line is kept clear again
+  whenever the panel grows. A 401 is said in words with the page notice's Sign in link inside the
+  panel; while signed out, the tab being shown again asks the session once (`signedOut.tsx`).
+  Messages are in the `lookup` catalog namespace.
 
 ### 4.8.5 Obsidian export (FLH-159)
 
 `cmd/obsidian-export` (`internal/obsidianexport`) writes part of the learning record as Markdown notes
 into `<vault>/FLH/`. It adds no route, table or setting, and it sends only `GET` requests:
 `/learning-records`, `/analyses/{id}/effective`, `/mistake-notebook/items`, `/vocabulary`,
-`/learning-week`, `/concepts` and `/knowledge-library/concepts/{id}`. A Concept belongs to a record
-only through its CURRENT supporting units.
+`/learning-week`, `/saved-phrases`, `/starter-course`, `/concepts` and
+`/knowledge-library/concepts/{id}`. A Concept belongs to a record only through its CURRENT
+supporting units. `flh-saved-phrases` lists the phrases saved now with their source and date (the
+phrase and its sentence are learner text); `flh-starter` lists the starter course days with the
+server's own `done` (FLHR37). A `404` or `503` from `/saved-phrases` or `/starter-course` means the server
+does not offer that part: its note says so and the export goes on.
 
 - **Privacy:** learner-authored fields only with `-include-original`; never audio or credentials.
   Generated or corrected text is exported, and withheld only when it repeats a whole learner text or
@@ -2244,7 +2335,12 @@ provider off. No migration: it uses only the Reading, Listening and Writing tabl
   "Start day 1" until the learner has done something, then "Continue with day N"
   (N the first stored day not `done`; its reading, else listening, else writing),
   a "✓ worked on" mark on each `done` day with one sentence saying what the mark
-  means, and a sentence instead of the button once every day is `done`; Reading and Listening label a starter exercise as machine-written.
+  means, and a sentence instead of the button once every day is `done`. Before the
+  button, the latest `done` day with a stored part whose `last_activity_at` is null
+  says which parts are left, with a button for each (a server without that field
+  gets no such sentence); `done` itself is unchanged. A starter day's reading lesson
+  ends with that day's listening and writing (`GET /starter-course`, read only;
+  nothing when it fails). Reading and Listening label a starter exercise as machine-written.
   A starter script has no recording: Listening reads it with the device voice
   (`listening.md`). A starter script has no workbook pack to compare with: its
   lesson's `script_revision` is null (`GET /listening/materials/{id}`), so the page
@@ -3969,7 +4065,10 @@ and after reading at most the limit when it does not (chunked). The limits are
 256 KiB by default, 8 KiB for `POST /auth/login`, 1 MiB for `POST /captures`
 (the capture CLI's file limit), and the route's own limit plus 64 KiB for the
 history import preview (8 MiB file) and speaking transcription (8 MiB audio,
-base64). Handlers with a smaller limit of their own still apply it. The listener
+base64). Handlers with a smaller limit of their own still apply it, and a body
+above it answers the same `413` (4 KiB for sign-in, suggestion confirmation and
+`PUT /vocabulary/{concept_id}`; 16 KiB for saved phrases, content error reports
+and suggestion runs). The listener
 allows 10 seconds for request headers and keeps an idle connection for 60
 seconds; the read and write timeouts are configurable below.
 
@@ -4075,15 +4174,24 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   - Choosing a section adds a history entry; a new search replaces it.
   - An empty fragment opens Home; an unknown one opens Home and is corrected
     in place (R6-WB-017).
-  - The address names the section and the search only: drafts, recorded audio
-    and open items stay in memory.
+  - The address names the section and the search only. An open lesson or
+    task in Reading, Listening, Writing or Speaking is one more history entry
+    on its section's address (`history.state`, key `flhOpen`): Back from it
+    shows the list, the next Back leaves the section, and a reload opens the
+    same lesson or task again. Recorded audio stays in memory; unsaved typed
+    text is kept by `web/src/keptText.ts`.
+  - On a phone (≤640 px) a lesson's or task's notes fold into a closed
+    "About this page" (`web/src/components/AboutThisPage.tsx`), word for word;
+    every control is at least 44 px high and every field at least 16 px.
 - **Continue where you left off:** the learning home reads the existing
   Listening, Reading, Writing and Speaking lists, and opens the most recent
   item the learner started in each section. A starter course record (which
   exists from the import, not from the learner's start) is dated and ordered by
   its `last_activity_at` from `GET /starter-course` and labelled "Last worked
   on"; one with no action is left out. If the course cannot be read, the lists
-  are used as they are. The learner's own records are dated by their latest
+  are used as they are, but an authored record (`origin` `authored`, an
+  `authored_script` lesson) with no later action of its own shows no date
+  rather than "Started" with its import time. The learner's own records are dated by their latest
   action too (`last_activity_at` on `GET /writing/tasks` and `GET
   /speaking/exercises`: the latest saved version or take; on `GET
   /reading/lessons` and `GET /listening/materials`: the latest saved mistake or
@@ -4091,13 +4199,71 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   starter day worked on earlier never hides the learner's own work saved since.
 - **Recent searches:** up to 5 submitted keyword searches (`q` and the status
   filter) are kept in `localStorage` (`flh.library.recent.v1`). They are never
-  sent, and each can be removed or the list cleared. No audio, transcript or
-  answer is ever kept in browser storage.
+  sent, and each can be removed or the list cleared. No audio is ever kept in
+  browser storage; unsaved typed text is, as the next item says.
+- **Unsaved text kept on this device:** `web/src/keptText.ts` keeps text the
+  learner typed but has not saved in `localStorage` under `flh.kept.v1:` (the
+  Writing draft editor, the Speaking transcript editor, and Make practice's
+  drafts, selection and practice answers, never its self-checks), so a reload,
+  a lost connection or signing in again finds it, with a note that it is not
+  saved yet. It is never sent: the page's explicit save is still the only
+  write, and a successful save drops it, except text typed while that save
+  was on its way, which stays kept for the next version. In the Writing and
+  Speaking editors, when nothing is kept for the version being edited, the
+  newest text kept for an earlier version (saved meanwhile on another device,
+  or by a save whose answer was lost) is taken over and moved, unless it is
+  already one of the saved versions. A kept text expires after 14 days.
+  Make practice keeps a restored draft only while its record is at the same
+  source version, and an approved stage only while the record is still marked
+  for retry.
+- **No connection:** a request that gets no response, or a read (`GET`) that
+  has not answered after 45 seconds, is a `NetworkError`; writes have no
+  timeout. The page then shows one notice in words (no connection; unsaved
+  text in the three editors above is kept on this device, any other only in
+  the page) with a check that asks `GET /readyz` and resends
+  nothing; the next response of any status removes it. While the notice
+  shows, the same check also runs by itself, once, when the browser reports
+  it is online again or the tab is shown again; one check at a time, never on
+  a timer. Each section keeps its
+  own retry, and a write whose answer was lost is still reported as unknown,
+  never resent automatically. A read the page itself aborts (closing "Last 8
+  weeks" while it loads) says nothing about the connection and shows no notice.
+- **Signed out:** with `FLH_AUTH_MODE=session`, a `401` shows the one sign-in
+  notice ([A.22](#a22-sign-in-optional)); a section's own error says "signed
+  out" in words instead of the status. Following the sign-in link remembers
+  the page's address (`flh.return.v1`, 30 minutes); the sign-in page leads to
+  `/`, and that load opens the remembered section once (`main.tsx`), where
+  the kept text is found again.
+- **One notice at a time:** the workbench shows at most one of these boxes,
+  by priority: no connection, then signed out, then a newer version, then a
+  section that did not load; a lower one appears once the higher ones are gone
+  (`web/src/pageNotice.tsx`). It sticks to the top of the screen. When the
+  session has ended and a newer version is known (an upgrade restarts FLH), the
+  one box signs in again in the same tab, which leads back to the page's
+  address in the new version.
 - **Caching:** content-hashed `/assets/*` are served `immutable`, and
   `index.html` is `no-cache` (`NewWorkbenchHandler`).
+- **First open:** the entry script carries the learning home; the larger
+  sections (`deferredSection` in `web/src/App.tsx`) are files of their own,
+  fetched once the page has loaded and the browser is idle, and a section whose
+  file has arrived renders at once. The Mock Exam and the Experiment Dashboard
+  still load on first use. A section whose file fails to load says so with one
+  button: the first press asks for the file again in place; once that failed
+  too, the button reloads the page (unsaved text kept by `web/src/keptText.ts`
+  comes back). While there is no connection, the learner is signed out or a
+  newer version is known, it shows nothing and the one page notice says what to
+  do; going to another section and back asks for the file again. It asks
+  `GET /auth/session` once (`web/src/LazySection.tsx`). When the connection
+  comes back after none, a section whose file failed asks for it once more by
+  itself; nothing else is retried by itself. All styles stay in the one entry stylesheet, and a
+  workbench build leaves the public demo out (`web/vite.config.ts`,
+  `WorkbenchBuild.test.ts`). Measured sizes: `docs/validation/SPEED.md`.
 - **Newer version:** `web/src/freshness.tsx` compares the running entry script
-  with the one `GET /` names, when the tab is shown again or a lazy chunk fails
-  to load, and offers a reload. It never reloads by itself.
+  with the one `GET /` names, when the tab is shown again, a lazy chunk fails
+  to load or the session ends, and offers a reload. It never reloads by itself.
+  The notice says what a reload loses only where it loses something: an
+  unsaved recording on Speaking, unsaved text in fields that are not kept on
+  the pages that have them.
 
 ## 11. Persistence, migrations and recovery
 
@@ -4207,7 +4373,7 @@ are not implemented.
 ## Appendix A: HTTP API reference
 
 <!-- doc-facts:begin route-count -->
-The server registers 145 routes: 55 that write and 90 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
+The server registers 146 routes: 55 that write and 91 that only read ([route inventory](validation/R6-ROUTES.json); some are registered only when their feature is configured).
 <!-- doc-facts:end route-count -->
 
 Conventions:
@@ -5154,9 +5320,10 @@ not expose these routes.
 
 | Endpoint (also under `/api`) | Behaviour |
 | --- | --- |
-| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`, `last_activity_at` — the latest saved mistake or saved word, `null` before the first) and `generation`. No provider call |
+| `GET /reading/lessons` | `lessons` (newest first: `lesson`, `passage_version`, `paragraphs`, `state`, `last_activity_at` — the latest saved mistake or saved word, `null` before the first) and `generation`; `state` is the one the lesson view shows, read for all lessons in a fixed number of queries (no exercise content is read). No provider call |
 | `POST /reading/lessons` | Body `{"title", "text", "source_url"?}` (unknown fields refused, 32 KiB). `201` lesson; `422` invalid title, text or link (https only, never fetched) |
 | `GET /reading/lessons/{id}` | `lesson`, `passage` (latest: `id`, `version`, `segments` [`id`, `text`]), `versions`, `exercises` (newest first, with `content`), `preparations`, `state` (`ready_to_prepare`, `in_progress`, `prepared`, `failed`, `outcome_unknown`), `generation`. No provider call |
+| `GET /reading/lessons/{id}/asked-marks` | `reading_asked_marks_v1`, derived on each read and never stored, for the latest passage: `lesson_id`, `passage_id`, `passage_version`, `terms_used`, `terms_total`, `marks` (`segment`, `start`, `end` as UTF-16 offsets, `text`, `concept_ids`) and `concepts` (marked ones only: `concept_id`, `target`, `pedagogical_intent`, `scope`, `question_count`, `questions` [`entry_id`, `unit_id`, `unit_canonical`, `original_input`, `original_context`, `created_at`], at most 5). `Cache-Control: no-store`. No provider call, no exercise read. `400` bad id; `404`; `503` Reading or the Knowledge Library not wired (§4.5) |
 | `POST /reading/lessons/{id}/passages` | Body `{"text"}`: the next passage version (`201`); `422` for an authored example |
 | `GET /reading/examples` | `pack`, `notice`, `examples` (`id`, `title`, `format`, `style_level`, `paragraphs`, `questions`, `has_inference`, `imported_lesson_id`) |
 | `POST /reading/examples/{passage_id}` | Imports the authored passage and its reviewed exercise (no provider call). `201` new; `200` already imported (`Idempotency-Replayed: true`); `404`; `409 pack_conflict` |
@@ -5187,10 +5354,10 @@ routes.
 
 | Endpoint (also under `/api`) | Behaviour |
 | --- | --- |
-| `GET /speaking/prompts` | `set`, `notice`, `prompts` (`id`, `format`, `style_level`, `title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `started_exercise_id`), `providers`, `limits`. No provider call; `started_pack_status` (`current`/`changed`/`removed`, null when not started) |
+| `GET /speaking/prompts` | `set`, `notice`, `prompts` (`id`, `format`, `style_level`, `title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `started_exercise_id`, `authorship` (`authored` or `machine_unreviewed`), `brief_en`, `brief_zh` (null when the prompt has none)), `providers`, `limits`. No provider call; `started_pack_status` (`current`/`changed`/`removed`, null when not started) |
 | `POST /speaking/prompts/{prompt_id}` | Starts the exercise for an authored prompt. `201` new; `200` already started (`Idempotency-Replayed: true`); `404`; `409 prompt_conflict` |
 | `GET /speaking/exercises` | `exercises` (newest first: `exercise`, `takes`, `last_activity_at` — when the latest take was saved, `null` before the first) and `providers` |
-| `GET /speaking/exercises/{id}` | `exercise`, `takes` (`id`, `number`, `audio_source`, `audio_mime`, `audio_bytes`, `audio_sha256`, `duration_ms`), `transcriptions` (`status`, `failure_code`, `transcriber`, `text`), `transcription_requests`, `transcripts` (`take_id`, `version`, `text`, `word_count`, `origin`, `transcription_id`), `feedback` (`transcript_id`, `status`, `failure_code`, `generator`, `content`), `feedback_requests`, `example_transcript`, `providers`, `limits`, `word_convention`. No provider call. `exercise` also has `prompt_set`, `content_fingerprint` and `pack_status`; each take has its derived `state`; `example_transcript` is null unless `pack_status` is `current`; `current_prompt` (`title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `content_fingerprint`) is the set's corrected wording when `pack_status` is `changed`, else null |
+| `GET /speaking/exercises/{id}` | `exercise`, `takes` (`id`, `number`, `audio_source`, `audio_mime`, `audio_bytes`, `audio_sha256`, `duration_ms`), `transcriptions` (`status`, `failure_code`, `transcriber`, `text`), `transcription_requests`, `transcripts` (`take_id`, `version`, `text`, `word_count`, `origin`, `transcription_id`), `feedback` (`transcript_id`, `status`, `failure_code`, `generator`, `content`), `feedback_requests`, `example_transcript`, `providers`, `limits`, `word_convention`. No provider call. `exercise` also has `prompt_set`, `content_fingerprint` and `pack_status`; each take has its derived `state`; `example_transcript` is null unless `pack_status` is `current`; `current_prompt` (`title`, `situation`, `requirements`, `seconds_min`, `seconds_max`, `content_fingerprint`) is the set's corrected wording when `pack_status` is `changed`, else null; `authorship` is the set prompt's (null once the set no longer has it); `brief_en`/`brief_zh` are null unless `pack_status` is `current` |
 | `POST /speaking/exercises/{id}/takes` | Body `{"audio_source": "recording"\|"file"\|"none", "audio_mime"?, "audio_bytes"?, "audio_sha256"?, "duration_ms"?}`: metadata only, never audio (`201`). `409 too_many_takes` (20); `422`; `404`. The response adds `take_id` and `replayed`: the same audio (SHA-256) for the same exercise returns the existing take (`200`, `Idempotency-Replayed: true`); the same SHA-256 with other metadata is `409 take_conflict`; a typed save while the latest take is a typed take with no transcript returns that take (`200`, replayed) |
 | `POST /speaking/takes/{id}/transcriptions` | Body `{"audio_base64", "audio_mime", "confirm_unknown_retry"?}` (at most 8 MiB of audio), optional UUID `Idempotency-Key`. One provider call; the audio is not stored. `201` `{request, transcription}`; `200` same-key replay; `502`/`504` stored failure or unknown outcome; `409` `{code}`: `request_in_progress`, `outcome_unknown`, `key_conflict`, `no_audio`; `413`; `422` refused before any call (type, size, magic bytes, not this take's audio); `503` disabled (before the body is read); `404` |
 | `GET /speaking/transcription-requests/{key}` | `{request, transcription}`; `404` nothing recorded under the key |
@@ -5210,7 +5377,7 @@ A request has `id`, `operation_id`, `take_id` (transcription) or
 | Endpoint (also under `/api`) | Behaviour |
 | --- | --- |
 | `POST /captures` with `source_ref` | See A.7. `422` for a reference that does not name a stored, completed item; `409 {"code": "source_already_saved", "entry_id"}` when that item is already a record |
-| `GET /mistake-notebook/items` | Optional `skill` (`listening`, `reading`, `writing`, `speaking`) and `marked=true`. `items` (newest first: `entry_id`, `capture_id`, `saved_at`, `skill`, `source` {`type`, `record_id`, `item`, `attempt`}, `title`, `prompt`, `category`, `quote`, `reference`, `explanation_en`/`_zh`, `hint_en`/`_zh`, `link`, `record` {`original_input`, `original_context`}, `retry` {`marked`, `since`}, `source_status` (`resolved`, `missing`, `unusable`; only `resolved` items carry resolved fields), `reference_origin` (`authored` or `generated`), `generator`, `latest_version` (a newer reading passage or listening transcript version, else null)) and `unlinked_notice`. Read-only |
+| `GET /mistake-notebook/items` | Optional `skill` (`listening`, `reading`, `writing`, `speaking`) and `marked=true`. `items` (newest first: `entry_id`, `capture_id`, `saved_at`, `skill`, `source` {`type`, `record_id`, `item`, `attempt`}, `title`, `prompt`, `category`, `quote`, `reference`, `explanation_en`/`_zh`, `hint_en`/`_zh`, `link`, `record` {`original_input`, `original_context`}, `retry` {`marked`, `since`}, `source_status` (`resolved`, `missing`, `unusable`; only `resolved` items carry resolved fields), `reference_origin` (`authored` or `generated`), `generator`, `latest_version` (a newer reading passage or listening transcript version, else null), `starter_course` (the reading lesson or listening material is a starter course day, whoever wrote the exercise; the page then names the item "Starter course · <lesson title>")) and `unlinked_notice`. Read-only |
 | `PUT /mistake-notebook/items/{entry_id}/retry` | Body `{"marked": true\|false}`. `200` `{item, changed}` (a row is appended only on a change); `404` not a notebook record; `422` missing `marked` |
 | `GET /mistake-notebook/concepts` | `kind` = `grammar`, `vocabulary` or `unclassified`, optional `q` (library search syntax). `rule` (`concept_kind_view_v1`), `classified`, `truncated`, `concepts` (`concept_id`, `target`, `pedagogical_intent`, `scope`, `state`, `class`, `reason`, `kinds`, `supporting_unit_count`, `match_tier`). `400` for an unknown kind or an unsearchable query. Read-only |
 | `GET /vocabulary` | Optional `q`. `vocabulary_v1`: `rule`, `query`, `tokens`, `saved` (every saved term), `items` (`concept_id`, `saved`, `saved_at`, `first_saved_at`, `concept` [identity and `state`, or null], `review_units`, `examples` [`unit_id`, `entry_id`, `extraction_id`, `extraction_version`, `saved_at`, `status` `current`/`not_current`/`missing`, `newer_extraction`, `term`, `kind`, `meaning`, `meanings` {`en`, `zh`}, `sentence`, `extractor`, `source` {`entry_id`, `original_input`, `original_context`, `created_at`}]). `400` for an unsearchable query. Read-only (§4.8.2) |
@@ -5219,11 +5386,11 @@ A request has `id`, `operation_id`, `take_id` (transcription) or
 | `GET /content-error-reports/export` | The same list as a JSON download (`content-error-reports.json`) |
 | `PUT /vocabulary/{concept_id}` | Body `{"unit_id": N}`. `200` `{item, changed, saved_now, example_added}`; a repeat changes nothing. `404` unknown Concept or unit; `409` `{error, code}` with `not_vocabulary`, `unit_not_supporting` or `concept_retired`; `400` bad body |
 | `DELETE /vocabulary/{concept_id}` | `200` `{concept_id, saved: false, changed}`; a repeat is `changed: false`; `404` when the Concept was never saved. Examples and history are kept |
-| `GET /saved-phrases` | `saved_phrases_v1`: `rule`, `saved`, `items` (`id`, `phrase`, `sentence`, `source_kind` `reading`/`listening`, `source_id` [passage / transcript id], `source_position`, `source_lesson_id` [the Reading lesson or Listening material id, the number My reports shows; null once the text is gone], `saved`, `saved_at`, `changed_at`), newest first; only phrases saved now. Read-only (§4.8.2) |
+| `GET /saved-phrases` | `saved_phrases_v1`: `rule`, `saved`, `items` (`id`, `phrase`, `sentence`, `source_kind` `reading`/`listening`, `source_id` [passage / transcript id], `source_position`, `source_lesson_id` [the Reading lesson or Listening material id, the number My reports shows; null once the text is gone], `source_version` [the passage or transcript version in that lesson; null once the text is gone], `saved`, `saved_at`, `changed_at`), newest first; only phrases saved now. Read-only (§4.8.2) |
 | `POST /saved-phrases` | Body `{phrase, sentence, source_kind, source_id, position}`. `200` `{item, changed}`; the same phrase in the same sentence (by `phrase_key_v1`) is `changed: false`. `400` for more than 6 words or 120 characters, a phrase not in its sentence, an unknown source kind or an unknown field; `410` when the passage or transcript `source_id` names no longer exists (removed with the starter course while its page stayed open; nothing is written) |
 | `DELETE /saved-phrases/{id}` | `200` `{id, saved: false, changed}`; a repeat is `changed: false`; `404` unknown id. The phrase, its sentence and its source are kept |
-| `GET /dictionary/status` | `{schema_version, format: "dictionary_v1", state: "disabled" \| "ready" \| "error", entries, message}`. `message` is the reason for `error` and never names the file path. Read-only; always `200` (§4.8.4) |
-| `GET /dictionary/lookup` | `word` (required, at most 100 characters). `{schema_version, word, normalized, found, match: "" \| "exact" \| "accent_folded" \| "after_elision", entries: [{word, pos, meanings}]}`; `entries` is `[]` when not found. `400` empty or too long; `503 {error, state, message}` when there is no usable dictionary. Read-only, never stored (§4.8.4) |
+| `GET /dictionary/status` | `{schema_version, format: "dictionary_v1", state: "disabled" \| "ready" \| "error", entries, message, source, licence, licence_url}` (the last three from a `LICENCE.txt` next to the file, else empty). `message` is the reason for `error` and never names the file path. Read-only; always `200` (§4.8.4) |
+| `GET /dictionary/lookup` | `word` (required, at most 100 characters), `before` (optional, at most 100: the word in front on the page). `{schema_version, word, normalized, found, match: "" \| "exact" \| "accent_folded" \| "after_elision" \| "inflected", entries: [{word, pos, meanings}], forms: [{lemma, of, rules, entries}], noun_first}`; `entries` is `[]` when not found; `noun_first` when an article came before. `400` empty or too long; `503 {error, state, message}` when there is no usable dictionary. Read-only, never stored (§4.8.4) |
 | `GET /entries/{id}/source` | `{entry_id, linked: true, item}` or `{entry_id, linked: false, notice}`; `404` unknown record. Read-only |
 
 The public demo boundary does not expose these routes.
@@ -5235,8 +5402,8 @@ Review Today (§4.8.1):
 | `GET /review-today?zone=Z` | `review_today_v1`: `zone`, `today` (local day in Z; UTC when no zone; `400` unknown zone or a query string that cannot be parsed), `items` (`key`, `source` `speaking`/`notebook`, `reason` [a `speaking_practice_v1` reason or `retry_marked`], `priority`, `since`, `since_day`, `speaking` [a practice queue item] or `notebook` [a Mistake Notebook item], optional `also_entry_ids` [other marked records of the same workbook question], `schedule` [`class`, `due_day`, `rule`, `if_completed`/`if_missed`: `day`, `interval_days`, `rule`]), `history` (`notebook_items`, `speaking_exercises`, `speaking_takes`), `sources`. `503` when neither Speaking nor the notebook is configured. Read-only, no provider call |
 | `GET /learning-week?zone=Z&weeks_ago=N` | `learning_week_v1`: `zone`, `from`, `to`, `days` [`day`, `production`, `reviewed`, `own_corrections`, `provider_feedback`], `totals` (+ `distinct_exercises`, `active_days`, `duplicates_ignored`), `sparse`, `min_for_shares`, `production_share` (null when sparse), `corrections` [`skill`, `title`, `version`, `prior_version`, `day`, `at`, ids], `sources`. `weeks_ago` (optional, 0–52, default 0) moves the seven days back that many weeks. `400` unknown zone, `weeks_ago` not a whole number in range (the message does not repeat it) or a query string that cannot be parsed; `503` not wired. Read-only, private |
 | `GET /learning-week/repeated-mistakes?zone=Z&weeks_ago=N` | `repeated_mistakes_v1`: the correction categories that came back in the week ending `weeks_ago` weeks before today and the `weeks` (4) it is counted with. `rows` [`category`, `total`, `this_week`, `per_week` (oldest first), `confirmed`, `model_only`, `items` (newest first, at most `max_items` = 10: `skill`, `title`, `quote`, `suggestion`, `feedback_id`, `item` (1-based), `version`, `day`, `at`, `generator`, `confirmed`, and `task_id`/`draft_id` or `exercise_id`/`take_id`/`take_number`/`transcript_id`), `more`], `categorised`, `unlisted_categories`, `duplicates_ignored`, `ungrounded_ignored`, `too_few`, `uncategorised`, `unreadable`, `sources`, `from`, `to`, `week_from`, `min_times` (2), `min_for_pattern` (5). A mistake is one correction item of a completed Writing or Speaking feedback report; the category is the provider's, `confirmed` means the learner saved that item to the Mistake Notebook, and the same quote and category on the same draft or transcript version counts once (typographic and straight apostrophes are the same). An item whose quote the server did not find in the draft or transcript (`grounding` `not_found`) is not counted or listed: `ungrounded_ignored`. A category is listed when it occurs at least `min_times` times in the window, once of them in the selected week. Notebook items from Listening and Reading have no correction category: `uncategorised`, never guessed. Derived on every read, nothing stored; no share, level or score. Same `400`s as `/learning-week`; `503` not wired. Read-only, private, never in the public demo |
-| `GET /learning-history/export-preview?transcripts=&notes=&entries=&entry_texts=&vocabulary=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials`, a non-boolean, or `entry_texts` without `entries`. Read-only |
-| `GET /learning-history/export?transcripts=&notes=&entries=&entry_texts=&vocabulary=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
+| `GET /learning-history/export-preview?transcripts=&notes=&entries=&entry_texts=&vocabulary=&saved_phrases=&phrase_texts=&starter_days=` | `header` (`format`, `included` {`transcripts`, `notes`, `audio`: false, `credentials`: false}, `never_exported`, `parts`, `counts`, `omitted_texts`), `footer` (`records`, `sha256`), `bytes`, `check_max_bytes` (the largest file the import preview reads), `files` [`format`, `extension`, `opens_as_text`, `app_import` `preview_only`/`none`]. `400` for `audio`/`credentials`, a non-boolean, `entry_texts` without `entries`, or `phrase_texts` without `saved_phrases`. Read-only |
+| `GET /learning-history/export?transcripts=&notes=&entries=&entry_texts=&vocabulary=&saved_phrases=&phrase_texts=&starter_days=&format=ndjson\|text` | The NDJSON export (`application/x-ndjson`) or its readable text copy, as attachments. Read-only |
 | `POST /learning-history/import-preview` | Body: an export file (≤ 8 MiB). `format`, `revision`, `uncompared_kinds`, `integrity` (`complete`/`truncated`/`corrupted`/`unchecked`/`unreadable`), `problems`, `counts`, `missing_fields`, `included`, `rows` [`line`, `kind`, `key`, `status` `new`/`same`/`conflict`/`untrusted`, `fields`, `resolution`], `new`, `same`, `conflicts`, `untrusted` (lines not compared because integrity failed), `writes: false`. `413` too large. Never writes |
 
 ### A.21 Mock Exam (Mock Exam v1)

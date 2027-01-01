@@ -27,6 +27,7 @@ describe("LazySection", () => {
 
   it("says what to do when the section's file cannot be loaded", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
+    globalThis.fetch = vi.fn(async () => new Response("{}", { status: 404 })) as unknown as typeof fetch;
     const Section = lazy(() => Promise.reject(new TypeError("Failed to fetch dynamically imported module")));
     render(
       <LocaleProvider>
@@ -35,7 +36,8 @@ describe("LazySection", () => {
         </LazySection>
       </LocaleProvider>,
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent("This section could not be loaded. If the workbench was just upgraded, reload the page");
-    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+    // Without a retry of its own (a plain React.lazy), the one button reloads the page (DF-005).
+    expect(await screen.findByRole("alert")).toHaveTextContent("This page still did not load. Reload the whole page");
+    expect(screen.getByRole("button", { name: "Reload the page" })).toBeInTheDocument();
   });
 });

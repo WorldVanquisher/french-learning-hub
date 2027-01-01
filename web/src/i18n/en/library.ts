@@ -50,6 +50,8 @@ export const messages = {
   "library.resultMeta.other": "{count} units filed here, {supporting} currently supporting · concept #{id}",
   "library.noMatch": "No concepts match “{q}”.",
   "library.noMatchState": "No concepts match “{q}” with status {state}.",
+  "library.savedWords.note": "Words you saved while reading or listening are not Concepts, so this search does not find them.",
+  "library.savedWords.link": "Open my saved words (Mistake Notebook → Vocabulary)",
   "library.empty": "The library is empty. Concepts appear here after they are created in Concept Review.",
   "library.emptyState": "No {state} concepts.",
   "library.results": "Library results",

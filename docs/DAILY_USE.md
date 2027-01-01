@@ -109,6 +109,7 @@ repository checkout.
    ANTHROPIC_MODEL: set · ANTHROPIC_API_KEY: set · ANTHROPIC_WORKSPACE_ID: not set · ANTHROPIC_BASE_URL: default (public Anthropic API) · timeouts: provider 60s < write 75s
    database:   /home/<you>/flh-daily-data/app.db
    browser:    http://127.0.0.1:8080/  (loopback only)
+   dictionary: off
    sign-in:    off — anyone who can reach the port can use the workbench
    ```
 
@@ -120,7 +121,9 @@ repository checkout.
    - a key or model is missing;
    - the data directory is missing, not private, inside the repository, or an
      acceptance session;
-   - the timeouts are inverted.
+   - the timeouts are inverted;
+   - `FLH_DICTIONARY_FILE` is set but the file does not exist or `FLH_UID`
+     cannot read it ([DICTIONARY.md](DICTIONARY.md)).
 
 5. **Existing data (optional).** If you already have a daily database, first
    make a verified backup of it with RELEASE.md's **Migrate the daily
@@ -203,10 +206,10 @@ the tunnel, turn on sign-in first (full rules:
    `FLH_AUTH_TOKEN_FILE=/run/flh-auth/token`). Run `flh-daily.sh check`, then `up`.
 3. In the browser open `/api/auth/login`, sign in, and you land on the
    workbench. The session lasts 12 hours (`FLH_AUTH_SESSION_TTL`) and ends when
-   the service restarts (`up`, `restart`, `backup`, `restore`). The workbench
-   offers no control for signing in or out and does not take you to that page: after
-   the session ends it shows errors until you open `/api/auth/login` again. A
-   wrong password shows the server's JSON error. Five wrong
+   the service restarts (`up`, `restart`, `backup`, `restore`). Without a
+   session the workbench shows a notice with a **Sign in** link to that page (in a
+   new tab when the page was in use, so unsaved text stays; then come back and try
+   again). It has no control for signing out. A wrong password shows the server's JSON error. Five wrong
    passwords from one machine within a minute make that machine wait a minute;
    other machines are not affected.
 
@@ -382,12 +385,21 @@ bash scripts/daily/flh-daily.sh up              # rebuilds the image, starts, wa
 curl -fsS http://127.0.0.1:8080/readyz
 ```
 
+`up` builds the new image first. If the build fails, it stops there and the
+old version keeps running ("the build failed; nothing was stopped or changed").
+
 `up` also protects you when you forget the first line: if the database lacks a
 migration the new version ships, it prints "this version applies N pending
-migration(s) … when it starts" and takes the same verified backup before it
-builds anything. If that backup fails, nothing is upgraded ("pre-upgrade backup
-FAILED; nothing was built, started or migrated"). The manual backup above is
-still the one to note down, together with the image tag.
+migration(s) … when it starts"; after the build it stops the old service and
+takes the same verified backup before it starts the new version. If that backup
+fails, nothing is upgraded ("pre-upgrade backup FAILED; nothing was started or
+migrated"). The manual backup above is still the one to note down, together
+with the image tag.
+
+An `up` that was cut off halfway (a closed terminal, a reboot) can leave an app
+container in Docker's state "created", and the next `up` would then start
+nothing. `up` removes such a container (only one in state "created") before it
+starts the service.
 
 When `up` fails, it says so after 60 s: "the service did not become healthy
 … See: … logs". `bash scripts/daily/flh-daily.sh logs --tail 50` shows why.
@@ -735,10 +747,14 @@ and only when `READING_PROVIDER=anthropic` (it uses your `ANTHROPIC_MODEL`) or
 **Save a word you meet (no provider, nothing billed).** Select a word or phrase
 in the passage (at most 6 words, inside one paragraph) and press **Save word**:
 it is kept with its sentence and where it came from. **Undo** removes it at once.
+With the dictionary on, tapping a word shows **Save word** inside its answer
+panel, so no long press is needed and nothing covers the line you tapped.
 It works the same in a Listening lesson's full transcript once you have revealed
 the answers. Saved words are marked in the text, listed under **Saved from texts**
-on the Vocabulary page (remove one there), and can be practised there as a cloze
-round, a dictation round or downloaded for Anki. They are not Concepts: nothing
+on the Vocabulary page with the day you saved them (remove one there; press
+**Meaning** to see it in your local dictionary), and can be practised there as a cloze
+round, a dictation round or downloaded for Anki. A Knowledge Library search finds
+only Concepts; when it finds nothing it links to these saved words. They are not Concepts: nothing
 is extracted or explained, and accents matter (`café` is not `cafe`). Saving the
 same word in the same sentence again changes nothing.
 
@@ -922,6 +938,13 @@ practice, reviewed, your corrections and feedback received. It is read only when
 you open it, shows no percentage and stores nothing. A week that cannot be read
 says so in its own row; close and open the table to try again.
 
+**Days follow the device you read on.** Review Today and This week name each day
+in your phone's or laptop's time zone. A tab left open overnight, or on a device
+whose time zone you just changed, reads again when you come back to it. After a
+change of zone, past work is shown on the days of the new zone: something done
+on a Tokyo morning appears on the day before when read in Toronto. Details:
+`docs/TIMEZONE.md`.
+
 **A file for Anki.** The Vocabulary page (**Download all saved words for
 Anki**, or **Download N ticked words for Anki** when you ticked some) and the
 Mistake Notebook list (**Download for Anki**) make a text file you import in
@@ -1004,7 +1027,13 @@ number of different exams is small.
    file. `-transcripts` and `-notes` add those texts. `-entries` adds every
    learning entry without its texts, `-entry-texts` adds their original input
    and context, and `-vocabulary` adds saved terms (the same choices the page
-   offers). With sign-in on, set
+   offers). Two more are offered here only, not on the page yet, and are off by
+   default too: `-saved-phrases` adds the words you saved straight from a
+   Reading or Listening text (only those still saved), each with its lesson,
+   text version, position and date, but without the word and its sentence;
+   `-phrase-texts` adds those (and implies `-saved-phrases`). `-starter-days`
+   adds the starter course days you have done, by the same rule as the starter
+   course page. With sign-in on, set
    `FRENCH_HUB_TOKEN_FILE` to a file holding the command-line token
    ([RELEASE.md "Signing in"](RELEASE.md#signing-in-optional)). The file must be
    readable by you alone (`chmod 600`). On Windows that cannot be told from the
@@ -1063,6 +1092,8 @@ The vault directory must exist. Only its `FLH/` folder is written:
 | `FLH/flh-mistakes.md` | Mistake Notebook records: source ids, retry mark, reference answer, explanation, hint |
 | `FLH/flh-vocabulary.md` | saved vocabulary: Concept, example unit, meaning, example sentence |
 | `FLH/flh-week.md` | the last seven days' practice counts and your own corrections, by id |
+| `FLH/flh-saved-phrases.md` | words saved straight from a Reading or Listening text and still saved: lesson, text version, position, starter course day, date |
+| `FLH/flh-starter.md` | every starter course day with its level and theme, whether you have done it (the starter course page's rule) and each part's latest activity |
 | `FLH/questions/flh-question-N.md` | one record: its effective explanation (a human correction is marked; a rejected one is not shown) and its Concepts |
 | `FLH/concepts/flh-concept-N.md` | a Concept that a record or a saved word belongs to, with the records |
 
@@ -1070,14 +1101,18 @@ Note text is in Chinese; the French content and the explanations are as stored.
 Every note starts with frontmatter (`type`, `source: FLH`, `flh_ids`,
 `export_version: flh_obsidian_v1`, `includes_original`). `flh_ids` are record
 ids on question and mistake notes, Concept ids on vocabulary and Concept notes,
-and empty on the index and the week, which name ids in their rows. `[[...]]` links
+saved phrase ids on the saved phrases note, the day numbers done on the starter
+note, and empty on the index and the week, which name ids in their rows. A server
+that does not offer saved phrases or the starter course gets those two notes
+saying so. `[[...]]` links
 point only at notes of the same export. The same data gives the same bytes: no
 export time is written. The week is the one the server computes today.
 
 Options:
 
 - `-include-original` adds your own texts: questions and contexts, quoted words,
-  recorded answers, Mistake Notebook record texts, and exercise or task titles and prompts. Without
+  recorded answers, Mistake Notebook record texts, exercise or task titles and prompts, and
+  each saved phrase with the sentence you saved it from. Without
   it they are left out, and a generated or corrected text that repeats one of
   them word for word (12 characters or more) is replaced by a notice. **This is
   not anonymization:** explanations, corrections you typed yourself, corrected
@@ -1087,7 +1122,7 @@ Options:
   quote it with a word changed, or repeat something shorter than 12 characters.
   The check also errs the other way: when a whole text of yours, or one line of
   it (a question or its context, quoted words, a recorded answer, an exercise or
-  task title or prompt), is only a phrase of 12 characters or more
+  task title or prompt, a saved phrase's sentence), is only a phrase of 12 characters or more
   (`après il faut que`), every Concept field, explanation or other generated text
   containing that phrase is replaced by the notice too. `-include-original`
   exports them.

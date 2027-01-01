@@ -85,6 +85,11 @@ type SpeakingExerciseView struct {
 	// CurrentPrompt is the set's corrected wording, only when PackStatus is
 	// changed; the exercise and its takes keep the stored wording.
 	CurrentPrompt *domain.SpeakingPrompt
+	// Authorship is the set prompt's AuthorshipLabel (authored or
+	// machine_unreviewed) while the set still has the prompt, empty once it is
+	// removed; BriefEN/BriefZH only while the stored
+	// prompt is the set's current one, since a brief describes that wording.
+	Authorship, BriefEN, BriefZH string
 	// TakeStates is each take's derived attempt state, by take ID.
 	TakeStates map[int64]string
 	Now        time.Time
@@ -163,8 +168,13 @@ func (s *SpeakingService) GetExercise(ctx context.Context, id int64) (*SpeakingE
 		return nil, err
 	}
 	v := &SpeakingExerciseView{Exercise: e, Now: s.now(), PackStatus: s.PackStatus(e)}
-	if p, ok := s.prompt(e.PromptID); ok && v.PackStatus == domain.SpeakingPackCurrent {
+	p, ok := s.prompt(e.PromptID)
+	if ok {
+		v.Authorship = p.AuthorshipLabel()
+	}
+	if ok && v.PackStatus == domain.SpeakingPackCurrent {
 		v.ExampleTranscript = p.ExampleTranscript
+		v.BriefEN, v.BriefZH = p.BriefEN, p.BriefZH
 	} else if ok && v.PackStatus == domain.SpeakingPackChanged {
 		v.CurrentPrompt = &p
 	}

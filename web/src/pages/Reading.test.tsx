@@ -319,7 +319,8 @@ describe("Reading (private workbench)", () => {
     expect(doc.original_context).toContain("authored example flh_reading_pack_v1/rd-email-chaudiere");
     expect(doc.original_context).toContain(items[2].question);
     expect(server.calls.some((c) => c.body.includes("réponse-privée-123"))).toBe(false);
-    expect(stored.mock.calls.some((args) => JSON.stringify(args).includes("réponse-privée-123"))).toBe(false);
+    // ST-002: the typed answer is kept on this device only, under the kept-text key, and never sent.
+    expect(stored.mock.calls.filter((args) => JSON.stringify(args).includes("réponse-privée-123")).every(([key]) => String(key).startsWith("flh.kept.v1:reading:"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Open record #88 in Learning Records" }));
     expect(await screen.findByText("Opened from a reading lesson.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "← Back to Reading" }));
@@ -338,6 +339,7 @@ describe("Reading (private workbench)", () => {
     fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
     expect(writes(server)).toEqual([]); // the self-check alone stores nothing
     expect(within(q3).getByText(/Not saved yet/)).toBeInTheDocument();
+    expect(within(q3).getByText(/\(one tap;/)).toBeInTheDocument(); // W2A-003: phones tap
     fireEvent.click(within(q3).getByRole("button", { name: "Save to Mistake Notebook" }));
     expect(await within(q3).findByText(/Saved to your Mistake Notebook as learning record #88/)).toBeInTheDocument();
     const posts = writes(server);
@@ -483,6 +485,9 @@ describe("Reading (private workbench)", () => {
       const saved = await within(q3).findByText(/Saved to your Mistake Notebook as learning record #88/);
       await waitFor(() => expect(saved.closest("[role=status]")).toBe(document.activeElement));
       cleanup();
+      // A fresh start, not a reload (a reload would reopen the same lesson, ST-002).
+      window.history.replaceState(null, "", "/");
+      window.localStorage.clear();
       const f = await openForm();
       const confirm = within(f.form).getByRole("button", { name: "Save learning record" });
       confirm.focus();
@@ -504,6 +509,74 @@ describe("Reading (private workbench)", () => {
       await waitFor(() => expect(status).toBe(document.activeElement));
       const onStatus = focus.mock.calls.filter((_, k) => focus.mock.contexts[k] === status);
       expect(onStatus).toEqual([[{ preventScroll: true }]]);
+    });
+  });
+
+  // F37E-006: does focus drop to the page when a save fails or its outcome is unknown? The Save button stays, but it was
+  // disabled while the request was on its way, and a browser moves focus off a focused button that becomes disabled (the
+  // focus fixup rule; jsdom does neither that nor blur a disabled element, so the test blurs it just before the click's
+  // re-render). Result: it does not. The workspace's focus rescue (workspace.tsx) gives focus back to the Save button once
+  // it is enabled again, next to the message, which is announced (role=alert). A learner who went to another field keeps
+  // their focus there.
+  describe("focus after a failed or unknown save (F37E-006)", () => {
+    const failCaptures = (how: "error" | "unknown") => {
+      const inner = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === "/api/captures" && (init?.method ?? "GET") === "POST") {
+          if (how === "unknown") throw new TypeError("Failed to fetch");
+          return new Response(JSON.stringify({ error: "database is locked" }), { status: 500, headers: { "Content-Type": "application/json" } });
+        }
+        return inner(input, init);
+      }) as typeof fetch;
+    };
+    const openQ3 = async (how: "error" | "unknown") => {
+      serve(newServer([lessonView()]));
+      failCaptures(how);
+      await openReading();
+      fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+      fireEvent.change(await screen.findByLabelText("Your answer to question 3"), { target: { value: "le mardi" } });
+      fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+      return screen.getByRole("group", { name: "Reference for question 3" });
+    };
+    const pressAndLoseFocus = (button: HTMLElement) => {
+      button.focus();
+      button.blur();
+      fireEvent.click(button);
+      expect(button).toBeDisabled();
+      expect(document.activeElement).toBe(document.body);
+    };
+    for (const how of ["error", "unknown"] as const) {
+      it(`one-click save (${how}): focus comes back to the Save button, not the page body`, async () => {
+        const q3 = await openQ3(how);
+        fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+        const save = within(q3).getByRole("button", { name: "Save to Mistake Notebook" });
+        pressAndLoseFocus(save);
+        expect(await within(q3).findByRole("alert")).toHaveTextContent(how === "error" ? /Not saved/ : /No response from the server/);
+        await waitFor(() => expect(document.activeElement).toBe(save));
+        expect(save).toBeEnabled();
+      });
+      it(`save-as-question form (${how}): focus comes back to the submit button`, async () => {
+        const q3 = await openQ3(how);
+        fireEvent.click(within(q3).getByRole("button", { name: "Save as a learning question…" }));
+        const form = screen.getByRole("form", { name: "Save a missed point from question 3" });
+        fireEvent.change(within(form).getByLabelText("What did you miss, or what do you want to ask?"), { target: { value: "Le délai m'a échappé." } });
+        const submit = within(form).getByRole("button", { name: "Save learning record" });
+        pressAndLoseFocus(submit);
+        await within(form).findByRole("alert");
+        await waitFor(() => expect(document.activeElement).toBe(submit));
+        expect(submit).toHaveTextContent(how === "unknown" ? "Send the same record again" : "Save learning record");
+      });
+    }
+    it("a learner who went to another field keeps their focus when the save fails", async () => {
+      const q3 = await openQ3("error");
+      fireEvent.click(within(q3).getByRole("button", { name: "I missed it" }));
+      pressAndLoseFocus(within(q3).getByRole("button", { name: "Save to Mistake Notebook" }));
+      const other = screen.getByLabelText("Your answer to question 2");
+      other.focus();
+      await within(q3).findByRole("alert");
+      await act(async () => {});
+      expect(document.activeElement).toBe(other);
     });
   });
 
@@ -649,7 +722,10 @@ describe("Reading (private workbench)", () => {
     serve(server);
     await openReading();
     fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
-    expect(await screen.findByText(/Exercise preparation is off \(READING_PROVIDER=disabled\)/)).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    const off = await screen.findByText("Exercise preparation is off on this FLH. Your passage is saved, and the authored examples still work.");
+    expect(off.textContent).not.toMatch(/READING_PROVIDER/);
+    expect(screen.getByText("Server setting: READING_PROVIDER=disabled").closest("details")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Prepare exercise" })).toBeNull();
   });
 
@@ -938,4 +1014,176 @@ describe("Reading: an example's kind in words (F14A)", () => {
       expect(first.textContent).toContain(loc === "en" ? "email ·" : "电子邮件 ·");
       expect(first.textContent).not.toMatch(/email · .*email/);
     });
+});
+
+describe("ST-005: a failed load says what happened in words", () => {
+  it("names no status code when the session has ended", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "authentication required" }), { status: 401, headers: { "Content-Type": "application/json" } })));
+    render(
+      <LocaleProvider>
+        <Reading />
+      </LocaleProvider>,
+    );
+    const alert = await screen.findByText(/^Could not load your reading lessons:/);
+    expect(alert.textContent).toContain("You are signed out, so nothing was done.");
+    expect(alert.textContent).not.toMatch(/\(401\)/);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("ST-002/ST-003: a lesson stays put on reload and phone Back leads to the list", () => {
+  const back = async () => {
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+  };
+
+  it("opening a lesson adds one history entry; Back shows the list, Back again leaves Reading", async () => {
+    window.history.replaceState(null, "", "#/today");
+    serve(newServer([lessonView()]));
+    await openReading();
+    const before = window.history.length;
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    await screen.findByRole("button", { name: "Reveal answers and evidence" });
+    expect(window.history.length).toBe(before + 1);
+    expect(window.location.hash).toBe("#/reading");
+    await back();
+    expect(await screen.findByRole("region", { name: "Saved reading lessons" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reveal answers and evidence" })).toBeNull();
+    expect(window.location.hash).toBe("#/reading");
+    await back();
+    await waitFor(() => expect(window.location.hash).not.toBe("#/reading"));
+  });
+
+  it("the page's own Back uses the same entry, so phone Back afterwards does not show the list twice", async () => {
+    serve(newServer([lessonView()]));
+    await openReading();
+    const before = window.history.length;
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    await screen.findByRole("button", { name: "Reveal answers and evidence" });
+    fireEvent.click(await screen.findByRole("button", { name: "← All reading lessons" }));
+    expect(await screen.findByRole("region", { name: "Saved reading lessons" })).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state?.flhOpen ?? null).toBeNull());
+    // Forward is still possible, but the list is the current entry, one below the lesson.
+    expect(window.history.length).toBe(before + 1);
+    // So the next phone Back leaves Reading at once instead of showing the list a second time.
+    await back();
+    await waitFor(() => expect(window.location.hash).not.toBe("#/reading"));
+  });
+
+  it("after another section and back, the lesson still shown is an entry again: Back shows the list, a reload reopens it", async () => {
+    window.history.replaceState(null, "", "#/today");
+    serve(newServer([lessonView()]));
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    await screen.findByRole("button", { name: "Reveal answers and evidence" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Review Today" })[0]);
+    await waitFor(() => expect(window.location.hash).toBe("#/today"));
+    fireEvent.click(screen.getByRole("button", { name: "Reading" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/reading"));
+    // Reading was kept, so the lesson is still shown, and its entry names it.
+    expect(screen.getByRole("button", { name: "Reveal answers and evidence" })).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state?.flhOpen?.id ?? null).toBe(lessonView().lesson.id));
+    cleanup(); // reload
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByRole("button", { name: "Reveal answers and evidence" })).toBeInTheDocument();
+    await back();
+    expect(await screen.findByRole("region", { name: "Saved reading lessons" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/reading");
+    await back();
+    await waitFor(() => expect(window.location.hash).toBe("#/today"));
+  });
+
+  it("a reload reopens the same lesson with the typed answer kept on this device", async () => {
+    serve(newServer([lessonView()]));
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    fireEvent.change(await screen.findByLabelText("Your answer to question 1"), { target: { value: "Pour donner les clés." } });
+    cleanup(); // the page goes away; the address, history entry and browser storage stay
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    const answer = (await screen.findByLabelText("Your answer to question 1")) as HTMLTextAreaElement;
+    expect(answer.value).toBe("Pour donner les clés.");
+    expect(screen.getByRole("heading", { name: lessonView().lesson.title })).toBeInTheDocument();
+    expect(screen.getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
+    // Nothing typed was sent anywhere.
+  });
+
+  // OS-005 check: the typed answers are kept per exercise, not per saved
+  // version, and saving a mistake never drops them; an answer changed while
+  // that save is on its way is still there after a reload.
+  it("an answer changed while a mistake is being saved is kept through a reload", async () => {
+    const server = newServer([lessonView()]);
+    serve(server);
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    const release = holdCaptures();
+    const answer = await screen.findByLabelText("Your answer to question 3");
+    fireEvent.change(answer, { target: { value: "le mardi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answers and evidence" }));
+    const group = screen.getByRole("group", { name: "Reference for question 3" });
+    fireEvent.click(within(group).getByRole("button", { name: "I missed it" }));
+    fireEvent.click(within(group).getByRole("checkbox", { name: "Include my answer in the record: le mardi" }));
+    fireEvent.click(within(group).getByRole("button", { name: "Save to Mistake Notebook" }));
+    fireEvent.change(answer, { target: { value: "le jeudi, je crois" } });
+    await act(async () => release());
+    expect(await within(group).findByText(/Saved to your Mistake Notebook as learning record/)).toBeInTheDocument();
+    expect(answer).toHaveValue("le jeudi, je crois");
+    cleanup();
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByLabelText("Your answer to question 3")).toHaveValue("le jeudi, je crois");
+  });
+});
+
+describe("ST-004: on a phone the lesson's French comes first", () => {
+  const phone = (matches: boolean) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: matches && query === "(max-width: 640px)", media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+
+  it("≤640 px: the notes fold into About this page and the passage comes before its switches; wide: unchanged", async () => {
+    phone(true);
+    serve(newServer([lessonView()]));
+    render(
+      <LocaleProvider>
+        <Reading openRequest={{ lessonId: 1, nonce: 1 }} />
+      </LocaleProvider>,
+    );
+    await screen.findByRole("heading", { name: lessonView().lesson.title });
+    const lessonPanel = screen.getByRole("region", { name: "Reading lesson" });
+    const about = lessonPanel.querySelector("details.page-about")!;
+    expect(about).not.toBeNull();
+    expect(about.hasAttribute("open")).toBe(false);
+    expect(about.querySelector("summary")!.textContent).toBe("About this page");
+    // Every word is still there, inside the fold.
+    expect(about.textContent).toContain("Practice material: this is not an official exam assessment");
+    const passage = passageRegion();
+    const firstLine = passage.querySelector("p.reading-paragraph")!;
+    const sw = screen.getByRole("checkbox", { name: "Mark my saved words in the passage" });
+    expect(firstLine.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    phone(false);
+    render(
+      <LocaleProvider>
+        <Reading openRequest={{ lessonId: 1, nonce: 2 }} />
+      </LocaleProvider>,
+    );
+    await screen.findByRole("heading", { name: lessonView().lesson.title });
+    const wide = screen.getByRole("region", { name: "Reading lesson" });
+    expect(wide.querySelector("details.page-about")).toBeNull();
+    expect(wide.textContent).toContain("Practice material: this is not an official exam assessment");
+    const sw2 = screen.getByRole("checkbox", { name: "Mark my saved words in the passage" });
+    expect(sw2.compareDocumentPosition(passageRegion().querySelector("p.reading-paragraph")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
 });

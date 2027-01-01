@@ -54,4 +54,5 @@ export const messages: Record<keyof typeof en, string> = {
   "notePractice.blankBeforeApprove.one": "有 {count} 份草稿还没有问题。写好后再批准：焦点已移到它。",
   "notePractice.blankBeforeApprove.other": "有 {count} 份草稿还没有问题。写好后再批准：焦点已移到第一份。",
   "notePractice.run.back": "返回已批准的草稿",
+  "notePractice.kept.restored": "您之前在这台设备上做的练习草稿和答案已经恢复。来源记录后来改过的草稿没有恢复，请按当前记录重新生成。",
 };

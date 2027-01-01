@@ -67,10 +67,32 @@ function demoScope(): Plugin {
   };
 }
 
+// Workbench builds only (the mirror of demoScope): main.tsx's import of the
+// public demo (./PublicDemoApp) resolves to an empty component. main.tsx never
+// renders it in these builds, but the import alone kept the demo's code and the
+// whole Knowledge Library in the entry script a phone downloads first, and the
+// demo's stylesheet, whose every rule is scoped to .demo-app, which only the
+// demo renders. Applied to `vite build` only: tests import the real module.
+const NO_PUBLIC_DEMO = "\0flh-workbench-no-public-demo";
+function workbenchScope(): Plugin {
+  return {
+    name: "flh-workbench-scope",
+    apply: "build",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (source === "./PublicDemoApp" && importer && /[\\/]src[\\/]main\.tsx$/.test(importer)) return NO_PUBLIC_DEMO;
+      return null;
+    },
+    load(id) {
+      return id === NO_PUBLIC_DEMO ? "export default function PublicDemoApp() { return null; }\n" : null;
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
-    ...(loadEnv(mode, process.cwd(), "VITE_").VITE_FLH_PUBLIC_DEMO === "1" ? [demoScope()] : []),
+    ...(loadEnv(mode, process.cwd(), "VITE_").VITE_FLH_PUBLIC_DEMO === "1" ? [demoScope()] : [workbenchScope()]),
     {
       name: "flh-build-identity",
       transformIndexHtml: () => [

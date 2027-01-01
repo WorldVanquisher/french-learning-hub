@@ -5,6 +5,8 @@ import { StoredText } from "../../components/ExplanationText";
 import { useI18n, type MessageKey } from "../../i18n";
 import { SayButton } from "../../speech/SayButton";
 import type { VocabularyItem, VocabularyList } from "../../types/vocabulary";
+import type { ReadingAskedConcept } from "../../types/reading";
+import { AskedCards, type AskedSpan } from "./AskedMarks";
 import { findMarks, MAX_MARK_TERMS, normalizePhrase, type Mark, type MarkTerm } from "./vocabMarks";
 
 // "Mark my saved words" in a Reading passage (private workbench only; the public
@@ -95,13 +97,18 @@ function createOpenScope(): OpenScope {
 }
 const NO_SCOPE: OpenScope = { get: () => null, set: () => {}, subscribe: () => () => {} };
 
-export function SavedWordsOpenScope({ words, children }: { words: SavedWords; children: ReactNode }) {
+// `askedOn` is whether Reading's "structures I asked about" marks are shown: turning
+// them on or off closes the open card too.
+export function SavedWordsOpenScope({ words, askedOn = false, children }: { words: SavedWords; askedOn?: boolean; children: ReactNode }) {
   const scope = useRef<OpenScope | null>(null);
   if (scope.current === null) scope.current = createOpenScope();
   const ready = words.status === "ready";
   useEffect(() => {
     if (!ready) scope.current?.set(null);
   }, [ready, words]);
+  useEffect(() => {
+    scope.current?.set(null);
+  }, [askedOn]);
   return <OpenContext.Provider value={scope.current}>{children}</OpenContext.Provider>;
 }
 
@@ -155,6 +162,32 @@ export function SavedWordsSwitch({
   );
 }
 
+// A drawn mark: a saved-word mark, an asked-structure mark, or the union of
+// overlapping ones of both kinds (one button, so neither hides the other).
+type Drawn = { start: number; end: number; saved: Mark[]; asked: AskedSpan[] };
+
+// drawnMarks merges the two kinds. Marks of one kind never overlap each other, so
+// without asked spans every saved-word mark is drawn as it was.
+function drawnMarks(saved: Mark[], asked: AskedSpan[]): Drawn[] {
+  const items = [...saved.map((m) => ({ start: m.start, end: m.end, saved: m, asked: null })), ...asked.map((a) => ({ start: a.start, end: a.end, saved: null, asked: a }))].sort(
+    (a, b) => a.start - b.start || b.end - a.end,
+  );
+  const out: Drawn[] = [];
+  for (const it of items) {
+    const last = out[out.length - 1];
+    const d = last && it.start < last.end ? last : null;
+    const target = d ?? { start: it.start, end: it.end, saved: [], asked: [] };
+    target.end = Math.max(target.end, it.end);
+    if (it.saved) target.saved.push(it.saved);
+    if (it.asked) target.asked.push(it.asked);
+    if (!d) out.push(target);
+  }
+  return out;
+}
+
+const markClass = (d: Drawn) => (d.asked.length === 0 ? "saved-mark" : d.saved.length === 0 ? "asked-mark" : "saved-mark asked-mark");
+const markLabelKey = (d: Drawn): MessageKey => (d.asked.length === 0 ? "reading.marks.markLabel" : d.saved.length === 0 ? "reading.asked.markLabel" : "reading.asked.markLabelBoth");
+
 // MarkedText renders text[from, to) with the marks inside it as buttons. A mark
 // that is not wholly inside the range is left plain. `open` is the shown mark.
 function MarkedRange({
@@ -170,7 +203,7 @@ function MarkedRange({
   text: string;
   from: number;
   to: number;
-  marks: Mark[];
+  marks: Drawn[];
   open: number | null;
   onToggle: (start: number) => void;
   onClose: () => void;
@@ -187,10 +220,10 @@ function MarkedRange({
         key={m.start}
         id={markDomId(idPrefix, m.start)}
         type="button"
-        className="saved-mark"
+        className={markClass(m)}
         aria-expanded={open === m.start}
         aria-controls={`${idPrefix}-detail`}
-        aria-label={t("reading.marks.markLabel", { word: text.slice(m.start, m.end) })}
+        aria-label={t(markLabelKey(m), { word: text.slice(m.start, m.end) })}
         onClick={() => onToggle(m.start)}
         onKeyDown={(e) => e.key === "Escape" && open === m.start && onClose()}
       >
@@ -206,18 +239,22 @@ function MarkedRange({
 // SavedWordText is one paragraph's French text. `cut` (an evidence highlight,
 // only ever set after reveal) is shown as one plain mark; saved-word marks
 // overlapping it stay plain (MarkedRange leaves a mark not wholly inside its
-// range as text) so the highlight is not diluted.
+// range as text) so the highlight is not diluted. `asked` (Reading only) are the
+// paragraph's asked-structure spans, already without hidden evidence; a span
+// whose offsets do not fit the text is dropped.
 export function SavedWordText({
   idPrefix,
   text,
   words,
   cut,
+  asked,
   onOpenRecord,
 }: {
   idPrefix: string;
   text: string;
   words: SavedWords;
   cut?: { start: number; end: number } | null;
+  asked?: { spans: AskedSpan[]; concepts: Map<number, ReadingAskedConcept> } | null;
   onOpenRecord?: (entryId: number) => void;
 }) {
   const scope = useContext(OpenContext);
@@ -247,10 +284,12 @@ export function SavedWordText({
     (mark ?? document.querySelector<HTMLElement>("[data-saved-words-switch]"))?.focus();
     setOpenKey(null);
   };
+  const askedSpans = asked?.spans;
   const marks = useMemo(() => {
-    if (words.status !== "ready") return [];
-    return findMarks(text, words.terms);
-  }, [text, words]);
+    const saved = words.status === "ready" ? findMarks(text, words.terms) : [];
+    const spans = (askedSpans ?? []).filter((a) => a.start >= 0 && a.start < a.end && a.end <= text.length);
+    return drawnMarks(saved, spans);
+  }, [text, words, askedSpans]);
   const range = (from: number, to: number) => (
     <MarkedRange text={text} from={from} to={to} marks={marks} open={open} idPrefix={idPrefix} onToggle={(s) => setOpen((o) => (o === s ? null : s))} onClose={() => setOpen(() => null)} />
   );
@@ -268,40 +307,53 @@ export function SavedWordText({
       ) : (
         text
       )}
-      {shown && words.status === "ready" ? (
-        <SavedWordDetail id={`${idPrefix}-detail`} word={text.slice(shown.start, shown.end)} ids={shown.ids} words={words} onClose={closeFromDetail} onOpenRecord={onOpenRecord} />
+      {shown ? (
+        <SavedWordDetail
+          id={`${idPrefix}-detail`}
+          word={text.slice(shown.start, shown.end)}
+          saved={words.status === "ready" ? shown.saved.map((m) => ({ word: text.slice(m.start, m.end), ids: m.ids })) : []}
+          words={words}
+          asked={asked && shown.asked.length > 0 ? { ids: [...new Set(shown.asked.flatMap((a) => a.ids))], concepts: asked.concepts } : null}
+          onClose={closeFromDetail}
+          onOpenRecord={onOpenRecord}
+        />
       ) : null}
     </>
   );
 }
 
+// SavedWordDetail is an open mark's card: the saved words it holds (each with the
+// text of its own mark), then the structures asked about.
 function SavedWordDetail({
   id,
   word,
-  ids,
+  saved,
   words,
+  asked,
   onClose,
   onOpenRecord,
 }: {
   id: string;
   word: string;
-  ids: string[];
-  words: Extract<SavedWords, { status: "ready" }>;
+  saved: { word: string; ids: string[] }[];
+  words: SavedWords;
+  asked: { ids: number[]; concepts: Map<number, ReadingAskedConcept> } | null;
   onClose: () => void;
   onOpenRecord?: (entryId: number) => void;
 }) {
   const { t } = useI18n();
+  const items = words.status === "ready" ? words.items : new Map<string, VocabularyItem>();
   return (
-    <span id={id} className="saved-mark-detail" role="group" aria-label={t("reading.marks.detail", { word })} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      {ids.map((cid) => {
-        const item = words.items.get(cid);
+    <span id={id} className="saved-mark-detail" role="group" aria-label={t(saved.length > 0 ? "reading.marks.detail" : "reading.asked.detail", { word })} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      {saved.flatMap(({ word, ids }) => ids.map((cid) => ({ word, cid }))).map(({ word, cid }) => {
+        const item = items.get(cid);
         if (!item) return null;
         // The example whose own term was marked; the Concept target falls back to the first current one.
         const key = normalizePhrase(word);
         const current = item.examples.filter((e) => e.status === "current");
         const ex = current.find((e) => normalizePhrase(e.term ?? "") === key) ?? current[0] ?? item.examples[0] ?? null;
         return (
-          <Fragment key={cid}>
+          <Fragment key={`${word}\u0000${cid}`}>
             <span className="saved-mark-card">
               <strong lang="fr" className="french">{item.concept?.target ?? ex?.term ?? word}</strong>
               {ex?.meaning ? (
@@ -334,6 +386,7 @@ function SavedWordDetail({
           </Fragment>
         );
       })}
+      {asked ? <AskedCards ids={asked.ids} concepts={asked.concepts} onOpenRecord={onOpenRecord} /> : null}
       <button type="button" className="ghost" onClick={onClose}>
         {t("reading.marks.close")}
       </button>

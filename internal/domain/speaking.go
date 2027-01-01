@@ -490,7 +490,31 @@ type SpeakingPrompt struct {
 	SecondsMin        int      `json:"seconds_min"`
 	SecondsMax        int      `json:"seconds_max"`
 	ExampleTranscript string   `json:"example_transcript"`
+	// Authorship is empty for an authored prompt, or
+	// SpeakingPromptMachineUnreviewed for a machine-written prompt no teacher
+	// has reviewed (shown as such). It is not part of the fingerprint.
+	Authorship string `json:"authorship,omitempty"`
+	// BriefEN and BriefZH say in English and Chinese what the task asks. A
+	// machine-written prompt needs both. Not part of the fingerprint.
+	BriefEN string `json:"brief_en,omitempty"`
+	BriefZH string `json:"brief_zh,omitempty"`
 }
+
+// SpeakingPromptMachineUnreviewed marks a machine-written, unreviewed prompt.
+const SpeakingPromptMachineUnreviewed = "machine_unreviewed"
+
+// SpeakingPromptAuthored is how an authored prompt's (empty) authorship is shown.
+const SpeakingPromptAuthored = "authored"
+
+// AuthorshipLabel is the prompt's authorship as shown: authored or machine_unreviewed.
+func (p SpeakingPrompt) AuthorshipLabel() string {
+	if p.Authorship == "" {
+		return SpeakingPromptAuthored
+	}
+	return p.Authorship
+}
+
+const maxSpeakingBriefRunes = 300
 
 // SpeakingPromptSet is the embedded set.
 type SpeakingPromptSet struct {
@@ -539,6 +563,20 @@ func ParseSpeakingPrompts(raw []byte) (SpeakingPromptSet, error) {
 		}
 		if _, _, err := NormalizeSpeakingTranscript(p.ExampleTranscript); err != nil {
 			return s, fmt.Errorf("prompt %s example transcript: %w", p.ID, err)
+		}
+		if p.Authorship != "" && p.Authorship != SpeakingPromptMachineUnreviewed {
+			return s, werr("prompt %s: authorship must be empty or %s", p.ID, SpeakingPromptMachineUnreviewed)
+		}
+		for _, b := range []struct {
+			field string
+			text  *string
+		}{{"brief_en", &p.BriefEN}, {"brief_zh", &p.BriefZH}} {
+			if *b.text == "" && p.Authorship == "" {
+				continue // optional on an authored prompt
+			}
+			if *b.text, err = boundedText(b.field, *b.text, maxSpeakingBriefRunes); err != nil {
+				return s, fmt.Errorf("prompt %s: %w", p.ID, err)
+			}
 		}
 	}
 	return s, nil

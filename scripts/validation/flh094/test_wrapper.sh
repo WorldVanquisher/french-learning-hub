@@ -32,9 +32,19 @@ echo "docker \$*" >> "$WORK/shim.log"
 echo "  inherited AI_PROVIDER=\${AI_PROVIDER-<unset>} FLH_DATA_DIR=\${FLH_DATA_DIR-<unset>}" >> "$WORK/shim.log"
 case " \$* " in
   *" config "*) exec "$REAL_DOCKER" "\$@" ;;
+  # state/build_fails: the image build fails. state/created: a container an up
+  # that was cut off left in state "created"; while it is there, up starts nothing
+  # (what Docker Compose does), until it is removed.
+  *" build app "*) [ ! -f "$WORK/state/build_fails" ] || { echo "fake build failure" >&2; exit 17; }; exit 0 ;;
+  *" ps -a --status created -q app "*) [ -f "$WORK/state/created" ] && echo createdid; exit 0 ;;
+  " rm ") echo '"docker rm" requires at least 1 argument.' >&2; exit 1 ;;
+  " rm createdid ") [ ! -f "$WORK/state/rm_fails" ] || { echo "fake rm failure" >&2; exit 1; }; rm -f "$WORK/state/created"; exit 0 ;;
+  *" up "*) [ -f "$WORK/state/created" ] || touch "$WORK/state/running"; exit 0 ;;
   *" ps --status running -q app "*) [ -f "$WORK/state/running" ] && echo fakeid; exit 0 ;;
   *" ps -q app "*) echo fakeid; exit 0 ;;
-  " inspect "*) echo healthy; exit 0 ;;
+  *" ps -aq app "*) [ -f "$WORK/state/mounts" ] && echo fakeid; exit 0 ;;
+  " inspect --format {{range .Mounts}}"*) cat "$WORK/state/mounts"; exit 0 ;;
+  " inspect "*) if [ -f "$WORK/state/created" ]; then echo created; else echo healthy; fi; exit 0 ;;
   *" stop "*) rm -f "$WORK/state/running"; exit 0 ;;
   *" up "*|*" start "*|*" restart "*) touch "$WORK/state/running"; exit 0 ;;
   *" exec "*) exit "\$(cat "$WORK/state/pull_rc" 2> /dev/null || echo 0)" ;;
@@ -449,6 +459,125 @@ good "$WORK/authbad.env"; echo "FLH_AUTH_MODE=basic" >> "$WORK/authbad.env"
 run "an unknown sign-in mode is refused" 2 "FLH_AUTH_MODE must be off or session" "$WORK/authbad.env" check
 if grep -rq -e "$PW_SECRET" -e "tok_xxxx" "$WORK/outputs.log" "$WORK/shim.log"; then fail "the password and token never appear in output"; else pass "the password and token never appear in output or in docker command lines"; fi
 
+# ---- Local dictionary (docs/DICTIONARY.md): check refuses a path FLH could not start with. ----
+# A few made-up lines in the documented format, never a real dictionary.
+DICT="$WORK/dictionary"
+mkdir -p "$DICT"
+printf '%s\n' '{"word": "flhmot", "pos": "nom", "meanings": ["a made-up test word"]}' \
+  '{"word": "flhessayer", "pos": "verbe", "meanings": ["to try (made up)"]}' > "$DICT/good.jsonl"
+chmod 644 "$DICT/good.jsonl"
+good "$WORK/dictoff.env"
+run "no FLH_DICTIONARY_FILE: check passes and reports the dictionary off" 0 "dictionary: off" "$WORK/dictoff.env" check
+good "$WORK/dictgood.env"; echo "FLH_DICTIONARY_FILE=$DICT/good.jsonl" >> "$WORK/dictgood.env"
+run "a readable dictionary file: check passes and reports the dictionary on" 0 "dictionary: on" "$WORK/dictgood.env" check
+good "$WORK/dictmissing.env"; echo "FLH_DICTIONARY_FILE=$DICT/absent.jsonl" >> "$WORK/dictmissing.env"
+run "a dictionary path that does not exist is refused and named" 2 "FLH_DICTIONARY_FILE is not an existing file: $DICT/absent.jsonl" "$WORK/dictmissing.env" check
+before=$(wc -l < "$WORK/shim.log")
+run "up with a missing dictionary file is refused" 2 "FLH_DICTIONARY_FILE is not an existing file" "$WORK/dictmissing.env" up
+run "status with a missing dictionary file warns in one line and still gives the status" 0 "flh-daily: warning: FLH_DICTIONARY_FILE is not an existing file: $DICT/absent.jsonl" "$WORK/dictmissing.env" status
+run "status with a missing dictionary file still reports the dictionary setting" 0 "dictionary: on" "$WORK/dictmissing.env" status
+touch "$WORK/state/running"
+run "listening-status with a missing dictionary file warns and still asks the pull status" 0 "flh-daily: warning: FLH_DICTIONARY_FILE is not an existing file" "$WORK/dictmissing.env" listening-status
+rm -f "$WORK/state/running"
+run "backup with a missing dictionary file is still refused" 2 "FLH_DICTIONARY_FILE is not an existing file" "$WORK/dictmissing.env" backup
+run "restart with a missing dictionary file is still refused" 2 "FLH_DICTIONARY_FILE is not an existing file" "$WORK/dictmissing.env" restart
+if grep -qE " (up|stop|start|restart) " <<< "$(tail -n +"$((before + 1))" "$WORK/shim.log")"; then fail "a missing dictionary file stops or starts nothing"; else pass "a missing dictionary file stops or starts nothing"; fi
+cp "$DICT/good.jsonl" "$DICT/unreadable.jsonl"; chmod 000 "$DICT/unreadable.jsonl"
+good "$WORK/dictunreadable.env"; echo "FLH_DICTIONARY_FILE=$DICT/unreadable.jsonl" >> "$WORK/dictunreadable.env"
+if [ "$(id -u)" = 0 ]; then
+  pass "a dictionary file FLH_UID cannot read is refused (not exercised: FLH_UID is root here, which reads any file)"
+else
+  run "a dictionary file FLH_UID cannot read is refused and named" 2 "FLH_DICTIONARY_FILE cannot be read by FLH_UID $(id -u): $DICT/unreadable.jsonl" "$WORK/dictunreadable.env" check
+fi
+# The owner's bits decide for the owner: a private (0600) file FLH_UID owns is readable,
+# one whose owner bits forbid reading (0044) is not, whatever the group and other bits say.
+cp "$DICT/good.jsonl" "$DICT/private.jsonl"; chmod 600 "$DICT/private.jsonl"
+good "$WORK/dictprivate.env"; echo "FLH_DICTIONARY_FILE=$DICT/private.jsonl" >> "$WORK/dictprivate.env"
+run "a private (0600) dictionary file FLH_UID owns passes" 0 "dictionary: on" "$WORK/dictprivate.env" check
+cp "$DICT/good.jsonl" "$DICT/ownerdenied.jsonl"; chmod 044 "$DICT/ownerdenied.jsonl"
+good "$WORK/dictownerdenied.env"; echo "FLH_DICTIONARY_FILE=$DICT/ownerdenied.jsonl" >> "$WORK/dictownerdenied.env"
+if [ "$(id -u)" = 0 ]; then
+  pass "a dictionary file whose owner bits forbid FLH_UID is refused (not exercised: FLH_UID is root here)"
+else
+  run "a dictionary file whose owner bits forbid FLH_UID is refused, even if others may read it" 2 "FLH_DICTIONARY_FILE cannot be read by FLH_UID $(id -u): $DICT/ownerdenied.jsonl" "$WORK/dictownerdenied.env" check
+fi
+
+# ---- DF-006: a LICENCE.txt next to the dictionary is mounted beside it (source and licence line). ----
+# Made-up licence lines, never a real dictionary's.
+LIC="$WORK/dictlicence"
+mkdir -p "$LIC"
+cp "$DICT/good.jsonl" "$LIC/dictionary.jsonl"
+printf '%s\n' 'Source: made-up test words (not a real dictionary)' 'Licence: test only, https://example.invalid/licence' > "$LIC/LICENCE.txt"
+chmod 644 "$LIC/LICENCE.txt"
+good "$WORK/dictlic.env"; echo "FLH_DICTIONARY_FILE=$LIC/dictionary.jsonl" >> "$WORK/dictlic.env"
+: > "$WORK/shim.log"
+run "a LICENCE.txt next to the dictionary: check reports it mounted" 0 "dictionary licence: LICENCE.txt mounted next to it" "$WORK/dictlic.env" check
+if grep -q -- "-f $REPO/scripts/daily/compose.dictionary-licence.yaml" "$WORK/shim.log"; then pass "a readable LICENCE.txt layers compose.dictionary-licence.yaml"; else fail "a readable LICENCE.txt layers compose.dictionary-licence.yaml"; fi
+: > "$WORK/shim.log"
+run "no LICENCE.txt next to the dictionary: check reports none mounted" 0 "dictionary licence: none mounted" "$WORK/dictgood.env" check
+if grep -q "compose.dictionary-licence.yaml" "$WORK/shim.log"; then fail "without a LICENCE.txt nothing more is mounted"; else pass "without a LICENCE.txt nothing more is mounted"; fi
+if FLH_DICTIONARY_LICENCE=/etc/hostname FLH_DAILY_ENV="$WORK/dictgood.env" bash "$W" check > /dev/null 2>&1 && ! grep -q "compose.dictionary-licence.yaml" "$WORK/shim.log"; then
+  pass "an inherited FLH_DICTIONARY_LICENCE mounts nothing"
+else fail "an inherited FLH_DICTIONARY_LICENCE mounts nothing"; fi
+: > "$WORK/shim.log"
+run "no dictionary at all: no licence line either" 0 "dictionary: off" "$WORK/dictoff.env" check
+if grep -q "compose.dictionary-licence.yaml" "$WORK/shim.log"; then fail "no dictionary: no licence mount"; else pass "no dictionary: no licence mount"; fi
+LIC2="$WORK/dictlicence-private"
+mkdir -p "$LIC2"
+cp "$DICT/good.jsonl" "$LIC2/dictionary.jsonl"; cp "$LIC/LICENCE.txt" "$LIC2/LICENCE.txt"; chmod 044 "$LIC2/LICENCE.txt"
+good "$WORK/dictlicunreadable.env"; echo "FLH_DICTIONARY_FILE=$LIC2/dictionary.jsonl" >> "$WORK/dictlicunreadable.env"
+if [ "$(id -u)" = 0 ]; then
+  pass "a LICENCE.txt FLH_UID cannot read is not mounted (not exercised: FLH_UID is root here, which reads any file)"
+else
+  : > "$WORK/shim.log"
+  run "a LICENCE.txt FLH_UID cannot read: one note, check still passes, none mounted" 0 "flh-daily: note: $LIC2/LICENCE.txt cannot be read by FLH_UID $(id -u), so it is not mounted" "$WORK/dictlicunreadable.env" check
+  run "a LICENCE.txt FLH_UID cannot read: check reports none mounted" 0 "dictionary licence: none mounted" "$WORK/dictlicunreadable.env" check
+  if grep -q "compose.dictionary-licence.yaml" "$WORK/shim.log"; then fail "an unreadable LICENCE.txt is not mounted"; else pass "an unreadable LICENCE.txt is not mounted"; fi
+fi
+
+# ---- OS-006: a container keeps the mounts it was created with. ----
+# After up created the service with the dictionary and its LICENCE.txt, moving
+# either means Docker cannot start that container again, so start, restart and
+# backup refuse BEFORE they stop anything. state/mounts stands for what up
+# created the container with (the shim answers `ps -aq` and `inspect` from it).
+MD="$WORK/mounted-data"; mkdir -m 700 "$MD"; sqlite3 "$MD/app.db" "CREATE TABLE t(v TEXT); INSERT INTO t VALUES ('monté');"
+MT="$WORK/mounted"
+created_with_both() { # created_with_both: both files in place, the container created with them and running
+  mkdir -p "$MT"; rm -rf "$WORK/moved"
+  cp "$DICT/good.jsonl" "$MT/dictionary.jsonl"; cp "$LIC/LICENCE.txt" "$MT/LICENCE.txt"; chmod 644 "$MT/dictionary.jsonl" "$MT/LICENCE.txt"
+  printf '%s\n' "/data $MD" "/run/flh-dictionary/dictionary.jsonl $MT/dictionary.jsonl" "/run/flh-dictionary/LICENCE.txt $MT/LICENCE.txt" > "$WORK/state/mounts"
+  touch "$WORK/state/running"; : > "$WORK/shim.log"
+}
+good "$WORK/mounted.env"; sed -i "s|^FLH_DATA_DIR=.*|FLH_DATA_DIR=$MD|" "$WORK/mounted.env"; echo "FLH_DICTIONARY_FILE=$MT/dictionary.jsonl" >> "$WORK/mounted.env"
+# The dictionary moved and the setting follows it: the settings are valid, the container is not.
+good "$WORK/moved.env"; sed -i "s|^FLH_DATA_DIR=.*|FLH_DATA_DIR=$MD|" "$WORK/moved.env"; echo "FLH_DICTIONARY_FILE=$WORK/moved/dictionary.jsonl" >> "$WORK/moved.env"
+still_running() { # still_running NAME: nothing was stopped or started, the service still runs
+  local acted; acted=$(grep -E "^docker .* (stop|restart|start|up)( |$)" "$WORK/shim.log")
+  if [ -f "$WORK/state/running" ] && [ -z "$acted" ]; then pass "$1"; else fail "$1 :: $(head -c 300 <<< "$acted")"; fi
+}
+for cmd in restart backup; do
+  created_with_both; mv "$MT/LICENCE.txt" "$WORK/LICENCE.moved"
+  run "$cmd after LICENCE.txt was moved is refused, naming it" 2 "created with $MT/LICENCE.txt, which is no longer there.*nothing was stopped" "$WORK/mounted.env" "$cmd"
+  still_running "$cmd after LICENCE.txt was moved: the service is still running"
+  rm -f "$WORK/LICENCE.moved"
+  created_with_both; mkdir -p "$WORK/moved"; mv "$MT/dictionary.jsonl" "$WORK/moved/dictionary.jsonl"
+  run "$cmd after the dictionary was moved (setting updated) is refused, naming it" 2 "created with $MT/dictionary.jsonl, which is no longer there.*nothing was stopped" "$WORK/moved.env" "$cmd"
+  still_running "$cmd after the dictionary was moved (setting updated): the service is still running"
+  created_with_both; mkdir -p "$WORK/moved"; mv "$MT/dictionary.jsonl" "$WORK/moved/dictionary.jsonl"
+  run "$cmd after the dictionary was moved (setting unchanged) is refused" 2 "FLH_DICTIONARY_FILE is not an existing file" "$WORK/mounted.env" "$cmd"
+  still_running "$cmd after the dictionary was moved (setting unchanged): the service is still running"
+  created_with_both
+  if [ "$cmd" = backup ]; then want="backup written to"; else want="^"; fi
+  run "$cmd with the dictionary and LICENCE.txt in place goes ahead" 0 "$want" "$WORK/mounted.env" "$cmd"
+  if grep -qE "^docker .* $([ "$cmd" = backup ] && echo stop || echo restart)( |$)" "$WORK/shim.log" && [ -f "$WORK/state/running" ]; then
+    pass "$cmd with both files in place stops or restarts as before, and the service runs again"
+  else fail "$cmd with both files in place :: $(tail -n 5 "$WORK/shim.log")"; fi
+done
+created_with_both; rm -f "$WORK/state/running"; mv "$MT/LICENCE.txt" "$WORK/LICENCE.moved"
+run "start of a stopped service created with a LICENCE.txt that was moved is refused, naming it" 2 "created with $MT/LICENCE.txt, which is no longer there" "$WORK/mounted.env" start
+if grep -qE "^docker .* start( |$)" "$WORK/shim.log"; then fail "a refused start starts nothing"; else pass "a refused start starts nothing"; fi
+rm -f "$WORK/LICENCE.moved" "$WORK/state/mounts"; rm -rf "$WORK/moved"
+
 # ---- Daily Listening pull: only inside the running container, never started here. ----
 rm -f "$WORK/state/running"; : > "$WORK/shim.log"
 run "listening-pull refuses when the service is not running" 2 "the service is not running" "$WORK/dailyon.env" listening-pull
@@ -498,10 +627,46 @@ sqlite3 "$UP/app.db" "DELETE FROM schema_migrations WHERE name = '022_vocabulary
 sleep 1; : > "$WORK/shim.log"
 out=$( (cd "$WORK" && ulimit -c 0 && ulimit -f 4 && FLH_DAILY_ENV="$WORK/upgrade.env" bash "$W" up) 2>&1); rc=$?
 echo "$out" >> "$WORK/outputs.log"
-if [ $rc != 0 ] && grep -q "pre-upgrade backup FAILED; nothing was built, started or migrated" <<< "$out" && ! grep -q " up -d --build" "$WORK/shim.log"; then
-  pass "a failed pre-upgrade backup stops the upgrade before any build or start"
+if [ $rc != 0 ] && grep -q "pre-upgrade backup FAILED; nothing was started or migrated" <<< "$out" && ! grep -q " up -d --build" "$WORK/shim.log"; then
+  pass "a failed pre-upgrade backup stops the upgrade before any start"
 else fail "failed pre-upgrade backup :: rc=$rc :: $(head -c 300 <<< "$out")"; fi
 rm -rf "$UP.backups"/flh-*.incomplete
+
+# ---- UWA-001: up builds the image before it backs up or stops anything. ----
+# A failed build (a migration is pending on UP here) leaves the old service
+# running and the data, its backups and the migration-gate marker as they were.
+snapshot() { (cd "$WORK" && find upgrade-data upgrade-data.backups -printf '%p %s %T@ %m\n' 2> /dev/null | LC_ALL=C sort; sha256sum upgrade-data/app.db* 2> /dev/null); }
+sleep 1; touch "$WORK/state/running" "$WORK/state/build_fails"; : > "$WORK/shim.log"
+before=$(snapshot)
+out=$(FLH_DAILY_ENV="$WORK/upgrade.env" bash "$W" up 2>&1); rc=$?
+echo "$out" >> "$WORK/outputs.log"
+acted=$(grep -E "^docker .* (stop|start|restart|up|rm|kill|down)( |$)" "$WORK/shim.log")
+if [ $rc != 0 ] && grep -q "the build failed; nothing was stopped or changed" <<< "$out" && ! grep -q "pending migration" <<< "$out" \
+  && [ -f "$WORK/state/running" ] && [ -z "$acted" ] && grep -q "^docker compose --env-file $WORK/upgrade.env build app" "$WORK/shim.log" \
+  && [ "$(snapshot)" = "$before" ]; then
+  pass "UWA-001: a failed build with a migration pending stops nothing, takes no backup and changes nothing"
+else fail "UWA-001: failed build :: rc=$rc :: acted=$acted :: $(head -c 300 <<< "$out")"; fi
+rm -f "$WORK/state/build_fails"; sleep 1; : > "$WORK/shim.log"
+run "UWA-001: after the build is fixed, the same up upgrades" 0 "ready at" "$WORK/upgrade.env" up
+s_build=$(grep -n ' build app' "$WORK/shim.log" | head -1 | cut -d: -f1); s_stop=$(grep -n ' stop' "$WORK/shim.log" | head -1 | cut -d: -f1)
+s_up=$(grep -n ' up -d --build' "$WORK/shim.log" | head -1 | cut -d: -f1)
+if [ -n "$s_build" ] && [ -n "$s_stop" ] && [ -n "$s_up" ] && [ "$s_build" -lt "$s_stop" ] && [ "$s_stop" -lt "$s_up" ]; then
+  pass "UWA-001: the build comes before the pre-upgrade stop and backup, the start after them"
+else fail "UWA-001: build order :: $(head -c 400 "$WORK/shim.log")"; fi
+
+# ---- UWA-002: a container a cut-off up left in state "created" is removed first. ----
+# While it is there Docker Compose starts nothing (the shim does the same).
+rm -f "$WORK/state/running"; touch "$WORK/state/created"; : > "$WORK/shim.log"
+run "UWA-002: up with a container left in state created still starts" 0 "ready at" "$WORK/daily.env" up
+s_rm=$(grep -n '^docker rm createdid' "$WORK/shim.log" | head -1 | cut -d: -f1); s_up=$(grep -n ' up -d --build' "$WORK/shim.log" | head -1 | cut -d: -f1)
+if [ -f "$WORK/state/running" ] && [ ! -e "$WORK/state/created" ] && [ -n "$s_rm" ] && [ -n "$s_up" ] && [ "$s_rm" -lt "$s_up" ] \
+  && ! grep -qE "^docker rm .*(fakeid|-f)" "$WORK/shim.log"; then
+  pass "UWA-002: only the created container is removed, before the start, and the service runs"
+else fail "UWA-002: created container :: $(head -c 400 "$WORK/shim.log")"; fi
+rm -f "$WORK/state/running"; touch "$WORK/state/created" "$WORK/state/rm_fails"; : > "$WORK/shim.log"
+run "UWA-002: a created container that cannot be removed is reported and nothing is started" 2 "could not remove the app container an interrupted up left in state created" "$WORK/daily.env" up
+grep -q " up -d" "$WORK/shim.log" && fail "UWA-002: no start after a failed removal" || pass "UWA-002: no start after a failed removal"
+rm -f "$WORK/state/created" "$WORK/state/rm_fails"
 
 # ---- FLHX-OPS-005: up says when the database is newer than the checkout. ----
 NEW="$WORK/newer-data"; mkdir -m 700 "$NEW"

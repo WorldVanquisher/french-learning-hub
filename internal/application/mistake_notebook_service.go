@@ -99,6 +99,7 @@ func (r *MistakeSourceResolver) ResolveSource(ctx context.Context, ref domain.Ca
 		out.ExplanationEN, out.ExplanationZH = it.RationaleEN, it.RationaleZH
 		out.Link = domain.SourceLink{ListeningMaterialID: m.ID, ListeningExerciseID: e.ID, ListeningTranscriptVersion: tr.Version}
 		out.Origin, out.Generator = domain.ReferenceOrigin(e.Generator), e.Generator
+		out.StarterCourse = domain.IsStarterKey(m.PackScriptID)
 		if latest, err := r.listening.LatestTranscript(ctx, m.ID); err != nil {
 			return out, err
 		} else if latest != nil && latest.Version > tr.Version {
@@ -135,6 +136,7 @@ func (r *MistakeSourceResolver) ResolveSource(ctx context.Context, ref domain.Ca
 		out.ExplanationEN, out.ExplanationZH = it.ExplanationEN, it.ExplanationZH
 		out.Link = domain.SourceLink{ReadingLessonID: l.ID, ReadingPassageVersion: version, ReadingExerciseID: e.ID}
 		out.Origin, out.Generator = domain.ReferenceOrigin(e.Generator), e.Generator
+		out.StarterCourse = domain.IsStarterKey(l.PackPassageID)
 		if newest > version {
 			out.LatestVersion = newest
 		}

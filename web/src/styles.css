@@ -264,6 +264,26 @@ button:focus-visible {
 .banner.error { background: #fef3f2; border: 1px solid var(--invalid); color: var(--invalid); }
 .banner.success { background: #ecfdf3; border: 1px solid var(--same); color: var(--same); }
 .banner.info { background: var(--warn-bg); border: 1px solid var(--warn-border); color: #93370d; }
+/* A line of its own, tall enough for a thumb. */
+.signed-out-notice a { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; }
+/* The page's one notice (PageNotice, OBA-001) stays in view: a session that
+   ends while the learner is far down a page is still seen (OBA-004). The box
+   keeps its own opaque background; an empty area takes no room. */
+.page-notice {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.page-notice:empty { display: none; }
+.page-notice .banner { box-shadow: 0 2px 6px rgba(16, 24, 40, 0.18); }
+/* Signing in again after an update: the one action, as a button. */
+.upgraded-notice a.notice-action {
+  padding: 0 14px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  margin-top: 8px;
+  text-decoration: none;
+}
 
 .identity-editor label {
   display: block;
@@ -1280,6 +1300,15 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 .reading-paragraph .saved-mark-detail { display: block; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--border, #bbb); border-radius: 4px; font-weight: normal; }
 .saved-mark-card { display: block; margin-bottom: 4px; }
 .saved-mark-sentence, .saved-mark-source { display: block; }
+/* Structures the learner asked about (Reading only): a dashed underline in another colour and a raised "?", so they are
+   told apart from saved words (dotted underline, green tint) and from saved phrases (CSS highlight). A span that is
+   both is one button with both looks. */
+/* `all: unset` here outranks the rule below, so the underline is set again after it. */
+.reading-paragraph .asked-mark:not(.saved-mark) { all: unset; cursor: pointer; border-radius: 3px; padding: 0 1px; border-bottom: 2px dashed var(--asked-mark, #7b4fa6); }
+.reading-paragraph .asked-mark { border-bottom: 2px dashed var(--asked-mark, #7b4fa6); }
+.reading-paragraph .asked-mark::after { content: "?"; font-size: 0.7em; vertical-align: super; margin-left: 1px; color: var(--asked-mark, #7b4fa6); }
+.reading-paragraph .asked-mark:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.asked-mark-question { white-space: pre-wrap; }
 
 /* Content error report (F22D-001): a small form under a text or question; wraps on phones. */
 .report-issue { margin-top: 8px; }
@@ -1298,3 +1327,43 @@ button.link-button:hover:not(:disabled) { background: none; color: #1849a9; }
 .saved-phrases ul { list-style: none; padding: 0; }
 .saved-phrases li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border, #ddd); overflow-wrap: anywhere; }
 .saved-phrases .saved-phrase-sentence { flex: 1 1 100%; }
+.saved-phrases .saved-phrase-meaning { flex: 1 1 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* F37F-002 (docs/validation/A11Y.md): the saved-words switch is a target at least 24px high (WCAG 2.5.8); its
+   13px checkbox in a 20px label sat beside "Report an error in the passage". */
+.saved-marks-switch > label { display: inline-flex; align-items: center; gap: 0.35em; min-height: 24px; }
+/* ST-006/ST-007: on a phone (≤640 px) every control is a target at least
+   44 px high (buttons also 44 px wide), and no field is below 16 px, which
+   makes iOS zoom the page. Measured before in Chromium at 390 px: lesson titles
+   and "Go to question" 23 px, Review Today's history links 19 px, the French
+   letter keys 34×32, most buttons 40–41 px. !important so that no later or more
+   specific rule (themes, component sheets) takes the floor away; wide screens
+   are unchanged. This block stays the last rule in the file (styles.test.ts). */
+@media (max-width: 640px) {
+  button,
+  select,
+  summary,
+  input[type="text"],
+  input[type="search"],
+  input[type="url"],
+  input[type="email"],
+  input[type="number"],
+  input[type="password"],
+  input[type="file"],
+  input:not([type]),
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]),
+  .hint a,
+  .actions a,
+  .records-totals a { min-height: 44px !important; }
+  button { min-width: 44px !important; }
+  button.link-button,
+  .hint a,
+  .actions a,
+  .records-totals a,
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) { display: inline-flex; align-items: center; }
+  input,
+  textarea,
+  select { font-size: 16px !important; }
+}

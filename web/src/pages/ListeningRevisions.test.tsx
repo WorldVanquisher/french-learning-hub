@@ -450,6 +450,7 @@ describe("Workbook script revisions (private workbench)", () => {
     const removed = (id: string, before: number) => ({ item_id: id, change: "removed" as const, before_position: before, after_position: null, fields: [], before: q(id), after: null });
     const preview = async (questions: NonNullable<Server["changes"]>["questions"]) => {
       cleanup();
+      window.history.replaceState(null, "", "/"); // a fresh start through the list, not a reload (ST-002 would reopen the item)
       serve({ revision: 1, calls: [], packFingerprint: FP2, changes: { lines: [], questions, annotations_changed: false } });
       const scripts = await openLesson();
       fireEvent.click(await within(scripts).findByRole("button", { name: `Open ${TITLE}` }));

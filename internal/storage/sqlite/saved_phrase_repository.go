@@ -26,18 +26,20 @@ func NewSavedPhraseRepository(db *sql.DB) *SavedPhraseRepository {
 const savedPhraseSelect = `SELECT p.id, p.phrase, p.phrase_key, p.sentence, p.sentence_key, p.source_kind, p.source_id,
 	p.source_position, p.created_at, e.saved, e.created_at,
 	CASE p.source_kind WHEN 'reading' THEN (SELECT lesson_id FROM reading_passages WHERE id = p.source_id)
-		ELSE (SELECT material_id FROM listening_transcripts WHERE id = p.source_id) END
+		ELSE (SELECT material_id FROM listening_transcripts WHERE id = p.source_id) END,
+	CASE p.source_kind WHEN 'reading' THEN (SELECT version FROM reading_passages WHERE id = p.source_id)
+		ELSE (SELECT version FROM listening_transcripts WHERE id = p.source_id) END
 	FROM saved_phrases p JOIN saved_phrase_events e ON e.id = (SELECT max(id) FROM saved_phrase_events WHERE phrase_id = p.id)`
 
 func scanSavedPhrase(r rowScanner) (domain.SavedPhrase, error) {
 	var p domain.SavedPhrase
 	var created, changed string
 	var saved int
-	var lesson sql.NullInt64
-	if err := r.Scan(&p.ID, &p.Phrase, &p.Key, &p.Sentence, &p.SentenceKey, &p.SourceKind, &p.SourceID, &p.SourcePosition, &created, &saved, &changed, &lesson); err != nil {
+	var lesson, version sql.NullInt64
+	if err := r.Scan(&p.ID, &p.Phrase, &p.Key, &p.Sentence, &p.SentenceKey, &p.SourceKind, &p.SourceID, &p.SourcePosition, &created, &saved, &changed, &lesson, &version); err != nil {
 		return p, err
 	}
-	p.SourceLessonID = lesson.Int64
+	p.SourceLessonID, p.SourceVersion = lesson.Int64, version.Int64
 	p.CreatedAt, p.Saved, p.ChangedAt = parseTime(created), saved == 1, parseTime(changed)
 	return p, nil
 }

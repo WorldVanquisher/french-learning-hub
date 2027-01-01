@@ -36,18 +36,42 @@ const dateIn = (locale: string) => (iso: string) => {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(locale);
 };
 
+// browserDay is today's calendar day in zone (YYYY-MM-DD, as review_today_v1
+// names it), or null when the browser cannot format that zone.
+function browserDay(zone: string): string | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  } catch {
+    return null;
+  }
+}
+
+// sentFor is the day and zone a read sent now asks for (the server answers
+// for UTC when the browser names no zone).
+type Basis = { today?: string; zone?: string } | null;
+function sentFor(zone: string): Basis {
+  const z = zone || "UTC";
+  return { zone: z, today: browserDay(z) ?? undefined };
+}
+
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: ReviewTodayData };
 
 export function ReviewToday({
   onOpenSpeaking,
   onOpenSource,
   onShow,
+  onOpenVocabulary,
 }: {
   onOpenSpeaking: (exerciseId: number, takeId?: number) => void;
   onOpenSource: (open: SourceOpen) => void;
   onShow: (view: "speaking" | "listening" | "notebook") => void;
+  // Opens the Mistake Notebook's Vocabulary view (saved words), as Home's
+  // Vocabulary card does. Saved words are never part of this queue.
+  onOpenVocabulary?: () => void;
 }) {
-  const { t, tp, locale } = useI18n();
+  const { t, tp, tn, locale } = useI18n();
   const word = (prefix: string, code: string) => {
     const key = catalogKey(prefix, code);
     return key ? t(key) : code;
@@ -79,16 +103,76 @@ export function ReviewToday({
   const practice = usePracticeVisit();
   const practiceReturn = useRef<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // A re-read that fails while an answer is shown (a phone waking up before its
+  // network is back) keeps that answer and says so above it; only a first read
+  // that fails replaces the page with the error. Each read takes a number, and
+  // an answer applied later (a Done's own re-read) makes an older read stale, so
+  // a slow re-read landing after a Done cannot bring the item back.
+  const shown = useRef(load);
+  shown.current = load;
+  const readSeq = useRef(0);
+  const [stale, setStale] = useState<string | null>(null);
+  // The day and zone that being shown again is compared with: those of the
+  // answer on screen, or, while a read is on its way, those it was sent for (so
+  // a return before the first answer lands is not missed, and one in the same
+  // day and zone reads nothing more). After a failed read, those of the answer
+  // still shown (none: no comparison; the error page has its Retry).
+  const basis = useRef<Basis>(null);
+  const answeredBasis = useRef<Basis>(null);
+  const applied = (data: ReviewTodayData) => {
+    basis.current = answeredBasis.current = { today: data.today, zone: data.zone };
+  };
   useEffect(() => {
     let live = true;
-    api.getReviewToday().then(
-      (data) => live && setLoad({ status: "ready", data }),
-      (e) => live && setLoad({ status: "error", message: e instanceof Error ? e.message : String(e) }),
+    const mine = ++readSeq.current;
+    const zone = api.learnerZone();
+    basis.current = sentFor(zone);
+    api.getReviewToday(zone).then(
+      (data) => {
+        if (!live || readSeq.current !== mine) return;
+        applied(data);
+        setStale(null);
+        setLoad({ status: "ready", data });
+      },
+      (e) => {
+        if (!live || readSeq.current !== mine) return;
+        basis.current = answeredBasis.current;
+        const message = e instanceof Error ? e.message : String(e);
+        if (shown.current.status === "ready") setStale(t("today.failed", { message }));
+        else setLoad({ status: "error", message });
+      },
     );
     return () => {
       live = false;
     };
+    // t is read when the answer lands; a language switch does not re-read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [epoch]);
+
+  // A tab left open past the learner's midnight, or on a device whose zone has
+  // just changed (a laptop moved from Tokyo to Toronto), would keep the day it
+  // was read for. Shown again with another browser day or zone than the one
+  // the server answered for, the page reads again (the week under it too);
+  // otherwise it reads nothing more. Not while a save is running. Listening
+  // starts with the page, not with the first answer: a phone shown again while
+  // that read is still on its way compares with what it was sent for.
+  const saving = useRef(busy);
+  saving.current = busy;
+  useEffect(() => {
+    const recheck = () => {
+      if (document.visibilityState !== "visible" || saving.current !== null || basis.current === null) return;
+      const { today, zone } = basis.current;
+      const now = api.learnerZone() || "UTC";
+      const day = browserDay(now);
+      if ((zone !== undefined && zone !== now) || (today !== undefined && day !== null && day !== today)) setEpoch((e) => e + 1);
+    };
+    document.addEventListener("visibilitychange", recheck);
+    window.addEventListener("pageshow", recheck);
+    return () => {
+      document.removeEventListener("visibilitychange", recheck);
+      window.removeEventListener("pageshow", recheck);
+    };
+  }, []);
 
   // Coming back from an item's lesson or take (the BackBanner): focus goes to
   // that item's first button, or, when it has left the queue, to the heading.
@@ -152,6 +236,9 @@ export function ReviewToday({
         cleared++;
       }
       const data = await api.getReviewToday();
+      readSeq.current++;
+      applied(data);
+      setStale(null);
       setLoad({ status: "ready", data });
       setAnnounce(t("today.doneAnnounce", { title: it.notebook.title }));
       // Focus goes to the item that took this one's place (or the one before
@@ -161,7 +248,15 @@ export function ReviewToday({
       setError(t("today.doneFailed", { message: e instanceof Error ? e.message : String(e) }));
       // Part of a group cleared: re-read so the row shows the truth (it stays
       // while any record is still marked). A failed re-read keeps the row.
-      if (cleared > 0) await api.getReviewToday().then((data) => setLoad({ status: "ready", data }), () => undefined);
+      if (cleared > 0)
+        await api.getReviewToday().then(
+          (data) => {
+            readSeq.current++;
+            applied(data);
+            setLoad({ status: "ready", data });
+          },
+          () => undefined,
+        );
       // The button was disabled while saving, which drops focus: give it back to
       // the same item's button so the learner can retry from where they were
       // (after a partial group save, the row at the same place: it may now
@@ -197,14 +292,29 @@ export function ReviewToday({
         </p>
       ) : null;
     if (items.length === 0 && hiddenHere > 0) return showHidden;
-    if (items.length === 0)
+    // An empty queue is one line that says what is true (ST-008): nothing waits
+    // here, saved words are in Vocabulary and saved mistakes in the Mistake
+    // Notebook (DF-001), and a mistake comes here once it is marked for retry.
+    // It never says "all done" to a learner whose saved mistakes are unmarked.
+    if (items.length === 0) {
+      const links = {
+        vocabulary: onOpenVocabulary ? (
+          <button type="button" className="link-button" onClick={onOpenVocabulary}>
+            {t("today.emptyVocabulary")}
+          </button>
+        ) : (
+          t("today.emptyVocabulary")
+        ),
+        notebook: (
+          <button type="button" className="link-button" onClick={() => onShow("notebook")}>
+            {t("today.emptyNotebook")}
+          </button>
+        ),
+      };
       return hasHistory ? (
         <div className="today-empty" data-empty="all-done">
-          <p>{t("today.allDone")}</p>
+          <p>{tn("today.emptyAllDone", links)}</p>
           <div className="actions">
-            <button type="button" className="primary" onClick={() => onShow("notebook")}>
-              {t("today.openNotebook")}
-            </button>
             <button type="button" className="ghost" onClick={() => onShow("speaking")}>
               {t("today.openSpeaking")}
             </button>
@@ -212,7 +322,7 @@ export function ReviewToday({
         </div>
       ) : (
         <div className="today-empty" data-empty="nothing-yet">
-          <p>{t("today.nothingYet")}</p>
+          <p>{tn("today.emptyNothingYet", links)}</p>
           <div className="actions">
             <button type="button" className="primary" onClick={() => onShow("speaking")}>
               {t("today.startSpeaking")}
@@ -223,6 +333,7 @@ export function ReviewToday({
           </div>
         </div>
       );
+    }
     return (
       <>
         <p className="hint">{t("today.keys")}</p>
@@ -346,6 +457,11 @@ export function ReviewToday({
         {error ? (
           <div className="banner error" role="alert">
             {error}
+          </div>
+        ) : null}
+        {stale && load.status === "ready" ? (
+          <div className="banner error" role="alert">
+            {stale}
           </div>
         ) : null}
         {body()}

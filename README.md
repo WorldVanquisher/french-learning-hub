@@ -156,7 +156,7 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   voice installed on your device you hear each saved sentence once, type it,
   and after Check see the saved sentence and which words differ (up to ten
   sentences; nothing is saved, sent or scored). Removing a term from your
-  list keeps its examples and history. In Reading, and in a Listening transcript once revealed, you can also select a word or phrase and press Save word: it is kept with its sentence and source in a separate list (not a Concept) under Vocabulary, where you can remove it and practise it as a cloze round, a dictation round or an Anki file. Saved words, and the corrected sentences in the Mistake Notebook that have a reference sentence, can be downloaded as a text file for Anki's File > Import; it is only an export made in the page (nothing is read back from Anki), and it has not been tried in a real Anki. A **Home** tab names the seven learning
+  list keeps its examples and history. In Reading, and in a Listening transcript once revealed, you can also select a word or phrase (or tap it, with the dictionary on) and press Save word: it is kept with its sentence and source in a separate list (not a Concept) under Vocabulary, where you can remove it and practise it as a cloze round, a dictation round or an Anki file. Saved words, and the corrected sentences in the Mistake Notebook that have a reference sentence, can be downloaded as a text file for Anki's File > Import; it is only an export made in the page (nothing is read back from Anki), and it has not been tried in a real Anki. A **Home** tab names the seven learning
   sections and the Mock Exam and opens each one.
 - See what to act on in **Review Today**: Speaking steps and the workbook
   mistakes marked for retry, each with its reason and the record it is based
@@ -206,7 +206,9 @@ The full explanation is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   from it.
 - Bookmark or reload a workbench section: each section has its own address
   (`#/home`, `#/library`, `#/speaking`, …; a library search is kept in it as
-  `#/library?q=…`), and Back and Forward move between sections. A page left
+  `#/library?q=…`), and Back and Forward move between sections. An open
+  lesson or task is one more step: Back returns to its list, and a reload
+  opens the same lesson or task again. A page left
   open across an upgrade says when a newer version is on the server and offers
   a reload.
 - Pick up where you left off from the learning home, which opens the item
@@ -396,6 +398,7 @@ The development history, organized by theme and linked to that evidence, is in
 | [docs/DAILY_USE.md §17](docs/DAILY_USE.md#17-export-notes-into-an-obsidian-vault) | `cmd/obsidian-export`: part of your records as Markdown notes in `<vault>/FLH/`, by default without your original texts, though corrected sentences and explanations can quote them (not anonymization) |
 | [docs/INVITE.md](docs/INVITE.md) | Invited users, one private instance each (`scripts/invite/`, Chinese): what needs root, an outside account or money; fixed per-instance networks, scheduled backup and clean-up, restore, export and deletion. Not yet run with real Docker or a public entry |
 | [docs/releases/v1.6.0.md](docs/releases/v1.6.0.md) | v1.6.0 release notes: Home continues with the first starter day not worked on, Continue opens what you last worked on, the one-click Mistake Notebook save in Listening too, and a fifteen-day browser walk; no migration |
+| [docs/releases/v1.7.0.md](docs/releases/v1.7.0.md) | v1.7.0 release notes: a day on a phone that loses nothing typed (kept on the device across a reload, a lost connection, a restart or an upgrade), one notice at a time, Save inside the lookup panel, saved words with their day and meaning, Review Today across days and time zones, the local dictionary with Docker Compose |
 | [docs/releases/v1.5.0.md](docs/releases/v1.5.0.md) | v1.5.0 release notes: a 15-day starter course, saving a word by selecting it, click-a-word lookup from a local dictionary file (off by default), reporting errors in content, one-click save to the Mistake Notebook after "I missed it", migrations 025 and 026 |
 | [docs/releases/v1.4.1.md](docs/releases/v1.4.1.md) | v1.4.1 release notes (includes v1.4.0): earlier weeks in This week, better matching of earlier questions, an accent bar, dictation keys, loading a transcript or passage from a file, record totals and a JSONL download, saved words marked in Reading, a cloze round, Recall Practice across Concepts and repeated mistakes |
 | [docs/releases/v1.4.0.md](docs/releases/v1.4.0.md) | v1.4.0 release notes (released as part of v1.4.1): speaking transcription on a CUDA GPU, invite-only instance scripts, request body limits, local read-aloud and dictation, an unwired accounts experiment |

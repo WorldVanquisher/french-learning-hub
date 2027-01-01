@@ -1,6 +1,9 @@
+import { OperatorHint } from "../components/OperatorHint";
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
 import * as api from "../api/client";
+import { describeFailure } from "../signedOut";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
@@ -76,13 +79,12 @@ import { WordLookup } from "../components/WordLookup";
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
 
-const describe = (e: unknown) =>
-  e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e);
 
 // `refresh` re-reads without leaving the page: the data already on screen stays
 // until the new answer replaces it (and stays if the new read fails), so what the
 // learner has typed on that page is not thrown away by a read they did not ask for.
 function useLoad<T>(key: string, load: () => Promise<T>, epoch: number, refresh = 0): Load<T> {
+  const { t } = useI18n();
   const [state, setState] = useState<{ key: string; epoch: number; load: Load<T> }>({ key, epoch, load: { status: "loading" } });
   useEffect(() => {
     let active = true;
@@ -91,7 +93,7 @@ function useLoad<T>(key: string, load: () => Promise<T>, epoch: number, refresh 
       (e: unknown) =>
         active &&
         setState((prev) =>
-          refresh > 0 && prev.key === key && prev.epoch === epoch && prev.load.status === "ready" ? prev : { key, epoch, load: { status: "error", message: describe(e) } },
+          refresh > 0 && prev.key === key && prev.epoch === epoch && prev.load.status === "ready" ? prev : { key, epoch, load: { status: "error", message: describeFailure(t, e) } },
         ),
     );
     return () => {
@@ -158,31 +160,50 @@ export function Listening({
   openRequest,
   shown = true,
 }: { onOpenRecord?: (entryId: number) => void; openRequest?: { materialId: number; nonce: number; target?: NotebookTarget } | null; shown?: boolean } = {}) {
-  const [screen, setScreen] = useState<{ kind: "list" } | { kind: "lesson"; id: number }>({ kind: "list" });
+  // An open lesson is one history entry (sectionAddress.ts, ST-003); a reload
+  // opens the same lesson again.
+  const [screen, setScreen] = useState<{ kind: "list" } | { kind: "lesson"; id: number }>(() => {
+    const id = openedItem("listening");
+    return id === null ? { kind: "list" } : { kind: "lesson", id };
+  });
+  const [epoch, setEpoch] = useState(0);
+  const open = (id: number) => {
+    recordOpenedItem("listening", id);
+    setScreen({ kind: "lesson", id });
+  };
+  const toList = () => {
+    setEpoch((n) => n + 1);
+    setScreen({ kind: "list" });
+  };
+  useOpenedItemKept("listening", screen.kind === "list" ? null : screen.id);
+  useOpenedItemPop("listening", (id) => {
+    if (id === null) {
+      if (screen.kind !== "list") toList();
+    } else setScreen((s) => (s.kind === "lesson" && s.id === id ? s : { kind: "lesson", id }));
+  });
   // A Mistake Notebook link opens the lesson its item came from.
   useEffect(() => {
-    if (openRequest) setScreen({ kind: "lesson", id: openRequest.materialId });
+    if (openRequest) open(openRequest.materialId);
+    // Only a new request opens; `open` is recreated each render.
   }, [openRequest]);
-  const [epoch, setEpoch] = useState(0);
   return (
     <SectionShownContext.Provider value={shown}>
       <main className="listening">
         {screen.kind === "list" ? (
           <MaterialList
             epoch={epoch}
-            onOpen={(id) => setScreen({ kind: "lesson", id })}
-            onSaved={(id) => setScreen({ kind: "lesson", id })}
+            onOpen={open}
+            onSaved={open}
           />
         ) : (
           <LessonScreen
             key={screen.id}
             id={screen.id}
             onBack={() => {
-              setEpoch((n) => n + 1);
-              setScreen({ kind: "list" });
+              if (leaveOpenedItem("listening") === "replaced") toList();
             }}
             onOpenRecord={onOpenRecord}
-            onOpenLesson={(next) => setScreen({ kind: "lesson", id: next })}
+            onOpenLesson={open}
             target={openRequest && openRequest.materialId === screen.id ? openRequest.target ?? null : null}
           />
         )}
@@ -314,7 +335,7 @@ function TranscriptImport({ value, onChange }: { value: string; onChange: (next:
       const raw = await readFileText(file);
       if (request === newest.current) apply(convertSubtitles(raw), (count) => msg("listening.import.doneFile", { file: file.name, count }));
     } catch (e) {
-      if (request === newest.current) refuse(msg("listening.import.readFailed", { file: file.name, message: describe(e) }));
+      if (request === newest.current) refuse(msg("listening.import.readFailed", { file: file.name, message: describeFailure(t, e) }));
     }
   };
   const merge = () => {
@@ -417,7 +438,7 @@ function AddMaterialForm({ onSaved }: { onSaved: (id: number) => void }) {
     } catch (e) {
       setState({
         status: "error",
-        message: e instanceof NetworkError ? t("listening.add.unknown") : t("listening.add.failed", { message: describe(e) }),
+        message: e instanceof NetworkError ? t("listening.add.unknown") : t("listening.add.failed", { message: describeFailure(t, e) }),
       });
     }
   };
@@ -741,7 +762,7 @@ function ScriptUpdate({
       }
       setFlow({ step: "preview", preview, stale: false, sending: false, unknown: false, error: null });
     } catch (e) {
-      setFlow({ step: "failed", message: describe(e) });
+      setFlow({ step: "failed", message: describeFailure(t, e) });
     }
   };
   const confirm = async (preview: ListeningScriptUpdatePreview) => {
@@ -761,7 +782,7 @@ function ScriptUpdate({
       } else if (e instanceof NetworkError) {
         setFlow({ step: "preview", preview, stale: false, sending: false, unknown: true, error: null });
       } else {
-        setFlow({ step: "preview", preview, stale: false, sending: false, unknown: false, error: t("listening.revision.failed", { message: describe(e) }) });
+        setFlow({ step: "preview", preview, stale: false, sending: false, unknown: false, error: t("listening.revision.failed", { message: describeFailure(t, e) }) });
       }
     }
   };
@@ -1142,7 +1163,7 @@ function AddTranscriptForm({ id, onSaved }: { id: number; onSaved: () => void })
       await api.addListeningTranscript(id, text);
       onSaved();
     } catch (e) {
-      setError(e instanceof NetworkError ? t("listening.add.unknown") : t("listening.transcript.failed", { message: describe(e) }));
+      setError(e instanceof NetworkError ? t("listening.add.unknown") : t("listening.transcript.failed", { message: describeFailure(t, e) }));
       setSaving(false);
     }
   };
@@ -1216,7 +1237,7 @@ function PrepareSection({
         await check(key, confirm);
         return;
       }
-      setState({ status: "error", message: t("listening.prepare.failed", { message: describe(e) }) });
+      setState({ status: "error", message: t("listening.prepare.failed", { message: describeFailure(t, e) }) });
     }
   };
   const inProgress = latest?.state === "in_progress";
@@ -1225,7 +1246,10 @@ function PrepareSection({
     <section className="panel" aria-label={t("listening.prepare.region")}>
       <h3>{t("listening.prepare.heading")}</h3>
       {!enabled ? (
-        <p className="hint">{t("listening.prepare.disabled")}</p>
+        <>
+          <p className="hint">{t("listening.prepare.disabled")}</p>
+          <OperatorHint setting="LISTENING_PROVIDER=disabled" />
+        </>
       ) : inProgress ? (
         <div className="banner info" role="status">
           {t("listening.prepare.inProgress", { when: new Date(latest.started_at).toLocaleString() })}{" "}
@@ -1840,7 +1864,7 @@ function QuickSaveMissed({
       if (dup !== null) {
         setState({ status: "saved", entryId: dup, created: false, duplicate: true });
         onSaved();
-      } else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describe(e) });
+      } else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describeFailure(t, e) });
     }
   };
   if (state.status === "saved")
@@ -1925,7 +1949,7 @@ function SaveMissedPoint({
     } catch (e) {
       const dup = alreadySaved(e);
       if (dup !== null) setState({ status: "saved", entryId: dup, created: false, duplicate: true });
-      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describe(e) });
+      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describeFailure(t, e) });
     }
   };
   const fieldId = `listening-missed-${exercise.id}-${index}`;

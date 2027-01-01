@@ -57,6 +57,10 @@ func TestSavedPhrasesRoutes(t *testing.T) {
 	if path(out, "item", "source_lesson_id") != float64(1) {
 		t.Fatalf("source_lesson_id = %v, want 1 (passage 3 is in lesson 1)", path(out, "item", "source_lesson_id"))
 	}
+	// F37D-002: the version of the text it was selected in (passage 3 is version 3)
+	if path(out, "item", "source_version") != float64(3) {
+		t.Fatalf("source_version = %v, want 3", path(out, "item", "source_version"))
+	}
 	// repeat, spelled with another case: same item, no change
 	code, out = doJSON(t, http.MethodPost, u, strings.Replace(phraseBody, `"rendez-vous"`, `"Rendez-Vous"`, 1))
 	if code != 200 || out["changed"] != false || int64(path(out, "item", "id").(float64)) != id {

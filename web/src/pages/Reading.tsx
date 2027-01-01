@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { OperatorHint } from "../components/OperatorHint";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
+import type { ContinueItem } from "./ContinueLearning";
+import { StarterDayNext } from "./StarterCourse";
 import * as api from "../api/client";
+import { describeFailure } from "../signedOut";
+import { AboutThisPage, useNarrowScreen } from "../components/AboutThisPage";
+import { readKept, writeKept, dropKept } from "../keptText";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
 import { NotebookOrigin, notebookItemDomId, type NotebookTarget } from "../components/NotebookOrigin";
@@ -10,6 +17,7 @@ import { ContentReports } from "../components/ContentReports";
 import { ReportIssue } from "../components/ReportIssue";
 import { msg, useI18n, type MessageKey, type MessageRef } from "../i18n";
 import type {
+  ReadingAskedConcept,
   ReadingEvidence,
   ReadingExamples,
   ReadingExercise,
@@ -25,6 +33,7 @@ import type {
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef, useCaptureBody, useFocusWhen } from "./notebookLink";
 import { ARTICLE_LIMITS, checkArticle, convertArticle } from "./reading/articleFile";
+import { AskedMarksSwitch, useAskedMarks, withoutEvidence } from "./reading/AskedMarks";
 import { SavedWordsOpenScope, SavedWordsSwitch, SavedWordText, useSavedWords } from "./reading/SavedWordMarks";
 import { SavePhraseScope } from "./reading/SavePhraseScope";
 import { WordLookup } from "../components/WordLookup";
@@ -37,8 +46,9 @@ import { WordLookup } from "../components/WordLookup";
 // - The passage stays visible while the learner answers. Reference answers,
 //   explanations, wrong-answer reasons and evidence highlights stay hidden
 //   until "Reveal answers and evidence"; then each cited excerpt can be shown
-//   and highlighted in its paragraph. Answers and self-checks stay in
-//   component state: never sent, logged or stored. Practice, not an exam score.
+//   and highlighted in its paragraph. Answers are never sent or logged; typed
+//   answers are kept on this device only (keptText.ts) so a reload keeps them.
+//   Self-checks stay in component state. Practice, not an exam score.
 // - Preparing an exercise for a learner passage is one explicit request under
 //   a key, with the Listening recovery rules (look a lost response up first;
 //   an unknown outcome needs an acknowledged retry; nothing retries itself).
@@ -49,16 +59,15 @@ import { WordLookup } from "../components/WordLookup";
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
 
-const describe = (e: unknown) =>
-  e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e);
 
 function useLoad<T>(key: string, load: () => Promise<T>, epoch: number): Load<T> {
+  const { t } = useI18n();
   const [state, setState] = useState<{ key: string; epoch: number; load: Load<T> }>({ key, epoch, load: { status: "loading" } });
   useEffect(() => {
     let active = true;
     load().then(
       (data) => active && setState({ key, epoch, load: { status: "ready", data } }),
-      (e: unknown) => active && setState({ key, epoch, load: { status: "error", message: describe(e) } }),
+      (e: unknown) => active && setState({ key, epoch, load: { status: "error", message: describeFailure(t, e) } }),
     );
     return () => {
       active = false;
@@ -89,26 +98,52 @@ const failureKey: Record<ReadingFailureCode, MessageKey> = {
 export function Reading({
   onOpenRecord,
   openRequest,
-}: { onOpenRecord?: (entryId: number) => void; openRequest?: { lessonId: number; nonce: number; target?: NotebookTarget } | null } = {}) {
-  const [screen, setScreen] = useState<{ kind: "list" } | { kind: "lesson"; id: number }>({ kind: "list" });
+  onOpenStarter,
+}: {
+  onOpenRecord?: (entryId: number) => void;
+  openRequest?: { lessonId: number; nonce: number; target?: NotebookTarget } | null;
+  // Opens another part of a starter course day (the end of a starter reading, DF-002).
+  onOpenStarter?: (item: ContinueItem) => void;
+} = {}) {
+  // An open lesson is one history entry (sectionAddress.ts, ST-003), and a
+  // reload opens the same lesson again (ST-002).
+  const [screen, setScreen] = useState<{ kind: "list" } | { kind: "lesson"; id: number }>(() => {
+    const id = openedItem("reading");
+    return id === null ? { kind: "list" } : { kind: "lesson", id };
+  });
+  const [epoch, setEpoch] = useState(0);
+  const open = (id: number) => {
+    recordOpenedItem("reading", id);
+    setScreen({ kind: "lesson", id });
+  };
+  const toList = () => {
+    setEpoch((n) => n + 1);
+    setScreen({ kind: "list" });
+  };
+  useOpenedItemKept("reading", screen.kind === "list" ? null : screen.id);
+  useOpenedItemPop("reading", (id) => {
+    if (id === null) {
+      if (screen.kind !== "list") toList();
+    } else setScreen((s) => (s.kind === "lesson" && s.id === id ? s : { kind: "lesson", id }));
+  });
   // A Mistake Notebook link opens the lesson its item came from.
   useEffect(() => {
-    if (openRequest) setScreen({ kind: "lesson", id: openRequest.lessonId });
+    if (openRequest) open(openRequest.lessonId);
+    // Only a new request opens; `open` is recreated each render.
   }, [openRequest]);
-  const [epoch, setEpoch] = useState(0);
   return (
     <main className="reading">
       {screen.kind === "list" ? (
-        <LessonList epoch={epoch} onOpen={(id) => setScreen({ kind: "lesson", id })} />
+        <LessonList epoch={epoch} onOpen={open} />
       ) : (
         <LessonScreen
           key={screen.id}
           id={screen.id}
           onBack={() => {
-            setEpoch((n) => n + 1);
-            setScreen({ kind: "list" });
+            if (leaveOpenedItem("reading") === "replaced") toList();
           }}
           onOpenRecord={onOpenRecord}
+          onOpenStarter={onOpenStarter}
           target={openRequest && openRequest.lessonId === screen.id ? openRequest.target ?? null : null}
         />
       )}
@@ -173,7 +208,7 @@ function ExamplesPanel({ examples, onOpen }: { examples: Load<ReadingExamples>; 
       const v = await api.importReadingExample(passageId);
       onOpen(v.lesson.id);
     } catch (e) {
-      setError(e instanceof NetworkError ? t("reading.examples.unknown") : t("reading.examples.failed", { message: describe(e) }));
+      setError(e instanceof NetworkError ? t("reading.examples.unknown") : t("reading.examples.failed", { message: describeFailure(t, e) }));
       setBusy(null);
     }
   };
@@ -251,7 +286,7 @@ function ArticleImport({ draft, onChange }: { draft: PassageDraft; onChange: (ne
     try {
       raw = await readFileText(file);
     } catch (e) {
-      if (request === newest.current) refuse(msg("reading.import.readFailed", { file: file.name, message: describe(e) }));
+      if (request === newest.current) refuse(msg("reading.import.readFailed", { file: file.name, message: describeFailure(t, e) }));
       return;
     }
     if (request !== newest.current) return;
@@ -351,7 +386,7 @@ function AddPassageForm({ onSaved }: { onSaved: (id: number) => void }) {
       const v = await api.createReading({ title, text, source_url: link });
       onSaved(v.lesson.id);
     } catch (e) {
-      setState({ status: "error", message: e instanceof NetworkError ? t("reading.add.unknown") : t("reading.add.failed", { message: describe(e) }) });
+      setState({ status: "error", message: e instanceof NetworkError ? t("reading.add.unknown") : t("reading.add.failed", { message: describeFailure(t, e) }) });
     }
   };
   return (
@@ -392,11 +427,13 @@ function LessonScreen({
   id,
   onBack,
   onOpenRecord,
+  onOpenStarter,
   target = null,
 }: {
   id: number;
   onBack: () => void;
   onOpenRecord?: (entryId: number) => void;
+  onOpenStarter?: (item: ContinueItem) => void;
   target?: NotebookTarget | null;
 }) {
   const { t } = useI18n();
@@ -408,6 +445,18 @@ function LessonScreen({
   const [marksRetry, setMarksRetry] = useState(0);
   const passageEmpty = lesson.status === "ready" && lesson.data.passage.segments.every((s) => !s.text.trim());
   const words = useSavedWords(marksOn && !passageEmpty, marksRetry);
+  // "Mark the structures I asked about": off by default, read only once it is on.
+  // Until the shown exercise's answers are revealed, its evidence stays unmarked.
+  const [askedOn, setAskedOn] = useState(false);
+  const [askedRetry, setAskedRetry] = useState(0);
+  const [revealedId, setRevealedId] = useState<number | null>(null);
+  const passageId = lesson.status === "ready" ? lesson.data.passage.id : 0;
+  const asked = useAskedMarks(id, passageId, askedOn && lesson.status === "ready" && !passageEmpty, askedRetry);
+  const shownExercise = lesson.status === "ready" ? (lesson.data.exercises.find((e) => e.passage_id === lesson.data.passage.id && e.status === "completed") ?? null) : null;
+  const hiddenEvidence = useMemo(
+    () => (shownExercise && revealedId !== shownExercise.id ? (shownExercise.content?.items.flatMap((i) => i.evidence) ?? []) : []),
+    [shownExercise, revealedId],
+  );
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), [lesson.status]);
   const back = (
@@ -458,14 +507,16 @@ function LessonScreen({
             </a>
           ) : null}
         </div>
-        <p className="hint">
-          {v.lesson.pack_passage_id?.startsWith(STARTER_PACK_PREFIX)
-            ? t("reading.lesson.starter")
-            : v.lesson.origin === "authored"
-            ? t("reading.lesson.authored")
-            : t("reading.lesson.version", { version: v.passage.version, count: v.passage.segments.length })}
-        </p>
-        <p className="hint">{t("reading.practiceNotice")}</p>
+        <AboutThisPage>
+          <p className="hint">
+            {v.lesson.pack_passage_id?.startsWith(STARTER_PACK_PREFIX)
+              ? t("reading.lesson.starter")
+              : v.lesson.origin === "authored"
+              ? t("reading.lesson.authored")
+              : t("reading.lesson.version", { version: v.passage.version, count: v.passage.segments.length })}
+          </p>
+          <p className="hint">{t("reading.practiceNotice")}</p>
+        </AboutThisPage>
       </section>
       {target ? <NotebookOrigin skill="reading" target={target} shownExerciseId={current?.id ?? null} currentVersion={v.passage.version} /> : null}
       <div className="reading-layout">
@@ -475,6 +526,7 @@ function LessonScreen({
           passage={v.passage}
           highlight={highlight}
           marks={{ on: marksOn, set: setMarksOn, words, empty: passageEmpty, retry: () => setMarksRetry((n) => n + 1), onOpenRecord }}
+          asked={{ on: askedOn, set: setAskedOn, state: asked, hidden: hiddenEvidence, retry: () => setAskedRetry((n) => n + 1) }}
         />
         <div>
           {lastFailed && !current ? (
@@ -489,6 +541,7 @@ function LessonScreen({
               exercise={current}
               onShow={showIn}
               onHide={() => setHighlight(null)}
+              onReveal={() => setRevealedId(current.id)}
               onOpenRecord={onOpenRecord}
               targetItem={target && target.exerciseId === current.id ? target.item : null}
             />
@@ -503,6 +556,7 @@ function LessonScreen({
           )}
         </div>
       </div>
+      {onOpenStarter && v.lesson.pack_passage_id?.startsWith(STARTER_PACK_PREFIX) ? <StarterDayNext lessonId={v.lesson.id} onOpen={onOpenStarter} /> : null}
     </div>
   );
 }
@@ -518,26 +572,46 @@ function PassageView({
   passage,
   highlight,
   marks,
+  asked,
 }: {
   lessonId: number;
   title: string;
   passage: ReadingPassage;
   highlight: Highlight;
   marks: { on: boolean; set: (on: boolean) => void; words: ReturnType<typeof useSavedWords>; empty: boolean; retry: () => void; onOpenRecord?: (entryId: number) => void };
+  asked: { on: boolean; set: (on: boolean) => void; state: ReturnType<typeof useAskedMarks>; hidden: ReadingEvidence[]; retry: () => void };
 }) {
   const { t } = useI18n();
-  // At wide widths the passage scrolls by itself and holds nothing focusable.
-  return (
-    <section className="panel reading-passage" aria-label={t("reading.passage.region")} tabIndex={0}>
-      <h3>{t("reading.passage.heading")}</h3>
+  const narrow = useNarrowScreen();
+  // Each paragraph's asked spans, without the evidence still hidden; stable while
+  // nothing changes, so the paragraphs' marks are not recomputed on every render.
+  const askedBySegment = useMemo(() => {
+    const out = new Map<string, { spans: ReturnType<typeof withoutEvidence>; concepts: Map<number, ReadingAskedConcept> }>();
+    if (asked.state.status !== "ready") return out;
+    for (const s of passage.segments) {
+      out.set(s.id, { spans: withoutEvidence(asked.state.bySegment.get(s.id) ?? [], s.text, s.id, asked.hidden), concepts: asked.state.concepts });
+    }
+    return out;
+  }, [asked.state, asked.hidden, passage]);
+  // On a phone the passage comes first and its tools follow it (ST-004).
+  const tools = (
+    <>
       <ReportIssue
         target={{ kind: "reading", contentId: String(lessonId), title, location: `passage v${passage.version}`, excerpt: passage.segments[0]?.text }}
         where={t("report.where.passage")}
       />
       <SavedWordsSwitch on={marks.on} onChange={marks.set} words={marks.words} passageEmpty={marks.empty} onRetry={marks.retry} />
+      <AskedMarksSwitch on={asked.on} onChange={asked.set} asked={asked.state} passageEmpty={marks.empty} evidenceHidden={asked.hidden.length > 0} onRetry={asked.retry} />
+    </>
+  );
+  // At wide widths the passage scrolls by itself and holds nothing focusable.
+  return (
+    <section className="panel reading-passage" aria-label={t("reading.passage.region")} tabIndex={0}>
+      <h3>{t("reading.passage.heading")}</h3>
+      {narrow ? null : tools}
       <WordLookup>
       <SavePhraseScope kind="reading" sourceId={passage.id}>
-      <SavedWordsOpenScope words={marks.words}>
+      <SavedWordsOpenScope words={marks.words} askedOn={asked.state.status === "ready"}>
       {passage.segments.map((s) => {
         const hit = highlight && highlight.segment === s.id ? s.text.indexOf(highlight.excerpt) : -1;
         return (
@@ -549,6 +623,7 @@ function PassageView({
                 text={s.text}
                 words={marks.words}
                 cut={hit >= 0 && highlight ? { start: hit, end: hit + highlight.excerpt.length } : null}
+                asked={askedBySegment.get(s.id) ?? null}
                 onOpenRecord={marks.onOpenRecord}
               />
             </span>
@@ -558,6 +633,7 @@ function PassageView({
       </SavedWordsOpenScope>
       </SavePhraseScope>
       </WordLookup>
+      {narrow ? tools : null}
     </section>
   );
 }
@@ -605,7 +681,7 @@ function PrepareSection({
         await check(key, confirm);
         return;
       }
-      setState({ status: "error", message: t("reading.prepare.failed", { message: describe(e) }) });
+      setState({ status: "error", message: t("reading.prepare.failed", { message: describeFailure(t, e) }) });
     }
   };
   const inProgress = latest?.state === "in_progress";
@@ -614,7 +690,10 @@ function PrepareSection({
     <section className="panel" aria-label={t("reading.prepare.region")}>
       <h3>{t("reading.prepare.heading")}</h3>
       {!enabled ? (
-        <p className="hint">{t("reading.prepare.disabled")}</p>
+        <>
+          <p className="hint">{t("reading.prepare.disabled")}</p>
+          <OperatorHint setting="READING_PROVIDER=disabled" />
+        </>
       ) : inProgress ? (
         <div className="banner info" role="status">
           {t("reading.prepare.inProgress")}{" "}
@@ -666,6 +745,7 @@ function ExerciseView({
   exercise,
   onShow,
   onHide,
+  onReveal,
   onOpenRecord,
   targetItem = null,
 }: {
@@ -673,18 +753,32 @@ function ExerciseView({
   exercise: ReadingExercise;
   onShow: (e: ReadingEvidence) => void;
   onHide: () => void;
+  onReveal?: () => void;
   onOpenRecord?: (entryId: number) => void;
   targetItem?: number | null;
 }) {
   const { t, tn } = useI18n();
   const content = exercise.content!;
-  const [answers, setAnswers] = useState<string[]>(() => content.items.map(() => ""));
+  // Typed answers are kept on this device (keptText.ts, ST-002) so a reload does
+  // not lose them; they are never sent, and they expire like any kept text.
+  const keptKey = `reading:${view.lesson.id}:${exercise.id}`;
+  const [kept] = useState(() => {
+    const k = readKept<string[]>(keptKey);
+    return Array.isArray(k) && k.length === content.items.length && k.every((a) => typeof a === "string") && k.some((a) => a !== "") ? k : null;
+  });
+  const [answers, setAnswers] = useState<string[]>(() => kept ?? content.items.map(() => ""));
+  const restored = kept !== null && answers.some((a) => a !== "");
+  useEffect(() => {
+    if (answers.some((a) => a !== "")) writeKept(keptKey, answers);
+    else dropKept(keptKey);
+  }, [keptKey, answers]);
   const [revealed, setRevealed] = useState(false);
   const [checks, setChecks] = useState<Record<number, SelfCheck>>({});
   return (
     <section className="panel listening-exercise" aria-label={t("reading.exercise.region")}>
       <h3>{t("reading.exercise.heading")}</h3>
       <p className="hint">{t(revealed ? "reading.exercise.revealedHint" : "reading.exercise.hint")}</p>
+      {restored ? <p className="hint kept-restored">{t("app.kept.restored")}</p> : null}
       <ol className="listening-items">
         {content.items.map((item, i) => (
           <li
@@ -726,7 +820,14 @@ function ExerciseView({
       </ol>
       {!revealed ? (
         <div className="actions">
-          <button type="button" className="primary" onClick={() => setRevealed(true)}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setRevealed(true);
+              onReveal?.();
+            }}
+          >
             {t("reading.reveal")}
           </button>
         </div>
@@ -914,7 +1015,7 @@ function QuickSaveMissed({
       if (dup !== null) {
         setState({ status: "saved", entryId: dup, created: false, duplicate: true });
         onSaved();
-      } else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describe(e) });
+      } else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describeFailure(t, e) });
     }
   };
   if (state.status === "saved")
@@ -1002,7 +1103,7 @@ function SaveMissedPoint({
     } catch (e) {
       const dup = alreadySaved(e);
       if (dup !== null) setState({ status: "saved", entryId: dup, created: false, duplicate: true });
-      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describe(e) });
+      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describeFailure(t, e) });
     }
   };
   const fieldId = `reading-missed-${exercise.id}-${index}`;

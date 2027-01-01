@@ -117,7 +117,13 @@ function offsetIn(unit: HTMLElement, container: Node, offset: number): number {
 
 export function pickSelection(root: HTMLElement, sel: Selection | null): PickResult {
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return { ok: false, reason: "none" };
-  const range = sel.getRangeAt(0);
+  return pickRange(root, sel.getRangeAt(0));
+}
+
+// pickRange: the same reading of a DOM range that is not the page's selection (a word tapped for the dictionary,
+// components/lookupSlot.ts), so the lookup panel can offer to save it without selecting it.
+export function pickRange(root: HTMLElement, range: Range): PickResult {
+  if (range.collapsed) return { ok: false, reason: "none" };
   if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return { ok: false, reason: "outside" };
   const a = unitOf(range.startContainer);
   const b = unitOf(range.endContainer);

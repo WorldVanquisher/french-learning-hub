@@ -94,6 +94,11 @@ services:
       FLH_AUTH_SESSION_TTL: ${FLH_AUTH_SESSION_TTL:-}
       FLH_AUTH_COOKIE_SECURE: ${FLH_AUTH_COOKIE_SECURE:-}
       FLH_AUTH_TRUSTED_PROXIES: ${FLH_AUTH_TRUSTED_PROXIES:-}
+      # Local dictionary (docs/DICTIONARY.md): off unless FLH_DICTIONARY_FILE names a
+      # file on this machine. Then the server reads the path below, where
+      # scripts/daily/compose.dictionary.yaml mounts that one file read-only; when
+      # it is not set, the value is empty, nothing is mounted and nothing is read.
+      FLH_DICTIONARY_FILE: ${FLH_DICTIONARY_FILE:+/run/flh-dictionary/dictionary.jsonl}
     volumes:
       # Persistent SQLite directory. It must already exist and be writable by
       # FLH_UID; it is never created automatically (Docker would create it as

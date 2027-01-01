@@ -22,9 +22,7 @@ EXCLUDED = {
     "LISTEN_HOST": "the container listens on every interface inside its network; compose publishes 127.0.0.1 only",
     # R6-WB-003 migration gate: the daily path is the backup marker written by flh-daily.sh up (R6-REL-059).
     "FLH_MIGRATE": "manual escape hatch for the migration gate; the daily wrapper writes the backup marker instead",
-    # Local dictionary (v1.5.0): the stock compose.yaml mounts no dictionary file, so the setting would point at nothing
-    # inside the container; a Compose override that mounts the file and sets it is the documented way (docs/DICTIONARY.md).
-    "FLH_DICTIONARY_FILE": "needs a file inside the container; the stock compose.yaml mounts none, an override adds both",
+    # FLH_DICTIONARY_FILE is forwarded since F38B-003 (off unless set; scripts/daily/compose.dictionary.yaml mounts the file).
     # FLH_AUTH_* are forwarded since R6-REL-053 (sign-in adopted as an opt-in mode, R6-REL-052).
 }
 
@@ -51,6 +49,15 @@ def forwarded():
     env = re.search(r"^    environment:\n((?:^      .*\n)+)", m.group(1), re.M)
     assert env, "the app service has no environment block"
     return dict(re.findall(r"^      ([A-Z][A-Z0-9_]+):\s*(.*)$", env.group(1), re.M))
+
+
+def interpolate(value, env):
+    """Compose's ${NAME:-default} and ${NAME:+replacement} for one value (enough for the checks here)."""
+    def one(m):
+        name, op, arg = m.group(1), m.group(2), m.group(3)
+        v = env.get(name, "")
+        return (arg if v else "") if op == ":+" else (v or arg)
+    return re.sub(r"\$\{([A-Z][A-Z0-9_]+)(:-|:\+)([^}]*)\}", one, value)
 
 
 class ComposeForwarding(unittest.TestCase):
@@ -81,6 +88,25 @@ class ComposeForwarding(unittest.TestCase):
             layer = fh.read()
         for needle in ("target: /run/flh-auth", "read_only: true", "create_host_path: false", "${FLH_AUTH_SECRETS_DIR:?"):
             self.assertIn(needle, layer)
+
+    def test_dictionary_is_off_unless_set_and_mounted_read_only_by_its_layer(self):
+        # F38B-003: unset -> the server sees an empty value (off) and compose.yaml mounts nothing for it;
+        # set -> the server reads the fixed container path, where the layer mounts that one host file read-only.
+        target = "/run/flh-dictionary/dictionary.jsonl"
+        self.assertEqual(forwarded()["FLH_DICTIONARY_FILE"], "${FLH_DICTIONARY_FILE:+%s}" % target)
+        self.assertEqual(interpolate(forwarded()["FLH_DICTIONARY_FILE"], {}), "")
+        self.assertEqual(interpolate(forwarded()["FLH_DICTIONARY_FILE"], {"FLH_DICTIONARY_FILE": "/srv/fr.jsonl"}), target)
+        with open(os.path.join(REPO, "compose.yaml"), encoding="utf-8") as fh:
+            self.assertNotIn("flh-dictionary", fh.read().split("    volumes:", 1)[1], "compose.yaml itself must not mount the dictionary")
+        with open(os.path.join(REPO, "scripts", "daily", "compose.dictionary.yaml"), encoding="utf-8") as fh:
+            layer = fh.read()
+        for needle in ("target: " + target, "read_only: true", "create_host_path: false", "source: ${FLH_DICTIONARY_FILE:?"):
+            self.assertIn(needle, layer)
+        with open(os.path.join(REPO, "scripts", "daily", "flh-daily.sh"), encoding="utf-8") as fh:
+            wrapper = fh.read()
+        self.assertIn('DICT_FILE="$REPO/scripts/daily/compose.dictionary.yaml"', wrapper)
+        self.assertIn('if [ -n "$dict_file" ]; then', wrapper)
+        self.assertIn('PROJECT_ARGS+=(-f "$DICT_FILE")', wrapper)
 
     def test_extractor_contract_defaults_to_the_servers_choice(self):
         # R6-REL-062: extraction's EXTRACTOR_CONTRACT (R6-EXT-056) is forwarded empty, so the server default holds.

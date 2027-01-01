@@ -52,4 +52,5 @@ export const messages = {
   "notePractice.blankBeforeApprove.one": "{count} draft has no question yet. Write one, then approve: focus is on it.",
   "notePractice.blankBeforeApprove.other": "{count} drafts have no question yet. Write them, then approve: focus is on the first.",
   "notePractice.run.back": "Back to the approved drafts",
+  "notePractice.kept.restored": "Your practice drafts and answers from earlier on this device are back. Drafts whose record changed since were left out; make them again from the current record.",
 } satisfies Record<string, string>;

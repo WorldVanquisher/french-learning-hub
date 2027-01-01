@@ -24,6 +24,30 @@ const answers: Record<string, Partial<DictionaryLookup> & { entries?: Dictionary
   "l’eau": { found: true, match: "after_elision", entries: [{ word: "eau", pos: "nom", meanings: ["water"] }] },
   paques: { found: true, match: "accent_folded", entries: [{ word: "Pâques", pos: "", meanings: ["Easter"] }] },
   "se rendre": { found: true, match: "exact", entries: [{ word: "se rendre", pos: "verbe", meanings: ["to go"] }] },
+  ils: {
+    found: true,
+    match: "inflected",
+    entries: [
+      { word: "il", pos: "pron", meanings: ["he"] },
+      { word: "ilre", pos: "", meanings: ["a second base word, for this test"] },
+    ],
+    forms: [
+      { lemma: "il", of: "ils", rules: ["plural"], entries: [{ word: "il", pos: "pron", meanings: ["he"] }] },
+      { lemma: "ilre", of: "ils", rules: ["verb_re"], entries: [{ word: "ilre", pos: "", meanings: ["a second base word, for this test"] }] },
+    ],
+  },
+  arrive: {
+    found: true,
+    match: "inflected",
+    entries: [{ word: "arriver", pos: "verbe", meanings: ["to arrive"] }],
+    forms: [{ lemma: "arriver", of: "arrive", rules: ["verb_er"], entries: [{ word: "arriver", pos: "verbe", meanings: ["to arrive"] }] }],
+  },
+  a: {
+    found: true,
+    match: "accent_folded",
+    entries: [{ word: "à", pos: "prép", meanings: ["to"] }],
+    forms: [{ lemma: "avoir", of: "a", rules: ["irregular_verb"], entries: [{ word: "avoir", pos: "verbe", meanings: ["to have"] }] }],
+  },
 };
 
 function serve(st: DictionaryStatus | "fail", lookupFails = false) {
@@ -37,7 +61,7 @@ function serve(st: DictionaryStatus | "fail", lookupFails = false) {
       if (lookupFails) return json(500, { error: "lookup down" });
       const word = url.searchParams.get("word") ?? "";
       const a = answers[word.toLowerCase()] ?? answers[word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")];
-      return json(200, { schema_version: "dictionary_lookup_v1", word, normalized: word, found: !!a?.found, match: a?.match ?? "", entries: a?.entries ?? [] });
+      return json(200, { schema_version: "dictionary_lookup_v1", word, normalized: word, found: !!a?.found, match: a?.match ?? "", entries: a?.entries ?? [], forms: a?.forms ?? [] });
     }
     return json(404, { error: "unexpected " + url.pathname });
   }) as unknown as typeof fetch;
@@ -180,7 +204,7 @@ describe("WordLookup", () => {
     const card = await screen.findByRole("group", { name: "Meaning of rendre" });
     expect(within(card).getByText("verbe")).toBeTruthy();
     expect(within(card).getByText("to give back")).toBeTruthy();
-    expect(calls).toContain("/api/dictionary/lookup?word=rendre");
+    expect(calls).toContain("/api/dictionary/lookup?word=rendre&before=veulent");
     fireEvent.click(within(card).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("group", { name: /Meaning of/ })).toBeNull();
   });
@@ -192,7 +216,7 @@ describe("WordLookup", () => {
     caretAt("l’eau", 2);
     fireEvent.click(screen.getByTestId("fr"));
     const card = await screen.findByRole("group", { name: /Meaning of l’eau/ });
-    expect(calls).toContain("/api/dictionary/lookup?word=l%E2%80%99eau");
+    expect(calls).toContain("/api/dictionary/lookup?word=l%E2%80%99eau&before=rendre");
     expect(card.textContent).toContain("the word after the apostrophe");
     expect(card.textContent).toContain("water");
   });
@@ -216,8 +240,51 @@ describe("WordLookup", () => {
     fireEvent.click(screen.getByTestId("fr"));
     const card = await screen.findByRole("group", { name: "Meaning of veulent" });
     expect(card.textContent).toContain("“veulent” is not in the dictionary");
-    expect(card.textContent).toContain("not reduced to their base word");
+    expect(card.textContent).toContain("local spelling rules (plurals, feminine forms, verb endings) lead to no entry");
     expect(card.querySelector("ol")).toBeNull();
+  });
+
+  it("names the base word and the rule when a word-form rule found it", async () => {
+    serve(status("ready"));
+    page();
+    await screen.findByText(/3 entries/);
+    caretAt("arrive");
+    fireEvent.click(screen.getByTestId("fr"));
+    const card = await screen.findByRole("group", { name: "Meaning of arrive" });
+    expect(card.textContent).toContain("“arrive” is not in the dictionary as written");
+    expect(card.textContent).toContain("A form of “arriver”");
+    expect(within(card).getByText("-er verb ending")).toBeTruthy();
+    expect(within(card).getByText("to arrive")).toBeTruthy();
+  });
+
+  it("shows every base word when the rules allow several, and says so", async () => {
+    serve(status("ready"));
+    page();
+    await screen.findByText(/3 entries/);
+    caretAt("Ils");
+    fireEvent.click(screen.getByTestId("fr"));
+    const card = await screen.findByRole("group", { name: "Meaning of Ils" });
+    expect(card.textContent).toContain("any of these 2 words");
+    expect(card.textContent).toContain("A form of “il”");
+    expect(card.textContent).toContain("A form of “ilre”");
+    expect(within(card).getByText("plural")).toBeTruthy();
+    expect(within(card).getByText("-re verb ending")).toBeTruthy();
+    expect(card.querySelectorAll(".word-lookup-entry")).toHaveLength(2);
+  });
+
+  it("says when a found word may also be a form of another word, in Chinese too", async () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
+    serve(status("ready"));
+    page();
+    await screen.findByText(/3 条/);
+    const input = screen.getByRole("textbox", { name: "要查的词" });
+    fireEvent.change(input, { target: { value: "a" } });
+    fireEvent.submit(input.closest("form")!);
+    const card = await screen.findByRole("group", { name: "a 的释义" });
+    expect(card.textContent).toContain("忽略重音后找到了“à”");
+    expect(card.textContent).toContain("“a”也可能是另一个词的变形");
+    expect(card.textContent).toContain("“avoir”的变形");
+    expect(within(card).getByText("不规则动词表")).toBeTruthy();
   });
 
   it("does nothing for clicks outside French text, on buttons and links, or in punctuation", async () => {
@@ -272,7 +339,7 @@ describe("WordLookup", () => {
     sel.removeAllRanges();
     sel.addRange(range);
     fireEvent.click(screen.getByRole("button", { name: "Look up the selected text" }));
-    await waitFor(() => expect(calls).toContain("/api/dictionary/lookup?word=rendre+l%E2%80%99eau"));
+    await waitFor(() => expect(calls).toContain("/api/dictionary/lookup?word=rendre+l%E2%80%99eau&before=veulent"));
   });
 
   it("asks for a selection when there is none", async () => {
@@ -283,6 +350,36 @@ describe("WordLookup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Look up the selected text" }));
     expect(screen.getByText("Select a word or a short phrase in the text first.")).toBeTruthy();
     expect(calls.filter((c) => c.includes("/lookup"))).toEqual([]);
+  });
+
+  // F37E-002: a selection or a typed query of punctuation only (a double-clicked comma, «) is not a word: nothing is
+  // asked, and a sentence says why instead of "not in the dictionary".
+  it("does not look up punctuation only, and says it is not a word", async () => {
+    const calls = serve(status("ready"));
+    page();
+    await screen.findByText(/3 entries/);
+    const node = screen.getByTestId("fr").firstChild as Text;
+    const sel = window.getSelection()!;
+    const range = document.createRange();
+    range.setStart(node, TEXT.indexOf("."));
+    range.setEnd(node, TEXT.indexOf(".") + 1);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    fireEvent.click(screen.getByTestId("fr"));
+    expect(screen.getByText("“.” is punctuation, not a word: click or select a word.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Look up the selected text" }));
+    expect(screen.getByText("“.” is punctuation, not a word: click or select a word.")).toBeTruthy();
+    const box = screen.getByRole("textbox", { name: "Word to look up" });
+    fireEvent.change(box, { target: { value: " « , » " } });
+    fireEvent.submit(box.closest("form")!);
+    expect(screen.getByText("“« , »” is punctuation, not a word: click or select a word.")).toBeTruthy();
+    expect(calls.filter((c) => c.includes("/lookup"))).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    // A word next to punctuation is still looked up.
+    fireEvent.change(box, { target: { value: "rendre" } });
+    fireEvent.submit(box.closest("form")!);
+    await screen.findByRole("group", { name: "Meaning of rendre" });
+    expect(screen.queryByText(/is punctuation/)).toBeNull();
   });
 
   it("shows a failed lookup as an error and keeps the text", async () => {
@@ -302,7 +399,7 @@ describe("WordLookup", () => {
     const node = screen.getByTestId("fr").firstChild as Text;
     (document as unknown as Record<string, unknown>).caretRangeFromPoint = () => ({ startContainer: node, startOffset: TEXT.indexOf("rendre") + 2 });
     fireEvent.click(screen.getByTestId("fr"));
-    await waitFor(() => expect(calls).toContain("/api/dictionary/lookup?word=rendre"));
+    await waitFor(() => expect(calls).toContain("/api/dictionary/lookup?word=rendre&before=veulent"));
   });
 
   it("is in Chinese when the interface is", async () => {

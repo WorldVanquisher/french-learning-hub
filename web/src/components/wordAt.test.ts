@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { wordAt } from "./wordAt";
+import { wordAt, wordBefore, wordSpanAt } from "./wordAt";
 
 describe("wordAt", () => {
   const text = "Ils se sont rendus à l’eau, aujourd'hui peut-être.";
@@ -26,5 +26,16 @@ describe("wordAt", () => {
     expect(wordAt("eau, mer", 3)).toBe("eau"); // caret right after the word, before the comma
     expect(wordAt("'eau'", 2)).toBe("eau");
     expect(wordAt("", 0)).toBeNull();
+  });
+
+  it("finds the word in front, across spaces only (the server decides whether it is an article)", () => {
+    const t = "Vois la tire. Le\u00a0reste, l’arrivée";
+    const start = (w: string) => wordSpanAt(t, t.indexOf(w) + 1)![0];
+    expect(wordBefore(t, start("tire"))).toBe("la");
+    expect(wordBefore(t, start("reste"))).toBe("Le"); // a no-break space
+    expect(wordBefore(t, start("Le"))).toBeNull(); // a full stop comes first
+    expect(wordBefore(t, start("l’arrivée"))).toBeNull(); // a comma comes first; l’ stays in the word
+    expect(wordBefore(t, 0)).toBeNull();
+    expect(wordSpanAt(t, t.indexOf(" "))).toEqual([0, 4]);
   });
 });

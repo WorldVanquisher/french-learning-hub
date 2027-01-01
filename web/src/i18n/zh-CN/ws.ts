@@ -9,5 +9,6 @@ export const messages: Record<keyof typeof en, string> = {
   "ws.group.practice": "练习",
   "ws.group.curation": "整理与研究",
   "ws.settings": "显示设置",
+  "ws.settings.toggle": "设置",
   "ws.skip": "跳到本节内容",
 };

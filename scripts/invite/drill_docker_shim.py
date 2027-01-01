@@ -154,8 +154,13 @@ def main():
             "ports": [{"published": env["FLH_HOST_PORT"]}]}},
             "networks": {"default": {"ipam": {"config": [{"subnet": subnet, "gateway": gateway}]}}}}))
     elif verb == "ps":
-        if alive(record(project)) or ("--status" not in rest and record(project)):
+        # A process is never in Docker's state "created" (flh-daily.sh up removes such containers, UWA-002).
+        if "created" in rest:
+            pass
+        elif alive(record(project)) or ("--status" not in rest and record(project)):
             print(project)
+    elif verb == "build":  # the server binary is built by drill.py (SHIM_SERVER); nothing to build here
+        pass
     elif verb in ("up", "start", "restart"):
         if verb == "up" and not claim_network(project):
             return 1

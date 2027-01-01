@@ -154,6 +154,12 @@ export interface SpeakingExerciseView {
   // always sends it (null otherwise); optional here so hand-built test views
   // in other lanes' files need no change.
   current_prompt?: SpeakingCurrentPrompt | null;
+  // The set prompt's authorship ("authored" or "machine_unreviewed"; null once
+  // the set no longer has it) and its briefs (only while pack_status is
+  // "current"). Always sent; optional so hand-built test views need no change.
+  authorship?: SpeakingAuthorship | null;
+  brief_en?: string | null;
+  brief_zh?: string | null;
   providers: SpeakingProviders;
   limits: SpeakingLimits;
   word_convention: string;
@@ -170,7 +176,14 @@ export interface SpeakingPrompt {
   seconds_max: number;
   started_exercise_id: number | null;
   started_pack_status: SpeakingPackStatus | null;
+  // "machine_unreviewed": machine-written, no teacher has reviewed it. Always
+  // sent; optional so hand-built test lists need no change.
+  authorship?: SpeakingAuthorship;
+  brief_en?: string | null; // what the task asks, in English
+  brief_zh?: string | null; // the same in Chinese
 }
+
+export type SpeakingAuthorship = "authored" | "machine_unreviewed";
 
 export interface SpeakingPrompts {
   set: string;

@@ -33,7 +33,9 @@ export function LearningWeekRecent({ epoch = 0 }: { epoch?: number }) {
 
 function RecentWeeks({ epoch }: { epoch: number }) {
   const { t, tp, locale } = useI18n();
-  const [zone] = useState(() => api.learnerZone());
+  // Each round of eight reads uses the zone of that moment (a device whose zone
+  // changed reads the next round in the new one), the same for all eight.
+  const [zone, setZone] = useState(() => api.learnerZone());
   const [rows, setRows] = useState(unread);
   useEffect(() => {
     // Closing the table, leaving the page or a newer read aborts this one; an
@@ -41,12 +43,14 @@ function RecentWeeks({ epoch }: { epoch: number }) {
     const controller = new AbortController();
     const { signal } = controller;
     const abortable: typeof fetch = (input, init) => fetch(input, { ...init, signal });
+    const round = api.learnerZone();
+    setZone(round);
     setRows(unread());
     void (async () => {
       for (let ago = 0; ago < WEEKS; ago++) {
         let row: Row;
         try {
-          row = { status: "ready", data: await api.getLearningWeek(zone, abortable, ago) };
+          row = { status: "ready", data: await api.getLearningWeek(round, abortable, ago) };
         } catch (e) {
           row = { status: "error", message: describeError(e) };
         }
@@ -55,7 +59,7 @@ function RecentWeeks({ epoch }: { epoch: number }) {
       }
     })();
     return () => controller.abort();
-  }, [epoch, zone]);
+  }, [epoch]);
   // A browser that cannot tell its zone sends none; the server then says which it used.
   const used = rows.flatMap((r) => (r.status === "ready" ? [r.data.zone] : []))[0];
   const caption = t("week.recent.caption", { zone: zone || used || "UTC" });

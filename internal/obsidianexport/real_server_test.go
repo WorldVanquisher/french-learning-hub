@@ -21,6 +21,7 @@ import (
 	"french-learning-app/internal/domain"
 	"french-learning-app/internal/obsidianexport"
 	"french-learning-app/internal/reading"
+	"french-learning-app/internal/starter"
 	"french-learning-app/internal/storage/sqlite"
 	transporthttp "french-learning-app/internal/transport/http"
 )
@@ -84,6 +85,8 @@ func TestExport_AgainstTheRealHandler(t *testing.T) {
 	must(err)
 	resolver := application.NewMistakeSourceResolver(sqlite.NewListeningRepository(db), readingRepo, sqlite.NewWritingRepository(db), sqlite.NewSpeakingRepository(db))
 	notebookRepo := sqlite.NewNotebookRepository(db)
+	starterSvc, err := application.NewStarterService(sqlite.NewStarterRepository(db), starter.PackJSON())
+	must(err)
 	handler := transporthttp.NewHandler(
 		application.NewEntryService(entries), application.NewAnalysisService(entries, analyses, analyzer.NewRuleBased()),
 		application.NewFeedbackService(feedback), application.NewEffectiveAnalysisService(analyses, feedback),
@@ -94,6 +97,8 @@ func TestExport_AgainstTheRealHandler(t *testing.T) {
 		transporthttp.WithMistakeNotebook(application.NewMistakeNotebookService(notebookRepo, resolver, entries, library)),
 		transporthttp.WithVocabulary(application.NewVocabularyService(sqlite.NewVocabularyRepository(db), library)),
 		transporthttp.WithLearningWeek(application.NewLearningWeekService(nil, nil, notebookRepo)),
+		transporthttp.WithStarterCourse(starterSvc),
+		transporthttp.WithSavedPhrases(application.NewSavedPhraseService(sqlite.NewSavedPhraseRepository(db))),
 	)
 	srv := httptest.NewServer(handler.Routes())
 	defer srv.Close()
@@ -114,6 +119,20 @@ func TestExport_AgainstTheRealHandler(t *testing.T) {
 	saved := send(t, http.MethodPost, srv.URL+"/captures", `{"schema_version":"learning_capture_v1","capture_id":"obsidian-1","source":"manual","original_input":"SENTINEL-NOTEBOOK-INPUT ma réponse","original_context":"contexte","source_ref":{"type":"reading_item","record_id":`+strconv.FormatInt(lesson.Exercises[0].ID, 10)+`,"item":1}}`)
 	mistakeID := strconv.FormatInt(int64(saved["entry_id"].(float64)), 10)
 
+	// FLHR37: a word saved from the starter course's day 3 listening transcript.
+	send(t, http.MethodPost, srv.URL+"/starter-course/import", "")
+	var materialID, transcriptID int64
+	var segments string
+	must(db.QueryRow(`SELECT m.id, t.id, t.segments FROM listening_materials m JOIN listening_transcripts t ON t.material_id = m.id
+		WHERE m.pack_script_id = 'flh_starter_course_v1/d03-listening'`).Scan(&materialID, &transcriptID, &segments))
+	var segs []struct {
+		Text string `json:"text"`
+	}
+	must(json.Unmarshal([]byte(segments), &segs))
+	sentence := segs[0].Text
+	phrase, _ := json.Marshal(map[string]any{"phrase": strings.Fields(sentence)[0], "sentence": sentence, "source_kind": "listening", "source_id": transcriptID, "position": "1"})
+	phraseID := strconv.FormatInt(int64(send(t, http.MethodPost, srv.URL+"/saved-phrases", string(phrase))["item"].(map[string]any)["id"].(float64)), 10)
+
 	vault := t.TempDir()
 	if _, err := obsidianexport.Run(srv.URL, "", obsidianexport.Options{Vault: vault, Zone: "Europe/Paris"}); err != nil {
 		t.Fatal(err)
@@ -131,6 +150,9 @@ func TestExport_AgainstTheRealHandler(t *testing.T) {
 		"flh-vocabulary.md":                         {"flâner", "闲逛", "Nous flânons sur les quais."},
 		"flh-mistakes.md":                           {"记录 " + mistakeID, "reading_item", "obsidian-1"},
 		"flh-week.md":                               {"Europe/Paris"},
+		"flh-saved-phrases.md": {"## 收藏 " + phraseID, "听力材料 " + strconv.FormatInt(materialID, 10) + "，第 1 版（文本 " + strconv.FormatInt(transcriptID, 10) + "），第 1 行",
+			"[[FLH/flh-starter|入门课第 3 天听力]]"},
+		"flh-starter.md": {"flh_ids: [3]", "做过 1 天", "| 3 | "},
 	} {
 		body := read(rel)
 		for _, w := range wants {
@@ -138,7 +160,7 @@ func TestExport_AgainstTheRealHandler(t *testing.T) {
 				t.Errorf("%s does not contain %q:\n%s", rel, w, body)
 			}
 		}
-		for _, s := range []string{question, "SENTINEL-NOTEBOOK-INPUT", "contexte synthétique"} {
+		for _, s := range []string{question, "SENTINEL-NOTEBOOK-INPUT", "contexte synthétique", sentence} {
 			if strings.Contains(body, s) {
 				t.Errorf("%s contains learner text %q", rel, s)
 			}

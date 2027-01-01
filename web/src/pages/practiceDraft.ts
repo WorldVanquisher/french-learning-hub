@@ -111,3 +111,56 @@ export function approvalTargets(drafts: PracticeDraft[]): number[] {
 // A draft is ready when its question is not blank. Edits keep the text as
 // typed (no trimming, case or accent change) apart from that check.
 export const draftReady = (d: PracticeDraft) => d.question.trim().length > 0;
+
+// ---- kept on this device (W2D-001) ----
+//
+// The drafts, the selection and the practice answers are kept in this browser
+// (keptText.ts) so that a reload, a lost connection or signing in again does
+// not lose them. Nothing more is sent or stored on the server. On the way back
+// each draft is checked against the record as the server has it now: a record
+// that is gone, unreadable or at another source version loses its draft (the
+// learner makes it again from the current source); nothing is guessed.
+
+export const PRACTICE_KEPT_KEY = "notebook-practice";
+
+export type PracticeStage = "select" | "preview" | "approved" | "practise";
+
+export interface KeptPractice {
+  selected: number[];
+  drafts: PracticeDraft[];
+  stage: PracticeStage;
+  answers: Record<string, string>;
+}
+
+export function restorePractice(kept: unknown, items: NotebookItem[]): KeptPractice | null {
+  if (!kept || typeof kept !== "object") return null;
+  const k = kept as Partial<KeptPractice>;
+  const byEntry = new Map(items.map((it) => [it.entry_id, it]));
+  const drafts: PracticeDraft[] = [];
+  for (const d of Array.isArray(k.drafts) ? k.drafts : []) {
+    const it = d && typeof d === "object" && d.provenance ? byEntry.get(d.provenance.entryId) : undefined;
+    const copy = typeof d?.copy === "number" && d.copy >= 1 ? d.copy : 1;
+    const fresh = it ? buildDraft(it, copy) : null;
+    if (!fresh || fresh.provenance.version !== d.provenance.version || drafts.some((x) => x.key === fresh.key)) continue;
+    drafts.push({
+      ...fresh,
+      question: typeof d.question === "string" ? d.question : fresh.question,
+      action: PRACTICE_ACTIONS.includes(d.action) ? d.action : fresh.action,
+    });
+  }
+  const selected = (Array.isArray(k.selected) ? k.selected : []).filter((id) => {
+    const it = typeof id === "number" ? byEntry.get(id) : undefined;
+    const problem = it ? draftProblem(it) : "missing";
+    return problem !== "missing" && problem !== "unusable";
+  });
+  for (const d of drafts) if (!selected.includes(d.provenance.entryId)) selected.push(d.provenance.entryId);
+  if (drafts.length === 0 && selected.length === 0) return null;
+  const answers: Record<string, string> = {};
+  const keptAnswers = k.answers && typeof k.answers === "object" ? k.answers : {};
+  for (const d of drafts) if (typeof keptAnswers[d.key] === "string") answers[d.key] = keptAnswers[d.key];
+  // Approved stages need every record still marked for retry on the server.
+  const marked = drafts.length > 0 && approvalTargets(drafts).every((id) => byEntry.get(id)?.retry.marked);
+  const stage: PracticeStage =
+    drafts.length === 0 ? "select" : (k.stage === "practise" || k.stage === "approved") && marked ? k.stage : k.stage === "select" ? "select" : "preview";
+  return { selected, drafts, stage, answers };
+}

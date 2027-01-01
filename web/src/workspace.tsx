@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useI18n } from "./i18n";
 import { VIEW_COPY, VIEW_GROUPS, type View } from "./workbenchViews";
 // The workspace styles travel with the workbench module, so the public demo
@@ -91,10 +91,73 @@ export function WorkspaceBrand() {
   );
 }
 
-export function WorkspaceSettings({ children }: { children: ReactNode }) {
+// The display settings (explanation language, theme) and, on a phone, the one
+// button in the top row that shows them (OBA-003): a gear icon, named by its
+// aria-label, so the brand, the language and it fit in one row (LF-001). The button is always in the
+// page, a real button with aria-expanded; workspace.css shows it, and hides the
+// closed group, only at 640 px and below, so wide screens keep the settings in
+// view as before. The selectors themselves are unchanged and store each choice.
+export interface SettingsDisclosure {
+  id: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  toggleRef: RefObject<HTMLButtonElement>;
+}
+
+export function useSettingsDisclosure(): SettingsDisclosure {
+  const id = `ws-settings-${useId().replace(/:/g, "")}`;
+  const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  return { id, open, setOpen, toggleRef };
+}
+
+export function SettingsToggle({ disclosure }: { disclosure: SettingsDisclosure }) {
   const { t } = useI18n();
+  const { id, open, setOpen, toggleRef } = disclosure;
   return (
-    <div className="ws-settings" role="group" aria-label={t("ws.settings")}>
+    <button
+      ref={toggleRef}
+      type="button"
+      className="ghost ws-settings-toggle"
+      aria-expanded={open}
+      aria-controls={id}
+      aria-label={t("ws.settings")}
+      title={t("ws.settings.toggle")}
+      onClick={() => setOpen(!open)}
+    >
+      <GearIcon />
+    </button>
+  );
+}
+
+// The Settings button's icon (LF-001): a gear, drawn in the text colour. The
+// button's name comes from its aria-label; the icon is not read.
+function GearIcon() {
+  return (
+    <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
+  );
+}
+
+export function WorkspaceSettings({ children, disclosure }: { children: ReactNode; disclosure?: SettingsDisclosure }) {
+  const { t } = useI18n();
+  // Escape inside the open group closes it and returns to the button.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!disclosure?.open || e.key !== "Escape") return;
+    disclosure.setOpen(false);
+    disclosure.toggleRef.current?.focus();
+  };
+  return (
+    <div
+      className="ws-settings"
+      role="group"
+      aria-label={t("ws.settings")}
+      id={disclosure?.id}
+      data-open={disclosure?.open ? "" : undefined}
+      onKeyDown={onKeyDown}
+    >
       {children}
     </div>
   );

@@ -99,7 +99,7 @@ class Drill:
                 ok = (c[0] == "compose" and project.startswith("flh-invite-") and project != "french-learning-hub"
                       and files[:2] == [os.path.join(REPO, "compose.yaml"), os.path.join(inst, "override.yaml")]
                       and env == os.path.join(inst, "settings.env")
-                      and verb in ("config", "ps", "up", "stop", "start", "restart", "logs")
+                      and verb in ("config", "ps", "build", "up", "stop", "start", "restart", "logs")
                       and not any("flh-daily" in part for part in c))
             except (ValueError, IndexError):
                 ok = False

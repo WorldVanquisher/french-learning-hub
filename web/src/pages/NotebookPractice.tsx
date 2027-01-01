@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as api from "../api/client";
 import { ApiError } from "../api/client";
+import { dropKept, readKept, writeKept } from "../keptText";
+import { describeFailure } from "../signedOut";
 import { AccentBar } from "../components/AccentBar";
 import { codeWord } from "../i18n/codeWord";
 import { useI18n, type MessageKey } from "../i18n";
@@ -13,8 +15,12 @@ import {
   draftReady,
   nextCopy,
   PRACTICE_ACTIONS,
+  PRACTICE_KEPT_KEY,
+  restorePractice,
+  type KeptPractice,
   type PracticeAction,
   type PracticeDraft,
+  type PracticeStage,
 } from "./practiceDraft";
 
 // Notebook to practice (private workbench). Select notes, preview each draft
@@ -22,7 +28,9 @@ import {
 // approve: approval puts each record into Review Today through the notebook's
 // own retry save (one mark per record, so a repeated click or a second version
 // never adds a second item). The drafts' edited wording, the answers and the
-// self-checks stay in this page; nothing else is sent or stored.
+// self-checks stay in this page; nothing else is sent or stored. The drafts,
+// the selection and the answers are also kept on this device (practiceDraft.ts,
+// keptText.ts) so a reload or signing in again finds them.
 
 const skillKey: Record<Skill, MessageKey> = {
   listening: "notebook.skill.listening",
@@ -38,9 +46,7 @@ const actionKey: Record<PracticeAction, MessageKey> = {
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; items: NotebookItem[] };
 type Saved = "saved" | "already" | { failed: string } | "gone";
-type Stage = "select" | "preview" | "approved" | "practise";
-
-const describe = (e: unknown) => (e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e));
+type Stage = PracticeStage;
 
 export function NotebookPractice({
   onOpenSource,
@@ -60,6 +66,9 @@ export function NotebookPractice({
   const [saved, setSaved] = useState<Record<number, Saved>>({});
   const [busy, setBusy] = useState(false);
   const [invalidTried, setInvalidTried] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [restored, setRestored] = useState(false);
+  const keptRead = useRef(false); // the kept practice is read once, with the first list
   const sending = useRef(false); // a second click before React re-renders is still one approval
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
@@ -78,13 +87,34 @@ export function NotebookPractice({
     let live = true;
     setLoad({ status: "loading" });
     api.listNotebookItems().then(
-      (r) => live && setLoad({ status: "ready", items: r.items }),
-      (e) => live && setLoad({ status: "error", message: describe(e) }),
+      (r) => {
+        if (!live) return;
+        if (!keptRead.current) {
+          keptRead.current = true;
+          const kept = restorePractice(readKept<KeptPractice>(PRACTICE_KEPT_KEY), r.items);
+          if (kept) {
+            setSelected(kept.selected);
+            setDrafts(kept.drafts);
+            setStage(kept.stage);
+            setAnswers(kept.answers);
+            setRestored(true);
+          }
+        }
+        setLoad({ status: "ready", items: r.items });
+      },
+      (e) => live && setLoad({ status: "error", message: describeFailure(t, e) }),
     );
     return () => {
       live = false;
     };
   }, [epoch]);
+
+  // Keep the practice on this device as it changes, once the kept one was read.
+  useEffect(() => {
+    if (!keptRead.current) return;
+    if (drafts.length === 0 && selected.length === 0) dropKept(PRACTICE_KEPT_KEY);
+    else writeKept<KeptPractice>(PRACTICE_KEPT_KEY, { selected, drafts, stage, answers });
+  }, [selected, drafts, stage, answers]);
 
   // Focus follows the step the learner moved to (029).
   useEffect(() => {
@@ -174,7 +204,7 @@ export function NotebookPractice({
         const r = await api.setNotebookRetry(id, true);
         next[id] = r.changed ? "saved" : "already";
       } catch (e) {
-        next[id] = e instanceof ApiError && e.status === 404 ? "gone" : { failed: describe(e) };
+        next[id] = e instanceof ApiError && e.status === 404 ? "gone" : { failed: describeFailure(t, e) };
       }
     }
     setSaved(next);
@@ -206,7 +236,14 @@ export function NotebookPractice({
     }
   };
 
-  if (stage === "practise") return <PractiseNow drafts={drafts} byEntry={byEntry} onOpenSource={onOpenSource} onDone={() => setStage("approved")} />;
+  const restoredNote = restored ? <p className="hint kept-restored">{t("notePractice.kept.restored")}</p> : null;
+  if (stage === "practise")
+    return (
+      <>
+        {restoredNote}
+        <PractiseNow drafts={drafts} byEntry={byEntry} answers={answers} setAnswers={setAnswers} onOpenSource={onOpenSource} onDone={() => setStage("approved")} />
+      </>
+    );
 
   if (stage === "approved")
     return (
@@ -214,6 +251,7 @@ export function NotebookPractice({
         <h2 ref={resultHeading} tabIndex={-1}>
           {t("notePractice.approved.heading")}
         </h2>
+        {restoredNote}
         <p role="status">{tp("notePractice.approved.count", approvalTargets(drafts).length)}</p>
         <ul className="listening-steps">
           {approvalTargets(drafts).map((id) => (
@@ -256,6 +294,7 @@ export function NotebookPractice({
         <h2 ref={previewHeading} tabIndex={-1}>
           {tp("notePractice.preview.heading", drafts.length)}
         </h2>
+        {restoredNote}
         <p className="hint">{t("notePractice.preview.hint")}</p>
         <p className="hint">{t("notePractice.preview.keys")}</p>
         {failed.length > 0 ? (
@@ -375,6 +414,7 @@ export function NotebookPractice({
   return (
     <section className="panel notebook-practice" aria-label={t("notePractice.region")}>
       <h2>{t("notePractice.heading")}</h2>
+      {restoredNote}
       <p className="hint">{t("notePractice.hint")}</p>
       {items.length === 0 ? (
         <p className="empty">{t("notePractice.none")}</p>
@@ -439,11 +479,15 @@ type SelfCheck = "got" | "notyet";
 function PractiseNow({
   drafts: all,
   byEntry,
+  answers,
+  setAnswers,
   onOpenSource,
   onDone,
 }: {
   drafts: PracticeDraft[];
   byEntry: Map<number, NotebookItem>;
+  answers: Record<string, string>;
+  setAnswers: (update: (a: Record<string, string>) => Record<string, string>) => void;
   onOpenSource?: (o: SourceOpen) => void;
   onDone: () => void;
 }) {
@@ -453,7 +497,6 @@ function PractiseNow({
   // for each round; nothing is sent or stored.
   const [drafts, setDrafts] = useState(all);
   const [pos, setPos] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [checks, setChecks] = useState<Record<string, SelfCheck>>({});
   const heading = useRef<HTMLHeadingElement>(null);
@@ -479,7 +522,7 @@ function PractiseNow({
               onClick={() => {
                 setDrafts(notYet);
                 setPos(0);
-                setAnswers({});
+                setAnswers(() => ({}));
                 setRevealed({});
                 setChecks({});
               }}

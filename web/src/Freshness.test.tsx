@@ -64,6 +64,19 @@ function Probe({ fetchImpl }: { fetchImpl: typeof fetch }) {
 }
 
 describe("VersionNotice", () => {
+  // "newer" is page-wide (it lives for the whole file), so the test that must
+  // not see it comes first.
+  it("never checks a development page (no hashed entry)", async () => {
+    const f = htmlFetch(page("/assets/index-new00000.js"));
+    render(<Probe fetchImpl={f} />);
+    await act(async () => {
+      window.dispatchEvent(new Event("vite:preloadError"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(f).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("appears after a failed lazy load when the server serves a newer build, and offers a reload", async () => {
     const s = document.createElement("script");
     s.type = "module";
@@ -77,20 +90,9 @@ describe("VersionNotice", () => {
       window.dispatchEvent(new Event("vite:preloadError"));
     });
     const notice = await screen.findByRole("status");
-    expect(notice).toHaveTextContent("A newer version of the workbench is on the server");
-    expect(notice).toHaveTextContent("unsaved drafts and recorded audio");
+    expect(notice).toHaveTextContent("A newer version of FLH is on the server. Reload to use it.");
+    expect(notice).not.toHaveTextContent("unsaved drafts and recorded audio");
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
     expect(f).toHaveBeenCalledTimes(1);
-  });
-
-  it("never checks a development page (no hashed entry)", async () => {
-    const f = htmlFetch(page("/assets/index-new00000.js"));
-    render(<Probe fetchImpl={f} />);
-    await act(async () => {
-      window.dispatchEvent(new Event("vite:preloadError"));
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    expect(f).not.toHaveBeenCalled();
-    expect(screen.queryByRole("status")).toBeNull();
   });
 });

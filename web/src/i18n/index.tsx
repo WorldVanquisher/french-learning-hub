@@ -288,7 +288,8 @@ export function LanguageSelect() {
   return (
     <div className="language-select">
       <label>
-        {t("language.label")}{" "}
+        {/* Its own element, so the workbench can hide the word for the eye on a phone (LF-001, workspace.css); it still names the select. */}
+        <span className="language-label">{t("language.label")}</span>{" "}
         <select value={pending ?? locale} aria-busy={pending ? true : undefined} onChange={(event) => setLocale(event.target.value as Locale)}>
           {LOCALES.map((l) => (
             <option key={l.code} value={l.code} lang={l.code}>

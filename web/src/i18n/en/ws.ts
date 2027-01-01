@@ -7,5 +7,6 @@ export const messages = {
   "ws.group.practice": "Practice",
   "ws.group.curation": "Curation and research",
   "ws.settings": "Display settings",
+  "ws.settings.toggle": "Settings",
   "ws.skip": "Skip to the section content",
 } satisfies Record<string, string>;

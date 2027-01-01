@@ -2,6 +2,7 @@ package http
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 
@@ -122,4 +123,16 @@ func limitBodies(mux *http.ServeMux) http.Handler {
 		}
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// writeBodyError answers a body a handler could not decode. A handler's own
+// smaller limit (http.MaxBytesReader) answers 413 like the outer limit does;
+// anything else is the handler's 400 message.
+func writeBodyError(w http.ResponseWriter, err error, badRequest string) {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		writeError(w, http.StatusRequestEntityTooLarge, "request body is too large")
+		return
+	}
+	writeError(w, http.StatusBadRequest, badRequest)
 }

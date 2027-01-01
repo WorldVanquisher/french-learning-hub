@@ -4,9 +4,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { restoreReturnAddress } from "../signedOut";
+import { writeKept } from "../keptText";
 import PublicDemoApp from "../PublicDemoApp";
 import { messages as writingEn } from "../i18n/en/writing";
 import { messages as writingZh } from "../i18n/zh-CN/writing";
@@ -373,6 +375,140 @@ describe("Writing (private workbench)", () => {
     expect(posts[1].key).not.toBe(posts[0].key);
   });
 
+  // A task with no version yet: its editor is the first thing on the page.
+  const openEmptyTask = async () => {
+    const list = await openWriting();
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    return await screen.findByLabelText("Text of version 1");
+  };
+
+  // W2D-001: no network while saving. The typed text says so in words, stays
+  // on this device through a reload, and is dropped once it is saved.
+  it("a draft that could not be saved offline survives a reload and is dropped once saved", async () => {
+    const server = newServer([taskView(1)]);
+    serve(server);
+    const online = globalThis.fetch;
+    let offline = true;
+    globalThis.fetch = vi.fn((input: string | URL | Request, init?: RequestInit) =>
+      offline && init?.method === "POST" ? Promise.reject(new TypeError("Failed to fetch")) : online(input, init),
+    ) as unknown as typeof fetch;
+    await openEmptyTask();
+    fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Bonjour Sophie, merci pour" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    const editor = screen.getByRole("form", { name: "Draft editor" });
+    expect(await within(editor).findByText(/No answer from the server \(your phone may be offline\).*Your text is kept on this device/)).toBeInTheDocument();
+    expect(screen.getByText(/^No connection: your phone may be offline, or the server did not answer\./)).toBeInTheDocument();
+    cleanup();
+    // ST-002: the reload opens the same task again, without going through the list.
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByLabelText("Text of version 1")).toHaveValue("Bonjour Sophie, merci pour");
+    expect(screen.getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
+    offline = false;
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    await waitFor(() => expect(server.tasks[0].drafts.map((d) => d.text)).toEqual(["Bonjour Sophie, merci pour"]));
+    await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.startsWith("flh.kept.v1:"))).toEqual([]));
+    expect(screen.queryByText(/^No connection:/)).toBeNull();
+  });
+
+  // OS-005: a text kept for version 1 stays under that version's key when
+  // version 1 was saved without this page knowing (another device, a lost
+  // answer). The editor then opens version 2 and takes the kept text over.
+  it("a text kept for a version that was saved meanwhile comes back in the next version's editor", async () => {
+    const mine = "Bonjour Sophie, merci pour ton invitation. Je viendrai samedi.";
+    writeKept("writing:1:1", mine);
+    serve(newServer([taskView(1, ["Bonjour Sophie."])]));
+    await openTask();
+    expect(await screen.findByLabelText("Text of version 2")).toHaveValue(mine);
+    expect(screen.getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
+    cleanup();
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByLabelText("Text of version 2")).toHaveValue(mine);
+  });
+
+  it("a kept text that is already a saved version is not brought back", async () => {
+    writeKept("writing:1:1", "Bonjour Sophie.");
+    serve(newServer([taskView(1, ["Bonjour Sophie.", "Bonjour Sophie, à samedi."])]));
+    await openTask();
+    expect(await screen.findByLabelText("Text of version 3")).toHaveValue("Bonjour Sophie, à samedi.");
+    expect(screen.queryByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeNull();
+  });
+
+  // OS-005: text typed while the save is on its way is neither replaced by the
+  // saved version nor dropped from this device.
+  it("text typed while a save is on its way stays, in the next version's editor and through a reload", async () => {
+    const server = newServer([taskView(1)]);
+    serve(server);
+    const online = globalThis.fetch;
+    let release!: () => void;
+    const answered = new Promise<void>((r) => (release = r));
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const res = await online(input, init);
+      if (init?.method === "POST") await answered;
+      return res;
+    }) as unknown as typeof fetch;
+    await openEmptyTask();
+    fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Bonjour Sophie." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Bonjour Sophie. Je viendrai samedi." } });
+    await act(async () => release());
+    expect(await screen.findByLabelText("Text of version 2")).toHaveValue("Bonjour Sophie. Je viendrai samedi.");
+    expect(server.tasks[0].drafts.map((d) => d.text)).toEqual(["Bonjour Sophie."]);
+    cleanup();
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByLabelText("Text of version 2")).toHaveValue("Bonjour Sophie. Je viendrai samedi.");
+  });
+
+  // W2D-002: the service restarted, so the session is gone. One notice; the
+  // sign-in link remembers the page; back from signing in (which lands on "/")
+  // the same task's editor opens with the typed text.
+  it("after a restart a save says sign in, and signing in leads back to the same page with the text", async () => {
+    const server = newServer([taskView(1)]);
+    serve(server);
+    const online = globalThis.fetch;
+    let signedOut = false;
+    globalThis.fetch = vi.fn((input: string | URL | Request, init?: RequestInit) =>
+      signedOut ? Promise.resolve(new Response(JSON.stringify({ error: "authentication required" }), { status: 401 })) : online(input, init),
+    ) as unknown as typeof fetch;
+    await openEmptyTask();
+    fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Chère Sophie, je viendrai" } });
+    signedOut = true;
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    const link = await screen.findByRole("link", { name: "Sign in" });
+    expect(screen.getAllByRole("link", { name: "Sign in" })).toHaveLength(1);
+    expect(screen.getByText(/You are signed out, so nothing was done\./)).toBeInTheDocument();
+    expect(screen.queryByText(/\(401\)/)).toBeNull();
+    const at = window.location.hash;
+    expect(at).toMatch(/^#\/writing/);
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    cleanup();
+    // Signing in leads to "/"; the next load opens the remembered page.
+    window.history.replaceState(null, "", "/");
+    signedOut = false;
+    expect(restoreReturnAddress()).toBe(true);
+    expect(window.location.hash).toBe(at);
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    const list = await screen.findByRole("region", { name: "Saved writing tasks" });
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    expect(await screen.findByLabelText("Text of version 1")).toHaveValue("Chère Sophie, je viendrai");
+  });
+
   it("drafting and revising work without a provider, and an unchanged text is not a new version", async () => {
     const server = newServer([], "disabled");
     serve(server);
@@ -387,7 +523,10 @@ describe("Writing (private workbench)", () => {
     expect(screen.queryByRole("button", { name: /Use the example draft/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Samedi, je suis allé au marché avec ma sœur." } });
     fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
-    expect(await screen.findByText(/Feedback is not configured on this server \(WRITING_PROVIDER=disabled\)/)).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    const off = await screen.findByText("Feedback is not switched on for this FLH. Drafting, revising and comparing still work.");
+    expect(off.textContent).not.toMatch(/WRITING_PROVIDER/);
+    expect(screen.getByText("Server setting: WRITING_PROVIDER=disabled").closest("details")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Request feedback/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save as version 2" }));
     expect(await screen.findByText("This text is identical to the latest version, so no new version was saved.")).toBeInTheDocument();
@@ -399,6 +538,8 @@ describe("Writing (private workbench)", () => {
     serve(server);
     await openTask();
     const editor = screen.getByLabelText("Text of version 2") as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "Un " } });
+    expect(screen.getByText(/^1 word$/)).toBeInTheDocument(); // W2A-003: not "1 words"
     fireEvent.change(editor, { target: { value: "Un gar " } });
     expect(screen.getByText(/^2 words/)).toBeInTheDocument();
     editor.focus();
@@ -411,6 +552,26 @@ describe("Writing (private workbench)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save as version 2" }));
     await waitFor(() => expect(writes(server)).toHaveLength(1));
     expect(JSON.parse(writes(server)[0].body)).toEqual({ text: "Un gar ç" });
+  });
+
+  it("ST-001: a save says so where the learner is, in the editor, and does not jump to the top", async () => {
+    const server = newServer([taskView(1, [draftV1])]);
+    serve(server);
+    await openTask();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    fireEvent.change(screen.getByLabelText("Text of version 2"), { target: { value: draftV1 + " Merci." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 2" }));
+    await screen.findByLabelText("Text of version 3");
+    const editor = screen.getByRole("form", { name: "Draft editor" });
+    const notice = await within(editor).findByText("Saved as version 2.");
+    expect(notice.closest("[role=status]")).not.toBeNull();
+    // The learner stays at the editor: the notice has the focus, not the task title.
+    expect(document.activeElement).toBe(notice);
+    expect(document.activeElement?.tagName).not.toBe("H2");
+    expect(scrollTo).not.toHaveBeenCalled();
+    // Typing the next version clears the notice.
+    fireEvent.change(within(editor).getByLabelText("Text of version 3"), { target: { value: "Autre texte." } });
+    expect(within(editor).queryByText("Saved as version 2.")).toBeNull();
   });
 
   it("follows the explanation-language preference", async () => {
@@ -485,5 +646,70 @@ describe("Writing (private workbench)", () => {
     expect(screen.queryByRole("button", { name: "Writing" })).toBeNull();
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
     expect(server.calls.filter((c) => c.path.startsWith("/api/writing"))).toEqual([]);
+  });
+});
+
+describe("ST-003: an open task is one history entry", () => {
+  const back = async () => {
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+  };
+
+  it("phone Back from a task shows the list, the next Back leaves Writing; a reload reopens the task", async () => {
+    serve(newServer([taskView(1, [draftV1])]));
+    const list = await openWriting();
+    const before = window.history.length;
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    await screen.findByRole("region", { name: "Saved versions" });
+    expect(window.history.length).toBe(before + 1);
+    cleanup(); // reload
+    render(<App />);
+    expect(await screen.findByRole("region", { name: "Saved versions" })).toBeInTheDocument();
+    await back();
+    expect(await screen.findByRole("region", { name: "Saved writing tasks" })).toBeInTheDocument();
+    await back();
+    await waitFor(() => expect(window.location.hash).not.toBe("#/writing"));
+  });
+});
+
+describe("ST-003: a task still shown after another section is an entry again", () => {
+  it("Writing, Review Today, Writing: phone Back shows the list, the next Back leaves Writing", async () => {
+    window.history.replaceState(null, "", "#/today");
+    serve(newServer([taskView(1, [draftV1])]));
+    const list = await openWriting();
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    await screen.findByRole("region", { name: "Saved versions" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Review Today" })[0]);
+    await waitFor(() => expect(window.location.hash).toBe("#/today"));
+    fireEvent.click(screen.getByRole("button", { name: "Writing" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/writing"));
+    expect(screen.getByRole("region", { name: "Saved versions" })).toBeInTheDocument();
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(await screen.findByRole("region", { name: "Saved writing tasks" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/writing");
+  });
+});
+
+describe("ST-004: on a phone the writing box comes sooner", () => {
+  const phone = (matches: boolean) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: matches && query === "(max-width: 640px)", media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+
+  it("≤640 px: the task's notes fold into About this page, word for word", async () => {
+    phone(true);
+    serve(newServer([taskView(1)]));
+    const list = await openWriting();
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    await screen.findByLabelText("Text of version 1");
+    const about = document.querySelector("details.page-about")!;
+    expect(about).not.toBeNull();
+    expect(about.querySelector("summary")!.textContent).toBe("About this page");
+    expect(about.textContent).toContain("Word count: a run of letters or digits is one word");
+    expect(about.textContent).toContain("Practice feedback: this is not an official exam assessment");
+    vi.unstubAllGlobals();
   });
 });

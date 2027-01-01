@@ -3,6 +3,7 @@
 // in one file. All calls go through the "/api" prefix, which Vite proxies to the Go
 // backend in development (see vite.config.ts).
 
+import { noteAccess, noteConnection } from "./access";
 import type { DictionaryLookup, DictionaryStatus } from "../types/dictionary";
 import type { PriorQuestions } from "../types/priorQuestions";
 import type { ContentErrorReport, ContentErrorReportInput, ContentErrorReportList } from "../types/contentReport";
@@ -61,7 +62,7 @@ import type {
   LearningRecordState,
 } from "../types/learning";
 import type { SuggestionConfirmResult, SuggestionOverview, SuggestionRun } from "../types/suggestion";
-import type { ReadingExamples, ReadingList, ReadingLessonView, ReadingPreparationResult } from "../types/reading";
+import type { ReadingAskedMarks, ReadingExamples, ReadingList, ReadingLessonView, ReadingPreparationResult } from "../types/reading";
 import type { WritingFeedbackResult, WritingPrompts, WritingTaskSummary, WritingTaskView } from "../types/writing";
 import type { EntrySource, KindConcepts, KindView, NotebookItem, NotebookList, Skill } from "../types/notebook";
 import type {
@@ -100,12 +101,47 @@ export class ApiError extends Error {
 // or dropped). For a write request the outcome is therefore UNKNOWN: the server
 // may or may not have stored it. Callers must say so instead of reporting a
 // failure, and must never resubmit automatically.
+// `timedOut` marks a read that was given up after READ_TIMEOUT_MS.
 export class NetworkError extends Error {
   readonly method: string;
-  constructor(method: string) {
-    super("no response from the server (network error)");
+  readonly timedOut: boolean;
+  constructor(method: string, timedOut = false) {
+    super(timedOut ? "no response from the server in time (timed out)" : "no response from the server (network error)");
     this.name = "NetworkError";
     this.method = method;
+    this.timedOut = timedOut;
+  }
+}
+
+// A read (GET) that has not answered after this long is given up, so a phone
+// on a bad connection says so instead of waiting without end. Writes have no
+// timeout: a provider call may take long, and giving up would only make its
+// outcome unknown.
+export const READ_TIMEOUT_MS = 45_000;
+
+// fetchOrNetworkError sends one request; no response (or a read past
+// READ_TIMEOUT_MS) is a NetworkError, and the page's connection state follows.
+export async function fetchOrNetworkError(fetchImpl: typeof fetch, url: string, init: RequestInit, method: string): Promise<Response> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  if (method === "GET" && typeof AbortController !== "undefined") {
+    const abort = new AbortController();
+    init = { ...init, signal: abort.signal };
+    timer = setTimeout(() => {
+      timedOut = true;
+      abort.abort();
+    }, READ_TIMEOUT_MS);
+  }
+  try {
+    const res = await fetchImpl(url, init);
+    noteConnection("ok");
+    return res;
+  } catch (e) {
+    // A read the page itself gave up (a closed table) says nothing about the connection.
+    if (timedOut || (e as { name?: string } | null)?.name !== "AbortError") noteConnection("lost");
+    throw new NetworkError(method, timedOut);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
@@ -135,12 +171,8 @@ async function request<T>(
     (init.headers as Record<string, string>)["Content-Type"] = "application/json";
     init.body = body instanceof RawJsonBody ? body.text : JSON.stringify(body);
   }
-  let res: Response;
-  try {
-    res = await fetchImpl(`${BASE}${path}`, init);
-  } catch {
-    throw new NetworkError(method);
-  }
+  const res = await fetchOrNetworkError(fetchImpl, `${BASE}${path}`, init, method);
+  noteAccess(res.status, method);
 
   // 204 or empty body: return undefined as T.
   const text = await res.text();
@@ -899,6 +931,13 @@ export function getReading(lessonId: number, fetchImpl: typeof fetch = fetch): P
   return request<ReadingLessonView>("GET", `/reading/lessons/${lessonId}`, undefined, fetchImpl);
 }
 
+// getReadingAskedMarks reads the structures the learner asked about, marked in the
+// lesson's latest passage. Read-only; requested only once the learner turns the
+// switch on.
+export function getReadingAskedMarks(lessonId: number, fetchImpl: typeof fetch = fetch): Promise<ReadingAskedMarks> {
+  return request<ReadingAskedMarks>("GET", `/reading/lessons/${lessonId}/asked-marks`, undefined, fetchImpl);
+}
+
 // createReading saves a title, a French passage and an optional https link (never fetched).
 export function createReading(
   input: { title: string; text: string; source_url: string },
@@ -1245,6 +1284,20 @@ export function getDictionaryStatus(fetchImpl: typeof fetch = fetch): Promise<Di
   return request<DictionaryStatus>("GET", "/dictionary/status", undefined, fetchImpl);
 }
 
-export function lookupWord(word: string, fetchImpl: typeof fetch = fetch): Promise<DictionaryLookup> {
-  return request<DictionaryLookup>("GET", `/dictionary/lookup?${new URLSearchParams({ word }).toString()}`, undefined, fetchImpl);
+// before: the word right in front of it on the page (la for "la tire"), sent only when there is one.
+export function lookupWord(word: string, fetchImpl: typeof fetch = fetch, before?: string): Promise<DictionaryLookup> {
+  const query = new URLSearchParams({ word });
+  if (before) query.set("before", before);
+  return request<DictionaryLookup>("GET", `/dictionary/lookup?${query.toString()}`, undefined, fetchImpl);
+}
+
+// checkConnection asks GET /readyz (anonymous, so it says nothing about the
+// session and is not reported to access.ts) whether the server answers at all.
+export async function checkConnection(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  try {
+    await fetchOrNetworkError(fetchImpl, `${BASE}/readyz`, { method: "GET", headers: {}, cache: "no-store" }, "GET");
+    return true;
+  } catch {
+    return false;
+  }
 }

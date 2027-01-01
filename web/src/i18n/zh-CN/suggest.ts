@@ -5,7 +5,7 @@ import type { messages as en } from "../en/suggest";
 export const messages: Record<keyof typeof en, string> = {
   "suggest.select.title": "选择要获取 AI 建议的单元",
   "suggest.select.intro": "选择一小批可审阅的单元。模型只会从一份简短的候选列表中提议已有概念；在你亲自确认某条建议之前，什么都不会改变。",
-  "suggest.disabled": "此服务器未启用 AI 建议（SUGGESTION_PROVIDER 为 disabled）。已存储的建议仍可打开。",
+  "suggest.disabled": "此服务器未启用 AI 建议。已保存的运行仍可打开。",
   "suggest.limits": "限制：每次请求最多 {units} 个单元，每个单元 {candidates} 个候选概念，单元文本最多 {unitChars} 个字符，每个概念最多 {conceptChars} 个字符。超出的输入会被拒绝，绝不会被截短。",
   "suggest.queue.loading": "正在加载可审阅单元…",
   "suggest.queue.empty": "没有可审阅的单元。",

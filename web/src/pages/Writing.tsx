@@ -1,3 +1,4 @@
+import { OperatorHint } from "../components/OperatorHint";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
@@ -15,6 +16,10 @@ import type {
   WritingTaskSummary,
   WritingTaskView,
 } from "../types/writing";
+import { describeFailure } from "../signedOut";
+import { useKeptText, versionKeys } from "../keptText";
+import { AboutThisPage } from "../components/AboutThisPage";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 
@@ -35,16 +40,14 @@ import { alreadySaved, sourceRef } from "./notebookLink";
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
 
-const describe = (e: unknown) =>
-  e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e);
-
 function useLoad<T>(key: string, load: () => Promise<T>, epoch: number): Load<T> {
+  const { t } = useI18n();
   const [state, setState] = useState<{ key: string; epoch: number; load: Load<T> }>({ key, epoch, load: { status: "loading" } });
   useEffect(() => {
     let active = true;
     load().then(
       (data) => active && setState({ key, epoch, load: { status: "ready", data } }),
-      (e: unknown) => active && setState({ key, epoch, load: { status: "error", message: describe(e) } }),
+      (e: unknown) => active && setState({ key, epoch, load: { status: "error", message: describeFailure(t, e) } }),
     );
     return () => {
       active = false;
@@ -122,24 +125,44 @@ export function Writing({
   onOpenRecord,
   openRequest,
 }: { onOpenRecord?: (entryId: number) => void; openRequest?: { taskId: number; draftVersion?: number; nonce: number } | null } = {}) {
-  const [screen, setScreen] = useState<{ kind: "list" } | { kind: "task"; id: number; version?: number; nonce?: number }>({ kind: "list" });
+  // An open task is one history entry (sectionAddress.ts, ST-003); a reload
+  // opens the same task again.
+  type Screen = { kind: "list" } | { kind: "task"; id: number; version?: number; nonce?: number };
+  const [screen, setScreen] = useState<Screen>(() => {
+    const id = openedItem("writing");
+    return id === null ? { kind: "list" } : { kind: "task", id };
+  });
+  const [epoch, setEpoch] = useState(0);
+  const open = (next: Extract<Screen, { kind: "task" }>) => {
+    recordOpenedItem("writing", next.id);
+    setScreen(next);
+  };
+  const toList = () => {
+    setEpoch((n) => n + 1);
+    setScreen({ kind: "list" });
+  };
+  useOpenedItemKept("writing", screen.kind === "list" ? null : screen.id);
+  useOpenedItemPop("writing", (id) => {
+    if (id === null) {
+      if (screen.kind !== "list") toList();
+    } else setScreen((s) => (s.kind === "task" && s.id === id ? s : { kind: "task", id }));
+  });
   // A Mistake Notebook link opens the task at the draft version its correction is about.
   useEffect(() => {
-    if (openRequest) setScreen({ kind: "task", id: openRequest.taskId, version: openRequest.draftVersion, nonce: openRequest.nonce });
+    if (openRequest) open({ kind: "task", id: openRequest.taskId, version: openRequest.draftVersion, nonce: openRequest.nonce });
+    // Only a new request opens; `open` is recreated each render.
   }, [openRequest]);
-  const [epoch, setEpoch] = useState(0);
   return (
     <main className="writing">
       {screen.kind === "list" ? (
-        <TaskList epoch={epoch} onOpen={(id) => setScreen({ kind: "task", id })} />
+        <TaskList epoch={epoch} onOpen={(id) => open({ kind: "task", id })} />
       ) : (
         <TaskScreen
           key={`${screen.id}-${screen.nonce ?? 0}`}
           id={screen.id}
           initialVersion={screen.version}
           onBack={() => {
-            setEpoch((n) => n + 1);
-            setScreen({ kind: "list" });
+            if (leaveOpenedItem("writing") === "replaced") toList();
           }}
           onOpenRecord={onOpenRecord}
         />
@@ -161,7 +184,7 @@ function TaskList({ epoch, onOpen }: { epoch: number; onOpen: (id: number) => vo
     try {
       onOpen((await api.startWritingPrompt(promptId)).task.id);
     } catch (e) {
-      setError(e instanceof NetworkError ? t("writing.prompts.unknown") : t("writing.prompts.failed", { message: describe(e) }));
+      setError(e instanceof NetworkError ? t("writing.prompts.unknown") : t("writing.prompts.failed", { message: describeFailure(t, e) }));
       setBusy(false);
     }
   };
@@ -243,7 +266,7 @@ function OwnTaskForm({ onSaved }: { onSaved: (id: number) => void }) {
       const requirements = points.split("\n").map((s) => s.trim()).filter(Boolean);
       onSaved((await api.createWritingTask({ title, prompt, requirements })).task.id);
     } catch (e) {
-      setState({ status: "error", message: e instanceof NetworkError ? t("writing.own.unknown") : t("writing.own.failed", { message: describe(e) }) });
+      setState({ status: "error", message: e instanceof NetworkError ? t("writing.own.unknown") : t("writing.own.failed", { message: describeFailure(t, e) }) });
     }
   };
   return (
@@ -286,6 +309,8 @@ function TaskScreen({
   const view = useLoad<WritingTaskView>(String(id), () => api.getWritingTask(id), epoch);
   const [selected, setSelected] = useState<number | null>(initialVersion ?? null); // version number; null = latest
   const [highlight, setHighlight] = useState<string | null>(null);
+  // ST-001: the version just saved, said in the editor where the learner is.
+  const [justSaved, setJustSaved] = useState<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), [view.status]);
   const back = (
@@ -335,9 +360,11 @@ function TaskScreen({
             ))}
           </ul>
         ) : null}
-        <p className="hint">{t("writing.task.range", { min: v.task.word_min, max: v.task.word_max })}</p>
-        <p className="hint">{t("writing.task.convention")}</p>
-        <p className="hint">{t("writing.practiceNotice")}</p>
+        <AboutThisPage>
+          <p className="hint">{t("writing.task.range", { min: v.task.word_min, max: v.task.word_max })}</p>
+          <p className="hint">{t("writing.task.convention")}</p>
+          <p className="hint">{t("writing.practiceNotice")}</p>
+        </AboutThisPage>
       </section>
       {draft ? (
         <>
@@ -350,8 +377,11 @@ function TaskScreen({
         key={latest?.id ?? 0}
         taskId={v.task.id}
         latest={latest}
+        savedTexts={v.drafts.map((d) => d.text)}
         promptId={v.task.prompt_id}
+        justSaved={justSaved}
         onSaved={(version) => {
+          setJustSaved(version);
           setSelected(version);
           setHighlight(null);
           reload();
@@ -425,19 +455,34 @@ function ComparePanel({ drafts, current }: { drafts: WritingDraft[]; current: Wr
 function EditorPanel({
   taskId,
   latest,
+  savedTexts,
   promptId,
+  justSaved = null,
   onSaved,
 }: {
   taskId: number;
   latest: WritingDraft | null;
+  savedTexts: string[];
   promptId: string | null;
+  justSaved?: number | null;
   onSaved: (version: number) => void;
 }) {
-  const { t } = useI18n();
-  const [text, setText] = useState(latest?.text ?? "");
+  const { t, tp } = useI18n();
+  const next = (latest?.version ?? 0) + 1;
+  // The unsaved text of version `next` is kept on this device (keptText.ts).
+  const kept = versionKeys(`writing:${taskId}`, next);
+  const { text, setText, restored, saved } = useKeptText(kept.key, latest?.text ?? "", { earlier: kept.earlier, saved: savedTexts });
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const [state, setState] = useState<{ status: "idle" | "saving" } | { status: "error"; message: string }>({ status: "idle" });
   const [example, setExample] = useState<string | null>(null);
+  // The notice of the version just saved stays until the learner types the next one;
+  // it takes the focus so the page stays at the editor instead of jumping to the top.
+  const [savedShown, setSavedShown] = useState(justSaved !== null && justSaved === latest?.version);
+  const savedRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (savedShown) savedRef.current?.focus({ preventScroll: true });
+    // Only when this editor opens after a save.
+  }, []);
   useEffect(() => {
     if (latest || !promptId) return;
     let active = true;
@@ -449,18 +494,18 @@ function EditorPanel({
       active = false;
     };
   }, [latest, promptId]);
-  const next = (latest?.version ?? 0) + 1;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setState({ status: "saving" });
     try {
       await api.saveWritingDraft(taskId, text);
+      saved();
       onSaved(next);
     } catch (e) {
       const unchanged = e instanceof ApiError && (e.body as { code?: string } | undefined)?.code === "unchanged";
       setState({
         status: "error",
-        message: unchanged ? t("writing.editor.unchanged") : e instanceof NetworkError ? t("writing.editor.unknown") : t("writing.editor.failed", { message: describe(e) }),
+        message: unchanged ? t("writing.editor.unchanged") : e instanceof NetworkError ? t("writing.editor.unknown") : t("writing.editor.failed", { message: describeFailure(t, e) }),
       });
     }
   };
@@ -476,10 +521,11 @@ function EditorPanel({
         </div>
       ) : null}
       <label htmlFor={`writing-editor-${taskId}`}>{t("writing.editor.label", { version: next })}</label>
-      <textarea id={`writing-editor-${taskId}`} ref={editorRef} lang="fr" rows={10} value={text} required onChange={(e) => setText(e.target.value)} />
-      <AccentBar fieldRef={editorRef} value={text} onChange={setText} />
+      <textarea id={`writing-editor-${taskId}`} ref={editorRef} lang="fr" rows={10} value={text} required onChange={(e) => { setSavedShown(false); setText(e.target.value); }} />
+      <AccentBar fieldRef={editorRef} value={text} onChange={(next) => { setSavedShown(false); setText(next); }} />
+      {restored ? <p className="hint kept-restored">{t("app.kept.restored")}</p> : null}
       <p className="hint" role="status">
-        {t("writing.editor.count", { words: countWords(text) })}
+        {tp("writing.editor.count", countWords(text))}
       </p>
       {state.status === "error" ? (
         <div className="banner error" role="alert">
@@ -490,6 +536,13 @@ function EditorPanel({
         <button type="submit" className="primary" disabled={state.status === "saving" || !text.trim()}>
           {t("writing.editor.save", { version: next })}
         </button>
+      </div>
+      <div role="status" className="writing-saved">
+        {savedShown && justSaved !== null ? (
+          <p ref={savedRef} tabIndex={-1} className="hint writing-saved-notice">
+            {t("writing.editor.saved", { version: justSaved })}
+          </p>
+        ) : null}
       </div>
     </form>
   );
@@ -547,7 +600,7 @@ function FeedbackSection({
         await check(key, confirm);
         return;
       }
-      setState({ status: "error", message: t("writing.feedback.failed", { message: describe(e) }) });
+      setState({ status: "error", message: t("writing.feedback.failed", { message: describeFailure(t, e) }) });
     }
   };
   const lastFailed = reports[0]?.status === "failed" && !unknown ? reports[0] : null;
@@ -557,7 +610,10 @@ function FeedbackSection({
       <h3>{t("writing.feedback.heading", { version: draft.version })}</h3>
       {elsewhere.length > 0 ? <p className="hint">{t("writing.feedback.elsewhere", { versions: elsewhere.map((n) => `v${n}`).join(", ") })}</p> : null}
       {!view.generation.enabled ? (
-        <p className="hint">{t("writing.feedback.disabled")}</p>
+        <>
+          <p className="hint">{t("writing.feedback.disabled")}</p>
+          <OperatorHint setting="WRITING_PROVIDER=disabled" />
+        </>
       ) : anyInProgress ? (
         <div className="banner info" role="status">
           {t("writing.feedback.inProgress")}{" "}
@@ -790,7 +846,7 @@ function CaptureMistake({
     } catch (e) {
       const dup = alreadySaved(e);
       if (dup !== null) setState({ status: "saved", entryId: dup, created: false, duplicate: true });
-      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describe(e) });
+      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describeFailure(t, e) });
     }
   };
   if (state.status === "saved")

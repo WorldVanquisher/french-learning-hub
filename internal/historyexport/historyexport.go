@@ -102,8 +102,12 @@ type File struct {
 }
 
 // Options are the export's optional texts and sections. EntryTexts is sent
-// only with Entries (the server refuses it alone).
-type Options struct{ Transcripts, Notes, Entries, EntryTexts, Vocabulary bool }
+// only with Entries, PhraseTexts only with SavedPhrases (the server refuses
+// either alone).
+type Options struct {
+	Transcripts, Notes, Entries, EntryTexts, Vocabulary bool
+	SavedPhrases, PhraseTexts, StarterDays              bool // revision 3
+}
 
 func query(opts Options, format string) string {
 	q := url.Values{}
@@ -121,6 +125,15 @@ func query(opts Options, format string) string {
 	}
 	if opts.Vocabulary {
 		q.Set("vocabulary", "true")
+	}
+	if opts.SavedPhrases {
+		q.Set("saved_phrases", "true")
+		if opts.PhraseTexts {
+			q.Set("phrase_texts", "true")
+		}
+	}
+	if opts.StarterDays {
+		q.Set("starter_days", "true")
 	}
 	if format != "" {
 		q.Set("format", format)

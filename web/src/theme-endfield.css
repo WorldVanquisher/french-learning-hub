@@ -15,7 +15,7 @@
   --bg: #f4f4f2;
   --panel: #ffffff;
   --border: #d9d9d6;
-  --border-strong: #8f8f8a;
+  --border-strong: #80807b; /* 3:1 or more against --bg, --panel and --chip (WCAG 1.4.11; F37F-002) */
   --text: #161616;
   --muted: #5c5c5c;
   --accent: #161616; /* lines and text that mean "here" are ink on light */

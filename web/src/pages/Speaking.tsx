@@ -1,6 +1,11 @@
+import { OperatorHint } from "../components/OperatorHint";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
+import { useKeptText, versionKeys } from "../keptText";
+import { describeFailure, useBackOnline } from "../signedOut";
+import { AboutThisPage, useNarrowScreen } from "../components/AboutThisPage";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemKept, useOpenedItemPop } from "../sectionAddress";
 import { AccentBar } from "../components/AccentBar";
 import { StoredText } from "../components/ExplanationText";
 import { codeWord } from "../i18n/codeWord";
@@ -54,22 +59,39 @@ import {
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
 
-const describe = (e: unknown) =>
-  e instanceof ApiError ? `(${e.status}) ${e.message}` : e instanceof Error ? e.message : String(e);
-
 function useLoad<T>(key: string, load: () => Promise<T>, epoch: number): Load<T> {
+  const { t } = useI18n();
   const [state, setState] = useState<{ key: string; epoch: number; load: Load<T> }>({ key, epoch, load: { status: "loading" } });
+  // OBA-005: a read that failed is read again, once, when the connection comes
+  // back (useBackOnline); nothing is resent and a loaded part is left alone.
+  // While a read is on its way, a second signal (its own answer bringing the
+  // connection back) does not start another.
+  const [again, setAgain] = useState(0);
+  const inFlight = useRef(false);
+  useBackOnline(() => {
+    if (!inFlight.current) setAgain((n) => n + 1);
+  }, state.load.status === "error");
   useEffect(() => {
     let active = true;
+    inFlight.current = true;
+    const settle = () => {
+      if (active) inFlight.current = false;
+    };
     load().then(
-      (data) => active && setState({ key, epoch, load: { status: "ready", data } }),
-      (e: unknown) => active && setState({ key, epoch, load: { status: "error", message: describe(e) } }),
+      (data) => {
+        settle();
+        if (active) setState({ key, epoch, load: { status: "ready", data } });
+      },
+      (e: unknown) => {
+        settle();
+        if (active) setState({ key, epoch, load: { status: "error", message: describeFailure(t, e) } });
+      },
     );
     return () => {
       active = false;
     };
-    // `load` is recreated each render; `key` and `epoch` identify the request.
-  }, [key, epoch]);
+    // `load` is recreated each render; `key`, `epoch` and `again` identify the request.
+  }, [key, epoch, again]);
   // A reload of the same key keeps showing the last data, so an open editor or
   // a take being played back is never unmounted by a refresh.
   if (state.key === key && (state.epoch === epoch || state.load.status === "ready")) return state.load;
@@ -176,13 +198,34 @@ export function Speaking({
   onOpenRecord?: (entryId: number) => void;
   openRequest?: { exerciseId: number; takeId?: number; transcriptVersion?: number; nonce: number } | null;
 } = {}) {
-  const [screen, setScreen] = useState<{ kind: "list" } | { kind: "exercise"; id: number; takeId?: number; version?: number; nonce?: number }>({ kind: "list" });
+  // An open exercise is one history entry (sectionAddress.ts, ST-003); a reload
+  // opens the same exercise again.
+  type Screen = { kind: "list" } | { kind: "exercise"; id: number; takeId?: number; version?: number; nonce?: number };
+  const [screen, setScreen] = useState<Screen>(() => {
+    const id = openedItem("speaking");
+    return id === null ? { kind: "list" } : { kind: "exercise", id };
+  });
+  const [epoch, setEpoch] = useState(0);
+  const open = (next: Extract<Screen, { kind: "exercise" }>) => {
+    recordOpenedItem("speaking", next.id);
+    setScreen(next);
+  };
+  const toList = () => {
+    setEpoch((n) => n + 1);
+    setScreen({ kind: "list" });
+  };
+  useOpenedItemKept("speaking", screen.kind === "list" ? null : screen.id);
+  useOpenedItemPop("speaking", (id) => {
+    if (id === null) {
+      if (screen.kind !== "list") toList();
+    } else setScreen((s) => (s.kind === "exercise" && s.id === id ? s : { kind: "exercise", id }));
+  });
   // A Mistake Notebook link opens the exercise at the take and transcript version its improvement is about.
   useEffect(() => {
     if (openRequest)
-      setScreen({ kind: "exercise", id: openRequest.exerciseId, takeId: openRequest.takeId, version: openRequest.transcriptVersion, nonce: openRequest.nonce });
+      open({ kind: "exercise", id: openRequest.exerciseId, takeId: openRequest.takeId, version: openRequest.transcriptVersion, nonce: openRequest.nonce });
+    // Only a new request opens; `open` is recreated each render.
   }, [openRequest]);
-  const [epoch, setEpoch] = useState(0);
   // Takes' audio lives here, in memory, while Speaking is mounted. It is never
   // written to the server or to browser storage.
   const [audio, setAudio] = useState<Map<number, LocalAudio>>(() => new Map());
@@ -196,7 +239,7 @@ export function Speaking({
   return (
     <main className="writing speaking">
       {screen.kind === "list" ? (
-        <ExerciseList epoch={epoch} onOpen={(id, takeId) => setScreen({ kind: "exercise", id, takeId, nonce: Date.now() })} />
+        <ExerciseList epoch={epoch} onOpen={(id, takeId) => open({ kind: "exercise", id, takeId, nonce: Date.now() })} />
       ) : (
         <ExerciseScreen
           key={`${screen.id}-${screen.nonce ?? 0}`}
@@ -206,8 +249,7 @@ export function Speaking({
           audio={audio}
           keep={keep}
           onBack={() => {
-            setEpoch((n) => n + 1);
-            setScreen({ kind: "list" });
+            if (leaveOpenedItem("speaking") === "replaced") toList();
           }}
           onOpenRecord={onOpenRecord}
         />
@@ -377,7 +419,7 @@ function ExerciseList({ epoch, onOpen }: { epoch: number; onOpen: (id: number, t
     try {
       onOpen((await api.startSpeakingPrompt(promptId)).exercise.id);
     } catch (e) {
-      setError(e instanceof NetworkError ? t("speaking.prompts.unknown") : t("speaking.prompts.failed", { message: describe(e) }));
+      setError(e instanceof NetworkError ? t("speaking.prompts.unknown") : t("speaking.prompts.failed", { message: describeFailure(t, e) }));
       setBusy(false);
     }
   };
@@ -393,6 +435,8 @@ function ExerciseList({ epoch, onOpen }: { epoch: number; onOpen: (id: number, t
               <li key={p.id}>
                 <span className="reading-example-title">{p.title}</span>{" "}
                 <span className="hint">{t("speaking.prompts.meta", { format: codeWord(t, "speaking.format", p.format), min: p.seconds_min, max: p.seconds_max })}</span>{" "}
+                <span className="hint">{t("speaking.prompts.level", { level: p.style_level })}</span>{" "}
+                <PromptOrigin authorship={p.authorship} briefEn={p.brief_en} briefZh={p.brief_zh} />
                 {p.started_exercise_id !== null ? (
                   <>
                     <button type="button" className="ghost" onClick={() => onOpen(p.started_exercise_id!)}>
@@ -453,6 +497,22 @@ function ExerciseList({ epoch, onOpen }: { epoch: number; onOpen: (id: number, t
   );
 }
 
+// PromptOrigin says that a prompt is machine-written and unreviewed (like the
+// starter course) and gives its English or Chinese brief in the page language.
+// An authored prompt, or a view without these fields, shows nothing.
+export function PromptOrigin({ authorship, briefEn, briefZh }: { authorship?: string | null; briefEn?: string | null; briefZh?: string | null }) {
+  const { t, locale } = useI18n();
+  const brief = locale === "zh-CN" ? briefZh : briefEn;
+  if (authorship !== "machine_unreviewed" && !brief) return null;
+  return (
+    <p className="hint speaking-prompt-origin">
+      {authorship === "machine_unreviewed" ? <strong>{t("speaking.prompts.machineWritten")}</strong> : null}
+      {authorship === "machine_unreviewed" && brief ? " " : null}
+      {brief ? <span>{brief}</span> : null}
+    </p>
+  );
+}
+
 function ExerciseScreen({
   id,
   initialTake,
@@ -471,6 +531,7 @@ function ExerciseScreen({
   onOpenRecord?: (entryId: number) => void;
 }) {
   const { t } = useI18n();
+  const narrow = useNarrowScreen();
   const [epoch, setEpoch] = useState(0);
   const view = useLoad<SpeakingExerciseView>(String(id), () => api.getSpeakingExercise(id), epoch);
   const [selectedTake, setSelectedTake] = useState<number | null>(initialTake ?? null);
@@ -519,6 +580,7 @@ function ExerciseScreen({
         {v.exercise.pack_status !== "current" ? (
           <p className="hint">{t("speaking.pack.answered", { revision: revisionOf(v.exercise.content_fingerprint) })}</p>
         ) : null}
+        <PromptOrigin authorship={v.authorship} briefEn={v.brief_en} briefZh={v.brief_zh} />
         <p lang="fr" className="french">
           {v.exercise.situation}
         </p>
@@ -529,14 +591,17 @@ function ExerciseScreen({
             </li>
           ))}
         </ul>
-        <p className="hint">{t("speaking.exercise.range", { min: v.exercise.seconds_min, max: v.exercise.seconds_max })}</p>
+        <AboutThisPage>
+          <p className="hint">{t("speaking.exercise.range", { min: v.exercise.seconds_min, max: v.exercise.seconds_max })}</p>
+          {narrow ? <p className="hint">{t("speaking.practiceNotice")}</p> : null}
+        </AboutThisPage>
         {v.exercise.pack_status !== "current" ? (
           <div className="banner info" role="note">
             {t(v.exercise.pack_status === "removed" ? "speaking.pack.removed" : "speaking.pack.changed")}
             {v.current_prompt ? <PromptCorrection view={v} /> : null}
           </div>
         ) : null}
-        <p className="hint">{t("speaking.practiceNotice")}</p>
+        {narrow ? null : <p className="hint">{t("speaking.practiceNotice")}</p>}
       </section>
       <RecordPanel
         view={v}
@@ -723,7 +788,7 @@ function RecordPanel({
       setAnnouncement(t(silent ? "speaking.record.stoppedSilent" : "speaking.record.stopped", { duration: formatDuration(r.durationMs) }));
     } catch (e) {
       active.current = null;
-      setState({ status: "error", message: describe(e) });
+      setState({ status: "error", message: describeFailure(t, e) });
     }
   };
   const pickFile = async (file: File | undefined) => {
@@ -764,7 +829,7 @@ function RecordPanel({
       setState(
         e instanceof NetworkError
           ? { status: "error", message: t("speaking.record.saveUnknown"), local, unknown: true }
-          : { status: "error", message: t("speaking.record.saveFailed", { message: describe(e) }), local },
+          : { status: "error", message: t("speaking.record.saveFailed", { message: describeFailure(t, e) }), local },
       );
     }
   };
@@ -785,7 +850,7 @@ function RecordPanel({
         setState({ status: "error", message: t(local ? "speaking.record.notSavedAfterCheck" : "speaking.record.typedNotSavedAfterCheck", { n: fresh.takes.length + 1 }), local });
       }
     } catch (e) {
-      setState({ status: "error", message: t("speaking.record.checkFailed", { message: describe(e) }), local, unknown: true });
+      setState({ status: "error", message: t("speaking.record.checkFailed", { message: describeFailure(t, e) }), local, unknown: true });
     }
   };
   const discard = (local: LocalAudio | null | undefined) => {
@@ -819,7 +884,9 @@ function RecordPanel({
           </button>
         </div>
       ) : null}
-      <p className="hint">{t("speaking.record.privacy")}</p>
+      <AboutThisPage label="app.about.recording">
+        <p className="hint">{t("speaking.record.privacy")}</p>
+      </AboutThisPage>
       <p className="visually-hidden speaking-announce" aria-live="polite" aria-atomic="true">
         {announcement}
       </p>
@@ -1013,7 +1080,7 @@ function Reattach({ take, onReattach }: { take: SpeakingTake; onReattach: (a: Lo
         source: take.audio_source === "recording" ? "recording" : "file",
       });
     } catch (e) {
-      setError(t("speaking.reattach.failed", { message: describe(e) }));
+      setError(t("speaking.reattach.failed", { message: describeFailure(t, e) }));
     }
   };
   const id = `speaking-reattach-${take.id}`;
@@ -1202,16 +1269,36 @@ function TranscriptionSection({
         await check(key, confirm);
         return;
       }
-      setState({ status: "error", message: t("speaking.transcribe.failed", { message: describe(e) }) });
+      // 503: transcription was turned off after this page loaded.
+      setState({ status: "error", message: e instanceof ApiError && e.status === 503 ? t("speaking.transcribe.disabled") : t("speaking.transcribe.failed", { message: describeFailure(t, e) }) });
     }
   };
-  if (!provider.enabled) return <p className="hint">{t("speaking.transcribe.disabled")}</p>;
+  // Transcription off, or its service not answering (for the local service:
+  // the computer it runs on is off): say that it cannot be done now, what
+  // happens to the recording, and when it can (W2D-003). Audio is never kept
+  // beyond this tab (docs/contracts/speaking.md).
+  if (!provider.enabled)
+    return (
+      <div className="speaking-transcribe" role="group" aria-label={t("speaking.transcribe.region", { n: take.number })}>
+        <p className="hint">{t("speaking.transcribe.disabled")}</p>
+        <OperatorHint setting="SPEAKING_TRANSCRIPTION_PROVIDER=disabled" />
+        <p className="hint">{t(local ? "speaking.transcribe.keptInTab" : "speaking.transcribe.goneFromTab")}</p>
+      </div>
+    );
+  const unreachable = !!lastFailed && lastFailed.failure_code !== "invalid_output" && !machine && !confirmed;
   return (
     <div className="speaking-transcribe" role="group" aria-label={t("speaking.transcribe.region", { n: take.number })}>
       {machine && !confirmed ? <p className="hint">{t("speaking.transcribe.have", { transcriber: machine.transcriber })}</p> : null}
       {lastFailed ? (
         <div className="banner error" role="status">
           {t("speaking.transcribe.lastFailed", { reason: t(transcriptionFailureKey(lastFailed.transcriber, lastFailed.failure_code)) })}
+        </div>
+      ) : null}
+      {unreachable ? (
+        <div className="banner info transcribe-unavailable" role="status">
+          <p>{t(lastFailed.transcriber.startsWith("local:") ? "speaking.transcribe.unavailableLocal" : "speaking.transcribe.unavailable")}</p>
+          <p>{t(local ? "speaking.transcribe.keptInTab" : "speaking.transcribe.goneFromTab")}</p>
+          <p>{t("speaking.transcribe.typeMeanwhile")}</p>
         </div>
       ) : null}
       {unknown ? (
@@ -1258,7 +1345,7 @@ function TranscriptionSection({
       )}
       {state.status === "unknown" ? (
         <div className="banner info" role="alert">
-          {t("speaking.transcribe.lost")}{" "}
+          {t("speaking.transcribe.lost")} {t("speaking.transcribe.keptInTab")}{" "}
           <button type="button" className="ghost" onClick={() => check(state.key, state.confirm)}>
             {t("speaking.checkAgain")}
           </button>
@@ -1288,13 +1375,18 @@ function TranscriptEditor({
   machine: { id: number; text: string | null } | null;
   onSaved: (version: number) => void;
 }) {
-  const { t } = useI18n();
+  const { t, tp } = useI18n();
   const fromMachine = !latest && machine?.text ? machine : null;
-  const [text, setText] = useState(latest?.text ?? fromMachine?.text ?? "");
+  const next = (latest?.version ?? 0) + 1;
+  // The unconfirmed text of version `next` is kept on this device (keptText.ts).
+  const kept = versionKeys(`speaking:${take.id}`, next);
+  const { text, setText, restored, saved } = useKeptText(kept.key, latest?.text ?? fromMachine?.text ?? "", {
+    earlier: kept.earlier,
+    saved: view.transcripts.filter((s) => s.take_id === take.id).map((s) => s.text),
+  });
   // `unknown`: no answer arrived, so this version may or may not be saved
   // until it is checked.
   const [state, setState] = useState<{ status: "idle" | "saving" | "checking" } | { status: "error"; message: string; unknown?: boolean }>({ status: "idle" });
-  const next = (latest?.version ?? 0) + 1;
   // savedVersion reads the take again: the server keeps the text trimmed, with
   // CRLF as LF. A version at least `next` holding exactly this text means an
   // earlier confirmation was saved even though its answer never arrived.
@@ -1307,11 +1399,13 @@ function TranscriptEditor({
   const check = async () => {
     setState({ status: "checking" });
     try {
-      const saved = await savedVersion();
-      if (saved !== null) onSaved(saved);
-      else setState({ status: "error", message: t("speaking.editor.notSaved", { version: next }) });
+      const found = await savedVersion();
+      if (found !== null) {
+        saved();
+        onSaved(found);
+      } else setState({ status: "error", message: t("speaking.editor.notSaved", { version: next }) });
     } catch (e) {
-      setState({ status: "error", message: t("speaking.editor.checkFailed", { message: describe(e) }), unknown: true });
+      setState({ status: "error", message: t("speaking.editor.checkFailed", { message: describeFailure(t, e) }), unknown: true });
     }
   };
   const submit = async (event: FormEvent) => {
@@ -1319,15 +1413,17 @@ function TranscriptEditor({
     setState({ status: "saving" });
     try {
       await api.confirmSpeakingTranscript(take.id, text, fromMachine ? fromMachine.id : null);
+      saved();
       onSaved(next);
     } catch (e) {
       const unchanged = e instanceof ApiError && (e.body as { code?: string } | undefined)?.code === "unchanged";
       if (unchanged) {
         // Confirming again after a lost answer: the page may be behind a save
         // that did happen. Show that version instead of "nothing was saved".
-        const saved = await savedVersion().catch(() => null);
-        if (saved !== null) {
-          onSaved(saved);
+        const found = await savedVersion().catch(() => null);
+        if (found !== null) {
+          saved();
+          onSaved(found);
           return;
         }
       }
@@ -1336,7 +1432,7 @@ function TranscriptEditor({
           ? { status: "error", message: t("speaking.editor.unchanged") }
           : e instanceof NetworkError
             ? { status: "error", message: t("speaking.editor.unknown"), unknown: true }
-            : { status: "error", message: t("speaking.editor.failed", { message: describe(e) }) },
+            : { status: "error", message: t("speaking.editor.failed", { message: describeFailure(t, e) }) },
       );
     }
   };
@@ -1358,8 +1454,9 @@ function TranscriptEditor({
       <label htmlFor={fieldId}>{t("speaking.editor.label", { n: take.number, version: next })}</label>
       <textarea ref={fieldRef} id={fieldId} lang="fr" rows={6} value={text} required maxLength={view.limits.max_transcript_chars} onChange={(e) => setText(e.target.value)} />
       <AccentBar fieldRef={fieldRef} value={text} onChange={setText} />
+      {restored ? <p className="hint kept-restored">{t("app.kept.restored")}</p> : null}
       <p className="hint" role="status">
-        {t("speaking.editor.count", { words: countWords(text) })}
+        {tp("speaking.editor.count", countWords(text))}
       </p>
       {state.status === "error" ? (
         <div className="banner error" role="alert">
@@ -1435,7 +1532,7 @@ function FeedbackSection({
         await check(key, confirm);
         return;
       }
-      setState({ status: "error", message: t("speaking.feedback.failed", { message: describe(e) }) });
+      setState({ status: "error", message: t("speaking.feedback.failed", { message: describeFailure(t, e) }) });
     }
   };
   const lastFailed = reports[0]?.status === "failed" && !unknown ? reports[0] : null;
@@ -1447,6 +1544,7 @@ function FeedbackSection({
       {!view.providers.feedback.enabled ? (
         <>
           <p className="hint">{t("speaking.feedback.disabled")}</p>
+          <OperatorHint setting="SPEAKING_PROVIDER=disabled" />
           {completed ? null : <SelfReview key={transcript.id} view={view} take={take} transcript={transcript} />}
         </>
       ) : anyInProgress ? (
@@ -1737,7 +1835,7 @@ function CaptureMistake({
     } catch (e) {
       const dup = alreadySaved(e);
       if (dup !== null) setState({ status: "saved", entryId: dup, created: false, duplicate: true });
-      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describe(e) });
+      else setState(e instanceof NetworkError ? { status: "unknown" } : { status: "error", message: describeFailure(t, e) });
     }
   };
   if (state.status === "saved")

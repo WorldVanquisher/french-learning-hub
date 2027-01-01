@@ -115,11 +115,17 @@ func TestLookupElisionFallbackOnly(t *testing.T) {
 	}
 }
 
-func TestLookupNoLemmatization(t *testing.T) {
+func TestLookupFormsListEveryBaseWord(t *testing.T) {
 	d := mustParse(t, sample)
-	// "rendus" is a form of rendre/rendu, and is not guessed.
-	if r := d.Lookup("rendus"); r.Match != MatchNone || len(r.Entries) != 0 {
+	// "rendus" may be the plural of rendu or a participle of rendre: both are
+	// shown, each with its rule, and neither is picked.
+	r := d.Lookup("rendus")
+	if r.Match != MatchInflected || len(r.Forms) != 2 || r.Forms[0].Lemma != "rendu" || r.Forms[1].Lemma != "rendre" ||
+		r.Forms[0].Rules[0] != RulePlural || r.Forms[1].Rules[0] != RuleVerbRE || len(r.Entries) != 3 {
 		t.Fatalf("rendus = %+v", r)
+	}
+	if r := d.Lookup("inconnus"); r.Match != MatchNone || len(r.Entries) != 0 || r.Forms == nil {
+		t.Fatalf("inconnus = %+v", r)
 	}
 	if r := d.Lookup(""); r.Match != MatchNone {
 		t.Fatalf("empty = %+v", r)

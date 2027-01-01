@@ -21,6 +21,74 @@
 :root[data-shell="workspace"] .ws-settings .language-select { font-size: 12.5px; }
 :root[data-shell="workspace"] .ws-settings select { max-width: 100%; min-height: 32px; }
 
+/* The button that opens the display settings on a phone (OBA-003): not shown
+   on wider screens, where the settings stay in view. */
+:root[data-shell="workspace"] .ws-settings-toggle {
+  display: none;
+}
+@media (max-width: 640px) {
+  /* OBA-003: the explanation language and the theme fold behind one small
+     button in the top row, so the header stays short on every page. */
+  :root[data-shell="workspace"] .ws-settings-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  :root[data-shell="workspace"] .ws-settings-toggle[aria-expanded="true"] { font-weight: 650; }
+  :root[data-shell="workspace"] .ws-settings:not([data-open]) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  /* LF-001: one top row on a phone (390, 360 and 320 px): the brand, the
+     interface language and the Settings gear never wrap. The brand gives way
+     first (its words end in an ellipsis); the word "Language" is for screen
+     readers only (it still names the select); the gear keeps the 44 px floor.
+     The top bar and the section row together: 6 + 44 + 6 + (2 + 44 + 4) + 6
+     + 1 (border) = 113 px, under the 125 px budget (PhoneHeaderRow.test.tsx). */
+  :root[data-shell="workspace"] .ws-sidebar { padding: 6px 12px 6px; gap: 6px; }
+  :root[data-shell="workspace"] .ws-top { flex-wrap: nowrap; gap: 8px; }
+  :root[data-shell="workspace"] .ws-brand { flex: 1 1 auto; min-width: 0; gap: 8px; }
+  :root[data-shell="workspace"] .ws-brand-text > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root[data-shell="workspace"] .ws-brand-text small { letter-spacing: 0.06em; }
+  :root[data-shell="workspace"] .ws-top .language-select { flex: none; }
+  /* A language still loading or not loaded: its line (up to 260 px) would widen
+     the one row past a 320 px screen, so only while it shows the row wraps, and
+     the language and its line take the second row. */
+  :root[data-shell="workspace"] .ws-top:has(> .language-select > .hint) { flex-wrap: wrap; }
+  :root[data-shell="workspace"] .ws-top:has(> .language-select > .hint) .ws-brand { flex-basis: 0; }
+  :root[data-shell="workspace"] .ws-top .language-select:has(> .hint) { flex: 1 1 100%; order: 1; }
+  :root[data-shell="workspace"] .ws-top .language-select label { display: flex; align-items: center; }
+  :root[data-shell="workspace"] .ws-top .language-select select { margin-left: 0; }
+  :root[data-shell="workspace"] .ws-top .language-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  :root[data-shell="workspace"] .ws-settings-toggle { flex: none; width: 44px; height: 44px; padding: 0; }
+  :root[data-shell="workspace"] nav.ws-nav { margin: 0 -12px; padding: 2px 12px 4px; }
+}
+@media (max-width: 359px) {
+  /* LF-001: the narrowest phones keep the FLH mark; the name is still read. */
+  :root[data-shell="workspace"] .ws-brand-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 /* Phones. */
 @media (max-width: 620px) {
   :root[data-shell="workspace"] li.extracted-unit { padding: 8px 10px 10px; }
@@ -180,3 +248,8 @@
 :root[data-shell="workspace"]:not([data-theme]) .tag.unit-state-historical { color: var(--history); border-color: var(--history); }
 :root[data-shell="workspace"]:not([data-theme]) .tag.extraction-basis.reviewed { color: var(--same); border-color: var(--same); }
 :root[data-shell="workspace"]:not([data-theme]) .tag.extraction-basis.unreviewed { color: var(--caution); border-color: var(--caution); }
+
+/* Before any request has succeeded, each view's error is the same 401: the one
+   sign-in notice (signedOut.tsx) says it once. Here, not in styles.css, so the
+   public demo's build holds no workspace class (R6-DEM-034). */
+:root[data-shell="workspace"] .ws-main[data-never-signed-in] .banner.error { display: none; }

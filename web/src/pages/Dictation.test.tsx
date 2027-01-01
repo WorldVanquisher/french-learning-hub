@@ -293,7 +293,9 @@ describe("local read-aloud", () => {
     read();
     before = synth.cancelCalls;
     fireEvent.click(screen.getByRole("button", { name: "← All listening material" }));
-    expect(synth.cancelCalls).toBeGreaterThan(before);
+    // The lesson is a history entry again after the other section (ST-003), so
+    // its Back is a step back in history and the list follows the popstate.
+    await waitFor(() => expect(synth.cancelCalls).toBeGreaterThan(before));
 
     fireEvent.click(await screen.findByRole("button", { name: SECOND }));
     await screen.findByRole("heading", { name: SECOND });

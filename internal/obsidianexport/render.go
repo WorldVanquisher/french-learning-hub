@@ -15,6 +15,8 @@ const (
 	mistakesNote   = ManagedDir + "/flh-mistakes"
 	vocabularyNote = ManagedDir + "/flh-vocabulary"
 	weekNote       = ManagedDir + "/flh-week"
+	phrasesNote    = ManagedDir + "/flh-saved-phrases"
+	starterNote    = ManagedDir + "/flh-starter"
 )
 
 func questionNote(id int64) string {
@@ -27,7 +29,7 @@ func conceptNote(id int64) string {
 
 // names lists the notes this data produces, without ".md".
 func (d *dataset) names() []string {
-	out := []string{indexNote, mistakesNote, vocabularyNote, weekNote}
+	out := []string{indexNote, mistakesNote, vocabularyNote, weekNote, phrasesNote, starterNote}
 	for _, r := range d.records {
 		out = append(out, questionNote(r.EntryID))
 	}
@@ -106,6 +108,9 @@ func (d *dataset) learnerTexts() []string {
 	}
 	for _, c := range d.week.Corrections {
 		add(c.Title)
+	}
+	for _, p := range d.phrases {
+		add(p.Phrase, p.Sentence)
 	}
 	return slices.Sorted(maps.Keys(set))
 }
@@ -501,6 +506,102 @@ func (r *renderer) week(w week) string {
 	return r.note("flh-week", nil, "本周练习", p)
 }
 
+// starterPartOf names the starter course day and part a saved phrase's lesson
+// belongs to ("" when none).
+func starterPartOf(days []starterDay, p savedPhrase) (int, string) {
+	if p.SourceLessonID == nil {
+		return 0, ""
+	}
+	for _, d := range days {
+		switch {
+		case p.SourceKind == "reading" && d.Reading.LessonID != nil && *d.Reading.LessonID == *p.SourceLessonID:
+			return d.Day, "阅读"
+		case p.SourceKind == "listening" && d.Listening.MaterialID != nil && *d.Listening.MaterialID == *p.SourceLessonID:
+			return d.Day, "听力"
+		}
+	}
+	return 0, ""
+}
+
+func (r *renderer) phrases(d *dataset) string {
+	p := &page{}
+	ids := []int64{}
+	switch {
+	case d.phrases == nil:
+		p.line("\n这个服务器没有提供直接收藏的词（GET /saved-phrases 不可用）。")
+	case len(d.phrases) == 0:
+		p.line("\n没有直接收藏的词。")
+	default:
+		p.line("\n在阅读或听力文本里直接收藏的词，共 %d 个；已移除的不列出。", len(d.phrases))
+	}
+	for _, s := range d.phrases {
+		ids = append(ids, s.ID)
+		p.line("\n## 收藏 %d\n", s.ID)
+		version := "版本已不存在"
+		if s.SourceVersion != nil {
+			version = fmt.Sprintf("第 %d 版", *s.SourceVersion)
+		}
+		switch s.SourceKind {
+		case "reading":
+			lesson := "阅读课（已不存在）"
+			if s.SourceLessonID != nil {
+				lesson = fmt.Sprintf("阅读课 %d", *s.SourceLessonID)
+			}
+			p.line("- 来源：%s，%s（文本 %d），段落 %s", lesson, version, s.SourceID, escape(s.SourcePosition))
+		case "listening":
+			lesson := "听力材料（已不存在）"
+			if s.SourceLessonID != nil {
+				lesson = fmt.Sprintf("听力材料 %d", *s.SourceLessonID)
+			}
+			p.line("- 来源：%s，%s（文本 %d），第 %s 行", lesson, version, s.SourceID, escape(s.SourcePosition))
+		default:
+			p.line("- 来源：%s %d，%s", escape(s.SourceKind), s.SourceID, escape(s.SourcePosition))
+		}
+		if day, part := starterPartOf(d.starter, s); day > 0 {
+			p.line("- %s", r.link(starterNote, fmt.Sprintf("入门课第 %d 天%s", day, part)))
+		}
+		p.line("- 收藏时间：%s", escape(s.SavedAt))
+		if s.ChangedAt != "" && s.ChangedAt != s.SavedAt {
+			p.line("- 移除后又收藏：%s", escape(s.ChangedAt))
+		}
+		if r.include {
+			learnerBlock(p, "词", s.Phrase)
+			learnerBlock(p, "句子", s.Sentence)
+		}
+	}
+	return r.note("flh-saved-phrases", ids, "直接收藏的词", p)
+}
+
+func (r *renderer) starter(days []starterDay) string {
+	p := &page{}
+	ids := []int64{}
+	if days == nil {
+		p.line("\n这个服务器没有提供入门课（GET /starter-course 不可用）。")
+		return r.note("flh-starter", ids, "入门课", p)
+	}
+	for _, d := range days {
+		if d.Done {
+			ids = append(ids, int64(d.Day))
+		}
+	}
+	p.line("\n共 %d 天，做过 %d 天。“做过”和工作台入门课页面的规则一样：这一天的阅读、听力或写作有你的动作（保存的错题、收藏的词、写作草稿）。导入或移除课程不算。", len(days), len(ids))
+	p.line("\n| 天 | 级别 | 主题 | 做过 | 阅读最近 | 听力最近 | 写作最近 |\n| --- | --- | --- | --- | --- | --- | --- |")
+	at := func(s *string) string {
+		if s == nil {
+			return "—"
+		}
+		return escape(*s)
+	}
+	for _, d := range days {
+		done := "—"
+		if d.Done {
+			done = "✓"
+		}
+		p.line("| %d | %s | %s | %s | %s | %s | %s |", d.Day, escape(d.Level), escape(d.ThemeZH), done, at(d.Reading.Last), at(d.Listening.Last), at(d.Writing.Last))
+	}
+	return r.note("flh-starter", ids, "入门课", p)
+}
+
 func (r *renderer) index(d *dataset) string {
 	p := &page{}
 	p.line("\n这个目录由 FLH 的 obsidian-export 生成。改过的笔记不会再被覆盖。")
@@ -508,6 +609,14 @@ func (r *renderer) index(d *dataset) string {
 	p.line("- %s（%d 条）", r.link(mistakesNote, "错题"), len(d.mistakes))
 	p.line("- %s（%d 个）", r.link(vocabularyNote, "收藏词"), len(d.words))
 	p.line("- %s", r.link(weekNote, "本周练习"))
+	p.line("- %s（%d 个）", r.link(phrasesNote, "直接收藏的词"), len(d.phrases))
+	done := 0
+	for _, s := range d.starter {
+		if s.Done {
+			done++
+		}
+	}
+	p.line("- %s（做过 %d 天）", r.link(starterNote, "入门课"), done)
 	p.line("\n## 问题和解释\n")
 	for _, rec := range d.records {
 		p.line("- %s：%s，%s", r.link(questionNote(rec.EntryID), fmt.Sprintf("问题 %d", rec.EntryID)), escape(rec.CreatedAt), label(states, rec.State))
@@ -538,6 +647,8 @@ func render(d *dataset, include bool, writable map[string]bool) map[string]strin
 		mistakesNote:   r.mistakes(d.mistakes, exported),
 		vocabularyNote: r.vocabulary(d.words, exported, noted),
 		weekNote:       r.week(d.week),
+		phrasesNote:    r.phrases(d),
+		starterNote:    r.starter(d.starter),
 	}
 	for _, rec := range d.records {
 		out[questionNote(rec.EntryID)] = r.question(rec, d.concepts)

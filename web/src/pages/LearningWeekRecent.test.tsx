@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../api/client";
 import { LocaleProvider } from "../i18n";
+import { SignedOutNotice } from "../signedOut";
 import type { LearningWeek as Week } from "../types/reviewToday";
 import { LearningWeek } from "./LearningWeek";
 import { LearningWeekRecent } from "./LearningWeekRecent";
@@ -157,6 +158,29 @@ describe("Last 8 weeks", () => {
     wait.waiting[0](json(200, week(0)));
     await settle();
     expect(calls).toHaveLength(1);
+  });
+
+  // OS-007: a browser rejects an aborted read (AbortError). Closing the table
+  // while a week loads must not leave a "No connection" notice behind.
+  it("closing while a week loads leaves no No connection notice", async () => {
+    globalThis.fetch = vi.fn(
+      (_input: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))),
+    ) as unknown as typeof fetch;
+    render(
+      <LocaleProvider>
+        <SignedOutNotice />
+        <LearningWeekRecent epoch={0} />
+      </LocaleProvider>,
+    );
+    fireEvent.click(toggle());
+    await settle();
+    fireEvent.click(toggle());
+    await settle();
+    const lost = screen.queryByText(/^No connection:/);
+    // The connection state lives for the module: end with an answered read either way.
+    await act(async () => void (await api.listLearningRecords({}, (async () => json(200, { records: [], next_before_entry_id: null })) as unknown as typeof fetch)));
+    expect(lost).toBeNull();
   });
 
   it("stops reading when the page is left", async () => {

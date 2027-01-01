@@ -44,6 +44,7 @@ const (
 	MatchExact        Match = "exact"         // same word after case and apostrophe normalization
 	MatchAccentFolded Match = "accent_folded" // found only when accents were ignored
 	MatchAfterElision Match = "after_elision" // l'eau looked up as eau
+	MatchInflected    Match = "inflected"     // found only through word-form rules (forms.go)
 )
 
 // Entry is one line of the file.
@@ -59,6 +60,36 @@ type Result struct {
 	Normalized string  `json:"normalized"`
 	Match      Match   `json:"match"`
 	Entries    []Entry `json:"entries"`
+	// Forms is never nil. With MatchInflected it lists every base word the
+	// word-form rules found (Entries is all their entries, in the same order).
+	// With another match it lists the irregular-table base words the found word
+	// may also be a form of (a: avoir, beside à); their entries stay out of Entries.
+	Forms []Form `json:"forms"`
+	// NounFirst says the noun readings were put first because the word came
+	// right after an article (le, la, les, un, une, des, or l' in the query).
+	NounFirst bool `json:"noun_first"`
+}
+
+// Inflected reports whether the entries were found through a word-form rule.
+func (r Result) Inflected() bool { return r.Match == MatchInflected }
+
+// BaseWords lists the distinct dictionary words shown as the answer, in order.
+func (r Result) BaseWords() []string {
+	var out []string
+	if r.Inflected() {
+		for _, f := range r.Forms {
+			out = append(out, f.Lemma)
+		}
+		return out
+	}
+	seen := map[string]bool{}
+	for _, e := range r.Entries {
+		if !seen[e.Word] {
+			seen[e.Word] = true
+			out = append(out, e.Word)
+		}
+	}
+	return out
 }
 
 // Dictionary is an immutable in-memory index.
@@ -238,11 +269,60 @@ func (d *Dictionary) pick(idx []int) []Entry {
 // Lookup finds a word by the documented rules, in this order: the whole
 // query exactly, the whole query without accents, then (only when the query
 // has an apostrophe, as in l'eau) the part after the last apostrophe, exactly
-// and without accents. It does not reduce a form to its lemma. Entries that
-// share a key come in file order.
+// and without accents. Only when all of these find nothing, the word-form
+// rules (forms.go) propose base words; every one the file has is returned in
+// Forms, none is picked. Entries that share a key come in file order, except
+// that after l' the noun lines come first (context.go). An imperative with a
+// pronoun joined by a hyphen and an apostrophe (va-t'en) is read as its verb
+// before it is read as the part after the apostrophe.
 func (d *Dictionary) Lookup(query string) Result {
+	res := d.lookup(query)
+	if len(res.Entries) > 0 && elidedArticle(res.Normalized) {
+		res.putNounsFirst()
+	}
+	return res
+}
+
+func (d *Dictionary) lookup(query string) Result {
+	res := d.lookupPlain(query)
+	if res.Normalized == "" {
+		return res
+	}
+	if res.Match == MatchAfterElision && hyphenPronounBeforeApostrophe(res.Normalized) {
+		if forms := d.inflected(res.Normalized); len(forms) > 0 {
+			return d.inflectedResult(res, forms)
+		}
+	}
+	if len(res.Entries) > 0 {
+		of := res.Normalized
+		if res.Match == MatchAfterElision {
+			of = strings.TrimLeft(of[strings.LastIndex(of, "'")+1:], "'")
+		}
+		also := d.alsoIrregular(of, res.Entries)
+		also = append(also, d.alsoParticiple(of, res.Entries, also)...)
+		if len(also) > 0 {
+			res.Forms = also
+		}
+		return res
+	}
+	if forms := d.inflected(res.Normalized); len(forms) > 0 {
+		return d.inflectedResult(res, forms)
+	}
+	return res
+}
+
+func (d *Dictionary) inflectedResult(res Result, forms []Form) Result {
+	res.Match, res.Forms, res.Entries = MatchInflected, forms, []Entry{}
+	for _, f := range forms {
+		res.Entries = append(res.Entries, f.Entries...)
+	}
+	return res
+}
+
+// lookupPlain is the lookup without word-form rules.
+func (d *Dictionary) lookupPlain(query string) Result {
 	key := Normalize(query)
-	res := Result{Query: query, Normalized: key, Entries: []Entry{}}
+	res := Result{Query: query, Normalized: key, Entries: []Entry{}, Forms: []Form{}}
 	if key == "" {
 		return res
 	}
@@ -281,6 +361,11 @@ type Status struct {
 	Entries int    `json:"entries"`
 	// Message is a reason fit for the learner; it never names the file's path.
 	Message string `json:"message"`
+	// Source, Licence and LicenceURL come from the LICENCE.txt next to the
+	// file (context.go readLicence); empty when there is none.
+	Source     string `json:"source"`
+	Licence    string `json:"licence"`
+	LicenceURL string `json:"licence_url"`
 }
 
 // Service holds the dictionary loaded at start. A file that cannot be used
@@ -302,7 +387,9 @@ func NewService(path string, maxBytes int64) *Service {
 	if err != nil {
 		return &Service{status: Status{State: StateError, Message: err.Error()}}
 	}
-	return &Service{dict: d, status: Status{State: StateReady, Entries: d.Len()}}
+	st := Status{State: StateReady, Entries: d.Len()}
+	st.Source, st.Licence, st.LicenceURL = readLicence(path)
+	return &Service{dict: d, status: st}
 }
 
 func load(path string, maxBytes int64) (*Dictionary, error) {
@@ -343,4 +430,12 @@ func (s *Service) Lookup(query string) (Result, bool) {
 		return Result{}, false
 	}
 	return s.dict.Lookup(query), true
+}
+
+// LookupAfter answers a query found right after the word before (context.go).
+func (s *Service) LookupAfter(query, before string) (Result, bool) {
+	if s == nil || s.dict == nil {
+		return Result{}, false
+	}
+	return s.dict.LookupAfter(query, before), true
 }

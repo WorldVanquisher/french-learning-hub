@@ -27,10 +27,12 @@ const (
 	echoInput      = "Comment employer le mot dont ici ?"
 	vocabInput     = "SENTINEL-VOCAB-SOURCE que veut dire flâner"
 	testToken      = "SENTINEL-TOKEN-0123456789abcdef0123456789"
+	savedSentence  = "SENTINEL-SAVED-SENTENCE On se retrouve au café."
+	savedWord      = "SENTINEL-SAVED-WORD"
 )
 
 // originals are the learner-typed texts the default export must not contain.
-var originals = []string{learnerInput, learnerContext, learnerQuote, learnerTitle, learnerPrompt, learnerAttempt, echoInput, vocabInput}
+var originals = []string{learnerInput, learnerContext, learnerQuote, learnerTitle, learnerPrompt, learnerAttempt, echoInput, vocabInput, savedSentence, savedWord}
 
 // secrets are fields the fake server adds that must never reach a note.
 var secrets = []string{testToken, "SENTINEL-AUDIO", "SENTINEL-APIKEY", "SENTINEL-COOKIE"}
@@ -99,7 +101,16 @@ func defaultResponses() map[string]string {
 		"/knowledge-library/concepts/7": `{"schema_version":"knowledge_library_concept_v1","concept":{"id":7,"target":"flâner","pedagogical_intent":"meaning","scope":"","identity_features":{},"state":"active"},"supporting_units":[{"unit_id":71,"entry_id":3}]}`,
 		"/mistake-notebook/items":       `{"items":[{"entry_id":2,"capture_id":"cap-2","saved_at":"2026-11-22T09:00:00Z","skill":"writing","source":{"type":"writing_correction","record_id":9,"item":1,"attempt":` + q(learnerAttempt) + `},"title":` + q(learnerTitle) + `,"prompt":` + q(learnerPrompt) + `,"category":"grammar","quote":` + q(learnerQuote) + `,"reference":"Je suis allé à l'école hier.","reference_origin":"generated","generator":"openai:fake","source_status":"resolved","latest_version":null,"explanation_en":"Elide the article before a vowel.","explanation_zh":"元音前要省音。","hint_en":"Look at the article.","hint_zh":"你写的是 ` + learnerAttempt + `。","record":{"original_input":` + q(learnerQuote) + `,"original_context":` + q(learnerContext) + `},"retry":{"marked":true,"since":"2026-11-23T09:00:00Z"}}]}`,
 		"/vocabulary":                   `{"schema_version":"vocabulary_v1","saved":1,"items":[{"concept_id":7,"saved":true,"saved_at":"2026-11-25T09:00:00Z","first_saved_at":"2026-11-25T09:00:00Z","concept":{"id":7,"target":"flâner","pedagogical_intent":"meaning","scope":"","identity_features":{},"state":"active"},"review_units":1,"examples":[{"unit_id":71,"entry_id":3,"extraction_id":31,"extraction_version":1,"status":"current","newer_extraction":false,"term":"flâner","kind":"vocabulary","meaning":"to stroll","meanings":{"en":"to stroll","zh":"闲逛"},"sentence":"Nous flânons sur les quais.","extractor":"openai:fake","source":{"entry_id":3,"original_input":` + q(vocabInput) + `,"original_context":""}}]}]}`,
-		"/learning-week?zone=UTC":       `{"schema_version":"learning_week_v1","generated_at":"GENERATED","zone":"UTC","from":"2026-11-26","to":"2026-12-02","days":[{"day":"2026-11-26","production":1,"reviewed":2,"own_corrections":1,"provider_feedback":0}],"totals":{"production":1,"reviewed":2,"own_corrections":1,"provider_feedback":0,"distinct_exercises":1,"active_days":1,"duplicates_ignored":0},"sparse":true,"corrections":[{"skill":"writing","title":` + q(learnerTitle) + `,"version":2,"prior_version":1,"day":"2026-11-26","at":"2026-11-26T09:00:00Z","task_id":8}],"sources":{"speaking":true,"writing":true,"notebook":true}}`,
+		// Phrase 6 was removed: a server lists only saved ones, and the export
+		// drops any that is not saved anyway.
+		"/saved-phrases": `{"schema_version":"saved_phrases_v1","rule":"phrase_key_v1","saved":2,"items":[` +
+			`{"id":8,"phrase":` + q(savedWord) + `,"sentence":` + q(savedWord+" est là.") + `,"source_kind":"listening","source_id":40,"source_position":"3","source_lesson_id":12,"source_version":1,"saved":true,"saved_at":"2026-11-27T09:00:00Z","changed_at":"2026-11-28T09:00:00Z"},` +
+			`{"id":6,"phrase":"SENTINEL-REMOVED","sentence":"SENTINEL-REMOVED x.","source_kind":"reading","source_id":3,"source_position":"p1","source_lesson_id":7,"source_version":2,"saved":false,"saved_at":"2026-11-26T09:00:00Z","changed_at":"2026-11-26T10:00:00Z"},` +
+			`{"id":5,"phrase":"café","sentence":` + q(savedSentence) + `,"source_kind":"reading","source_id":3,"source_position":"p2","source_lesson_id":7,"source_version":2,"saved":true,"saved_at":"2026-11-26T09:00:00Z","changed_at":"2026-11-26T09:00:00Z"}]}`,
+		"/starter-course": `{"pack":"flh_starter_course_v1","source":{"kind":"machine_written"},"imported":6,"total":6,"days":[` +
+			`{"day":2,"level":"A1","theme_en":"Coffee","theme_zh":"咖啡馆","done":false,"reading":{"title":"SENTINEL-STARTER-TITLE","lesson_id":9,"last_activity_at":null},"listening":{"title":"t","material_id":13,"last_activity_at":null},"writing":{"title":"t","task_id":4,"last_activity_at":null}},` +
+			`{"day":1,"level":"A1","theme_en":"Hello","theme_zh":"问候","done":true,"reading":{"title":"SENTINEL-STARTER-TITLE","lesson_id":7,"last_activity_at":"2026-11-26T09:00:00Z"},"listening":{"title":"t","material_id":12,"last_activity_at":null},"writing":{"title":"t","task_id":3,"last_activity_at":null}}]}`,
+		"/learning-week?zone=UTC": `{"schema_version":"learning_week_v1","generated_at":"GENERATED","zone":"UTC","from":"2026-11-26","to":"2026-12-02","days":[{"day":"2026-11-26","production":1,"reviewed":2,"own_corrections":1,"provider_feedback":0}],"totals":{"production":1,"reviewed":2,"own_corrections":1,"provider_feedback":0,"distinct_exercises":1,"active_days":1,"duplicates_ignored":0},"sparse":true,"corrections":[{"skill":"writing","title":` + q(learnerTitle) + `,"version":2,"prior_version":1,"day":"2026-11-26","at":"2026-11-26T09:00:00Z","task_id":8}],"sources":{"speaking":true,"writing":true,"notebook":true}}`,
 	}
 }
 
@@ -166,7 +177,7 @@ func contains(t *testing.T, name, text string, wants ...string) {
 
 var wantFiles = []string{
 	"FLH/concepts/flh-concept-5.md", "FLH/concepts/flh-concept-7.md",
-	"FLH/flh-index.md", "FLH/flh-mistakes.md", "FLH/flh-vocabulary.md", "FLH/flh-week.md",
+	"FLH/flh-index.md", "FLH/flh-mistakes.md", "FLH/flh-saved-phrases.md", "FLH/flh-starter.md", "FLH/flh-vocabulary.md", "FLH/flh-week.md",
 	"FLH/questions/flh-question-1.md", "FLH/questions/flh-question-2.md",
 	"FLH/questions/flh-question-3.md", "FLH/questions/flh-question-4.md",
 }

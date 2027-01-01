@@ -3,7 +3,7 @@
 // of one record into one retry mark.
 import { describe, expect, it } from "vitest";
 import { accentItem } from "./practiceDraft.fixture";
-import { approvalTargets, buildDraft, draftProblem, draftReady, nextCopy } from "./practiceDraft";
+import { approvalTargets, buildDraft, draftProblem, draftReady, nextCopy, restorePractice } from "./practiceDraft";
 
 describe("practice_draft_v1", () => {
   it("builds a draft from the stored question with its source revision", () => {
@@ -61,5 +61,22 @@ describe("practice_draft_v1", () => {
     expect(edited.question.normalize("NFC")).toBe(typed);
     expect(draftReady(edited)).toBe(true);
     expect(draftReady({ ...d, question: "  \n " })).toBe(false);
+  });
+});
+
+// Review of W2D-001 (flh-offlineDrev): a kept Approved or Practise stage comes
+// back only while every record is still marked for retry on the server.
+describe("restorePractice: kept stage", () => {
+  const kept = (stage: string, items = [accentItem(1)]) =>
+    restorePractice({ selected: [1], drafts: [buildDraft(items[0])], stage, answers: { "1:1": "Parce qu’elle préfère l'été." } }, items);
+  it("returns to Approved or Practise only while the record is marked for retry", () => {
+    for (const stage of ["approved", "practise"]) {
+      expect(kept(stage)?.stage).toBe("preview");
+      const marked = accentItem(1, { retry: { marked: true, since: "2026-12-31T10:00:00Z" } });
+      expect(kept(stage, [marked])?.stage).toBe(stage);
+    }
+  });
+  it("keeps the answer as typed, with both apostrophes", () => {
+    expect(kept("preview")?.answers).toEqual({ "1:1": "Parce qu’elle préfère l'été." });
   });
 });

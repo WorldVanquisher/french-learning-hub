@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { LOCALE_STORAGE_KEY, LocaleProvider } from "../i18n";
+import { KnowledgeLibrary } from "./KnowledgeLibrary";
 
 afterEach(() => {
   cleanup();
@@ -381,5 +383,64 @@ describe("Knowledge Library", () => {
     fireEvent.change(screen.getByLabelText("Search learned material"), { target: { value: "!" } });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("no searchable term");
+  });
+});
+
+// SW-002: a word saved from a text is not a Concept, so a keyword search for it finds nothing. The
+// empty answer then points to the saved words (Mistake Notebook → Vocabulary), in both languages.
+describe("Knowledge Library: no match points to the saved words", () => {
+  const search = async (q: string) => {
+    fireEvent.change(await screen.findByLabelText("Search learned material"), { target: { value: q } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  };
+  afterEach(() => window.localStorage.removeItem(LOCALE_STORAGE_KEY));
+
+  it("links a keyword search that finds nothing to the saved words, and the link opens them", async () => {
+    library();
+    const onOpenSavedWords = vi.fn();
+    render(<LocaleProvider><KnowledgeLibrary onOpenSavedWords={onOpenSavedWords} /></LocaleProvider>);
+    await search("nothing");
+    expect(await screen.findByText("No concepts match “nothing”.")).toBeInTheDocument();
+    expect(screen.getByText(/Words you saved while reading or listening are not Concepts/)).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Open my saved words (Mistake Notebook → Vocabulary)" });
+    expect(link).toHaveAttribute("href", "#/notebook");
+    fireEvent.click(link);
+    expect(onOpenSavedWords).toHaveBeenCalledTimes(1);
+  });
+  it("does not show the link when the search finds concepts, or before any search", async () => {
+    library();
+    render(<LocaleProvider><KnowledgeLibrary onOpenSavedWords={() => {}} /></LocaleProvider>);
+    await search("faire");
+    expect(await screen.findByRole("button", { name: "faire" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /saved words/ })).toBeNull();
+  });
+  it("does not show the link for a status filter without a search (no word was looked for)", async () => {
+    const none = () => ({ body: { schema_version: "knowledge_library_search_v1", query: "", tokens: [], state: "retired", limit: 20, total_matches: 0, truncated: false, results: [] } });
+    library({ "/api/knowledge-library/concepts?state=retired": none, "/api/knowledge-library/concepts?state=retired&limit=20": none });
+    render(<LocaleProvider><KnowledgeLibrary onOpenSavedWords={() => {}} /></LocaleProvider>);
+    fireEvent.change(await screen.findByLabelText("Concept status"), { target: { value: "retired" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText("No retired concepts.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /saved words/ })).toBeNull();
+  });
+  it("says it in Chinese too", async () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
+    library();
+    render(<LocaleProvider><KnowledgeLibrary onOpenSavedWords={() => {}} /></LocaleProvider>);
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "nothing" } });
+    fireEvent.submit(screen.getByRole("searchbox").closest("form") as HTMLFormElement);
+    expect(await screen.findByText("没有概念匹配“nothing”。")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "打开我收藏的词（错题本 → 词汇）" })).toHaveAttribute("href", "#/notebook");
+  });
+  it("in the workbench, the link opens the Mistake Notebook at Vocabulary, where the saved words are", async () => {
+    window.history.replaceState(null, "", "/");
+    library();
+    await openLibrary();
+    await search("nothing");
+    fireEvent.click(await screen.findByRole("link", { name: "Open my saved words (Mistake Notebook → Vocabulary)" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/notebook"));
+    expect(await screen.findByRole("heading", { name: "Mistake Notebook" })).toBeInTheDocument();
+    const views = await screen.findByRole("group", { name: "Mistake Notebook views" });
+    await waitFor(() => expect(within(views).getByRole("button", { name: "Vocabulary" })).toHaveAttribute("aria-pressed", "true"));
   });
 });

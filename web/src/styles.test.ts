@@ -41,3 +41,51 @@ describe("button state styles", () => {
     expect(rule("button:focus-visible")).toMatch(/outline:\s*3px solid/);
   });
 });
+
+// ST-006/ST-007 (measured in Chromium at 390 px: 19–41 px targets, 13–15 px
+// fields that make iOS zoom). jsdom does not apply media queries, so this
+// guards the phone block's rules: it is the last rule in styles.css, holds every
+// control kind, and wins over any later or more specific rule (!important).
+describe("phone targets and fields (ST-006, ST-007)", () => {
+  const start = css.indexOf("/* ST-006/ST-007");
+  const block = start >= 0 ? css.slice(start) : "";
+  const rules = (decl: RegExp) =>
+    [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => decl.test(m[2])).flatMap((m) => m[1].split(",").map((s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*/, "").trim()));
+
+  it("is one ≤640 px block at the very end of styles.css, so wide screens are unchanged", () => {
+    expect(start, "missing the ST-006/ST-007 block").toBeGreaterThan(0);
+    expect(block).toMatch(/^\/\*[\s\S]*?\*\/\s*@media \(max-width: 640px\) \{/);
+    const after = block.slice(block.indexOf("@media"));
+    let depth = 0;
+    let end = -1;
+    for (let i = 0; i < after.length; i++) {
+      if (after[i] === "{") depth++;
+      if (after[i] === "}" && --depth === 0) {
+        end = i;
+        break;
+      }
+    }
+    expect(after.slice(end + 1).trim()).toBe("");
+  });
+
+  it("gives every control kind a 44 px target", () => {
+    const tall = rules(/min-height:\s*44px\s*!important/);
+    for (const sel of ["button", "select", "summary", 'input[type="text"]', 'input[type="search"]', 'input[type="url"]', 'input[type="file"]', "label:has(> input[type=\"checkbox\"])", "label:has(> input[type=\"radio\"])", ".hint a"]) {
+      expect(tall, sel).toContain(sel);
+    }
+    expect(rules(/min-width:\s*44px\s*!important/)).toContain("button");
+    // A link-like button is inline inside a sentence; it needs a box for min-height to apply.
+    expect(rules(/display:\s*inline-flex/)).toEqual(expect.arrayContaining(["button.link-button", ".hint a"]));
+  });
+
+  it("sets every field to at least 16 px", () => {
+    expect(rules(/font-size:\s*16px\s*!important/)).toEqual(expect.arrayContaining(["input", "textarea", "select"]));
+  });
+
+  it("is not undone by an !important rule in another stylesheet the workbench loads", () => {
+    for (const file of ["src/theme-endfield.css", "src/workspace-tokens.css", "src/workspace.css", "src/components/AccentBar.css", "src/components/WordLookup.css", "src/pages/Dictation.css"]) {
+      const text = readFileSync(resolve(process.cwd(), file), "utf8");
+      expect(text, file).not.toMatch(/(min-height|min-width|font-size)[^;{}]*!important/);
+    }
+  });
+});

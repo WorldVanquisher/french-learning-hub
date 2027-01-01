@@ -233,7 +233,7 @@ func (f *speakingFixture) view(t *testing.T, ex int64) map[string]any {
 func TestSpeaking_WholeLoopFromTakeToVersionBoundFeedback(t *testing.T) {
 	f := newSpeakingFixture(t, true, 0)
 	_, prompts := doJSON(t, http.MethodGet, f.srv.URL+"/speaking/prompts", "")
-	if len(prompts["prompts"].([]any)) != 3 || !strings.Contains(prompts["notice"].(string), "cannot judge pronunciation") ||
+	if len(prompts["prompts"].([]any)) != len(speakingPromptSet(t).Prompts) || !strings.Contains(prompts["notice"].(string), "cannot judge pronunciation") ||
 		path(prompts, "providers", "transcription", "name") != "openai:fake-transcribe:speaking_transcription_v1" ||
 		path(prompts, "limits", "max_audio_bytes") != float64(domain.MaxSpeakingAudioBytes) {
 		t.Fatalf("prompts = %v", prompts)

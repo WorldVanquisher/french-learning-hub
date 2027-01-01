@@ -514,11 +514,12 @@ describe("Mistake Notebook: the seven sections (FLH sections v1)", () => {
     await atGrammar();
     fireEvent.click(within(await home()).getByRole("button", { name: "Open the Mistake Notebook" }));
     await atMistakes("home card");
-    for (const link of ["Open the Mistake Notebook", "Mistake Notebook"]) {
+    // ST-008: the empty state's one line and the history line each link to the notebook.
+    for (const link of [".today-empty", ".today-history"]) {
       await atGrammar();
       fireEvent.click(screen.getAllByRole("button", { name: "Review Today" })[0]);
-      const today = await screen.findByRole("button", { name: "Open the Mistake Notebook" });
-      fireEvent.click(link === "Mistake Notebook" ? within(today.closest("section") ?? document.body).getAllByRole("button", { name: link }).at(-1)! : today);
+      await waitFor(() => expect(document.querySelector(link)).not.toBeNull());
+      fireEvent.click(within(document.querySelector<HTMLElement>(link)!).getByRole("button", { name: "Mistake Notebook" }));
       await atMistakes(`Review Today: ${link}`);
     }
   });
@@ -535,6 +536,21 @@ describe("Mistake Notebook: the seven sections (FLH sections v1)", () => {
     const home = await screen.findByRole("region", { name: "你想练习什么？" });
     expect(within(home).getByRole("button", { name: "打开语法" })).toBeTruthy();
     expect(within(home).getByRole("button", { name: "打开词汇" })).toBeTruthy();
+    expect(within(home).getByText(/你在阅读和听力里收藏的词/)).toBeTruthy();
+  });
+
+  // W2A-003: a word saved while reading is listed in Vocabulary; the card has to say so.
+  it("tells on Home that Vocabulary holds the words saved while reading or listening", async () => {
+    serve(ITEMS);
+    window.localStorage.setItem("flh.ui-locale.v1", "en");
+    render(
+      <LocaleProvider>
+        <App />
+      </LocaleProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    const home = await screen.findByRole("region", { name: "What would you like to practise?" });
+    expect(within(home).getByText(/^Words you saved while reading or listening/)).toBeTruthy();
   });
 });
 
@@ -853,6 +869,22 @@ describe("Mistake Notebook: saved date and starter course source (F33A-003/004)"
     expect(listening).toHaveTextContent("Starter course · Jour 7 · Au comptoir de prêt, question 2");
     expect(listening).not.toHaveTextContent("Workbook script");
     expect(listening).toHaveTextContent("Saved Dec 6, 2026");
+  });
+  // F37E-004: the learner's own generated exercise on a starter lesson is named by its day too.
+  it("names the learner's own exercise on a starter lesson by its day", async () => {
+    serve([
+      { ...STARTER[0], generator: "openai:test-model", reference_origin: "generated", starter_course: true },
+      { ...STARTER[1], entry_id: 62, generator: "openai:test-model", reference_origin: "generated", starter_course: true },
+      { ...ITEMS[2], entry_id: 63, title: "Mon article", starter_course: false, link: { reading_lesson_id: 4, reading_passage_version: 1, reading_exercise_id: 8 } },
+    ]);
+    const list = await openNotebook();
+    const reading = await within(list).findByRole("group", { name: "Mistake, record #61" });
+    expect(reading).toHaveTextContent("Starter course · Jour 15 · Le dernier jour, question 2");
+    expect(reading).not.toHaveTextContent("Reading lesson #");
+    const listening = within(list).getByRole("group", { name: "Mistake, record #62" });
+    expect(listening).toHaveTextContent("Starter course · Jour 7 · Au comptoir de prêt, question 2");
+    expect(listening).not.toHaveTextContent("Listening exercise #");
+    expect(within(list).getByRole("group", { name: "Mistake, record #63" })).toHaveTextContent("Reading lesson #4");
   });
   it("keeps a running retry session when the navigation opens the notebook again", async () => {
     serve(ITEMS.map((it) => ({ ...it, retry: { marked: true, since: "t" } })));

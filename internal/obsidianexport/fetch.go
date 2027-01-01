@@ -159,12 +159,52 @@ type week struct {
 	Sources map[string]bool `json:"sources"`
 }
 
+// savedPhrase is a word or phrase saved straight from a Reading passage or a
+// Listening transcript (GET /saved-phrases, migration 026). Phrase and Sentence
+// are learner text: the learner chose them, and the text may be the learner's own.
+type savedPhrase struct {
+	ID             int64  `json:"id"`
+	Phrase         string `json:"phrase"`
+	Sentence       string `json:"sentence"`
+	SourceKind     string `json:"source_kind"`
+	SourceID       int64  `json:"source_id"`
+	SourcePosition string `json:"source_position"`
+	SourceLessonID *int64 `json:"source_lesson_id"`
+	SourceVersion  *int64 `json:"source_version"`
+	Saved          bool   `json:"saved"`
+	SavedAt        string `json:"saved_at"`
+	ChangedAt      string `json:"changed_at"`
+}
+
+type starterPart struct {
+	LessonID   *int64  `json:"lesson_id"`
+	MaterialID *int64  `json:"material_id"`
+	TaskID     *int64  `json:"task_id"`
+	Last       *string `json:"last_activity_at"`
+}
+
+// starterDay is one day of GET /starter-course. Done is the server's own rule;
+// the export never derives it again. Titles are not read.
+type starterDay struct {
+	Day       int         `json:"day"`
+	Level     string      `json:"level"`
+	ThemeZH   string      `json:"theme_zh"`
+	Done      bool        `json:"done"`
+	Reading   starterPart `json:"reading"`
+	Listening starterPart `json:"listening"`
+	Writing   starterPart `json:"writing"`
+}
+
 type dataset struct {
 	records  []record
 	concepts []conceptDetail // only those a record or a saved word belongs to
 	mistakes []mistake
 	words    []word
 	week     week
+	// phrases and starter are nil when the server does not offer them (404 or
+	// 503: an older server, or a part that is off); their notes say so.
+	phrases []savedPhrase
+	starter []starterDay
 }
 
 // maxResponseBytes bounds one answer.
@@ -175,32 +215,41 @@ const pageSize = "200"
 // fetch reads everything the export needs, with GET requests only. The answers
 // are separate reads, not one snapshot.
 func fetch(client *http.Client, base, zone string, hasToken bool) (*dataset, error) {
-	get := func(path string, into any) error {
+	// read GETs path into into. With optional, a 404 or 503 answer is "not
+	// offered" (false, nil) instead of an error.
+	read := func(path string, into any, optional bool) (bool, error) {
 		resp, err := client.Get(base + path)
 		if err != nil {
-			return fmt.Errorf("the server did not answer: %w", err)
+			return false, fmt.Errorf("the server did not answer: %w", err)
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode == http.StatusUnauthorized {
 			if hasToken {
-				return errors.New("the server refused the command-line token (401)")
+				return false, errors.New("the server refused the command-line token (401)")
 			}
-			return errors.New("the server asks for sign-in (401): set FRENCH_HUB_TOKEN_FILE to a file holding the command-line token")
+			return false, errors.New("the server asks for sign-in (401): set FRENCH_HUB_TOKEN_FILE to a file holding the command-line token")
+		}
+		if optional && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusServiceUnavailable) {
+			return false, nil
 		}
 		if resp.StatusCode != http.StatusOK {
-			return fmt.Errorf("GET %s: the server answered %d", path, resp.StatusCode)
+			return false, fmt.Errorf("GET %s: the server answered %d", path, resp.StatusCode)
 		}
 		body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 		if err != nil {
-			return fmt.Errorf("GET %s: %w", path, err)
+			return false, fmt.Errorf("GET %s: %w", path, err)
 		}
 		if len(body) > maxResponseBytes {
-			return fmt.Errorf("GET %s: the answer is longer than %d bytes", path, maxResponseBytes)
+			return false, fmt.Errorf("GET %s: the answer is longer than %d bytes", path, maxResponseBytes)
 		}
 		if err := json.Unmarshal(body, into); err != nil {
-			return fmt.Errorf("GET %s: the answer is not the expected JSON", path)
+			return false, fmt.Errorf("GET %s: the answer is not the expected JSON", path)
 		}
-		return nil
+		return true, nil
+	}
+	get := func(path string, into any) error {
+		_, err := read(path, into, false)
+		return err
 	}
 	unexpected := func(path string) error {
 		return fmt.Errorf("GET %s: the answer is not what a French Learning Hub server sends", path)
@@ -287,6 +336,40 @@ func fetch(client *http.Client, base, zone string, hasToken bool) (*dataset, err
 	}
 	if d.week.Schema != "learning_week_v1" {
 		return nil, unexpected(weekPath)
+	}
+
+	// Saved phrases (only those saved now) and the starter course days, both
+	// optional: an older server has neither route.
+	var phrases struct {
+		Schema string         `json:"schema_version"`
+		Items  *[]savedPhrase `json:"items"`
+	}
+	if ok, err := read("/saved-phrases", &phrases, true); err != nil {
+		return nil, err
+	} else if ok {
+		if phrases.Schema != "saved_phrases_v1" || phrases.Items == nil {
+			return nil, unexpected("/saved-phrases")
+		}
+		d.phrases = []savedPhrase{}
+		for _, p := range *phrases.Items {
+			if p.Saved { // a removed phrase is not exported
+				d.phrases = append(d.phrases, p)
+			}
+		}
+		slices.SortFunc(d.phrases, func(a, b savedPhrase) int { return int(a.ID - b.ID) })
+	}
+	var course struct {
+		Pack string        `json:"pack"`
+		Days *[]starterDay `json:"days"`
+	}
+	if ok, err := read("/starter-course", &course, true); err != nil {
+		return nil, err
+	} else if ok {
+		if course.Pack != "flh_starter_course_v1" || course.Days == nil {
+			return nil, unexpected("/starter-course")
+		}
+		d.starter = slices.Clone(*course.Days)
+		slices.SortFunc(d.starter, func(a, b starterDay) int { return a.Day - b.Day })
 	}
 
 	var list struct {

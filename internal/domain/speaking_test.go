@@ -170,8 +170,8 @@ func TestParseSpeakingPromptsRefusesMalformedSets(t *testing.T) {
 		t.Fatal(err)
 	}
 	set, err := ParseSpeakingPrompts(raw)
-	if err != nil || len(set.Prompts) != 3 || set.Prompts[0].ID != "sp-invitation-reponse" || set.Prompts[1].ID != "sp-demande-renseignements" || set.Prompts[2].ID != "sp-changement-programme" {
-		t.Fatalf("embedded set: %v %+v", err, set)
+	if err != nil || len(set.Prompts) < 3 || set.Prompts[0].ID != "sp-invitation-reponse" || set.Prompts[1].ID != "sp-demande-renseignements" || set.Prompts[2].ID != "sp-changement-programme" {
+		t.Fatalf("embedded set: %v (%d prompts)", err, len(set.Prompts))
 	}
 	for name, edit := range map[string][2]string{
 		"bad id":         {`"sp-invitation-reponse"`, `"Invitation"`},

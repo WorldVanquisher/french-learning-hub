@@ -3,8 +3,9 @@
 # settings file, every time. See docs/DAILY_USE.md.
 #
 #   bash scripts/daily/flh-daily.sh check | up | stop | start | restart | status | logs
-#     (up first takes a verified backup when the database lacks migrations this
-#      checkout ships: the new server would apply them on start; R6-REL-033)
+#     (up first builds the image, stopping nothing if that fails; then it takes a
+#      verified backup when the database lacks migrations this checkout ships:
+#      the new server would apply them on start; R6-REL-033, UWA-001)
 #   bash scripts/daily/flh-daily.sh backup
 #   bash scripts/daily/flh-daily.sh restore BACKUP_DIR
 #   bash scripts/daily/flh-daily.sh listening-pull [--scheduled]
@@ -77,14 +78,50 @@ fi
 # compose.auth.yaml (the read-only mount of FLH_AUTH_SECRETS_DIR). Its variables
 # are dropped from the inherited environment like compose.yaml's.
 AUTH_FILE="$REPO/compose.auth.yaml"
-mapfile -t COMPOSE_VARS < <(cat "${COMPOSE_FILES[@]}" "$AUTH_FILE" | grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*' | cut -c3- | sort -u)
+DICT_FILE="$REPO/scripts/daily/compose.dictionary.yaml"
+LICENCE_FILE="$REPO/scripts/daily/compose.dictionary-licence.yaml"
+mapfile -t COMPOSE_VARS < <(cat "${COMPOSE_FILES[@]}" "$AUTH_FILE" "$DICT_FILE" "$LICENCE_FILE" | grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*' | cut -c3- | sort -u)
 UNSET=()
 for v in "${COMPOSE_VARS[@]}" COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_PROFILES; do UNSET+=(-u "$v"); done
-compose() { (cd "$REPO" && env "${UNSET[@]}" docker compose "${PROJECT_ARGS[@]}" --env-file "$ENV_FILE" "$@"); }
+# LICENCE_ENV: FLH_DICTIONARY_LICENCE, set by this script only (below), never inherited.
+LICENCE_ENV=()
+compose() { (cd "$REPO" && env "${UNSET[@]}" "${LICENCE_ENV[@]}" docker compose "${PROJECT_ARGS[@]}" --env-file "$ENV_FILE" "$@"); }
 auth_mode=$(compose config --environment 2> /dev/null | sed -n 's/^FLH_AUTH_MODE=//p' | tail -n 1) || auth_mode=
 if [ "$auth_mode" = session ]; then
   [ ${#PROJECT_ARGS[@]} -gt 0 ] || PROJECT_ARGS=(-f "$REPO/compose.yaml")
   PROJECT_ARGS+=(-f "$AUTH_FILE")
+fi
+# Local dictionary (docs/DICTIONARY.md): FLH_DICTIONARY_FILE in the settings file
+# (a file on this machine) also layers compose.dictionary.yaml, the read-only
+# mount of that one file. Not set: nothing is mounted and nothing is read.
+dict_file=$(compose config --environment 2> /dev/null | sed -n 's/^FLH_DICTIONARY_FILE=//p' | tail -n 1) || dict_file=
+if [ -n "$dict_file" ]; then
+  [ ${#PROJECT_ARGS[@]} -gt 0 ] || PROJECT_ARGS=(-f "$REPO/compose.yaml")
+  PROJECT_ARGS+=(-f "$DICT_FILE")
+fi
+# Source and licence line (docs/DICTIONARY.md): the server reads LICENCE.txt next
+# to the dictionary file. When one sits next to FLH_DICTIONARY_FILE on this
+# machine and FLH_UID can read it, compose.dictionary-licence.yaml mounts that one
+# file, read-only, next to the dictionary in the container (FLH_DICTIONARY_LICENCE
+# is its path). No such file: nothing more is mounted. One FLH_UID cannot read:
+# it is not mounted either (Docker would start, the server could not read it),
+# and a note says so; the panel then shows its "your own file" line.
+if [ -n "$dict_file" ] && [ -f "$(dirname "$dict_file")/LICENCE.txt" ]; then
+  licence="$(dirname "$dict_file")/LICENCE.txt"
+  ids_env=$(compose config --environment 2> /dev/null) || ids_env=
+  lic_uid=$(sed -n 's/^FLH_UID=//p' <<< "$ids_env" | tail -n 1); lic_uid=${lic_uid:-1000}
+  lic_gid=$(sed -n 's/^FLH_GID=//p' <<< "$ids_env" | tail -n 1); lic_gid=${lic_gid:-1000}
+  read -r lic_owner lic_group lic_mode < <(stat -L -c '%u %g %a' "$licence")
+  if [ "$lic_uid" = 0 ]; then lic_bit=0
+  elif [ "$lic_uid" = "$lic_owner" ]; then lic_bit=$((8#400))
+  elif [ "$lic_gid" = "$lic_group" ]; then lic_bit=$((8#40))
+  else lic_bit=$((8#4)); fi
+  if [ "$lic_bit" = 0 ] || [ $((8#$lic_mode & lic_bit)) -ne 0 ]; then
+    LICENCE_ENV=("FLH_DICTIONARY_LICENCE=$licence")
+    PROJECT_ARGS+=(-f "$LICENCE_FILE")
+  else
+    echo "flh-daily: note: $licence cannot be read by FLH_UID $lic_uid, so it is not mounted; the lookup panel shows the fallback source and licence line" >&2
+  fi
 fi
 
 # validate checks the configuration Compose will actually run, reading the
@@ -227,6 +264,25 @@ else:
         if auid.isdigit() and st.st_uid != int(auid): problems.append(f"FLH_AUTH_SECRETS_DIR must be owned by FLH_UID {auid}")
     private_file("FLH_AUTH_PASSWORD_FILE", True)
     auth_token = private_file("FLH_AUTH_TOKEN_FILE", False)
+# Local dictionary (docs/DICTIONARY.md): Docker refuses to create or start a container
+# whose mounted file is missing, so say it here, before anything is stopped.
+# status and listening-status only look (mode "status"): there it is a warning
+# and the status is still given; every other command refuses.
+dproblems = []
+dmounts = [v for v in app.get("volumes", []) if v.get("target") == "/run/flh-dictionary/dictionary.jsonl"]
+if dmounts:
+    dsrc = dmounts[0]["source"]
+    ids = ((app.get("user") or "1000:1000") + ":").split(":")
+    if not os.path.isfile(dsrc):
+        dproblems.append(f"FLH_DICTIONARY_FILE is not an existing file: {dsrc} (FLH could not start with it; correct the path, or remove the setting and run up)")
+    else:
+        st = os.stat(dsrc)
+        bit = 0o400 if ids[0] == str(st.st_uid) else 0o040 if ids[1] == str(st.st_gid) else 0o004
+        if ids[0] != "0" and not st.st_mode & bit: dproblems.append(f"FLH_DICTIONARY_FILE cannot be read by FLH_UID {ids[0]}: {dsrc}")
+if mode == "status":
+    for p in dproblems: print("flh-daily: warning: " + p, file=sys.stderr)
+else:
+    problems.extend(dproblems)
 if "FLH_DATA_DIR" not in given:
     problems.append("FLH_DATA_DIR must be set in the settings file (the default ./data/release is not used for daily data)")
 mounts = [v for v in app.get("volumes", []) if v.get("target") == "/data"]
@@ -252,7 +308,7 @@ if problems:
 ports = app.get("ports") or [{}]
 host_port = ports[0].get("published", "8080")
 base = "custom" if envr.get("OPENAI_BASE_URL") else "default (public OpenAI API)"
-if mode == "summary":
+if mode in ("summary", "status"):
     if isolated:
         print(f"project:    {isolated} (isolated rehearsal; image {image})")
     print(f"analysis:   {ai}" + (" — explicit requests call the provider and may be billed" if ai in ("openai", "anthropic") else " — local, no provider call"))
@@ -284,6 +340,11 @@ if mode == "summary":
         print(f"OPENAI_MODEL: set · OPENAI_API_KEY: set · OPENAI_BASE_URL: {base} · timeouts: provider {pt}s < write {wt}s")
     print(f"database:   {data}/app.db")
     print(f"browser:    http://127.0.0.1:{host_port}/  (loopback only)")
+    print("dictionary: " + ("on" if dmounts else "off"))
+    if dmounts:
+        lmounts = [v for v in app.get("volumes", []) if v.get("target") == "/run/flh-dictionary/LICENCE.txt"]
+        print("dictionary licence: " + ("LICENCE.txt mounted next to it (the lookup panel names its source and licence)" if lmounts
+              else "none mounted (the lookup panel shows its fallback source and licence line)"))
     if auth == "session":
         proxies = "set" if envr.get("FLH_AUTH_TRUSTED_PROXIES") else "none"
         token = "set" if auth_token else "not set"
@@ -302,6 +363,20 @@ validate() {
 }
 
 running() { [ -n "$(compose ps --status running -q app 2> /dev/null)" ]; }
+
+# A container keeps the mounts it was created with. If the dictionary file or its
+# LICENCE.txt was moved or removed since, Docker cannot start that container
+# again, so start, restart and backup refuse before they stop anything.
+mounts_present() {
+  local id dest src
+  id=$(compose ps -aq app 2> /dev/null | head -n 1) || return 0
+  [ -n "$id" ] || return 0
+  while read -r dest src; do
+    case "$dest" in
+      /run/flh-dictionary/*) [ -f "$src" ] || die "the service was created with $src, which is no longer there, so it could not start again; nothing was stopped. Run up once (it recreates the service with today's files), or put the file back" ;;
+    esac
+  done < <(docker inspect --format '{{range .Mounts}}{{println .Destination .Source}}{{end}}' "$id" 2> /dev/null)
+}
 
 wait_healthy() {
   local id state
@@ -326,8 +401,8 @@ integrity_ok() { [ "$(sqlite3 -readonly "$1/app.db" 'PRAGMA integrity_check;')" 
 # R6-REL-033: the server applies pending migrations when it opens the database,
 # so `up` of a newer version would migrate the daily database before any backup
 # (DAILY_USE.md section 6 asks for one first). When app.db exists and its ledger
-# lacks migrations this checkout ships, take the normal verified backup BEFORE
-# building and starting; if it fails, nothing is upgraded. A first start (no
+# lacks migrations this checkout ships, take the normal verified backup after the
+# image is built (UWA-001) and BEFORE starting; if it fails, nothing is upgraded. A first start (no
 # app.db) and an up-to-date ledger need no backup.
 pending_migrations() { # pending_migrations ACTIVE_DIR: names this checkout ships that the ledger lacks
   local applied
@@ -397,7 +472,7 @@ preupgrade_backup() {
     echo "flh-daily: stopping the running service for the upgrade; up starts the new version after the backup"
     compose stop
   fi
-  bash "$SELF" backup || die "pre-upgrade backup FAILED; nothing was built, started or migrated. Fix the cause, then run up again"
+  bash "$SELF" backup || die "pre-upgrade backup FAILED; nothing was started or migrated (only the new image was built). Fix the cause, then run up again"
   local latest
   latest=$(ls -1d "$active.backups"/flh-*Z 2> /dev/null | LC_ALL=C sort | tail -n 1)
   if [ -n "$latest" ] && write_migrate_marker "$active" "$latest"; then
@@ -413,16 +488,23 @@ case "$CMD" in
     ;;
   up)
     validate summary
+    # UWA-001: build first. A failed build stops here, before the pre-upgrade backup
+    # stops the old service, so the running version stays up and nothing changes.
+    compose build app || die "the build failed; nothing was stopped or changed. Fix the cause, then run up again"
     preupgrade_backup
+    # UWA-002: an up that was cut off halfway can leave an app container in state
+    # "created"; while it is there, up starts nothing. Remove only that one.
+    compose ps -a --status created -q app | xargs -r docker rm > /dev/null \
+      || die "could not remove the app container an interrupted up left in state created (see the message above); the new version was not started (if a pre-upgrade backup was taken, the old service is stopped). Fix the cause, then run up again"
     compose up -d --build || die "the build or start failed; if a pre-upgrade backup was taken, the old service is stopped and its data is unchanged. Fix the cause, then run up again"
     wait_healthy
     port=$(validate port)
     echo "flh-daily: ready at http://127.0.0.1:$port/ — from another machine: ssh -N -L $port:127.0.0.1:$port <NAS_SSH_HOST>"
     ;;
   stop) compose stop ;;
-  start) validate summary > /dev/null; compose start; wait_healthy ;;
-  restart) validate summary > /dev/null; compose restart; wait_healthy ;;
-  status) validate summary; compose ps ;;
+  start) validate summary > /dev/null; mounts_present; compose start; wait_healthy ;;
+  restart) validate summary > /dev/null; mounts_present; compose restart; wait_healthy ;;
+  status) validate status; compose ps ;;
   logs) shift; compose logs "$@" app ;;
   backup)
     command -v sqlite3 > /dev/null || die "missing prerequisite: sqlite3"
@@ -433,7 +515,7 @@ case "$CMD" in
     backups="$active.backups"
     backup="$backups/flh-$(date -u +%Y%m%dT%H%M%SZ)"
     was_running=0
-    if running; then was_running=1; fi
+    if running; then was_running=1; mounts_present; fi
     # A failure between the stop and a verified copy (for example a full disk
     # during the copy) leaves the service stopped, as documented (DAILY_USE.md
     # section 6), but never silently and never with a copy that looks
@@ -540,7 +622,7 @@ case "$CMD" in
     compose exec -T app /app/listening-pull -trigger "$trigger"
     ;;
   listening-status)
-    validate summary > /dev/null
+    validate status > /dev/null
     running || die "the service is not running; start it with: bash scripts/daily/flh-daily.sh up"
     compose exec -T app /app/listening-pull status
     ;;

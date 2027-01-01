@@ -183,6 +183,13 @@ describe("the public demo build's output", () => {
     expect(css).not.toMatch(/prior-question/);
   });
 
+  it("contains none of Reading's asked-structure marks (F38A)", () => {
+    const source = ["src/api/client.ts", "src/pages/reading/AskedMarks.tsx"].map((f) => readFileSync(resolve(web, f), "utf8")).join("\n");
+    expect(source).toMatch(/\/asked-marks/);
+    expect(source).toMatch(/reading\.asked\./);
+    expect(js).not.toMatch(/asked-marks|reading_asked_marks|reading\.asked\.|Mark the structures I asked about|标出我问过的结构/);
+  });
+
   // A waiting button keeps focus, so it says aria-disabled rather than
   // disabled. styles.css ships to the demo, where that attribute on a practice
   // choice means "answered" and must keep the choice's own look.

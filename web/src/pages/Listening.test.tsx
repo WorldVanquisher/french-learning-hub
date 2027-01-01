@@ -5,6 +5,8 @@ import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { LocaleProvider } from "../i18n";
+import { Listening } from "./Listening";
 import PublicDemoApp from "../PublicDemoApp";
 import {
   completed,
@@ -386,6 +388,7 @@ describe("Listening (private workbench)", () => {
     fireEvent.click(within(second).getByRole("button", { name: "I missed it" }));
     expect(writes(server)).toEqual([]);
     expect(within(second).getByText(/Not saved yet/)).toBeInTheDocument();
+    expect(within(second).getByText(/\(one tap;/)).toBeInTheDocument(); // W2A-003: phones tap
     expect(within(second).getByRole("checkbox", { name: "Include my answer in the record: réponse-secrète-xyz" })).not.toBeChecked();
     fireEvent.click(within(second).getByRole("button", { name: "Save to Mistake Notebook" }));
     expect(await within(second).findByText(/Saved to your Mistake Notebook as learning record #77/)).toBeInTheDocument();
@@ -528,6 +531,7 @@ describe("Listening (private workbench)", () => {
       const saved = await within(q2).findByText(/Saved to your Mistake Notebook as learning record #77/);
       await waitFor(() => expect(saved.closest("[role=status]")).toBe(document.activeElement));
       cleanup();
+      window.history.replaceState(null, "", "/"); // a fresh start through the list, not a reload (ST-002 would reopen the item)
       const f = await openForm();
       const confirm = within(f.form).getByRole("button", { name: "Save learning record" });
       confirm.focus();
@@ -627,7 +631,10 @@ describe("Listening (private workbench)", () => {
     const server: Server = { lessons: [lesson()], prepare: "disabled", calls: [] };
     serve(server);
     await openLesson();
-    expect(screen.getByText(/Exercise preparation is off \(LISTENING_PROVIDER=disabled\)/)).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    const off = screen.getByText("Exercise preparation is off on this FLH. Your material and transcript are saved.");
+    expect(off.textContent).not.toMatch(/LISTENING_PROVIDER/);
+    expect(screen.getByText("Server setting: LISTENING_PROVIDER=disabled").closest("details")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Prepare exercise" })).toBeNull();
   });
 
@@ -655,9 +662,15 @@ describe("Listening (private workbench)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save material" }));
     fireEvent.click(await screen.findByRole("button", { name: "Prepare exercise" }));
     await screen.findByRole("region", { name: "Listening exercise" });
-    cleanup(); // the page goes away; only the server keeps state
+    cleanup(); // the page goes away; the server, the address and its history entry keep state
 
-    await openLesson();
+    // ST-002: the reload opens the same lesson again, without going through the list.
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    await screen.findByRole("heading", { name: material.title });
     expect(await screen.findByRole("region", { name: "Listening exercise" })).toBeInTheDocument();
     expect(screen.getByText(content.items[0].question)).toBeInTheDocument();
     expect(screen.queryByText(content.items[0].expected_answer)).toBeNull(); // hidden again after reload
@@ -758,6 +771,9 @@ describe("Listening (private workbench)", () => {
     await openListening();
     const daily = screen.getByRole("region", { name: "Daily listening" });
     expect(within(daily).getByText(/Daily listening is off/)).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    expect(within(daily).getByText(/Daily listening is off/).textContent).not.toMatch(/LISTENING_/);
+    expect(within(daily).getByText("Server setting: LISTENING_PLAYLIST_SOURCE, LISTENING_AUTO_PREPARE").closest("details")).toBeInTheDocument();
     expect(within(daily).queryByRole("button", { name: "Pull now" })).toBeNull();
   });
 
@@ -1025,3 +1041,52 @@ describe("Transcript from a subtitle file or a pasted transcript panel", () => {
     expect(screen.queryByText(/vieux\.txt/)).toBeNull();
   });
 });
+
+describe("ST-005: a failed load says what happened in words", () => {
+  it("names no status code when the session has ended", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "authentication required" }), { status: 401, headers: { "Content-Type": "application/json" } })));
+    render(
+      <LocaleProvider>
+        <Listening />
+      </LocaleProvider>,
+    );
+    const alert = await screen.findByText(/^Could not load your listening material:/);
+    expect(alert.textContent).toContain("You are signed out, so nothing was done.");
+    expect(alert.textContent).not.toMatch(/\(401\)/);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("ST-003: an open lesson is one history entry", () => {
+  const back = async () => {
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+  };
+
+  it("phone Back from a lesson shows the list, the next Back leaves Listening; the page's Back uses the same entry", async () => {
+    serve({ lessons: [lesson()], prepare: "ok", calls: [] });
+    await openListening();
+    const before = window.history.length;
+    await openLessonFromList();
+    expect(window.history.length).toBe(before + 1);
+    await back();
+    expect(await screen.findByRole("region", { name: "Saved listening material" })).toBeInTheDocument();
+    await act(async () => {
+      window.history.forward();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    await screen.findByRole("heading", { name: material.title });
+    fireEvent.click(screen.getByRole("button", { name: "← All listening material" }));
+    expect(await screen.findByRole("region", { name: "Saved listening material" })).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state?.flhOpen ?? null).toBeNull());
+    await back();
+    await waitFor(() => expect(window.location.hash).not.toBe("#/listening"));
+  });
+});
+
+async function openLessonFromList() {
+  fireEvent.click(await within(screen.getByRole("region", { name: "Saved listening material" })).findByRole("button", { name: material.title }));
+  return await screen.findByRole("heading", { name: material.title });
+}
