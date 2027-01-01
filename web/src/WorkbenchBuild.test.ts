@@ -96,7 +96,15 @@ describe("workbench build: the first open", () => {
       if (key === "index.html") continue;
       expect(chunk.css ?? [], key).toEqual([]);
     }
+    const sheet = readFileSync(join(dir, "assets", css[0]), "utf8");
     // The demo's stylesheet (every rule scoped to .demo-app) is not in it.
-    expect(readFileSync(join(dir, "assets", css[0]), "utf8")).not.toContain(".demo-app");
+    expect(sheet).not.toContain(".demo-app");
+    // The deferred sections' styles keep their place in the cascade: first, in
+    // the order App.tsx imports them, before the workbench's own styles.css.
+    const at = ["accent-bar", "dictation-body", "word-lookup-panel"].map((c) => sheet.indexOf(`.${c}`));
+    expect(at[0], sheet.slice(0, 200)).toBe(0);
+    expect(at[1]).toBeGreaterThan(at[0]);
+    expect(at[2]).toBeGreaterThan(at[1]);
+    expect(sheet.indexOf(":root{")).toBeGreaterThan(at[2]);
   });
 });

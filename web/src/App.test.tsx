@@ -367,3 +367,33 @@ describe("App Mistake Notebook from the navigation", () => {
     expect(await screen.findByRole("button", { name: "Mistakes", pressed: true })).toBeInTheDocument();
   });
 });
+
+// W2E-002: the deferred sections' files are fetched once the page has loaded and
+// the browser is idle (prefetchWhenIdle in App), so a section opened afterwards
+// renders at once, without LazySection's loading line. A fresh module registry
+// keeps sections that earlier tests in this file loaded from hiding a missing
+// prefetch.
+describe("App prefetches the deferred sections after the first screen", () => {
+  it("opens Learning Records without a loading line once the idle prefetch has run", async () => {
+    window.location.hash = "";
+    globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
+      const path = new URL(String(url), "http://localhost").pathname;
+      const body = path === "/api/learning-records" ? { records: [], next_before_entry_id: null } : { concepts: [], items: [] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as unknown as typeof fetch;
+    vi.resetModules();
+    const { default: FreshApp } = await import("./App");
+    render(<FreshApp />);
+    expect(screen.getByRole("heading", { level: 1, name: "Learning home" })).toBeInTheDocument();
+    // jsdom has no requestIdleCallback: prefetchWhenIdle falls back to 2 s.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 2200));
+      // The same module instances the prefetch asked for; awaiting them waits
+      // for its files, not for a request of the test's own.
+      await Promise.all([import("./pages/RecordsBrowser"), import("./pages/KnowledgeLibrary"), import("./pages/Writing")]);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Learning Records" }));
+    expect(screen.queryByText("Loading this section…")).not.toBeInTheDocument();
+    expect(await screen.findByText(/No learning records exist yet/)).toBeInTheDocument();
+  });
+});
