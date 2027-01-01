@@ -45,6 +45,17 @@ function selectedText(box: HTMLElement, capped = true): string | null {
 }
 
 type Picked = { word: string; before: string | null };
+type Tap = { clientY: number; winY: number; boxY: number; scroller: HTMLElement | null; at: number };
+
+// The nearest ancestor that scrolls the text itself (Reading's passage on a wide screen scrolls in its own box, where a
+// window scroll leaves the tapped line under the sticky panel); null when the window scrolls it.
+function scrollBox(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const oy = window.getComputedStyle(p).overflowY;
+    if ((oy === "auto" || oy === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
 
 // The word the selection starts on is in a text node: the word in front of it, when only spaces part them.
 function beforeSelection(box: HTMLElement): string | null {
@@ -95,8 +106,9 @@ export function WordLookup({ children }: { children: ReactNode }) {
   // the box makes it explicit until the panel is closed.
   const [toolsOpen, setToolsOpen] = useState<boolean | null>(null);
   const seq = useRef(0);
-  // Where the looked-up word was tapped (page y, so a scroll in between does not matter) and when.
-  const tap = useRef<{ pageY: number; at: number } | null>(null);
+  // Where the looked-up word was tapped (viewport y and the scroll offsets then, so a scroll in between does not matter),
+  // when, and the box that scrolls the text (null: the window).
+  const tap = useRef<Tap | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -157,8 +169,11 @@ export function WordLookup({ children }: { children: ReactNode }) {
     const id = window.setTimeout(() => {
       const top = panel.current?.getBoundingClientRect().top;
       if (top === undefined || top >= window.innerHeight) return;
-      const lineBottom = t0.pageY - window.scrollY + LINE_PX;
-      if (lineBottom > top) window.scrollBy?.({ top: lineBottom - top });
+      const moved = window.scrollY - t0.winY + (t0.scroller ? t0.scroller.scrollTop - t0.boxY : 0);
+      const lineBottom = t0.clientY - moved + LINE_PX;
+      if (lineBottom <= top) return;
+      if (t0.scroller) t0.scroller.scrollBy?.({ top: lineBottom - top });
+      else window.scrollBy?.({ top: lineBottom - top });
     }, Math.max(0, t0.at + SETTLE_MS - Date.now()));
     return () => window.clearTimeout(id);
   }, [shown]);
@@ -195,7 +210,8 @@ export function WordLookup({ children }: { children: ReactNode }) {
     if (picked !== null && /\s/.test(picked)) return;
     const found: Picked | null = picked !== null ? { word: picked, before: beforeSelection(box.current) } : wordFromPoint(box.current, e.clientX, e.clientY);
     if (!found) return;
-    tap.current = { pageY: e.clientY + window.scrollY, at: Date.now() };
+    const scroller = scrollBox(box.current);
+    tap.current = { clientY: e.clientY, winY: window.scrollY, boxY: scroller?.scrollTop ?? 0, scroller, at: Date.now() };
     look(found.word, found.before);
   };
 

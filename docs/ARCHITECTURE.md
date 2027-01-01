@@ -2228,8 +2228,8 @@ the repository. Format, rules and set-up: [DICTIONARY.md](DICTIONARY.md).
   only `lang="fr"` text outside buttons, links and fields is clickable, so questions, answers and
   evidence stay inert and the reveal rule is unchanged. A typed box and a "look up the selected
   text" button cover the keyboard and phones; once an answer is shown they fold behind one toggle so
-  the meanings come first, the page moves the tapped line out from under the sticky panel after the
-  600 ms double-click moment, and the last line names the source and licence the server read from a
+  the meanings come first, the page (or the passage's own scroll box, as Reading's on a wide screen)
+  moves the tapped line out from under the sticky panel after the 600 ms double-click moment, and the last line names the source and licence the server read from a
   `LICENCE.txt` next to the file. A query with no letter or digit (a selected comma or
   `«`) is not sent; the panel says it is punctuation, not a word. Messages are in the `lookup`
   catalog namespace.

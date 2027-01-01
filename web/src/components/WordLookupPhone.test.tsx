@@ -144,6 +144,39 @@ describe("WordLookup on a phone", () => {
     expect(scrollBy).not.toHaveBeenCalled();
   });
 
+  it("moves the passage's own scroll box, not the window, when the text scrolls inside one (Reading on a wide screen)", async () => {
+    serve();
+    render(
+      <LocaleProvider>
+        <section data-testid="passage" style={{ overflowY: "auto", maxHeight: "300px" }}>
+          <WordLookup>
+            <p>
+              <span lang="fr" data-testid="fr">
+                {TEXT}
+              </span>
+            </p>
+          </WordLookup>
+        </section>
+      </LocaleProvider>,
+    );
+    const passage = screen.getByTestId("passage");
+    Object.defineProperty(passage, "scrollHeight", { configurable: true, value: 2000 });
+    Object.defineProperty(passage, "clientHeight", { configurable: true, value: 300 });
+    const boxScroll = vi.fn();
+    passage.scrollBy = boxScroll as unknown as typeof passage.scrollBy;
+    const panel = await screen.findByRole("region", { name: "Look up a word" });
+    vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({ top: 500 } as DOMRect);
+    const winScroll = vi.fn();
+    window.scrollBy = winScroll as unknown as typeof window.scrollBy;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    tap("tire", 0, 600);
+    await vi.waitFor(() => expect(screen.getByRole("group", { name: "Meaning of tire" })).toBeTruthy());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+    expect(winScroll).not.toHaveBeenCalled();
+    expect(boxScroll).toHaveBeenCalledTimes(1);
+    expect((boxScroll.mock.calls[0][0] as ScrollToOptions).top ?? 0).toBeGreaterThan(100);
+  });
+
   it("names the dictionary's source and links its licence, in one line", async () => {
     serve({ source: "Some Wiki", licence: "CC BY-SA 4.0", licence_url: "https://creativecommons.org/licenses/by-sa/4.0/" });
     page();
