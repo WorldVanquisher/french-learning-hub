@@ -1050,10 +1050,10 @@ describe("Speaking: the accent bar", () => {
     const editor = within(screen.getByRole("region", { name: "Take 1" })).getByRole("form", { name: "Transcript of take 1" });
     const box = within(editor).getByLabelText("Transcript of take 1, version 1") as HTMLTextAreaElement;
     typeAt(box, "un ");
-    expect(within(editor).getByRole("status")).toHaveTextContent("1 word");
+    expect(within(editor).getByRole("status")).toHaveTextContent(/^1 word$/); // not "1 words"
     insert(editor, "ç");
     expect(box).toHaveValue("un ç");
-    expect(within(editor).getByRole("status")).toHaveTextContent("2 words");
+    expect(within(editor).getByRole("status")).toHaveTextContent(/^2 words$/);
     expect(speakingWrites(server)).toEqual([]);
     fireEvent.click(within(editor).getByRole("button", { name: "Confirm as version 1" }));
     await waitFor(() => expect(speakingWrites(server)).toHaveLength(1));

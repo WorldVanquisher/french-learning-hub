@@ -1307,7 +1307,7 @@ function TranscriptEditor({
   machine: { id: number; text: string | null } | null;
   onSaved: (version: number) => void;
 }) {
-  const { t } = useI18n();
+  const { t, tp } = useI18n();
   const fromMachine = !latest && machine?.text ? machine : null;
   const [text, setText] = useState(latest?.text ?? fromMachine?.text ?? "");
   // `unknown`: no answer arrived, so this version may or may not be saved
@@ -1378,7 +1378,7 @@ function TranscriptEditor({
       <textarea ref={fieldRef} id={fieldId} lang="fr" rows={6} value={text} required maxLength={view.limits.max_transcript_chars} onChange={(e) => setText(e.target.value)} />
       <AccentBar fieldRef={fieldRef} value={text} onChange={setText} />
       <p className="hint" role="status">
-        {t("speaking.editor.count", { words: countWords(text) })}
+        {tp("speaking.editor.count", countWords(text))}
       </p>
       {state.status === "error" ? (
         <div className="banner error" role="alert">

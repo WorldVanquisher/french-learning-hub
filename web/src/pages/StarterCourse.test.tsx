@@ -157,6 +157,8 @@ describe("StarterCourse on Home", () => {
     expect(await screen.findByRole("button", { name: "继续第 3 天" })).toBeTruthy();
     expect(screen.getByText(/✓ = 在这一天的阅读、听力或写作里，你收藏过词、存过错题或保存过写作版本/)).toBeTruthy();
     expect(screen.getAllByText("✓ 做过")).toHaveLength(2);
+    // The hint names the Listening section and button by their Chinese labels.
+    expect(screen.getByText(/请用“本机语音”下的“朗读全文”/)).toBeTruthy();
   });
 
   it("shows nothing when the server has no starter course", async () => {
