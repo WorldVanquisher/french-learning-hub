@@ -136,8 +136,9 @@ export async function fetchOrNetworkError(fetchImpl: typeof fetch, url: string, 
     const res = await fetchImpl(url, init);
     noteConnection("ok");
     return res;
-  } catch {
-    noteConnection("lost");
+  } catch (e) {
+    // A read the page itself gave up (a closed table) says nothing about the connection.
+    if (timedOut || (e as { name?: string } | null)?.name !== "AbortError") noteConnection("lost");
     throw new NetworkError(method, timedOut);
   } finally {
     if (timer !== undefined) clearTimeout(timer);

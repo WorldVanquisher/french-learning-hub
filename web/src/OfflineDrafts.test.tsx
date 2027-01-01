@@ -118,6 +118,29 @@ describe("no answer from the server", () => {
     expect(describeFailure(t, e)).toBe(t("app.failure.timedOut"));
   });
 
+  // OS-007: closing "Last 8 weeks" while it loads aborts its reads. That is the
+  // page giving up, not the connection: no "No connection" notice may stay. A
+  // read given up because it did not answer in time still says so.
+  it("a read the page gave up itself is not a lost connection; a read that timed out is", async () => {
+    notice();
+    const hang = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))),
+    ) as unknown as typeof fetch;
+    const page = new AbortController();
+    const abortable = ((input: string, init?: RequestInit) => hang(input, { ...init, signal: page.signal })) as unknown as typeof fetch;
+    const pending = listLearningRecords({}, abortable).catch((e: unknown) => e);
+    page.abort();
+    await act(async () => void (await pending));
+    expect(await pending).toBeInstanceOf(NetworkError);
+    expect(screen.queryByRole("alert")).toBeNull();
+    vi.useFakeTimers();
+    const late = listLearningRecords({}, hang).catch((e: unknown) => e);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS + 1)));
+    expect(((await late) as NetworkError).timedOut).toBe(true);
+    expect(screen.getByRole("alert")).toHaveTextContent(t("app.connection.lost"));
+  });
+
   it("never gives up a write: its outcome would only become unknown", async () => {
     const seen: RequestInit[] = [];
     const record = vi.fn(async (_u: string, init: RequestInit) => {

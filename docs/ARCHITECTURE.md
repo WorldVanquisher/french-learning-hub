@@ -4226,7 +4226,8 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   it is online again or the tab is shown again; one check at a time, never on
   a timer. Each section keeps its
   own retry, and a write whose answer was lost is still reported as unknown,
-  never resent automatically.
+  never resent automatically. A read the page itself aborts (closing "Last 8
+  weeks" while it loads) says nothing about the connection and shows no notice.
 - **Signed out:** with `FLH_AUTH_MODE=session`, a `401` shows the one sign-in
   notice ([A.22](#a22-sign-in-optional)); a section's own error says "signed
   out" in words instead of the status. Following the sign-in link remembers
