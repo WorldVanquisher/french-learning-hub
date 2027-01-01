@@ -52,6 +52,9 @@ const renderPage = () =>
     </LocaleProvider>,
   );
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
+// The page listens for being shown again only once an answer is on screen;
+// a read that was sent is not yet one that landed.
+const answered = () => waitFor(() => expect(screen.queryByText("Loading what is due…")).toBeNull());
 // The tab is hidden (phone locked, laptop asleep), then shown again.
 const showAgain = async () => {
   for (const state of ["hidden", "visible"]) {
@@ -68,6 +71,7 @@ describe("Review Today across days and zones", () => {
     const reads = serve();
     renderPage();
     await waitFor(() => expect(todayReads(reads)).toEqual(["America/Toronto"]));
+    await answered();
 
     vi.setSystemTime(new Date("2027-01-01T04:50:00Z")); // 23:50, still 12-31
     await showAgain();
@@ -86,6 +90,7 @@ describe("Review Today across days and zones", () => {
     const reads = serve();
     renderPage();
     await waitFor(() => expect(todayReads(reads)).toEqual(["Asia/Tokyo"]));
+    await answered();
 
     vi.stubEnv("TZ", "America/Toronto");
     await showAgain();
