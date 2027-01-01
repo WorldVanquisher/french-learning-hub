@@ -1,3 +1,4 @@
+import { OperatorHint } from "../components/OperatorHint";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
@@ -560,7 +561,10 @@ function FeedbackSection({
       <h3>{t("writing.feedback.heading", { version: draft.version })}</h3>
       {elsewhere.length > 0 ? <p className="hint">{t("writing.feedback.elsewhere", { versions: elsewhere.map((n) => `v${n}`).join(", ") })}</p> : null}
       {!view.generation.enabled ? (
-        <p className="hint">{t("writing.feedback.disabled")}</p>
+        <>
+          <p className="hint">{t("writing.feedback.disabled")}</p>
+          <OperatorHint setting="WRITING_PROVIDER=disabled" />
+        </>
       ) : anyInProgress ? (
         <div className="banner info" role="status">
           {t("writing.feedback.inProgress")}{" "}

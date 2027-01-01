@@ -1,3 +1,4 @@
+import { OperatorHint } from "../components/OperatorHint";
 import { useState } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
@@ -130,7 +131,10 @@ export function DailyPanel({ daily, onPulled }: { daily: ListeningDaily; onPulle
     <section className="panel listening-daily" aria-label={t("listening.daily.region")}>
       <h2>{t("listening.daily.heading")}</h2>
       {!daily.pull_enabled ? (
-        <p className="hint">{t("listening.daily.off")}</p>
+        <>
+          <p className="hint">{t("listening.daily.off")}</p>
+          <OperatorHint setting="LISTENING_PLAYLIST_SOURCE, LISTENING_AUTO_PREPARE" />
+        </>
       ) : (
         <>
           <ul className="listening-steps">

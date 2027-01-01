@@ -1,3 +1,4 @@
+import { OperatorHint } from "../components/OperatorHint";
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
 import * as api from "../api/client";
@@ -1225,7 +1226,10 @@ function PrepareSection({
     <section className="panel" aria-label={t("listening.prepare.region")}>
       <h3>{t("listening.prepare.heading")}</h3>
       {!enabled ? (
-        <p className="hint">{t("listening.prepare.disabled")}</p>
+        <>
+          <p className="hint">{t("listening.prepare.disabled")}</p>
+          <OperatorHint setting="LISTENING_PROVIDER=disabled" />
+        </>
       ) : inProgress ? (
         <div className="banner info" role="status">
           {t("listening.prepare.inProgress", { when: new Date(latest.started_at).toLocaleString() })}{" "}

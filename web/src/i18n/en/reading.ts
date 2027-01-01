@@ -74,7 +74,7 @@ export const messages = {
   "reading.prepare.lastFailed": "The last preparation failed: {reason}. Your passage is kept, and nothing was retried.",
   "reading.prepare.region": "Prepare an exercise",
   "reading.prepare.heading": "Prepare an exercise",
-  "reading.prepare.disabled": "Exercise preparation is off (READING_PROVIDER=disabled). Your passage is saved, and the authored examples still work.",
+  "reading.prepare.disabled": "Exercise preparation is off on this FLH. Your passage is saved, and the authored examples still work.",
   "reading.prepare.inProgress": "A preparation is still in progress. Nothing new is sent until it finishes.",
   "reading.prepare.hint": "One request sends your title and passage to {generator} and may be billed. Its questions and citations are checked against your exact passage before anything is stored.",
   "reading.prepare.outcomeUnknown": "The last preparation's outcome is unknown: the request reached the provider, but no answer was stored. It may have been processed and billed. Nothing was retried.",

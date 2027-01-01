@@ -1,3 +1,4 @@
+import { OperatorHint } from "../components/OperatorHint";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
@@ -1233,6 +1234,7 @@ function TranscriptionSection({
     return (
       <div className="speaking-transcribe" role="group" aria-label={t("speaking.transcribe.region", { n: take.number })}>
         <p className="hint">{t("speaking.transcribe.disabled")}</p>
+        <OperatorHint setting="SPEAKING_TRANSCRIPTION_PROVIDER=disabled" />
         <p className="hint">{t(local ? "speaking.transcribe.keptInTab" : "speaking.transcribe.goneFromTab")}</p>
       </div>
     );
@@ -1491,6 +1493,7 @@ function FeedbackSection({
       {!view.providers.feedback.enabled ? (
         <>
           <p className="hint">{t("speaking.feedback.disabled")}</p>
+          <OperatorHint setting="SPEAKING_PROVIDER=disabled" />
           {completed ? null : <SelfReview key={transcript.id} view={view} take={take} transcript={transcript} />}
         </>
       ) : anyInProgress ? (

@@ -3,7 +3,7 @@
 export const messages = {
   "suggest.select.title": "Choose units for AI suggestions",
   "suggest.select.intro": "Select a small batch of reviewable units. The model only proposes existing Concepts from a short candidate list; nothing changes until you confirm one suggestion yourself.",
-  "suggest.disabled": "AI suggestions are not enabled on this server (SUGGESTION_PROVIDER is disabled). Stored runs can still be opened.",
+  "suggest.disabled": "AI suggestions are not enabled on this server. Stored runs can still be opened.",
   "suggest.limits": "Limits: at most {units} units per request, {candidates} candidate Concepts per unit, {unitChars} characters of unit text and {conceptChars} characters per Concept. Larger input is refused, never shortened.",
   "suggest.queue.loading": "Loading reviewable units…",
   "suggest.queue.empty": "No reviewable units.",

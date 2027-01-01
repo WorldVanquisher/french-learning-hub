@@ -63,7 +63,7 @@ export const messages = {
   "writing.feedback.region": "Feedback",
   "writing.feedback.heading": "Feedback on version {version}",
   "writing.feedback.elsewhere": "Other versions have their own feedback ({versions}). It is never carried over to this version.",
-  "writing.feedback.disabled": "Feedback is not configured on this server (WRITING_PROVIDER=disabled). Drafting, revising and comparing still work.",
+  "writing.feedback.disabled": "Feedback is not switched on for this FLH. Drafting, revising and comparing still work.",
   "writing.feedback.hint": "One explicit request sends exactly version {version} to {generator}. Nothing runs in the background and nothing is retried automatically.",
   "writing.feedback.button": "Request feedback on version {version}",
   "writing.feedback.sending": "Requesting…",

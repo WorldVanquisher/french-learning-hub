@@ -461,7 +461,10 @@ describe("Writing (private workbench)", () => {
     expect(screen.queryByRole("button", { name: /Use the example draft/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Text of version 1"), { target: { value: "Samedi, je suis allé au marché avec ma sœur." } });
     fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
-    expect(await screen.findByText(/Feedback is not configured on this server \(WRITING_PROVIDER=disabled\)/)).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    const off = await screen.findByText("Feedback is not switched on for this FLH. Drafting, revising and comparing still work.");
+    expect(off.textContent).not.toMatch(/WRITING_PROVIDER/);
+    expect(screen.getByText("Server setting: WRITING_PROVIDER=disabled").closest("details")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Request feedback/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save as version 2" }));
     expect(await screen.findByText("This text is identical to the latest version, so no new version was saved.")).toBeInTheDocument();

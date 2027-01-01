@@ -628,7 +628,10 @@ describe("Listening (private workbench)", () => {
     const server: Server = { lessons: [lesson()], prepare: "disabled", calls: [] };
     serve(server);
     await openLesson();
-    expect(screen.getByText(/Exercise preparation is off \(LISTENING_PROVIDER=disabled\)/)).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    const off = screen.getByText("Exercise preparation is off on this FLH. Your material and transcript are saved.");
+    expect(off.textContent).not.toMatch(/LISTENING_PROVIDER/);
+    expect(screen.getByText("Server setting: LISTENING_PROVIDER=disabled").closest("details")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Prepare exercise" })).toBeNull();
   });
 
@@ -759,6 +762,9 @@ describe("Listening (private workbench)", () => {
     await openListening();
     const daily = screen.getByRole("region", { name: "Daily listening" });
     expect(within(daily).getByText(/Daily listening is off/)).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    expect(within(daily).getByText(/Daily listening is off/).textContent).not.toMatch(/LISTENING_/);
+    expect(within(daily).getByText("Server setting: LISTENING_PLAYLIST_SOURCE, LISTENING_AUTO_PREPARE").closest("details")).toBeInTheDocument();
     expect(within(daily).queryByRole("button", { name: "Pull now" })).toBeNull();
   });
 

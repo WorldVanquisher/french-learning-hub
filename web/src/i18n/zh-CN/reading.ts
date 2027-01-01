@@ -76,7 +76,7 @@ export const messages: Record<keyof typeof en, string> = {
   "reading.prepare.lastFailed": "上次准备失败：{reason}。你的文章已保留，没有自动重试。",
   "reading.prepare.region": "准备练习",
   "reading.prepare.heading": "准备练习",
-  "reading.prepare.disabled": "练习准备已关闭（READING_PROVIDER=disabled）。你的文章已保存，编写示例仍然可用。",
+  "reading.prepare.disabled": "这个 FLH 关闭了练习准备。你的文章已保存，编写示例仍然可用。",
   "reading.prepare.inProgress": "仍有一次准备正在进行中。完成之前不会发送新的请求。",
   "reading.prepare.hint": "一次请求会把你的标题和文章发送给 {generator}，可能计费。题目和引用在保存前都会与你的原文逐字核对。",
   "reading.prepare.outcomeUnknown": "上一次准备的结果未知：请求已到达提供方，但没有保存任何回答。它可能已被处理并计费。没有自动重试。",

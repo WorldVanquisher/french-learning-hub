@@ -718,7 +718,10 @@ describe("Reading (private workbench)", () => {
     serve(server);
     await openReading();
     fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
-    expect(await screen.findByText(/Exercise preparation is off \(READING_PROVIDER=disabled\)/)).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    const off = await screen.findByText("Exercise preparation is off on this FLH. Your passage is saved, and the authored examples still work.");
+    expect(off.textContent).not.toMatch(/READING_PROVIDER/);
+    expect(screen.getByText("Server setting: READING_PROVIDER=disabled").closest("details")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Prepare exercise" })).toBeNull();
   });
 

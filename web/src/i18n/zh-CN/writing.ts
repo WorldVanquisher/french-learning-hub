@@ -65,7 +65,7 @@ export const messages: Record<keyof typeof en, string> = {
   "writing.feedback.region": "反馈",
   "writing.feedback.heading": "版本 {version} 的反馈",
   "writing.feedback.elsewhere": "其他版本有各自的反馈（{versions}）。它们永远不会沿用到这个版本。",
-  "writing.feedback.disabled": "此服务器未配置反馈（WRITING_PROVIDER=disabled）。写草稿、修改和比较仍然可用。",
+  "writing.feedback.disabled": "这个 FLH 没有开启反馈。写草稿、修改和比较仍然可用。",
   "writing.feedback.hint": "一次明确的请求只把版本 {version} 发送给 {generator}。没有任何后台运行，也不会自动重试。",
   "writing.feedback.button": "请求版本 {version} 的反馈",
   "writing.feedback.sending": "请求中…",

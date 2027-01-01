@@ -5,6 +5,8 @@ import type { messages as en } from "../en/common";
 export const messages: Record<keyof typeof en, string> = {
   // Shared controls
   "common.retry": "重试",
+  "common.operatorHint.summary": "给运行 FLH 的人",
+  "common.operatorHint.setting": "服务器设置：{setting}",
   "common.tryAgain": "再试一次",
   "common.cancel": "取消",
   "common.clear": "清除",

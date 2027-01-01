@@ -3,6 +3,8 @@
 export const messages = {
   // Shared controls
   "common.retry": "Retry",
+  "common.operatorHint.summary": "For the person who runs FLH",
+  "common.operatorHint.setting": "Server setting: {setting}",
   "common.tryAgain": "Try again",
   "common.cancel": "Cancel",
   "common.clear": "clear",

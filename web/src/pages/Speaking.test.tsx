@@ -590,7 +590,9 @@ describe("Speaking (private workbench)", () => {
     serve(server);
     await openExercise(server);
     const take = screen.getByRole("region", { name: "Take 1" });
-    expect(within(take).getByText("Feedback is off (SPEAKING_PROVIDER). Recording, transcripts and comparison still work.")).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    expect(within(take).getByText("Feedback is off on this FLH. Recording, transcripts and comparison still work.")).toBeInTheDocument();
+    expect(within(take).getByText("Server setting: SPEAKING_PROVIDER=disabled").closest("details")).toBeInTheDocument();
     expect(within(take).queryByRole("button", { name: /Request feedback/ })).toBeNull();
     // The next step is a self-review against the wording this exercise keeps, on this page only.
     const review = within(take).getByRole("group", { name: "Review take 1, version 1 yourself" });
@@ -925,6 +927,9 @@ describe("Speaking: lost answers and retries never stack a second attempt", () =
     await openExercise(server);
     const take = screen.getByRole("region", { name: "Take 1" });
     expect(within(take).getByText(/Transcription is not available on this server, so this take cannot be turned into text here/)).toBeInTheDocument();
+    // DF-004: the learner's sentence names no setting; the folded operator hint does.
+    expect(within(take).getByText(/Transcription is not available on this server/).textContent).not.toMatch(/SPEAKING_TRANSCRIPTION_PROVIDER/);
+    expect(within(take).getByText("Server setting: SPEAKING_TRANSCRIPTION_PROVIDER=disabled").closest("details")).toBeInTheDocument();
     expect(within(take).getByText(/The audio of this take is no longer in this tab/)).toBeInTheDocument();
     expect(within(take).queryByText(/^Transcription is off/)).toBeNull();
     fireEvent.change(within(take).getByLabelText("Transcript of take 1, version 1"), { target: { value: "Salut Léa, je viens samedi" } });

@@ -1,3 +1,4 @@
+import { OperatorHint } from "../components/OperatorHint";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
@@ -264,7 +265,12 @@ export function ConceptSuggestions({
         <h2 id="suggest-select-heading">{t("suggest.select.title")}</h2>
         <p className="hint">{t("suggest.select.intro")}</p>
         {overviewError ? <p className="error">{overviewError}</p> : null}
-        {overview && !enabled ? <p className="notice">{t("suggest.disabled")}</p> : null}
+        {overview && !enabled ? (
+          <>
+            <p className="notice">{t("suggest.disabled")}</p>
+            <OperatorHint setting="SUGGESTION_PROVIDER=disabled" />
+          </>
+        ) : null}
         {overview ? (
           <p className="hint">
             {t("suggest.limits", {

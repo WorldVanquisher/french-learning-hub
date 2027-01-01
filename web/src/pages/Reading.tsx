@@ -1,5 +1,8 @@
+import { OperatorHint } from "../components/OperatorHint";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { STARTER_GENERATOR, STARTER_PACK_PREFIX } from "../api/starter";
+import type { ContinueItem } from "./ContinueLearning";
+import { StarterDayNext } from "./StarterCourse";
 import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { StoredText } from "../components/ExplanationText";
@@ -654,7 +657,10 @@ function PrepareSection({
     <section className="panel" aria-label={t("reading.prepare.region")}>
       <h3>{t("reading.prepare.heading")}</h3>
       {!enabled ? (
-        <p className="hint">{t("reading.prepare.disabled")}</p>
+        <>
+          <p className="hint">{t("reading.prepare.disabled")}</p>
+          <OperatorHint setting="READING_PROVIDER=disabled" />
+        </>
       ) : inProgress ? (
         <div className="banner info" role="status">
           {t("reading.prepare.inProgress")}{" "}
