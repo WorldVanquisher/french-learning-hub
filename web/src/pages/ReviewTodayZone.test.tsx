@@ -120,3 +120,92 @@ describe("Last 8 weeks across a zone change", () => {
     expect(new Set(reads.slice(8).map((r) => r.split(" ")[1]))).toEqual(new Set(["America/Toronto"]));
   });
 });
+
+// A phone waking up often has no network for a moment (Tailscale reconnecting),
+// and its first request can be slow. A re-read on coming back must not wipe the
+// list that is shown, and one that lands after a Done must not undo it.
+describe("Review Today re-read on coming back, when it fails or is slow", () => {
+  const item = {
+    key: "notebook:entry:41", source: "notebook", reason: "retry_marked", priority: 6, since: "2026-11-18T10:00:00Z", speaking: null,
+    notebook: {
+      entry_id: 41, capture_id: "listening-7-900-41", saved_at: "2026-11-18T09:00:00Z", skill: "listening",
+      source: { type: "listening_item", record_id: 900, item: 2, attempt: "Parce qu'il est moins cher." },
+      title: "Inscription au cours de français", prompt: "Pourquoi choisit-elle le cours du soir ?", category: "detail", quote: null,
+      reference: "Parce qu'elle travaille la journée.", explanation_en: "e", explanation_zh: "z", hint_en: null, hint_zh: null,
+      link: { listening_material_id: 7, listening_exercise_id: 900, listening_transcript_version: 1 },
+      record: { original_input: "x", original_context: "y" }, retry: { marked: true, since: "2026-11-18T10:00:00Z" },
+      source_status: "resolved", reference_origin: "authored", generator: "authored:flh_listening_script_pack_v1", latest_version: null,
+    },
+  };
+  type State = { marked: boolean; fail: boolean; hold: Promise<void> | null };
+  function serveItem(state: State) {
+    const reads: string[] = [];
+    globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      const zone = url.searchParams.get("zone") || "UTC";
+      if (url.pathname === "/api/review-today") {
+        reads.push(zone);
+        if (state.fail) throw new TypeError("Failed to fetch");
+        // The answer is what was true when the request arrived, however late it lands.
+        const body = { schema_version: "review_today_v1", generated_at: new Date().toISOString(), zone, today: dayIn(zone, new Date()),
+          items: state.marked ? [item] : [], history: { notebook_items: 1, speaking_exercises: 0, speaking_takes: 0 }, sources: { speaking: true, notebook: true } };
+        const hold = state.hold;
+        if (hold) await hold;
+        return json(200, body);
+      }
+      if (url.pathname === "/api/mistake-notebook/items/41/retry" && init?.method === "PUT") {
+        state.marked = false;
+        return json(200, { item: { ...item.notebook, retry: { marked: false, since: null } }, changed: true });
+      }
+      if (url.pathname === "/api/learning-week") return json(503, { error: "the learning week is not available on this server" });
+      return json(404, { error: "not found" });
+    }) as unknown as typeof fetch;
+    return reads;
+  }
+  const row = () => document.querySelector('li[data-key="notebook:entry:41"]');
+
+  it("keeps the list shown and says so when the re-read fails", async () => {
+    vi.stubEnv("TZ", "America/Toronto");
+    vi.setSystemTime(new Date("2027-01-01T04:30:00Z")); // 12-31 23:30 in Toronto
+    const state: State = { marked: true, fail: false, hold: null };
+    const reads = serveItem(state);
+    renderPage();
+    await waitFor(() => expect(row()).not.toBeNull());
+
+    vi.setSystemTime(new Date("2027-01-01T05:10:00Z")); // 01-01 00:10
+    state.fail = true;
+    await showAgain();
+    await waitFor(() => expect(todayReads(reads)).toHaveLength(2));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Could not load Review Today/));
+    expect(row()).not.toBeNull();
+
+    // Shown again with the network back: the re-read replaces it, the alert goes.
+    state.fail = false;
+    await showAgain();
+    await waitFor(() => expect(todayReads(reads)).toHaveLength(3));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(row()).not.toBeNull();
+  });
+
+  it("a slow re-read that lands after Done does not bring the item back", async () => {
+    vi.stubEnv("TZ", "America/Toronto");
+    vi.setSystemTime(new Date("2027-01-01T04:30:00Z"));
+    const state: State = { marked: true, fail: false, hold: null };
+    serveItem(state);
+    renderPage();
+    await waitFor(() => expect(row()).not.toBeNull());
+
+    let release!: () => void;
+    state.hold = new Promise<void>((r) => (release = r));
+    vi.setSystemTime(new Date("2027-01-01T05:10:00Z"));
+    await showAgain(); // the re-read is now in flight, held
+    state.hold = null;
+    fireEvent.click(screen.getByRole("button", { name: /^Done/ }));
+    await waitFor(() => expect(row()).toBeNull());
+    release();
+    await settle();
+    await settle();
+    expect(row()).toBeNull();
+  });
+});

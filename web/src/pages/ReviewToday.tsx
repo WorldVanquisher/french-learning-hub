@@ -91,15 +91,36 @@ export function ReviewToday({
   const practice = usePracticeVisit();
   const practiceReturn = useRef<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // A re-read that fails while an answer is shown (a phone waking up before its
+  // network is back) keeps that answer and says so above it; only a first read
+  // that fails replaces the page with the error. Each read takes a number, and
+  // an answer applied later (a Done's own re-read) makes an older read stale, so
+  // a slow re-read landing after a Done cannot bring the item back.
+  const shown = useRef(load);
+  shown.current = load;
+  const readSeq = useRef(0);
+  const [stale, setStale] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
+    const mine = ++readSeq.current;
     api.getReviewToday().then(
-      (data) => live && setLoad({ status: "ready", data }),
-      (e) => live && setLoad({ status: "error", message: e instanceof Error ? e.message : String(e) }),
+      (data) => {
+        if (!live || readSeq.current !== mine) return;
+        setStale(null);
+        setLoad({ status: "ready", data });
+      },
+      (e) => {
+        if (!live || readSeq.current !== mine) return;
+        const message = e instanceof Error ? e.message : String(e);
+        if (shown.current.status === "ready") setStale(t("today.failed", { message }));
+        else setLoad({ status: "error", message });
+      },
     );
     return () => {
       live = false;
     };
+    // t is read when the answer lands; a language switch does not re-read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [epoch]);
 
   // A tab left open past the learner's midnight, or on a device whose zone has
@@ -186,6 +207,8 @@ export function ReviewToday({
         cleared++;
       }
       const data = await api.getReviewToday();
+      readSeq.current++;
+      setStale(null);
       setLoad({ status: "ready", data });
       setAnnounce(t("today.doneAnnounce", { title: it.notebook.title }));
       // Focus goes to the item that took this one's place (or the one before
@@ -195,7 +218,14 @@ export function ReviewToday({
       setError(t("today.doneFailed", { message: e instanceof Error ? e.message : String(e) }));
       // Part of a group cleared: re-read so the row shows the truth (it stays
       // while any record is still marked). A failed re-read keeps the row.
-      if (cleared > 0) await api.getReviewToday().then((data) => setLoad({ status: "ready", data }), () => undefined);
+      if (cleared > 0)
+        await api.getReviewToday().then(
+          (data) => {
+            readSeq.current++;
+            setLoad({ status: "ready", data });
+          },
+          () => undefined,
+        );
       // The button was disabled while saving, which drops focus: give it back to
       // the same item's button so the learner can retry from where they were
       // (after a partial group save, the row at the same place: it may now
@@ -380,6 +410,11 @@ export function ReviewToday({
         {error ? (
           <div className="banner error" role="alert">
             {error}
+          </div>
+        ) : null}
+        {stale && load.status === "ready" ? (
+          <div className="banner error" role="alert">
+            {stale}
           </div>
         ) : null}
         {body()}
