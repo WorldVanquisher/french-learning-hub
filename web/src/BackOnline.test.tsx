@@ -137,6 +137,19 @@ describe("back online: the connection is checked by itself (LF-002)", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it("the tab being hidden runs no check", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const net = network();
+    const load = missingFile(1);
+    await offlinePage(load);
+    net.setOnline(true);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(net.readyz()).toHaveLength(0);
+    expect(screen.getByText(/No connection/)).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it("the page asks for its file once per return, never in a loop", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const net = network();

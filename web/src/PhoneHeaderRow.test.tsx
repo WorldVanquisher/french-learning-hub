@@ -128,6 +128,21 @@ describe("the phone header: one row (LF-001)", () => {
     expect(floor).toMatch(/button \{ min-width: 44px !important; \}/);
   });
 
+  it("a language line (loading, or could not be loaded) gets a row of its own instead of widening the one row", () => {
+    // LanguageSelect puts the line in .language-select, beside the select. In the
+    // no-wrap row that box would grow up to 260 px wide and push Settings past a
+    // 320 px screen, so only while the line shows the row may wrap, the language
+    // and its line taking the whole second row (the brand no longer claims width).
+    const phone = block(css("workspace.css"), PHONE);
+    expect(rule(phone, ".ws-top:has(> .language-select > .hint)")).toMatch(/flex-wrap: wrap;/);
+    expect(rule(phone, ".ws-top:has(> .language-select > .hint) .ws-brand")).toMatch(/flex-basis: 0;/);
+    const line = rule(phone, ".ws-top .language-select:has(> .hint)");
+    expect(line).toMatch(/flex: 1 1 100%;/);
+    expect(line).toMatch(/order: 1;/);
+    // Without a line the row still never wraps.
+    expect(rule(phone, ".ws-top")).toMatch(/flex-wrap: nowrap;/);
+  });
+
   it("the top bar and the section row fit in 125 px by the phone block's own numbers", () => {
     const phone = block(css("workspace.css"), PHONE);
     const bar = rule(phone, ".ws-sidebar");

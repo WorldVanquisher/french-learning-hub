@@ -55,6 +55,12 @@
   :root[data-shell="workspace"] .ws-brand-text > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   :root[data-shell="workspace"] .ws-brand-text small { letter-spacing: 0.06em; }
   :root[data-shell="workspace"] .ws-top .language-select { flex: none; }
+  /* A language still loading or not loaded: its line (up to 260 px) would widen
+     the one row past a 320 px screen, so only while it shows the row wraps, and
+     the language and its line take the second row. */
+  :root[data-shell="workspace"] .ws-top:has(> .language-select > .hint) { flex-wrap: wrap; }
+  :root[data-shell="workspace"] .ws-top:has(> .language-select > .hint) .ws-brand { flex-basis: 0; }
+  :root[data-shell="workspace"] .ws-top .language-select:has(> .hint) { flex: 1 1 100%; order: 1; }
   :root[data-shell="workspace"] .ws-top .language-select label { display: flex; align-items: center; }
   :root[data-shell="workspace"] .ws-top .language-select select { margin-left: 0; }
   :root[data-shell="workspace"] .ws-top .language-label {
