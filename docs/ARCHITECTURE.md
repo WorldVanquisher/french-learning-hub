@@ -4225,6 +4225,13 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   the page's address (`flh.return.v1`, 30 minutes); the sign-in page leads to
   `/`, and that load opens the remembered section once (`main.tsx`), where
   the kept text is found again.
+- **One notice at a time:** the workbench shows at most one of these boxes,
+  by priority: no connection, then signed out, then a newer version, then a
+  section that did not load; a lower one appears once the higher ones are gone
+  (`web/src/pageNotice.tsx`). It sticks to the top of the screen. When the
+  session has ended and a newer version is known (an upgrade restarts FLH), the
+  one box signs in again in the same tab, which leads back to the page's
+  address in the new version.
 - **Caching:** content-hashed `/assets/*` are served `immutable`, and
   `index.html` is `no-cache` (`NewWorkbenchHandler`).
 - **First open:** the entry script carries the learning home; the larger
@@ -4234,15 +4241,18 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   still load on first use. A section whose file fails to load says so with one
   button: the first press asks for the file again in place; once that failed
   too, the button reloads the page (unsaved text kept by `web/src/keptText.ts`
-  comes back). With no connection at all it keeps asking in place and offers no
-  reload; going to another section and back asks for the file again. It asks
-  `GET /auth/session` once, and a session that has ended shows the sign-in link
-  instead (`web/src/LazySection.tsx`). Nothing is retried by itself. All styles stay in the one entry stylesheet, and a
+  comes back). While there is no connection, the learner is signed out or a
+  newer version is known, it shows nothing and the one page notice says what to
+  do; going to another section and back asks for the file again. It asks
+  `GET /auth/session` once (`web/src/LazySection.tsx`). Nothing is retried by itself. All styles stay in the one entry stylesheet, and a
   workbench build leaves the public demo out (`web/vite.config.ts`,
   `WorkbenchBuild.test.ts`). Measured sizes: `docs/validation/SPEED.md`.
 - **Newer version:** `web/src/freshness.tsx` compares the running entry script
-  with the one `GET /` names, when the tab is shown again or a lazy chunk fails
-  to load, and offers a reload. It never reloads by itself.
+  with the one `GET /` names, when the tab is shown again, a lazy chunk fails
+  to load or the session ends, and offers a reload. It never reloads by itself.
+  The notice says what a reload loses only where it loses something: an
+  unsaved recording on Speaking, unsaved text in fields that are not kept on
+  the pages that have them.
 
 ## 11. Persistence, migrations and recovery
 
