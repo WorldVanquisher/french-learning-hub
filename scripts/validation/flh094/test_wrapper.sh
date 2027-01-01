@@ -464,6 +464,13 @@ good "$WORK/dictmissing.env"; echo "FLH_DICTIONARY_FILE=$DICT/absent.jsonl" >> "
 run "a dictionary path that does not exist is refused and named" 2 "FLH_DICTIONARY_FILE is not an existing file: $DICT/absent.jsonl" "$WORK/dictmissing.env" check
 before=$(wc -l < "$WORK/shim.log")
 run "up with a missing dictionary file is refused" 2 "FLH_DICTIONARY_FILE is not an existing file" "$WORK/dictmissing.env" up
+run "status with a missing dictionary file warns in one line and still gives the status" 0 "flh-daily: warning: FLH_DICTIONARY_FILE is not an existing file: $DICT/absent.jsonl" "$WORK/dictmissing.env" status
+run "status with a missing dictionary file still reports the dictionary setting" 0 "dictionary: on" "$WORK/dictmissing.env" status
+touch "$WORK/state/running"
+run "listening-status with a missing dictionary file warns and still asks the pull status" 0 "flh-daily: warning: FLH_DICTIONARY_FILE is not an existing file" "$WORK/dictmissing.env" listening-status
+rm -f "$WORK/state/running"
+run "backup with a missing dictionary file is still refused" 2 "FLH_DICTIONARY_FILE is not an existing file" "$WORK/dictmissing.env" backup
+run "restart with a missing dictionary file is still refused" 2 "FLH_DICTIONARY_FILE is not an existing file" "$WORK/dictmissing.env" restart
 if grep -qE " (up|stop|start|restart) " <<< "$(tail -n +"$((before + 1))" "$WORK/shim.log")"; then fail "a missing dictionary file stops or starts nothing"; else pass "a missing dictionary file stops or starts nothing"; fi
 cp "$DICT/good.jsonl" "$DICT/unreadable.jsonl"; chmod 000 "$DICT/unreadable.jsonl"
 good "$WORK/dictunreadable.env"; echo "FLH_DICTIONARY_FILE=$DICT/unreadable.jsonl" >> "$WORK/dictunreadable.env"

@@ -238,16 +238,23 @@ else:
     auth_token = private_file("FLH_AUTH_TOKEN_FILE", False)
 # Local dictionary (docs/DICTIONARY.md): Docker refuses to create or start a container
 # whose mounted file is missing, so say it here, before anything is stopped.
+# status and listening-status only look (mode "status"): there it is a warning
+# and the status is still given; every other command refuses.
+dproblems = []
 dmounts = [v for v in app.get("volumes", []) if v.get("target") == "/run/flh-dictionary/dictionary.jsonl"]
 if dmounts:
     dsrc = dmounts[0]["source"]
     ids = ((app.get("user") or "1000:1000") + ":").split(":")
     if not os.path.isfile(dsrc):
-        problems.append(f"FLH_DICTIONARY_FILE is not an existing file: {dsrc} (FLH could not start with it; correct the path, or remove the setting and run up)")
+        dproblems.append(f"FLH_DICTIONARY_FILE is not an existing file: {dsrc} (FLH could not start with it; correct the path, or remove the setting and run up)")
     else:
         st = os.stat(dsrc)
         bit = 0o400 if ids[0] == str(st.st_uid) else 0o040 if ids[1] == str(st.st_gid) else 0o004
-        if ids[0] != "0" and not st.st_mode & bit: problems.append(f"FLH_DICTIONARY_FILE cannot be read by FLH_UID {ids[0]}: {dsrc}")
+        if ids[0] != "0" and not st.st_mode & bit: dproblems.append(f"FLH_DICTIONARY_FILE cannot be read by FLH_UID {ids[0]}: {dsrc}")
+if mode == "status":
+    for p in dproblems: print("flh-daily: warning: " + p, file=sys.stderr)
+else:
+    problems.extend(dproblems)
 if "FLH_DATA_DIR" not in given:
     problems.append("FLH_DATA_DIR must be set in the settings file (the default ./data/release is not used for daily data)")
 mounts = [v for v in app.get("volumes", []) if v.get("target") == "/data"]
@@ -273,7 +280,7 @@ if problems:
 ports = app.get("ports") or [{}]
 host_port = ports[0].get("published", "8080")
 base = "custom" if envr.get("OPENAI_BASE_URL") else "default (public OpenAI API)"
-if mode == "summary":
+if mode in ("summary", "status"):
     if isolated:
         print(f"project:    {isolated} (isolated rehearsal; image {image})")
     print(f"analysis:   {ai}" + (" — explicit requests call the provider and may be billed" if ai in ("openai", "anthropic") else " — local, no provider call"))
@@ -444,7 +451,7 @@ case "$CMD" in
   stop) compose stop ;;
   start) validate summary > /dev/null; compose start; wait_healthy ;;
   restart) validate summary > /dev/null; compose restart; wait_healthy ;;
-  status) validate summary; compose ps ;;
+  status) validate status; compose ps ;;
   logs) shift; compose logs "$@" app ;;
   backup)
     command -v sqlite3 > /dev/null || die "missing prerequisite: sqlite3"
@@ -562,7 +569,7 @@ case "$CMD" in
     compose exec -T app /app/listening-pull -trigger "$trigger"
     ;;
   listening-status)
-    validate summary > /dev/null
+    validate status > /dev/null
     running || die "the service is not running; start it with: bash scripts/daily/flh-daily.sh up"
     compose exec -T app /app/listening-pull status
     ;;

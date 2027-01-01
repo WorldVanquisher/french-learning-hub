@@ -34,10 +34,12 @@ line saying that no dictionary file is set up, and links here.
    never created); with the setting set but without the layer, the server starts
    and the panel says the file does not exist. `flh-daily.sh check` checks that
    the file exists and that `FLH_UID` can read it, and names the path when it
-   is not. Every other `flh-daily.sh` command except `stop` and `logs` makes the
-   same check first and, when it fails, refuses before stopping or starting
-   anything, even while the service is running (`status`, `backup` and the
-   daily listening pull included).
+   is not. `status` and `listening-status` only look: they print the same
+   finding as one `flh-daily: warning:` line and still give the status. Every
+   other `flh-daily.sh` command except `stop` and `logs` makes the same check
+   first and, when it fails, refuses before stopping or starting anything, even
+   while the service is running (`backup`, `restore` and the daily listening
+   pull included).
 4. Restart the server. The start-up log says `dictionary: N entries ...`,
    `dictionary: off ...` or `dictionary: not usable: <reason>`.
 
