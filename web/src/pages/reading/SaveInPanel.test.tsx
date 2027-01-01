@@ -158,15 +158,23 @@ describe("the scroll after a tap", () => {
     let top = 600;
     const p = panel();
     vi.spyOn(p, "getBoundingClientRect").mockImplementation(() => ({ top }) as DOMRect);
-    let grow: (() => void) | null = null;
+    // Only what watches the panel's size hears it grow (reviewer: a callback that observes nothing must not pass).
+    const watchers: (() => void)[] = [];
+    const grow = () => watchers.forEach((cb) => cb());
     const RO = globalThis.ResizeObserver;
     class FakeRO {
+      cb: () => void;
       constructor(cb: () => void) {
-        grow = cb;
+        this.cb = cb;
       }
-      observe() {}
+      observe(el: Element) {
+        if (el === p) watchers.push(this.cb);
+      }
       unobserve() {}
-      disconnect() {}
+      disconnect() {
+        const i = watchers.indexOf(this.cb);
+        if (i >= 0) watchers.splice(i, 1);
+      }
     }
     globalThis.ResizeObserver = FakeRO as unknown as typeof ResizeObserver;
     const scrollBy = vi.fn();
@@ -179,12 +187,26 @@ describe("the scroll after a tap", () => {
       expect(scrollBy).not.toHaveBeenCalled();
       // the panel grows (its top rises to 450): the tapped line is now under it, so the page moves again
       top = 450;
-      await act(async () => void grow?.());
+      await act(async () => void grow());
       expect(scrollBy).toHaveBeenCalledTimes(1);
       expect((scrollBy.mock.calls[0][0] as ScrollToOptions).top).toBe(588 - 450);
     } finally {
       globalThis.ResizeObserver = RO;
     }
+  });
+
+  it("a tapped line already below the screen is left alone (reviewer, flh-savepanelrev)", async () => {
+    mount();
+    await screen.findByText(/3 entries/);
+    const p = panel();
+    vi.spyOn(p, "getBoundingClientRect").mockImplementation(() => ({ top: 600 }) as DOMRect);
+    const scrollBy = vi.fn();
+    window.scrollBy = scrollBy as unknown as typeof window.scrollBy;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    tap("jeudi", window.innerHeight + 10); // the line's top is below the screen: moving the page for it would jump
+    await vi.waitFor(() => expect(screen.getByRole("group", { name: /Meaning of jeudi/ })).toBeTruthy());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+    expect(scrollBy).not.toHaveBeenCalled();
   });
 
   it("a tap while a selection's bar is up leaves one thing at the bottom: the panel, with the bar's content inside it", async () => {

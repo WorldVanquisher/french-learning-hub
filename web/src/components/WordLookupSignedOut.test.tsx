@@ -95,6 +95,7 @@ describe("a tap on a word after the service restarted", () => {
     const msg = await within(panel()).findByText(/^Not saved:/);
     expect(msg.textContent).not.toMatch(/401|authentication required/);
     expect(msg.textContent).toMatch(/signed out/i);
+    expect(msg.textContent).not.toMatch(/top of the page/); // the page notice may be far above the screen (reviewer)
     expect(within(panel()).getAllByRole("link", { name: "Sign in" }).length).toBeGreaterThan(0);
   });
 
@@ -123,6 +124,8 @@ describe("the tab shown again", () => {
     signedIn = true;
     await showTab();
     await waitFor(() => expect(document.querySelector(".signed-out-notice")).toBeNull());
+    // the panel's own "signed out" goes with the notice
+    await waitFor(() => expect(within(panel()).queryByText(/You are signed out/)).toBeNull());
     // and a tap works again
     tap("normal");
     expect(await screen.findByRole("group", { name: /Meaning of normal/ })).toBeTruthy();
