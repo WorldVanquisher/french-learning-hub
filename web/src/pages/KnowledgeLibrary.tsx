@@ -193,6 +193,7 @@ export function KnowledgeLibrary({
   onOpenRecord,
   searchRequest = null,
   onSearchChange,
+  onOpenSavedWords,
 }: {
   demo?: PublicDemoInfo;
   // Public demo only: text shown above the search on the starting screen, and
@@ -211,6 +212,10 @@ export function KnowledgeLibrary({
   // shown, reported so the address can name it.
   searchRequest?: { q: string; state: LibraryStateFilter; nonce: number } | null;
   onSearchChange?: (search: { q: string; state: LibraryStateFilter }) => void;
+  // Private workbench: opens the saved words (Mistake Notebook → Vocabulary). A keyword search that
+  // finds nothing links there, since a word saved from a text is not a Concept. Without it the link
+  // is a plain #/notebook address.
+  onOpenSavedWords?: () => void;
 } = {}) {
   const i18n = useI18n();
   const { t, tn } = i18n;
@@ -673,6 +678,8 @@ export function KnowledgeLibrary({
               document.getElementById("library-query")?.focus();
             }}
           />
+        ) : !demo && !PUBLIC_DEMO_BUILD && shown.q.trim() !== "" ? (
+          <SavedWordsHint onOpen={onOpenSavedWords} />
         ) : undefined
       }
     />
@@ -2194,5 +2201,26 @@ function SourceScreen({
         </>
       )}
     </div>
+  );
+}
+
+// SavedWordsHint: under a workbench keyword search that found no Concept. Words saved from a Reading
+// or Listening text are not Concepts, so the Library never finds them; this says where they are.
+function SavedWordsHint({ onOpen }: { onOpen?: () => void }) {
+  const { t } = useI18n();
+  return (
+    <p className="hint library-saved-words">
+      {t("library.savedWords.note")}{" "}
+      <a
+        href="#/notebook"
+        onClick={(e) => {
+          if (!onOpen) return;
+          e.preventDefault();
+          onOpen();
+        }}
+      >
+        {t("library.savedWords.link")}
+      </a>
+    </p>
   );
 }

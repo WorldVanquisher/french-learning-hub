@@ -51,6 +51,8 @@ export const messages: Record<keyof typeof en, string> = {
   "library.resultMeta.other": "{count} 个单元归入此处，{supporting} 个当前提供支持 · 概念 #{id}",
   "library.noMatch": "没有概念匹配“{q}”。",
   "library.noMatchState": "没有状态为{state}的概念匹配“{q}”。",
+  "library.savedWords.note": "阅读或听力时收藏的词不是概念，所以这里搜不到。",
+  "library.savedWords.link": "打开我收藏的词（错题本 → 词汇）",
   "library.empty": "知识库为空。在概念审阅中创建概念后，它们会出现在这里。",
   "library.emptyState": "没有{state}概念。",
   "library.results": "知识库结果",
