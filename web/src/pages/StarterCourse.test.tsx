@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LocaleProvider, loadCatalog } from "../i18n";
 import type { StarterCourse as Course } from "../api/starter";
 import { StarterCourse } from "./StarterCourse";
@@ -176,5 +176,63 @@ describe("StarterCourse on Home", () => {
     );
     await waitFor(() => expect(api.getStarterCourse).toHaveBeenCalled());
     expect(container.querySelector(".starter-course")).toBeNull();
+  });
+});
+
+// DF-003 (FLHR42 day-walk #11): before "Continue with day N+1", Home says what is
+// still to do on a day worked on. What counts as worked on does not change: the
+// server's `done` and each part's `last_activity_at`.
+describe("StarterCourse: what is left on a day worked on (DF-003)", () => {
+  // Day 1: only the reading has an action (a saved word); listening and writing have none.
+  const readingOnly = (): Course => {
+    const c = course(true, [1]);
+    c.days[0] = { ...c.days[0], reading: { ...c.days[0].reading, last_activity_at: "2026-12-11T09:00:00Z" }, writing: { ...c.days[0].writing, last_activity_at: null } };
+    return c;
+  };
+
+  it("says day 1 still has the listening and the writing, before offering day 2 (English)", async () => {
+    const { onOpen } = setup(readingOnly());
+    const left = await screen.findByText("Day 1 still has the listening and the writing to do.");
+    const next = screen.getByRole("button", { name: "Continue with day 2" });
+    // The sentence comes first, then the next day.
+    expect(left.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const group = within(left.closest("p")!);
+    fireEvent.click(group.getByRole("button", { name: "Listening" }));
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ skill: "listening", id: 200 }));
+    fireEvent.click(group.getByRole("button", { name: "Writing" }));
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ skill: "writing", id: 300 }));
+    expect(group.queryByRole("button", { name: "Reading" })).toBeNull();
+  });
+
+  it("says it in Chinese too", async () => {
+    await loadCatalog("zh-CN");
+    setup(readingOnly(), "zh-CN");
+    const left = await screen.findByText("第 1 天还有听力和写作没做。");
+    expect(within(left.closest("p")!).getByRole("button", { name: "听力" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "继续第 2 天" })).toBeTruthy();
+  });
+
+  it("names the part left when one is, and nothing when every part of the day has an action", async () => {
+    setup(course(true, [1])); // day 1: only the writing has an action
+    expect(await screen.findByText("Day 1 still has the reading and the listening to do.")).toBeTruthy();
+    cleanup();
+    const c = course(true, [1]);
+    c.days[0] = { ...c.days[0], reading: { ...c.days[0].reading, last_activity_at: "2026-12-11T09:00:00Z" }, listening: { ...c.days[0].listening, last_activity_at: "2026-12-11T09:05:00Z" } };
+    setup(c);
+    expect(await screen.findByRole("button", { name: "Continue with day 2" })).toBeTruthy();
+    expect(screen.queryByText(/still has/)).toBeNull();
+  });
+
+  it("the done rule is the server's: a day not marked done gets no sentence, and an older server (no last_activity_at) gets none", async () => {
+    const c = course(true, []);
+    setup(c);
+    expect(await screen.findByRole("button", { name: "Start day 1" })).toBeTruthy();
+    expect(screen.queryByText(/still has/)).toBeNull();
+    cleanup();
+    const old = course(true, [1]);
+    old.days = old.days.map((d) => ({ ...d, reading: { title: d.reading.title, lesson_id: d.reading.lesson_id }, listening: { title: d.listening.title, material_id: d.listening.material_id }, writing: { ...d.writing } })); // only the writing says when it had an action
+    setup(old);
+    expect(await screen.findByRole("button", { name: "Continue with day 2" })).toBeTruthy();
+    expect(screen.queryByText(/still has/)).toBeNull();
   });
 });

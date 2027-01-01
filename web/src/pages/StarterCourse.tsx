@@ -10,11 +10,37 @@ import type { ContinueItem } from "./ContinueLearning";
 // and once the learner has worked on a day the button is "Continue with day N",
 // N the first day not worked on yet (the server's derived `done`: a saved
 // writing version, a saved mistake or a saved word on that day; never a score);
-// days worked on are ticked;
+// days worked on are ticked; before that button, the latest day worked on that
+// still has a part without any action says which parts (DF-003: the wording
+// and order only; the parts come from the server's per-part last_activity_at,
+// and a server without those fields shows no such sentence);
 // "Remove" deletes the starter records not worked on and never the learner's
 // own. Every day is labelled machine-written, not official exam material.
 
 type Api = Pick<typeof starterApi, "getStarterCourse" | "importStarterCourse" | "removeStarterCourse">;
+
+type Skill = "reading" | "listening" | "writing";
+const SKILLS: Skill[] = ["reading", "listening", "writing"];
+
+// One whole sentence per combination of parts left (no sentence assembled from fragments).
+const LEFT_KEY = {
+  reading: "home.starter.left.reading",
+  listening: "home.starter.left.listening",
+  writing: "home.starter.left.writing",
+  "reading,listening": "home.starter.left.readingListening",
+  "reading,writing": "home.starter.left.readingWriting",
+  "listening,writing": "home.starter.left.listeningWriting",
+} as const;
+
+const partId = (d: StarterDay, skill: Skill) =>
+  skill === "reading" ? d.reading.lesson_id : skill === "listening" ? d.listening.material_id : d.writing.task_id;
+
+// partsLeft: the stored parts of a day that the server reports without any
+// action (last_activity_at explicitly null; absent means an older server that
+// does not say, so nothing is claimed).
+function partsLeft(d: StarterDay): Skill[] {
+  return SKILLS.filter((s) => partId(d, s) !== null && d[s].last_activity_at === null);
+}
 
 type Notice = { key: "home.starter.added"; count: number } | { key: "home.starter.removed"; removed: number; kept: number } | { key: "home.starter.failed" };
 
@@ -61,8 +87,8 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
     }
   };
 
-  const open = (d: StarterDay, skill: "reading" | "listening" | "writing") => {
-    const id = skill === "reading" ? d.reading.lesson_id : skill === "listening" ? d.listening.material_id : d.writing.task_id;
+  const open = (d: StarterDay, skill: Skill) => {
+    const id = partId(d, skill);
     const title = d[skill].title;
     if (id !== null) onOpen({ skill, id, title, createdAt: "", detail: null });
   };
@@ -76,6 +102,11 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
   const allDone = course.days.length > 0 && course.days.every((d) => d.done === true);
   // The day to continue with: the first one still stored that was not worked on.
   const next = course.days.find((d) => present(d) && d.done !== true) ?? null;
+  // The latest day worked on that still has a part left (3 parts at most, so a
+  // combination is never all three: a day worked on has an action somewhere).
+  const unfinished = [...course.days].reverse().find((d) => d.done === true && partsLeft(d).length > 0 && partsLeft(d).length < 3) ?? null;
+  const left = unfinished ? partsLeft(unfinished) : [];
+  const leftKey = unfinished ? LEFT_KEY[left.join(",") as keyof typeof LEFT_KEY] : undefined;
   const openDay = (d: StarterDay) =>
     open(d, d.reading.lesson_id !== null ? "reading" : d.listening.material_id !== null ? "listening" : "writing");
 
@@ -90,6 +121,18 @@ export function StarterCourse({ onOpen, api = starterApi }: { onOpen: (item: Con
         </button>
       ) : (
         <>
+          {unfinished && leftKey ? (
+            <p className="starter-left">
+              {t(leftKey, { day: unfinished.day })}{" "}
+              {left.map((s) => (
+                <span key={s}>
+                  <button type="button" onClick={() => open(unfinished, s)}>
+                    {t(`home.starter.${s}`)}
+                  </button>{" "}
+                </span>
+              ))}
+            </p>
+          ) : null}
           {!anyDone && first && first.reading.lesson_id !== null ? (
             <button type="button" className="primary" onClick={() => open(first, "reading")}>
               {t("home.starter.start")}
