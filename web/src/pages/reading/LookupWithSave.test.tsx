@@ -105,14 +105,17 @@ describe("lookup and select-to-save together", () => {
     expect(lookups).toEqual(["jeudi"]);
   });
 
-  it("a single click on a word looks it up and leaves the save bar at its hint", async () => {
+  it("a single click on a word looks it up and offers Save for it inside the panel, with no bar stuck above (FLHR44 SP-001)", async () => {
     mount();
     await screen.findByText(/3 entries/);
     const node = document.querySelector("[data-phrase-unit]")!.firstChild!;
     (document as unknown as Record<string, unknown>).caretPositionFromPoint = () => ({ offsetNode: node, offset: TEXT.indexOf("pris") + 1 });
     fireEvent.click(node.parentElement!);
     await screen.findByRole("group", { name: /Meaning of pris/ });
-    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+    const panel = document.querySelector(".word-lookup-panel")!;
+    expect(panel.contains(screen.getByRole("button", { name: /^Save/ }))).toBe(true);
+    expect(document.querySelector(".save-phrase-bar:not(.idle)")).toBeNull();
+    expect(window.getSelection()?.isCollapsed ?? true).toBe(true); // the word is offered without being selected
   });
 
   it("the lookup button still looks up a multi-word selection on request", async () => {
@@ -124,11 +127,11 @@ describe("lookup and select-to-save together", () => {
   });
 });
 
-describe("two sticky bars on a phone", () => {
-  // One layout, in DOM order: text, save bar, answer panel. The panel is the bottom-most thing and the bar sits just above it
-  // (bar bottom = the panel's height), so the Save word button and the answer are both on the screen. (The reverse, panel
-  // above bar, cannot work: the bar is stuck inside its own scope, so at the end of the page the panel's offset lies over it.)
-  // Neither is stuck to the edge while it has nothing to show, so neither lies over the text, and an idle panel publishes 0.
+describe("one sticky bar on a phone", () => {
+  // In DOM order: text, save bar, answer panel. Since FLHR44 SP-001 the two are never stuck one above the other: while the
+  // panel shows an answer the save bar's content is inside the panel (the bar stuck above it covered the tapped line in 6 of
+  // 7 saves). Neither is stuck to the edge while it has nothing to show, so neither lies over the text, and an idle panel
+  // publishes 0.
   const sized = () => {
     const orig = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
     Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
@@ -158,46 +161,40 @@ describe("two sticky bars on a phone", () => {
     }
   });
 
-  it("with the text at the fold the page scrolls so that the answer and the Save word button fit (selection first)", async () => {
+  it("with the text at the fold, a word selected and then looked up: no extra scroll, the Save row is inside the panel (selection first)", async () => {
     const restore = sized();
     const by = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
     Object.defineProperty(window, "innerHeight", { value: 812, configurable: true });
     const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 743, bottom: 800, height: 57, left: 0, right: 0, width: 0, x: 0, y: 743 } as DOMRect);
-    const barH = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains("word-lookup-panel") ? 276 : this.classList.contains("save-phrase-bar") ? 61 : 0;
-    });
     try {
       mount();
       await screen.findByText(/3 entries/);
-      // a word is selected (the bar is up), then looked up (a double-click ends this way)
       const node = await select("jeudi");
       by.mockClear();
       fireEvent.click(node.parentElement!);
       await screen.findByRole("group", { name: /Meaning of jeudi/ });
-      await waitFor(() => expect(by).toHaveBeenCalledWith(0, 337 + 16 - (812 - 743)));
+      const panel = document.querySelector(".word-lookup-panel")!;
+      await waitFor(() => expect(panel.contains(screen.getByRole("button", { name: /^Save/ }))).toBe(true));
+      expect(document.querySelectorAll(".save-phrase-bar:not(.idle), .word-lookup-panel:not(.idle)")).toHaveLength(1);
+      expect(by).not.toHaveBeenCalled();
     } finally {
-      barH.mockRestore();
       rectSpy.mockRestore();
       restore();
     }
   });
 
-  it("with the answer open first and a word selected after, the same room is made", async () => {
+  it("with the answer open first and a word selected after, the selection's row joins the panel: still one bar, no scroll", async () => {
     const by = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
-    Object.defineProperty(window, "innerHeight", { value: 812, configurable: true });
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 743, bottom: 800, height: 57, left: 0, right: 0, width: 0, x: 0, y: 743 } as DOMRect);
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains("word-lookup-panel") ? 276 : this.classList.contains("save-phrase-bar") ? 61 : 0;
-    });
     mount();
     await screen.findByText(/3 entries/);
     const node = document.querySelector("[data-phrase-unit]")!.firstChild!;
     (document as unknown as Record<string, unknown>).caretPositionFromPoint = () => ({ offsetNode: node, offset: TEXT.indexOf("pris") + 1 });
     fireEvent.click(node.parentElement!);
     await screen.findByRole("group", { name: /Meaning of pris/ });
-    expect(by).not.toHaveBeenCalled(); // the bar is idle: nothing to make room for, and a double-click must not be disturbed
     await select("rendez-vous");
-    await waitFor(() => expect(by).toHaveBeenCalledWith(0, 337 + 16 - (812 - 743)));
+    expect(screen.getByText("Selected: “rendez-vous”").closest(".word-lookup-panel")).not.toBeNull();
+    expect(document.querySelectorAll(".save-phrase-bar:not(.idle), .word-lookup-panel:not(.idle)")).toHaveLength(1);
+    expect(by).not.toHaveBeenCalled();
   });
 
   it("the stylesheet puts the save bar above the published panel height and the panel at the edge", () => {

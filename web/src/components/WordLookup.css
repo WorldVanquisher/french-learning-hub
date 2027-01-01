@@ -25,3 +25,8 @@
 /* W2B-001: the answer is the first thing in the panel; the toggle and the licence line stay small */
 .word-lookup-toggle { min-height: 40px; }
 .word-lookup-licence { margin: 4px 0 0; font-size: 0.8em; }
+/* The save row inside the open panel (SavePhraseScope draws into .word-lookup-save): Save word next to the meaning, so no
+   second bar is stuck above the panel over the tapped line. */
+.word-lookup-save .save-phrase-inpanel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--border, #bbb); }
+.word-lookup-save .save-phrase-inpanel p { margin: 0; overflow-wrap: anywhere; }
+.word-lookup-save .save-phrase-inpanel button { min-height: 44px; min-width: 44px; }
