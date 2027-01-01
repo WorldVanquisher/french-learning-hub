@@ -92,7 +92,8 @@ export function WorkspaceBrand() {
 }
 
 // The display settings (explanation language, theme) and, on a phone, the one
-// button in the top row that shows them (OBA-003). The button is always in the
+// button in the top row that shows them (OBA-003): a gear icon, named by its
+// aria-label, so the brand, the language and it fit in one row (LF-001). The button is always in the
 // page, a real button with aria-expanded; workspace.css shows it, and hides the
 // closed group, only at 640 px and below, so wide screens keep the settings in
 // view as before. The selectors themselves are unchanged and store each choice.
@@ -121,10 +122,22 @@ export function SettingsToggle({ disclosure }: { disclosure: SettingsDisclosure 
       aria-expanded={open}
       aria-controls={id}
       aria-label={t("ws.settings")}
+      title={t("ws.settings.toggle")}
       onClick={() => setOpen(!open)}
     >
-      {t("ws.settings.toggle")}
+      <GearIcon />
     </button>
+  );
+}
+
+// The Settings button's icon (LF-001): a gear, drawn in the text colour. The
+// button's name comes from its aria-label; the icon is not read.
+function GearIcon() {
+  return (
+    <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
   );
 }
 

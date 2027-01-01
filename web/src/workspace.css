@@ -42,6 +42,47 @@
   }
 }
 
+@media (max-width: 640px) {
+  /* LF-001: one top row on a phone (390, 360 and 320 px): the brand, the
+     interface language and the Settings gear never wrap. The brand gives way
+     first (its words end in an ellipsis); the word "Language" is for screen
+     readers only (it still names the select); the gear keeps the 44 px floor.
+     The top bar and the section row together: 6 + 44 + 6 + (2 + 44 + 4) + 6
+     + 1 (border) = 113 px, under the 125 px budget (PhoneHeaderRow.test.tsx). */
+  :root[data-shell="workspace"] .ws-sidebar { padding: 6px 12px 6px; gap: 6px; }
+  :root[data-shell="workspace"] .ws-top { flex-wrap: nowrap; gap: 8px; }
+  :root[data-shell="workspace"] .ws-brand { flex: 1 1 auto; min-width: 0; gap: 8px; }
+  :root[data-shell="workspace"] .ws-brand-text > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root[data-shell="workspace"] .ws-brand-text small { letter-spacing: 0.06em; }
+  :root[data-shell="workspace"] .ws-top .language-select { flex: none; }
+  :root[data-shell="workspace"] .ws-top .language-select label { display: flex; align-items: center; }
+  :root[data-shell="workspace"] .ws-top .language-select select { margin-left: 0; }
+  :root[data-shell="workspace"] .ws-top .language-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  :root[data-shell="workspace"] .ws-settings-toggle { flex: none; width: 44px; height: 44px; padding: 0; }
+  :root[data-shell="workspace"] nav.ws-nav { margin: 0 -12px; padding: 2px 12px 4px; }
+}
+@media (max-width: 359px) {
+  /* LF-001: the narrowest phones keep the FLH mark; the name is still read. */
+  :root[data-shell="workspace"] .ws-brand-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 /* Phones. */
 @media (max-width: 620px) {
   :root[data-shell="workspace"] li.extracted-unit { padding: 8px 10px 10px; }
