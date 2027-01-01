@@ -4,6 +4,8 @@ import * as api from "../api/client";
 import { ApiError, NetworkError } from "../api/client";
 import { useKeptText } from "../keptText";
 import { describeFailure } from "../signedOut";
+import { AboutThisPage, useNarrowScreen } from "../components/AboutThisPage";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemPop } from "../sectionAddress";
 import { AccentBar } from "../components/AccentBar";
 import { StoredText } from "../components/ExplanationText";
 import { codeWord } from "../i18n/codeWord";
@@ -177,13 +179,33 @@ export function Speaking({
   onOpenRecord?: (entryId: number) => void;
   openRequest?: { exerciseId: number; takeId?: number; transcriptVersion?: number; nonce: number } | null;
 } = {}) {
-  const [screen, setScreen] = useState<{ kind: "list" } | { kind: "exercise"; id: number; takeId?: number; version?: number; nonce?: number }>({ kind: "list" });
+  // An open exercise is one history entry (sectionAddress.ts, ST-003); a reload
+  // opens the same exercise again.
+  type Screen = { kind: "list" } | { kind: "exercise"; id: number; takeId?: number; version?: number; nonce?: number };
+  const [screen, setScreen] = useState<Screen>(() => {
+    const id = openedItem("speaking");
+    return id === null ? { kind: "list" } : { kind: "exercise", id };
+  });
+  const [epoch, setEpoch] = useState(0);
+  const open = (next: Extract<Screen, { kind: "exercise" }>) => {
+    recordOpenedItem("speaking", next.id);
+    setScreen(next);
+  };
+  const toList = () => {
+    setEpoch((n) => n + 1);
+    setScreen({ kind: "list" });
+  };
+  useOpenedItemPop("speaking", (id) => {
+    if (id === null) {
+      if (screen.kind !== "list") toList();
+    } else setScreen((s) => (s.kind === "exercise" && s.id === id ? s : { kind: "exercise", id }));
+  });
   // A Mistake Notebook link opens the exercise at the take and transcript version its improvement is about.
   useEffect(() => {
     if (openRequest)
-      setScreen({ kind: "exercise", id: openRequest.exerciseId, takeId: openRequest.takeId, version: openRequest.transcriptVersion, nonce: openRequest.nonce });
+      open({ kind: "exercise", id: openRequest.exerciseId, takeId: openRequest.takeId, version: openRequest.transcriptVersion, nonce: openRequest.nonce });
+    // Only a new request opens; `open` is recreated each render.
   }, [openRequest]);
-  const [epoch, setEpoch] = useState(0);
   // Takes' audio lives here, in memory, while Speaking is mounted. It is never
   // written to the server or to browser storage.
   const [audio, setAudio] = useState<Map<number, LocalAudio>>(() => new Map());
@@ -197,7 +219,7 @@ export function Speaking({
   return (
     <main className="writing speaking">
       {screen.kind === "list" ? (
-        <ExerciseList epoch={epoch} onOpen={(id, takeId) => setScreen({ kind: "exercise", id, takeId, nonce: Date.now() })} />
+        <ExerciseList epoch={epoch} onOpen={(id, takeId) => open({ kind: "exercise", id, takeId, nonce: Date.now() })} />
       ) : (
         <ExerciseScreen
           key={`${screen.id}-${screen.nonce ?? 0}`}
@@ -207,8 +229,7 @@ export function Speaking({
           audio={audio}
           keep={keep}
           onBack={() => {
-            setEpoch((n) => n + 1);
-            setScreen({ kind: "list" });
+            if (leaveOpenedItem("speaking") === "replaced") toList();
           }}
           onOpenRecord={onOpenRecord}
         />
@@ -490,6 +511,7 @@ function ExerciseScreen({
   onOpenRecord?: (entryId: number) => void;
 }) {
   const { t } = useI18n();
+  const narrow = useNarrowScreen();
   const [epoch, setEpoch] = useState(0);
   const view = useLoad<SpeakingExerciseView>(String(id), () => api.getSpeakingExercise(id), epoch);
   const [selectedTake, setSelectedTake] = useState<number | null>(initialTake ?? null);
@@ -549,14 +571,17 @@ function ExerciseScreen({
             </li>
           ))}
         </ul>
-        <p className="hint">{t("speaking.exercise.range", { min: v.exercise.seconds_min, max: v.exercise.seconds_max })}</p>
+        <AboutThisPage>
+          <p className="hint">{t("speaking.exercise.range", { min: v.exercise.seconds_min, max: v.exercise.seconds_max })}</p>
+          {narrow ? <p className="hint">{t("speaking.practiceNotice")}</p> : null}
+        </AboutThisPage>
         {v.exercise.pack_status !== "current" ? (
           <div className="banner info" role="note">
             {t(v.exercise.pack_status === "removed" ? "speaking.pack.removed" : "speaking.pack.changed")}
             {v.current_prompt ? <PromptCorrection view={v} /> : null}
           </div>
         ) : null}
-        <p className="hint">{t("speaking.practiceNotice")}</p>
+        {narrow ? null : <p className="hint">{t("speaking.practiceNotice")}</p>}
       </section>
       <RecordPanel
         view={v}
@@ -839,7 +864,9 @@ function RecordPanel({
           </button>
         </div>
       ) : null}
-      <p className="hint">{t("speaking.record.privacy")}</p>
+      <AboutThisPage label="app.about.recording">
+        <p className="hint">{t("speaking.record.privacy")}</p>
+      </AboutThisPage>
       <p className="visually-hidden speaking-announce" aria-live="polite" aria-atomic="true">
         {announcement}
       </p>

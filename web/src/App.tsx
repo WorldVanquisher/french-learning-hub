@@ -129,7 +129,9 @@ function Workbench() {
   const keepLibrarySearch = useCallback((next: LibraryAddress) => setLibrarySearch((prev) => (sameLibrarySearch(prev, next) ? prev : next)), []);
   // Views kept mounted once opened (KEPT_VIEWS): Learning Records keeps its
   // record, filters and drafts; the library its query and open Concept;
-  // Listening and Reading a lesson's typed answers and reveal (never stored);
+  // Listening and Reading a lesson's typed answers and reveal (Reading's typed
+  // answers are also kept on this device, keptText.ts; an open lesson or task
+  // is a history entry, sectionAddress.ts);
   // Writing an unsaved revision and an open mistake form; Speaking its takes'
   // audio (memory only); the Mistake Notebook its filter and retry session;
   // Mock Exam a running exam's choices and countdown.

@@ -19,6 +19,8 @@ export const messages: Record<keyof typeof en, string> = {
   "app.failure.noResponse": "连不上：手机可能没网，或者服务器没有回应。恢复连接后再试一次。",
   "app.failure.timedOut": "服务器太久没有回应。请再试一次。",
   "app.failure.signedOut": "您已退出登录，所以这一步没有完成。请用页面顶部的“去登录”；您输入的内容还在。",
+  "app.about.page": "关于这一页",
+  "app.about.recording": "关于录音",
   "app.kept.restored": "这是您之前在这台设备上输入的内容，还没有保存。",
   "app.lazy.loading": "正在加载此部分…",
   "app.lazy.failed": "这一页没有加载出来：可能是网络断了，或者 FLH 刚重启或升级。",

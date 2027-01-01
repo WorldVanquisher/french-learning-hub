@@ -57,6 +57,7 @@ export const messages = {
   "writing.editor.count.one": "{count} word",
   "writing.editor.count.other": "{count} words",
   "writing.editor.save": "Save as version {version}",
+  "writing.editor.saved": "Saved as version {version}.",
   "writing.editor.unchanged": "This text is identical to the latest version, so no new version was saved.",
   "writing.editor.unknown": "No answer from the server (your phone may be offline): this version may or may not be saved. Your text is kept on this device. When you are back online, open the task again to check, and save it if it is not there.",
   "writing.editor.failed": "Not saved: {message}",

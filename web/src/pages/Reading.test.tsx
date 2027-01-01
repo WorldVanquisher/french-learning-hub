@@ -319,7 +319,8 @@ describe("Reading (private workbench)", () => {
     expect(doc.original_context).toContain("authored example flh_reading_pack_v1/rd-email-chaudiere");
     expect(doc.original_context).toContain(items[2].question);
     expect(server.calls.some((c) => c.body.includes("réponse-privée-123"))).toBe(false);
-    expect(stored.mock.calls.some((args) => JSON.stringify(args).includes("réponse-privée-123"))).toBe(false);
+    // ST-002: the typed answer is kept on this device only, under the kept-text key, and never sent.
+    expect(stored.mock.calls.filter((args) => JSON.stringify(args).includes("réponse-privée-123")).every(([key]) => String(key).startsWith("flh.kept.v1:reading:"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Open record #88 in Learning Records" }));
     expect(await screen.findByText("Opened from a reading lesson.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "← Back to Reading" }));
@@ -484,6 +485,9 @@ describe("Reading (private workbench)", () => {
       const saved = await within(q3).findByText(/Saved to your Mistake Notebook as learning record #88/);
       await waitFor(() => expect(saved.closest("[role=status]")).toBe(document.activeElement));
       cleanup();
+      // A fresh start, not a reload (a reload would reopen the same lesson, ST-002).
+      window.history.replaceState(null, "", "/");
+      window.localStorage.clear();
       const f = await openForm();
       const confirm = within(f.form).getByRole("button", { name: "Save learning record" });
       confirm.focus();
@@ -1010,4 +1014,120 @@ describe("Reading: an example's kind in words (F14A)", () => {
       expect(first.textContent).toContain(loc === "en" ? "email ·" : "电子邮件 ·");
       expect(first.textContent).not.toMatch(/email · .*email/);
     });
+});
+
+describe("ST-005: a failed load says what happened in words", () => {
+  it("names no status code when the session has ended", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "authentication required" }), { status: 401, headers: { "Content-Type": "application/json" } })));
+    render(
+      <LocaleProvider>
+        <Reading />
+      </LocaleProvider>,
+    );
+    const alert = await screen.findByText(/^Could not load your reading lessons:/);
+    expect(alert.textContent).toContain("You are signed out, so nothing was done.");
+    expect(alert.textContent).not.toMatch(/\(401\)/);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("ST-002/ST-003: a lesson stays put on reload and phone Back leads to the list", () => {
+  const back = async () => {
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+  };
+
+  it("opening a lesson adds one history entry; Back shows the list, Back again leaves Reading", async () => {
+    window.history.replaceState(null, "", "#/today");
+    serve(newServer([lessonView()]));
+    await openReading();
+    const before = window.history.length;
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    await screen.findByRole("button", { name: "Reveal answers and evidence" });
+    expect(window.history.length).toBe(before + 1);
+    expect(window.location.hash).toBe("#/reading");
+    await back();
+    expect(await screen.findByRole("region", { name: "Saved reading lessons" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reveal answers and evidence" })).toBeNull();
+    expect(window.location.hash).toBe("#/reading");
+    await back();
+    await waitFor(() => expect(window.location.hash).not.toBe("#/reading"));
+  });
+
+  it("the page's own Back uses the same entry, so phone Back afterwards does not show the list twice", async () => {
+    serve(newServer([lessonView()]));
+    await openReading();
+    const before = window.history.length;
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    await screen.findByRole("button", { name: "Reveal answers and evidence" });
+    fireEvent.click(await screen.findByRole("button", { name: "← All reading lessons" }));
+    expect(await screen.findByRole("region", { name: "Saved reading lessons" })).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state?.flhOpen ?? null).toBeNull());
+    // Forward is still possible, but the list is the current entry, one below the lesson.
+    expect(window.history.length).toBe(before + 1);
+    // So the next phone Back leaves Reading at once instead of showing the list a second time.
+    await back();
+    await waitFor(() => expect(window.location.hash).not.toBe("#/reading"));
+  });
+
+  it("a reload reopens the same lesson with the typed answer kept on this device", async () => {
+    serve(newServer([lessonView()]));
+    await openReading();
+    fireEvent.click(await screen.findByRole("button", { name: lessonView().lesson.title }));
+    fireEvent.change(await screen.findByLabelText("Your answer to question 1"), { target: { value: "Pour donner les clés." } });
+    cleanup(); // the page goes away; the address, history entry and browser storage stay
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    const answer = (await screen.findByLabelText("Your answer to question 1")) as HTMLTextAreaElement;
+    expect(answer.value).toBe("Pour donner les clés.");
+    expect(screen.getByRole("heading", { name: lessonView().lesson.title })).toBeInTheDocument();
+    expect(screen.getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
+    // Nothing typed was sent anywhere.
+  });
+});
+
+describe("ST-004: on a phone the lesson's French comes first", () => {
+  const phone = (matches: boolean) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: matches && query === "(max-width: 640px)", media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+
+  it("≤640 px: the notes fold into About this page and the passage comes before its switches; wide: unchanged", async () => {
+    phone(true);
+    serve(newServer([lessonView()]));
+    render(
+      <LocaleProvider>
+        <Reading openRequest={{ lessonId: 1, nonce: 1 }} />
+      </LocaleProvider>,
+    );
+    await screen.findByRole("heading", { name: lessonView().lesson.title });
+    const lessonPanel = screen.getByRole("region", { name: "Reading lesson" });
+    const about = lessonPanel.querySelector("details.page-about")!;
+    expect(about).not.toBeNull();
+    expect(about.hasAttribute("open")).toBe(false);
+    expect(about.querySelector("summary")!.textContent).toBe("About this page");
+    // Every word is still there, inside the fold.
+    expect(about.textContent).toContain("Practice material: this is not an official exam assessment");
+    const passage = passageRegion();
+    const firstLine = passage.querySelector("p.reading-paragraph")!;
+    const sw = screen.getByRole("checkbox", { name: "Mark my saved words in the passage" });
+    expect(firstLine.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    phone(false);
+    render(
+      <LocaleProvider>
+        <Reading openRequest={{ lessonId: 1, nonce: 2 }} />
+      </LocaleProvider>,
+    );
+    await screen.findByRole("heading", { name: lessonView().lesson.title });
+    const wide = screen.getByRole("region", { name: "Reading lesson" });
+    expect(wide.querySelector("details.page-about")).toBeNull();
+    expect(wide.textContent).toContain("Practice material: this is not an official exam assessment");
+    const sw2 = screen.getByRole("checkbox", { name: "Mark my saved words in the passage" });
+    expect(sw2.compareDocumentPosition(passageRegion().querySelector("p.reading-paragraph")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
 });

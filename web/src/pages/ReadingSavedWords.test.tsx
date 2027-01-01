@@ -168,6 +168,7 @@ describe("Reading: mark my saved words", () => {
     fireEvent.click(toggle());
     expect(await screen.findByText(/no saved words yet/)).toBeTruthy();
     cleanup();
+    window.history.replaceState(null, "", "/"); // a fresh start, not a reload (ST-002 reopens the lesson)
     const many = Array.from({ length: 2003 }, (_, i) => item(i + 1, `mot${i}x`));
     serve({ vocab: list(many) });
     await open();

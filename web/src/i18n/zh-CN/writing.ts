@@ -59,6 +59,7 @@ export const messages: Record<keyof typeof en, string> = {
   "writing.editor.count.one": "{count} 词",
   "writing.editor.count.other": "{count} 词",
   "writing.editor.save": "保存为版本 {version}",
+  "writing.editor.saved": "已存为第 {version} 版。",
   "writing.editor.unchanged": "这段文本与最新版本完全相同，因此没有保存新版本。",
   "writing.editor.unknown": "服务器没有回应（手机可能没网）：这个版本可能已保存，也可能没有。您的文字留在这台设备上。恢复连接后重新打开任务查看，没有的话再保存。",
   "writing.editor.failed": "未保存：{message}",

@@ -4,7 +4,7 @@
 // (synthetic audio through Chromium's fake capture device) covers that.
 import { StrictMode } from "react";
 import { webcrypto } from "node:crypto";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import PublicDemoApp from "../PublicDemoApp";
@@ -838,6 +838,7 @@ describe("Speaking: lost answers and retries never stack a second attempt", () =
       expect(screen.getByRole("button", { name: "Confirm as version 2" })).toBeInTheDocument();
       expect(server.exercises[0].transcripts).toHaveLength(1);
       cleanup();
+      window.history.replaceState(null, "", "/"); // a fresh start through the list, not a reload (ST-002 would reopen the item)
     }
   });
 
@@ -934,6 +935,7 @@ describe("Speaking: lost answers and retries never stack a second attempt", () =
     expect(within(take).queryByText(/^Transcription is off/)).toBeNull();
     fireEvent.change(within(take).getByLabelText("Transcript of take 1, version 1"), { target: { value: "Salut Léa, je viens samedi" } });
     cleanup();
+    window.history.replaceState(null, "", "/"); // a fresh start through the list, not a reload (ST-002 would reopen the item)
     await openExercise(server);
     const again = screen.getByRole("region", { name: "Take 1" });
     expect(within(again).getByLabelText("Transcript of take 1, version 1")).toHaveValue("Salut Léa, je viens samedi");
@@ -1283,5 +1285,46 @@ describe("Speaking: machine-written prompts", () => {
     expect(row).toHaveTextContent("机器编写，未经教师审核。");
     expect(row).toHaveTextContent(first.brief_zh!);
     expect(row).not.toHaveTextContent(first.brief_en!);
+  });
+});
+
+describe("ST-003: an open exercise is one history entry", () => {
+  const back = async () => {
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+  };
+
+  it("phone Back from an exercise shows the list, the next Back leaves Speaking", async () => {
+    const server = newServer();
+    serve(server);
+    window.history.replaceState(null, "", "#/today");
+    const beforeOpen = window.history.length;
+    await openExercise(server);
+    // One entry for the section, one for the exercise.
+    expect(window.history.length).toBe(beforeOpen + 2);
+    await back();
+    expect(await screen.findByRole("region", { name: "Speaking prompts" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "New take" })).toBeNull();
+    await back();
+    await waitFor(() => expect(window.location.hash).not.toBe("#/speaking"));
+  });
+});
+
+describe("ST-004: on a phone the record button comes sooner", () => {
+  const phone = (matches: boolean) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: matches && query === "(max-width: 640px)", media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+
+  it("≤640 px: the prompt's and the recorder's notes fold, word for word", async () => {
+    phone(true);
+    const server = newServer();
+    serve(server);
+    const panel = await openExercise(server);
+    const abouts = [...document.querySelectorAll("details.page-about")];
+    expect(abouts.map((d) => d.querySelector("summary")!.textContent)).toEqual(["About this page", "About recording"]);
+    expect(abouts[0].textContent).toContain("Practice feedback on the words of a transcript you checked.");
+    expect(within(panel).getByText("Recording and playback stay in this browser. Nothing is sent and the audio is never stored.").closest("details")).toBe(abouts[1]);
+    vi.unstubAllGlobals();
   });
 });

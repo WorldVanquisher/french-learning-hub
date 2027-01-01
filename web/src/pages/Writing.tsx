@@ -18,6 +18,8 @@ import type {
 } from "../types/writing";
 import { describeFailure } from "../signedOut";
 import { useKeptText } from "../keptText";
+import { AboutThisPage } from "../components/AboutThisPage";
+import { leaveOpenedItem, openedItem, recordOpenedItem, useOpenedItemPop } from "../sectionAddress";
 import { randomOperationId } from "./annotationOperation";
 import { alreadySaved, sourceRef } from "./notebookLink";
 
@@ -123,24 +125,43 @@ export function Writing({
   onOpenRecord,
   openRequest,
 }: { onOpenRecord?: (entryId: number) => void; openRequest?: { taskId: number; draftVersion?: number; nonce: number } | null } = {}) {
-  const [screen, setScreen] = useState<{ kind: "list" } | { kind: "task"; id: number; version?: number; nonce?: number }>({ kind: "list" });
+  // An open task is one history entry (sectionAddress.ts, ST-003); a reload
+  // opens the same task again.
+  type Screen = { kind: "list" } | { kind: "task"; id: number; version?: number; nonce?: number };
+  const [screen, setScreen] = useState<Screen>(() => {
+    const id = openedItem("writing");
+    return id === null ? { kind: "list" } : { kind: "task", id };
+  });
+  const [epoch, setEpoch] = useState(0);
+  const open = (next: Extract<Screen, { kind: "task" }>) => {
+    recordOpenedItem("writing", next.id);
+    setScreen(next);
+  };
+  const toList = () => {
+    setEpoch((n) => n + 1);
+    setScreen({ kind: "list" });
+  };
+  useOpenedItemPop("writing", (id) => {
+    if (id === null) {
+      if (screen.kind !== "list") toList();
+    } else setScreen((s) => (s.kind === "task" && s.id === id ? s : { kind: "task", id }));
+  });
   // A Mistake Notebook link opens the task at the draft version its correction is about.
   useEffect(() => {
-    if (openRequest) setScreen({ kind: "task", id: openRequest.taskId, version: openRequest.draftVersion, nonce: openRequest.nonce });
+    if (openRequest) open({ kind: "task", id: openRequest.taskId, version: openRequest.draftVersion, nonce: openRequest.nonce });
+    // Only a new request opens; `open` is recreated each render.
   }, [openRequest]);
-  const [epoch, setEpoch] = useState(0);
   return (
     <main className="writing">
       {screen.kind === "list" ? (
-        <TaskList epoch={epoch} onOpen={(id) => setScreen({ kind: "task", id })} />
+        <TaskList epoch={epoch} onOpen={(id) => open({ kind: "task", id })} />
       ) : (
         <TaskScreen
           key={`${screen.id}-${screen.nonce ?? 0}`}
           id={screen.id}
           initialVersion={screen.version}
           onBack={() => {
-            setEpoch((n) => n + 1);
-            setScreen({ kind: "list" });
+            if (leaveOpenedItem("writing") === "replaced") toList();
           }}
           onOpenRecord={onOpenRecord}
         />
@@ -287,6 +308,8 @@ function TaskScreen({
   const view = useLoad<WritingTaskView>(String(id), () => api.getWritingTask(id), epoch);
   const [selected, setSelected] = useState<number | null>(initialVersion ?? null); // version number; null = latest
   const [highlight, setHighlight] = useState<string | null>(null);
+  // ST-001: the version just saved, said in the editor where the learner is.
+  const [justSaved, setJustSaved] = useState<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), [view.status]);
   const back = (
@@ -336,9 +359,11 @@ function TaskScreen({
             ))}
           </ul>
         ) : null}
-        <p className="hint">{t("writing.task.range", { min: v.task.word_min, max: v.task.word_max })}</p>
-        <p className="hint">{t("writing.task.convention")}</p>
-        <p className="hint">{t("writing.practiceNotice")}</p>
+        <AboutThisPage>
+          <p className="hint">{t("writing.task.range", { min: v.task.word_min, max: v.task.word_max })}</p>
+          <p className="hint">{t("writing.task.convention")}</p>
+          <p className="hint">{t("writing.practiceNotice")}</p>
+        </AboutThisPage>
       </section>
       {draft ? (
         <>
@@ -352,7 +377,9 @@ function TaskScreen({
         taskId={v.task.id}
         latest={latest}
         promptId={v.task.prompt_id}
+        justSaved={justSaved}
         onSaved={(version) => {
+          setJustSaved(version);
           setSelected(version);
           setHighlight(null);
           reload();
@@ -427,11 +454,13 @@ function EditorPanel({
   taskId,
   latest,
   promptId,
+  justSaved = null,
   onSaved,
 }: {
   taskId: number;
   latest: WritingDraft | null;
   promptId: string | null;
+  justSaved?: number | null;
   onSaved: (version: number) => void;
 }) {
   const { t, tp } = useI18n();
@@ -441,6 +470,14 @@ function EditorPanel({
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const [state, setState] = useState<{ status: "idle" | "saving" } | { status: "error"; message: string }>({ status: "idle" });
   const [example, setExample] = useState<string | null>(null);
+  // The notice of the version just saved stays until the learner types the next one;
+  // it takes the focus so the page stays at the editor instead of jumping to the top.
+  const [savedShown, setSavedShown] = useState(justSaved !== null && justSaved === latest?.version);
+  const savedRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (savedShown) savedRef.current?.focus({ preventScroll: true });
+    // Only when this editor opens after a save.
+  }, []);
   useEffect(() => {
     if (latest || !promptId) return;
     let active = true;
@@ -479,8 +516,8 @@ function EditorPanel({
         </div>
       ) : null}
       <label htmlFor={`writing-editor-${taskId}`}>{t("writing.editor.label", { version: next })}</label>
-      <textarea id={`writing-editor-${taskId}`} ref={editorRef} lang="fr" rows={10} value={text} required onChange={(e) => setText(e.target.value)} />
-      <AccentBar fieldRef={editorRef} value={text} onChange={setText} />
+      <textarea id={`writing-editor-${taskId}`} ref={editorRef} lang="fr" rows={10} value={text} required onChange={(e) => { setSavedShown(false); setText(e.target.value); }} />
+      <AccentBar fieldRef={editorRef} value={text} onChange={(next) => { setSavedShown(false); setText(next); }} />
       {restored ? <p className="hint kept-restored">{t("app.kept.restored")}</p> : null}
       <p className="hint" role="status">
         {tp("writing.editor.count", countWords(text))}
@@ -494,6 +531,13 @@ function EditorPanel({
         <button type="submit" className="primary" disabled={state.status === "saving" || !text.trim()}>
           {t("writing.editor.save", { version: next })}
         </button>
+      </div>
+      <div role="status" className="writing-saved">
+        {savedShown && justSaved !== null ? (
+          <p ref={savedRef} tabIndex={-1} className="hint writing-saved-notice">
+            {t("writing.editor.saved", { version: justSaved })}
+          </p>
+        ) : null}
       </div>
     </form>
   );

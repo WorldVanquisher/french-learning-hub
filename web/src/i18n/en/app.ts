@@ -17,6 +17,8 @@ export const messages = {
   "app.failure.noResponse": "No connection: your phone may be offline, or the server did not answer. Try again when you are back online.",
   "app.failure.timedOut": "The server took too long to answer. Try again.",
   "app.failure.signedOut": "You are signed out, so nothing was done. Use “Sign in” at the top of the page; what you typed is kept.",
+  "app.about.page": "About this page",
+  "app.about.recording": "About recording",
   "app.kept.restored": "This is the text you typed earlier on this device. It is not saved yet.",
   "app.lazy.loading": "Loading this section…",
   "app.lazy.failed": "This page did not load: the connection may have dropped, or FLH was restarted or updated.",

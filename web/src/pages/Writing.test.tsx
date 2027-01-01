@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { StrictMode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { restoreReturnAddress } from "../signedOut";
@@ -398,8 +398,13 @@ describe("Writing (private workbench)", () => {
     expect(await within(editor).findByText(/No answer from the server \(your phone may be offline\).*Your text is kept on this device/)).toBeInTheDocument();
     expect(screen.getByText(/^No connection: your phone may be offline, or the server did not answer\./)).toBeInTheDocument();
     cleanup();
-    await openEmptyTask();
-    expect(screen.getByLabelText("Text of version 1")).toHaveValue("Bonjour Sophie, merci pour");
+    // ST-002: the reload opens the same task again, without going through the list.
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByLabelText("Text of version 1")).toHaveValue("Bonjour Sophie, merci pour");
     expect(screen.getByText("This is the text you typed earlier on this device. It is not saved yet.")).toBeInTheDocument();
     offline = false;
     fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
@@ -492,6 +497,26 @@ describe("Writing (private workbench)", () => {
     expect(JSON.parse(writes(server)[0].body)).toEqual({ text: "Un gar ç" });
   });
 
+  it("ST-001: a save says so where the learner is, in the editor, and does not jump to the top", async () => {
+    const server = newServer([taskView(1, [draftV1])]);
+    serve(server);
+    await openTask();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    fireEvent.change(screen.getByLabelText("Text of version 2"), { target: { value: draftV1 + " Merci." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 2" }));
+    await screen.findByLabelText("Text of version 3");
+    const editor = screen.getByRole("form", { name: "Draft editor" });
+    const notice = await within(editor).findByText("Saved as version 2.");
+    expect(notice.closest("[role=status]")).not.toBeNull();
+    // The learner stays at the editor: the notice has the focus, not the task title.
+    expect(document.activeElement).toBe(notice);
+    expect(document.activeElement?.tagName).not.toBe("H2");
+    expect(scrollTo).not.toHaveBeenCalled();
+    // Typing the next version clears the notice.
+    fireEvent.change(within(editor).getByLabelText("Text of version 3"), { target: { value: "Autre texte." } });
+    expect(within(editor).queryByText("Saved as version 2.")).toBeNull();
+  });
+
   it("follows the explanation-language preference", async () => {
     window.localStorage.setItem("flh.explanation-language.v1", "zh");
     const server = newServer([taskView(1, [draftV1])]);
@@ -564,5 +589,49 @@ describe("Writing (private workbench)", () => {
     expect(screen.queryByRole("button", { name: "Writing" })).toBeNull();
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
     expect(server.calls.filter((c) => c.path.startsWith("/api/writing"))).toEqual([]);
+  });
+});
+
+describe("ST-003: an open task is one history entry", () => {
+  const back = async () => {
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+  };
+
+  it("phone Back from a task shows the list, the next Back leaves Writing; a reload reopens the task", async () => {
+    serve(newServer([taskView(1, [draftV1])]));
+    const list = await openWriting();
+    const before = window.history.length;
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    await screen.findByRole("region", { name: "Saved versions" });
+    expect(window.history.length).toBe(before + 1);
+    cleanup(); // reload
+    render(<App />);
+    expect(await screen.findByRole("region", { name: "Saved versions" })).toBeInTheDocument();
+    await back();
+    expect(await screen.findByRole("region", { name: "Saved writing tasks" })).toBeInTheDocument();
+    await back();
+    await waitFor(() => expect(window.location.hash).not.toBe("#/writing"));
+  });
+});
+
+describe("ST-004: on a phone the writing box comes sooner", () => {
+  const phone = (matches: boolean) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: matches && query === "(max-width: 640px)", media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+
+  it("≤640 px: the task's notes fold into About this page, word for word", async () => {
+    phone(true);
+    serve(newServer([taskView(1)]));
+    const list = await openWriting();
+    fireEvent.click(await within(list).findByRole("button", { name: invitation.title }));
+    await screen.findByLabelText("Text of version 1");
+    const about = document.querySelector("details.page-about")!;
+    expect(about).not.toBeNull();
+    expect(about.querySelector("summary")!.textContent).toBe("About this page");
+    expect(about.textContent).toContain("Word count: a run of letters or digits is one word");
+    expect(about.textContent).toContain("Practice feedback: this is not an official exam assessment");
+    vi.unstubAllGlobals();
   });
 });
