@@ -939,6 +939,25 @@ describe("Speaking: lost answers and retries never stack a second attempt", () =
     await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.startsWith("flh.kept.v1:speaking:"))).toEqual([]));
   });
 
+  // Review of W2D-003 (flh-offlineDrev): transcription turned off after the
+  // page loaded answers 503 at send time; that gets the same words as "off".
+  it("a 503 at send time says transcription is not available, not a status code", async () => {
+    installMedia("grant");
+    const server = newServer();
+    serve(server);
+    const panel = await openExercise(server);
+    fireEvent.click(within(panel).getByRole("button", { name: "Start recording" }));
+    fireEvent.click(await within(panel).findByRole("button", { name: "Stop" }));
+    const preview = await within(panel).findByRole("group", { name: "Recorded take, not saved yet" });
+    fireEvent.click(within(preview).getByRole("button", { name: "Use as take 1" }));
+    const take = await screen.findByRole("region", { name: "Take 1" });
+    server.transcription = "disabled";
+    fireEvent.click(within(take).getByRole("button", { name: "Send audio of take 1 for transcription…" }));
+    fireEvent.click(within(take).getByRole("button", { name: "Send audio" }));
+    expect(await within(take).findByText(/Transcription is not available on this server, so this take cannot be turned into text here/)).toBeInTheDocument();
+    expect(within(take).queryByText(/\(503\)/)).toBeNull();
+  });
+
   it("an OpenAI transcription failure keeps the provider wording", async () => {
     installMedia("grant");
     const v = exerciseView(1);
