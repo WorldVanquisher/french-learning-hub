@@ -34,6 +34,8 @@ case " \$* " in
   *" config "*) exec "$REAL_DOCKER" "\$@" ;;
   *" ps --status running -q app "*) [ -f "$WORK/state/running" ] && echo fakeid; exit 0 ;;
   *" ps -q app "*) echo fakeid; exit 0 ;;
+  *" ps -aq app "*) [ -f "$WORK/state/mounts" ] && echo fakeid; exit 0 ;;
+  " inspect --format {{range .Mounts}}"*) cat "$WORK/state/mounts"; exit 0 ;;
   " inspect "*) echo healthy; exit 0 ;;
   *" stop "*) rm -f "$WORK/state/running"; exit 0 ;;
   *" up "*|*" start "*|*" restart "*) touch "$WORK/state/running"; exit 0 ;;
@@ -524,6 +526,49 @@ else
   run "a LICENCE.txt FLH_UID cannot read: check reports none mounted" 0 "dictionary licence: none mounted" "$WORK/dictlicunreadable.env" check
   if grep -q "compose.dictionary-licence.yaml" "$WORK/shim.log"; then fail "an unreadable LICENCE.txt is not mounted"; else pass "an unreadable LICENCE.txt is not mounted"; fi
 fi
+
+# ---- OS-006: a container keeps the mounts it was created with. ----
+# After up created the service with the dictionary and its LICENCE.txt, moving
+# either means Docker cannot start that container again, so start, restart and
+# backup refuse BEFORE they stop anything. state/mounts stands for what up
+# created the container with (the shim answers `ps -aq` and `inspect` from it).
+MD="$WORK/mounted-data"; mkdir -m 700 "$MD"; sqlite3 "$MD/app.db" "CREATE TABLE t(v TEXT); INSERT INTO t VALUES ('monté');"
+MT="$WORK/mounted"
+created_with_both() { # created_with_both: both files in place, the container created with them and running
+  mkdir -p "$MT"; rm -rf "$WORK/moved"
+  cp "$DICT/good.jsonl" "$MT/dictionary.jsonl"; cp "$LIC/LICENCE.txt" "$MT/LICENCE.txt"; chmod 644 "$MT/dictionary.jsonl" "$MT/LICENCE.txt"
+  printf '%s\n' "/data $MD" "/run/flh-dictionary/dictionary.jsonl $MT/dictionary.jsonl" "/run/flh-dictionary/LICENCE.txt $MT/LICENCE.txt" > "$WORK/state/mounts"
+  touch "$WORK/state/running"; : > "$WORK/shim.log"
+}
+good "$WORK/mounted.env"; sed -i "s|^FLH_DATA_DIR=.*|FLH_DATA_DIR=$MD|" "$WORK/mounted.env"; echo "FLH_DICTIONARY_FILE=$MT/dictionary.jsonl" >> "$WORK/mounted.env"
+# The dictionary moved and the setting follows it: the settings are valid, the container is not.
+good "$WORK/moved.env"; sed -i "s|^FLH_DATA_DIR=.*|FLH_DATA_DIR=$MD|" "$WORK/moved.env"; echo "FLH_DICTIONARY_FILE=$WORK/moved/dictionary.jsonl" >> "$WORK/moved.env"
+still_running() { # still_running NAME: nothing was stopped or started, the service still runs
+  local acted; acted=$(grep -E "^docker .* (stop|restart|start|up)( |$)" "$WORK/shim.log")
+  if [ -f "$WORK/state/running" ] && [ -z "$acted" ]; then pass "$1"; else fail "$1 :: $(head -c 300 <<< "$acted")"; fi
+}
+for cmd in restart backup; do
+  created_with_both; mv "$MT/LICENCE.txt" "$WORK/LICENCE.moved"
+  run "$cmd after LICENCE.txt was moved is refused, naming it" 2 "created with $MT/LICENCE.txt, which is no longer there.*nothing was stopped" "$WORK/mounted.env" "$cmd"
+  still_running "$cmd after LICENCE.txt was moved: the service is still running"
+  rm -f "$WORK/LICENCE.moved"
+  created_with_both; mkdir -p "$WORK/moved"; mv "$MT/dictionary.jsonl" "$WORK/moved/dictionary.jsonl"
+  run "$cmd after the dictionary was moved (setting updated) is refused, naming it" 2 "created with $MT/dictionary.jsonl, which is no longer there.*nothing was stopped" "$WORK/moved.env" "$cmd"
+  still_running "$cmd after the dictionary was moved (setting updated): the service is still running"
+  created_with_both; mkdir -p "$WORK/moved"; mv "$MT/dictionary.jsonl" "$WORK/moved/dictionary.jsonl"
+  run "$cmd after the dictionary was moved (setting unchanged) is refused" 2 "FLH_DICTIONARY_FILE is not an existing file" "$WORK/mounted.env" "$cmd"
+  still_running "$cmd after the dictionary was moved (setting unchanged): the service is still running"
+  created_with_both
+  if [ "$cmd" = backup ]; then want="backup written to"; else want="^"; fi
+  run "$cmd with the dictionary and LICENCE.txt in place goes ahead" 0 "$want" "$WORK/mounted.env" "$cmd"
+  if grep -qE "^docker .* $([ "$cmd" = backup ] && echo stop || echo restart)( |$)" "$WORK/shim.log" && [ -f "$WORK/state/running" ]; then
+    pass "$cmd with both files in place stops or restarts as before, and the service runs again"
+  else fail "$cmd with both files in place :: $(tail -n 5 "$WORK/shim.log")"; fi
+done
+created_with_both; rm -f "$WORK/state/running"; mv "$MT/LICENCE.txt" "$WORK/LICENCE.moved"
+run "start of a stopped service created with a LICENCE.txt that was moved is refused, naming it" 2 "created with $MT/LICENCE.txt, which is no longer there" "$WORK/mounted.env" start
+if grep -qE "^docker .* start( |$)" "$WORK/shim.log"; then fail "a refused start starts nothing"; else pass "a refused start starts nothing"; fi
+rm -f "$WORK/LICENCE.moved" "$WORK/state/mounts"; rm -rf "$WORK/moved"
 
 # ---- Daily Listening pull: only inside the running container, never started here. ----
 rm -f "$WORK/state/running"; : > "$WORK/shim.log"

@@ -62,6 +62,11 @@ more is mounted; one `FLH_UID` cannot read is not mounted either, and every
 and `status` say `dictionary licence: LICENCE.txt mounted next to it` or
 `dictionary licence: none mounted`. Without the mount the line shows the
 "your own file" wording.
+A container keeps the files it was created with: once `up` has mounted the
+dictionary file or its `LICENCE.txt`, moving or removing either means Docker
+cannot start that container again. `start`, `restart` and `backup` check this
+first and refuse, naming the file, before they stop anything; `up` recreates
+the service with the files that are there now.
 
 ## File format: `dictionary_v1`
 

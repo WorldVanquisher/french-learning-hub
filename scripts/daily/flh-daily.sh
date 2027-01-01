@@ -363,6 +363,20 @@ validate() {
 
 running() { [ -n "$(compose ps --status running -q app 2> /dev/null)" ]; }
 
+# A container keeps the mounts it was created with. If the dictionary file or its
+# LICENCE.txt was moved or removed since, Docker cannot start that container
+# again, so start, restart and backup refuse before they stop anything.
+mounts_present() {
+  local id dest src
+  id=$(compose ps -aq app 2> /dev/null | head -n 1) || return 0
+  [ -n "$id" ] || return 0
+  while read -r dest src; do
+    case "$dest" in
+      /run/flh-dictionary/*) [ -f "$src" ] || die "the service was created with $src, which is no longer there, so it could not start again; nothing was stopped. Run up once (it recreates the service with today's files), or put the file back" ;;
+    esac
+  done < <(docker inspect --format '{{range .Mounts}}{{println .Destination .Source}}{{end}}' "$id" 2> /dev/null)
+}
+
 wait_healthy() {
   local id state
   id=$(compose ps -q app)
@@ -480,8 +494,8 @@ case "$CMD" in
     echo "flh-daily: ready at http://127.0.0.1:$port/ — from another machine: ssh -N -L $port:127.0.0.1:$port <NAS_SSH_HOST>"
     ;;
   stop) compose stop ;;
-  start) validate summary > /dev/null; compose start; wait_healthy ;;
-  restart) validate summary > /dev/null; compose restart; wait_healthy ;;
+  start) validate summary > /dev/null; mounts_present; compose start; wait_healthy ;;
+  restart) validate summary > /dev/null; mounts_present; compose restart; wait_healthy ;;
   status) validate status; compose ps ;;
   logs) shift; compose logs "$@" app ;;
   backup)
@@ -493,7 +507,7 @@ case "$CMD" in
     backups="$active.backups"
     backup="$backups/flh-$(date -u +%Y%m%dT%H%M%SZ)"
     was_running=0
-    if running; then was_running=1; fi
+    if running; then was_running=1; mounts_present; fi
     # A failure between the stop and a verified copy (for example a full disk
     # during the copy) leaves the service stopped, as documented (DAILY_USE.md
     # section 6), but never silently and never with a copy that looks

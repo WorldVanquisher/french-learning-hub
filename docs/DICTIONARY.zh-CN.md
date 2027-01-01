@@ -34,6 +34,9 @@
    `/run/flh-dictionary/LICENCE.txt`。没有这个文件时什么都不多挂；`FLH_UID` 读不了时也不挂，
    每条 `flh-daily.sh` 命令会打印一行 `flh-daily: note:`。`check` 和 `status` 会写
    `dictionary licence: LICENCE.txt mounted next to it` 或 `dictionary licence: none mounted`。
+   容器记着创建时挂进去的文件：`up` 挂上词典文件或它的 `LICENCE.txt` 以后，把其中一个挪走或删掉，
+   Docker 就再也启动不了这个容器。`start`、`restart` 和 `backup` 会先查这一点，不通过就拒绝并写出是哪个文件，
+   什么都不停；`up` 会用现在在的文件重新创建服务。
 4. 重启服务。启动日志会写 `dictionary: N entries ...`、`dictionary: off ...` 或
    `dictionary: not usable: <原因>`。
 
