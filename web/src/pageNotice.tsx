@@ -25,19 +25,22 @@ export function PageNotice({ newer, view }: { newer: boolean; view?: View }) {
 // transcript and Make practice are kept on this device (keptText.ts) and come
 // back; audio never is (docs/contracts/speaking.md). The views in TEXT_AT_RISK
 // have text fields that are not kept (a question being captured, a dictation,
-// a mock-exam answer, a notebook retry, notes).
+// a mock-exam answer, a notebook retry, notes). The views in PARTLY_KEPT keep
+// their draft or typed answers but also have a form that is not kept (the
+// new-task form in Writing.tsx, the Add a passage form in Reading.tsx).
 const TEXT_AT_RISK: readonly View[] = ["records", "library", "listening", "notebook", "exam", "review"];
-const ALL_KEPT: readonly View[] = ["writing", "reading"];
+const PARTLY_KEPT: readonly View[] = ["writing", "reading"];
 
 export function reloadNote(view: View): MessageKey | null {
   if (view === "speaking") return "app.reloadNote.speaking";
+  if (PARTLY_KEPT.includes(view)) return "app.reloadNote.partly";
   return TEXT_AT_RISK.includes(view) ? "app.reloadNote.text" : null;
 }
 
 function leaveNote(view: View | undefined): MessageKey | null {
   if (!view) return null;
   if (view === "speaking") return "app.upgraded.keptSpeaking";
-  if (ALL_KEPT.includes(view)) return "app.upgraded.keptAll";
+  if (PARTLY_KEPT.includes(view)) return "app.upgraded.keptPartly";
   return TEXT_AT_RISK.includes(view) ? "app.upgraded.keptText" : null;
 }
 

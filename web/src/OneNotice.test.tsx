@@ -55,7 +55,9 @@ describe("PageNotice: one box, by priority", () => {
     expect(boxes(container)).toHaveLength(1);
     const box = boxes(container)[0] as HTMLElement;
     expect(box).toHaveTextContent("FLH has been updated and your sign-in has ended");
-    expect(box).toHaveTextContent("What you typed on this page is kept");
+    // Reading keeps typed answers, not the Add a passage form (Reading.tsx AddPassageForm).
+    expect(box).toHaveTextContent("Your draft and typed answers are kept; text in a form you have not saved yet, such as a new task or passage, is lost");
+    expect(box).not.toHaveTextContent("What you typed on this page is kept");
     const links = within(box).getAllByRole("link");
     expect(links).toHaveLength(1);
     expect(within(box).queryAllByRole("button")).toHaveLength(0);
@@ -119,11 +121,17 @@ describe("the reload wording says what a reload really loses (OBA-002)", () => {
       expect(text(view)).not.toContain("Reloading discards");
     }
   });
-  it("Writing and Reading: typed text comes back, nothing about losing anything", () => {
+  // Writing keeps the editor and Reading the typed answers (keptText.ts), but
+  // the new-task form (Writing.tsx) and the Add a passage form (Reading.tsx)
+  // are plain state: a reload loses them, so the notice must not say nothing.
+  it("Writing and Reading: the draft and answers come back, an unsaved form does not", () => {
     for (const view of ["writing", "reading"] as View[]) {
       expect(text(view)).toContain("A newer version of FLH is on the server. Reload to use it.");
-      expect(text(view)).not.toMatch(/lost|recording/);
+      expect(text(view)).toContain("Your draft and typed answers come back after a reload; text in a form you have not saved yet, such as a new task or passage, is lost.");
+      expect(text(view)).not.toMatch(/recording/);
     }
+    expect(text("reading", "zh-CN")).toContain("还没保存的表单里的文字");
+    window.localStorage.removeItem("flh.ui-locale.v1");
   });
   it("Speaking: only an unsaved recording is lost", () => {
     expect(text("speaking")).toContain("Reloading keeps your typed text but loses a recording you have not saved.");
