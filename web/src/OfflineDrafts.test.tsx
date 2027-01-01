@@ -181,3 +181,27 @@ describe("back to the same page after signing in", () => {
     expect(JSON.parse(window.localStorage.getItem(RETURN_KEY) ?? "{}")).toMatchObject({ hash: "#/review-today" });
   });
 });
+
+// Review of W2D-001 (flh-offlineDrev): only the Writing editor, the Speaking
+// transcript and Make practice keep unsaved text on this device (keptText.ts).
+// The notice is shown on every page, and a failure text in any section, so
+// neither may promise that every typed text is kept: a learner on another page
+// who reloads on that promise would lose what they typed.
+describe("what the no-connection words promise", () => {
+  it("names the places that keep text and says other text is only in the page", () => {
+    expect(en["app.connection.lost"]).toMatch(/Writing/);
+    expect(en["app.connection.lost"]).toMatch(/Speaking/);
+    expect(en["app.connection.lost"]).toMatch(/Make practice/);
+    expect(en["app.connection.lost"]).toMatch(/only in this page/);
+    expect(zhCN["app.connection.lost"]).toMatch(/写作/);
+    expect(zhCN["app.connection.lost"]).toMatch(/口语/);
+    expect(zhCN["app.connection.lost"]).toMatch(/制作练习/);
+    expect(zhCN["app.connection.lost"]).toMatch(/只在这个页面/);
+  });
+  it("a section's failure text promises nothing about typed text", () => {
+    for (const key of ["app.failure.noResponse", "app.failure.timedOut"] as const) {
+      expect(en[key]).not.toMatch(/kept/);
+      expect(zhCN[key]).not.toMatch(/留在/);
+    }
+  });
+});

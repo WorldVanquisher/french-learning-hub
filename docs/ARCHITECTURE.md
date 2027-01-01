@@ -4174,8 +4174,9 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   for retry.
 - **No connection:** a request that gets no response, or a read (`GET`) that
   has not answered after 45 seconds, is a `NetworkError`; writes have no
-  timeout. The page then shows one notice in words (no connection, typed text
-  kept on this device) with a check that asks `GET /readyz` and resends
+  timeout. The page then shows one notice in words (no connection; unsaved
+  text in the three editors above is kept on this device, any other only in
+  the page) with a check that asks `GET /readyz` and resends
   nothing; the next response of any status removes it. Each section keeps its
   own retry, and a write whose answer was lost is still reported as unknown,
   never resent automatically.
