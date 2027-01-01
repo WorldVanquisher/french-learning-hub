@@ -24,6 +24,12 @@ it("does not bring back a text that is already a saved version", () => {
   expect(result.current).toMatchObject({ text: "Version trois.", restored: false });
 });
 
+it("compares with the server's rule: a kept text that differs only by CRLF inside it is a saved version", () => {
+  writeKept("writing:7:1", "  Bonjour Léa,\r\nc’est Sam.  ");
+  const { result } = open(2, "Bonjour Léa,\nc’est Sam.", ["Bonjour Léa,\nc’est Sam."]);
+  expect(result.current).toMatchObject({ text: "Bonjour Léa,\nc’est Sam.", restored: false });
+});
+
 it("prefers the current version's own kept text and leaves the other one stored", () => {
   writeKept("writing:7:1", "Autre onglet.");
   writeKept("writing:7:2", "Ma suite.");
