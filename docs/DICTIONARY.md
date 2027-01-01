@@ -145,8 +145,9 @@ know nothing about the sentence:
 - A word found by the plain steps keeps that answer. If the irregular table
   also knows it (`a`, found as `à` without accents, is also `avoir`), the page
   adds "may also be a form of" with that verb. A found word ending in `-é`,
-  `-ée`, `-és` or `-ées` whose `-er` verb the file has (`arrivée`: `arriver`)
-  gets that verb the same way, read from the spelling only, never from how
+  `-ée`, `-és` or `-ées` whose `-er` verb the file has, spelled with the same
+  accents and with a verb line (`arrivée`: `arriver`; not `fée`: the noun
+  `fer`, nor `côté`: `coter`), gets that verb the same way, never from how
   the word's lines are written; a word the irregular table knows gets only
   the table's verbs.
 - Accents are ignored only for an `-er` stem's accent change (`achète` →

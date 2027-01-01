@@ -175,3 +175,24 @@ func TestLicenceNextToTheFile(t *testing.T) {
 		t.Fatalf("bad url: %+v", s)
 	}
 }
+
+func TestPastParticipleOnlyForAVerbSpelledExactly(t *testing.T) {
+	// fée is no form of the noun fer, and côté none of coter: the verb a
+	// participle points to must be a verb line spelled with the same accents.
+	d := mustParse(t, contextSample+`{"word":"fée","pos":"nom f.","meanings":["fairy"]}
+{"word":"fer","pos":"nom m.","meanings":["iron"]}
+{"word":"côté","pos":"nom m.","meanings":["side"]}
+{"word":"coter","pos":"verbe","meanings":["to rate"]}
+{"word":"entrée","pos":"nom f.","meanings":["entrance"]}
+{"word":"entrer","pos":"verb","meanings":["to enter"]}
+`)
+	// (fées, not a line of its own, goes through the word-form rules as before; not this rule.)
+	for _, q := range []string{"fée", "côté"} {
+		if r := d.Lookup(q); len(r.Forms) != 0 {
+			t.Errorf("Lookup(%q) also = %v, want none", q, lemmas(r))
+		}
+	}
+	if got := strings.Join(lemmas(d.Lookup("entrée")), " "); got != "entrer:verb_er" {
+		t.Errorf("entrée also = %q, want entrer:verb_er", got)
+	}
+}

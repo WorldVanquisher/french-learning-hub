@@ -57,6 +57,22 @@ func nounsFirst(entries []Entry) []Entry {
 	return out
 }
 
+// isVerb reports whether a part of speech names a verb: its first word is
+// verbe (French) or verb / v (English), in any case: "verbe /a.ʁi.ve/", "v.".
+func isVerb(pos string) bool {
+	first := strings.FieldsFunc(strings.ToLower(pos), func(r rune) bool { return !unicode.IsLetter(r) })
+	return len(first) > 0 && (first[0] == "verbe" || first[0] == "verb" || first[0] == "v")
+}
+
+func hasVerb(entries []Entry) bool {
+	for _, e := range entries {
+		if isVerb(e.POS) {
+			return true
+		}
+	}
+	return false
+}
+
 func hasNoun(entries []Entry) bool {
 	for _, e := range entries {
 		if isNoun(e.POS) {
@@ -122,8 +138,10 @@ func (d *Dictionary) alsoParticiple(a string, shown []Entry, have []Form) []Form
 			continue
 		}
 		for _, lemma := range erStems(strings.TrimSuffix(a, end)) {
-			idx := d.findProposed(candidate{lemma, RuleVerbER})
-			if len(idx) == 0 {
+			// Exact spelling only (côté is no form of coter), and a verb line
+			// (fée is no form of the noun fer).
+			idx := d.exact[lemma]
+			if len(idx) == 0 || !hasVerb(d.pick(idx)) {
 				continue
 			}
 			word := d.all[idx[0]].Word
