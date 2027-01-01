@@ -3,7 +3,7 @@ import { currentAccess, currentConnection, onAccessChange, onConnectionChange } 
 import { ApiError, checkConnection, getDictionaryStatus, NetworkError } from "./api/client";
 import { useI18n, type MessageKey } from "./i18n";
 
-const SIGN_IN = `${import.meta.env.VITE_FLH_API_BASE || "/api"}/auth/login`;
+export const SIGN_IN = `${import.meta.env.VITE_FLH_API_BASE || "/api"}/auth/login`;
 
 // useAccess is the page's current Access (see api/access.ts).
 export const useAccess = () => useSyncExternalStore(onAccessChange, currentAccess);
@@ -46,21 +46,27 @@ export function restoreReturnAddress(now = Date.now()): boolean {
   return true;
 }
 
-// SignedOutNotice links to the server's sign-in page while the API answers 401.
+// SignedOutNotice: no connection first, then signed out; nothing otherwise. The
+// workbench shows it through PageNotice (pageNotice.tsx), which adds the
+// newer-version cases and keeps to one box at a time (OBA-001).
+export function SignedOutNotice() {
+  const access = useAccess();
+  const connection = useConnection();
+  useRecheckWhenShown(access !== "ok");
+  if (connection === "lost") return <ConnectionNotice />;
+  return access === "ok" ? null : <SignedOut />;
+}
+
+// SignedOut links to the server's sign-in page while the API answers 401.
 // A page that never loaded anything opens it in place (signing in leads back to
 // the workbench). A page that did may hold unsaved drafts, so there the link
 // opens a new tab; the notice goes away with the next request that succeeds.
 // Either way signing in opens this page's section again (rememberReturnAddress).
-// While no request gets an answer at all it shows ConnectionNotice instead.
 // When the tab is shown again (the learner may have signed in in another tab),
 // the session is asked once: a success clears the notice (useRecheckWhenShown).
-export function SignedOutNotice() {
+function SignedOut() {
   const { t } = useI18n();
-  const access = useAccess();
-  const connection = useConnection();
-  useRecheckWhenShown(access !== "ok");
-  if (access === "ok") return connection === "lost" ? <ConnectionNotice /> : null;
-  const ended = access === "session-ended";
+  const ended = useAccess() === "session-ended";
   return (
     <div className="banner info signed-out-notice" role="alert">
       {t(ended ? "app.signedOut.ended" : "app.signedOut.never")} {t("app.signedOut.returns")} <SignInLink />

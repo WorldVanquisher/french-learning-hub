@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { useI18n } from "./i18n";
+import { useEffect, useSyncExternalStore } from "react";
+import { currentAccess, onAccessChange } from "./api/access";
+import { useI18n, type MessageKey } from "./i18n";
 
 // Frontend freshness: tells a visitor when the server now serves a newer
 // build than the one this page is running.
@@ -12,10 +13,13 @@ import { useI18n } from "./i18n";
 // names the current one. When they differ, this page is out of date.
 //
 // The check reads only GET / (a page the server already serves to everyone),
-// when the tab becomes visible again and when a lazily loaded part of the page
-// fails to load (Vite's vite:preloadError), at most once a minute. It never
-// reloads by itself: reloading discards whatever the page keeps only in memory
-// (drafts, recorded audio), so the visitor decides. Development servers (no
+// when the tab becomes visible again, when a lazily loaded part of the page
+// fails to load (Vite's vite:preloadError) and when the session ends (an
+// upgrade always restarts FLH, which ends every session), at most once a minute
+// except for the last two. It never
+// reloads by itself: a reload loses what the page keeps only in memory (a
+// recording not saved yet, text in a field that is not kept on this device,
+// keptText.ts), so the visitor decides. Development servers (no
 // hashed entry script) are never checked.
 
 const ENTRY = /<script\b[^>]*\btype="module"[^>]*\bsrc="(\/assets\/[^"]+\.js)"/;
@@ -52,9 +56,27 @@ export async function checkFreshness(running: string | null, fetchImpl: typeof f
 
 const MIN_INTERVAL_MS = 60_000;
 
-// useNewerVersion is true once the server is seen to serve a newer build.
+// Whether this page has seen the server serve a newer build. Page-wide, so the
+// one notice (signedOut.tsx PageNotice) and a section that did not load
+// (LazySection) agree; it never goes back to false before a reload.
+let newerSeen = false;
+const newerListeners = new Set<() => void>();
+export function noteNewer(): void {
+  if (newerSeen) return;
+  newerSeen = true;
+  newerListeners.forEach((notify) => notify());
+}
+const onNewerChange = (notify: () => void) => {
+  newerListeners.add(notify);
+  return () => void newerListeners.delete(notify);
+};
+const currentNewer = () => newerSeen;
+export const useNewerSeen = () => useSyncExternalStore(onNewerChange, currentNewer);
+
+// useNewerVersion runs the checks and is true once the server is seen to serve
+// a newer build.
 export function useNewerVersion(fetchImpl?: typeof fetch): boolean {
-  const [newer, setNewer] = useState(false);
+  const newer = useNewerSeen();
   useEffect(() => {
     const running = runningEntry();
     if (!running) return;
@@ -65,7 +87,7 @@ export function useNewerVersion(fetchImpl?: typeof fetch): boolean {
       if (!force && now - last < MIN_INTERVAL_MS) return;
       last = now;
       void checkFreshness(running, fetchImpl).then((f) => {
-        if (active && f === "newer") setNewer(true);
+        if (active && f === "newer") noteNewer();
       });
     };
     const onVisible = () => {
@@ -73,10 +95,15 @@ export function useNewerVersion(fetchImpl?: typeof fetch): boolean {
     };
     // A lazily loaded part failed: most often its file is gone after a release.
     const onPreloadError = () => check(true);
+    // The session ended: FLH restarted, maybe for an upgrade.
+    const offAccess = onAccessChange(() => {
+      if (currentAccess() !== "ok") check(true);
+    });
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("vite:preloadError", onPreloadError);
     return () => {
       active = false;
+      offAccess();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("vite:preloadError", onPreloadError);
     };
@@ -85,12 +112,14 @@ export function useNewerVersion(fetchImpl?: typeof fetch): boolean {
 }
 
 // VersionNotice says that a newer version is available and offers a reload.
-export function VersionNotice({ newer, keepsDrafts }: { newer: boolean; keepsDrafts: boolean }) {
+// In the workbench `note` says what a reload of this page loses, only where it
+// loses something (reloadNote in signedOut.tsx).
+export function VersionNotice({ newer, keepsDrafts, note }: { newer: boolean; keepsDrafts: boolean; note?: MessageKey | null }) {
   const { t } = useI18n();
   if (!newer) return null;
   return (
     <div className="banner info version-notice" role="status">
-      {t(keepsDrafts ? "app.newerVersion.workbench" : "app.newerVersion.demo")}{" "}
+      {t(keepsDrafts ? "app.newerVersion.workbench" : "app.newerVersion.demo")}{note ? ` ${t(note)}` : ""}{" "}
       <button type="button" onClick={() => window.location.reload()}>
         {t("app.newerVersion.reload")}
       </button>

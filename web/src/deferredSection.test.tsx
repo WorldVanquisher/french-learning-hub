@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferredSection, prefetchWhenIdle } from "./deferredSection";
 import { noteAccess, noteConnection } from "./api/access";
 import { LocaleProvider, loadCatalog } from "./i18n";
+import { PageNotice } from "./pageNotice";
 
 afterEach(() => {
   cleanup();
@@ -180,7 +181,7 @@ describe("deferredSection: a failed load (DF-005)", () => {
     fireEvent.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" }));
     const alert = await screen.findByText(/This page still did not load/);
     expect(alert.closest("[role=alert]")).toHaveTextContent(
-      "This page still did not load. Reload the whole page: unsaved text in the Writing editor, a Speaking transcript and Make practice is kept on this device; any other unsaved text on this page is lost.",
+      "This page still did not load. Reload the whole page: unsaved text in the Writing editor, Reading answers, a Speaking transcript and Make practice is kept on this device; a recording not saved yet and any other unsaved text on this page is lost.",
     );
     expect(load).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole("button", { name: "Reload the page" }));
@@ -229,27 +230,33 @@ describe("deferredSection: a failed load (DF-005)", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
-  it("with no connection at all, it never offers a reload and asks again in place", async () => {
+  // One box at a time (OBA-001): while there is no connection or the session has
+  // ended, the page's one notice (PageNotice) says what to do and the section
+  // shows nothing; its Try again appears once that notice is gone.
+  const withNotice = (Section: (p: { label: string }) => JSX.Element, label: string) =>
+    render(
+      <LocaleProvider>
+        <PageNotice newer={false} />
+        <Section label={label} />
+      </LocaleProvider>,
+    );
+
+  it("with no connection at all, only the connection notice shows; Try again comes back with the connection, never a reload", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     globalThis.fetch = vi.fn(async () => {
       throw new TypeError("Failed to fetch");
     }) as unknown as typeof fetch;
     const reload = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload } as Location);
-    const load = failOnce(2);
-    const Section = deferredSection(load);
-    render(
-      <LocaleProvider>
-        <Section label="ten" />
-      </LocaleProvider>,
-    );
-    const offline = "This page did not load because there is no connection. When the connection is back, press Try again; you do not need to reload.";
-    expect(await screen.findByText(offline)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText(offline)).toBeInTheDocument();
+    const Section = deferredSection(failOnce(1));
+    const { container } = withNotice(Section, "ten");
+    expect(await screen.findByText(/No connection/)).toBeInTheDocument();
+    expect(container.querySelectorAll(".banner")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reload the page" })).toBeNull();
     serveSession(404); // the connection is back
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check connection" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Section body ten")).toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
     noteConnection("ok");
@@ -274,32 +281,35 @@ describe("deferredSection: a failed load (DF-005)", () => {
     expect(screen.queryByRole("button", { name: "Reload the page" })).toBeNull();
     expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
     await act(async () => drop());
-    expect(await screen.findByText(/there is no connection/)).toBeInTheDocument();
+    // No connection now: the connection notice speaks; the section waits, still without a reload.
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button", { name: "Reload the page" })).toBeNull();
     expect(reload).not.toHaveBeenCalled();
     noteConnection("ok");
   });
 
-  it("a session that has ended shows the sign-in link that leads back to this page", async () => {
+  it("a session that has ended: only the signed-out notice shows; after signing in, Try again is back", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     noteAccess(200, "GET"); // this page had loaded something before
     const paths = serveSession(401);
     window.history.replaceState(null, "", "/#/writing");
-    const Section = deferredSection(failOnce(99));
-    render(
-      <LocaleProvider>
-        <Section label="eight" />
-      </LocaleProvider>,
-    );
+    const Section = deferredSection(failOnce(1));
+    const { container } = withNotice(Section, "eight");
     const link = await screen.findByRole("link", { name: "Sign in" });
+    await act(async () => undefined);
     expect(paths).toContain("/api/auth/session");
-    const alert = link.closest("[role=alert]")!;
-    expect(alert).toHaveTextContent("Your sign-in has ended, so this page could not be loaded. Sign in again (a new tab opens and leads back to this page), then press Try again.");
+    expect(container.querySelectorAll(".banner")).toHaveLength(1);
+    expect(link.closest(".banner")).toHaveTextContent("You are signed out");
     expect(link).toHaveAttribute("href", "/api/auth/login");
     expect(link).toHaveAttribute("target", "_blank");
     fireEvent.click(link);
     expect(JSON.parse(localStorage.getItem("flh.return.v1")!).hash).toBe("#/writing");
-    expect(within(alert as HTMLElement).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    // Signed in in the other tab; the next request answers.
+    serveSession(200);
+    act(() => noteAccess(200, "GET"));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Section body eight")).toBeInTheDocument();
     window.history.replaceState(null, "", "/");
   });
 });

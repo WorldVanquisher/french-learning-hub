@@ -23,8 +23,9 @@ import { groupOf, isKeptView, ORIGIN_TRAIL, trailVars, VIEW_COPY, type KeptView,
 import { useFocusRescue, useWorkspaceShell, WorkspaceBrand, WorkspaceNav, WorkspaceSettings } from "./workspace";
 import { isPortalPreview, PortalPreview } from "./portal";
 import { addressFor, announceSectionAddress, DEFAULT_VIEW, NO_LIBRARY_SEARCH, parseAddress, sameLibrarySearch, sectionHash, type Address, type LibraryAddress } from "./sectionAddress";
-import { useNewerVersion, VersionNotice } from "./freshness";
-import { SignedOutNotice, useAccess } from "./signedOut";
+import { useNewerVersion } from "./freshness";
+import { PageNotice } from "./pageNotice";
+import { useAccess } from "./signedOut";
 import { ContinueLearning, type ContinueItem } from "./pages/ContinueLearning";
 import { StarterCourse } from "./pages/StarterCourse";
 
@@ -445,7 +446,7 @@ function Workbench() {
         </WorkspaceSettings>
       </div>
       {/* A page that never signed in: every view's read failure is the same 401,
-          so the one SignedOutNotice stands in for them (workspace.css). */}
+          so the one PageNotice stands in for them (workspace.css). */}
       <div className="ws-main" data-never-signed-in={access === "never-signed-in" ? "" : undefined}>
         <header className="app-header">
           <div>
@@ -456,8 +457,10 @@ function Workbench() {
             <p className="subtitle">{copy.subtitle}</p>
           </div>
         </header>
-        <SignedOutNotice />
-        <VersionNotice newer={newer} keepsDrafts />
+        {/* One notice at a time, kept in view at the top (OBA-001, OBA-004). */}
+        <div className="page-notice">
+          <PageNotice newer={newer} view={view} />
+        </div>
         {origin && origin.on === view && !focus ? <BackBanner origin={origin.from} onBack={() => goBack(origin.from)} /> : null}
         <Kept view="records" shown={view} mounted={mounted}>
           <RecordsBrowser

@@ -266,6 +266,24 @@ button:focus-visible {
 .banner.info { background: var(--warn-bg); border: 1px solid var(--warn-border); color: #93370d; }
 /* A line of its own, tall enough for a thumb. */
 .signed-out-notice a { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; }
+/* The page's one notice (PageNotice, OBA-001) stays in view: a session that
+   ends while the learner is far down a page is still seen (OBA-004). The box
+   keeps its own opaque background; an empty area takes no room. */
+.page-notice {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.page-notice:empty { display: none; }
+.page-notice .banner { box-shadow: 0 2px 6px rgba(16, 24, 40, 0.18); }
+/* Signing in again after an update: the one action, as a button. */
+.upgraded-notice a.notice-action {
+  padding: 0 14px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  margin-top: 8px;
+  text-decoration: none;
+}
 
 .identity-editor label {
   display: block;
