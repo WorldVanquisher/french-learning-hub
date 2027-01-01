@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferredSection, prefetchWhenIdle } from "./deferredSection";
-import { LocaleProvider } from "./i18n";
+import { noteAccess, noteConnection } from "./api/access";
+import { LocaleProvider, loadCatalog } from "./i18n";
 
 afterEach(() => {
   cleanup();
@@ -100,6 +101,7 @@ describe("deferredSection", () => {
 
   it("says what to do when the section's file cannot be loaded", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
+    serveSession(404);
     const c = controllable();
     const Section = deferredSection(c.load);
     render(
@@ -108,7 +110,172 @@ describe("deferredSection", () => {
       </LocaleProvider>,
     );
     await act(async () => c.reject(new TypeError("Failed to fetch dynamically imported module")));
-    expect(await screen.findByRole("alert")).toHaveTextContent("This section could not be loaded");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This page did not load");
+  });
+});
+
+// DF-005: a section whose file fails to load (no network after the first screen,
+// FLH restarted, or an old file name after an upgrade) says so in words with one
+// button. The first press asks for the file again, in place; once that has
+// failed too, the button reloads the whole page, which keeps the unsaved text
+// kept on this device (keptText). A session that has ended shows the sign-in link.
+function serveSession(status: number) {
+  const paths: string[] = [];
+  globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
+    paths.push(new URL(String(input), "http://localhost").pathname);
+    return new Response(JSON.stringify(status === 200 ? { authenticated: true } : { error: "x" }), { status, headers: { "Content-Type": "application/json" } });
+  }) as unknown as typeof fetch;
+  return paths;
+}
+
+function failOnce(times: number) {
+  let calls = 0;
+  const load = vi.fn(async () => {
+    calls += 1;
+    if (calls <= times) throw new TypeError("Failed to fetch dynamically imported module");
+    return Body;
+  });
+  return load;
+}
+
+describe("deferredSection: a failed load (DF-005)", () => {
+  afterEach(() => {
+    noteAccess(200, "GET");
+    localStorage.removeItem("flh.ui-locale.v1");
+  });
+
+  it("fails once, then loads on Try again, without reloading the page (English)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    serveSession(404); // sign-in off: the session route does not exist
+    const reload = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload } as Location);
+    const load = failOnce(1);
+    const Section = deferredSection(load);
+    render(
+      <LocaleProvider>
+        <Section label="five" />
+      </LocaleProvider>,
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("This page did not load: the connection may have dropped, or FLH was restarted or updated.");
+    expect(within(alert).getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Section body five")).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("keeps failing: the button then reloads the whole page, and says what is kept (English)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    serveSession(404);
+    const reload = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload } as Location);
+    const load = failOnce(99);
+    const Section = deferredSection(load);
+    render(
+      <LocaleProvider>
+        <Section label="six" />
+      </LocaleProvider>,
+    );
+    fireEvent.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" }));
+    const alert = await screen.findByText(/This page still did not load/);
+    expect(alert.closest("[role=alert]")).toHaveTextContent(
+      "This page still did not load. Reload the whole page: unsaved text in the Writing editor, a Speaking transcript and Make practice is kept on this device; any other unsaved text on this page is lost.",
+    );
+    expect(load).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Reload the page" }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(2); // the reload button asks for nothing itself
+  });
+
+  it("the same, in Chinese", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await loadCatalog("zh-CN");
+    localStorage.setItem("flh.ui-locale.v1", "zh-CN");
+    serveSession(404);
+    const reload = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload } as Location);
+    const Section = deferredSection(failOnce(99));
+    render(
+      <LocaleProvider>
+        <Section label="seven" />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("这一页没有加载出来：可能是网络断了，或者 FLH 刚重启或升级。");
+    fireEvent.click(screen.getByRole("button", { name: "再试一次" }));
+    expect(await screen.findByText(/这一页还是没有加载出来/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "重新加载页面" }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("going to another page and back after a failure asks for the file again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    serveSession(404);
+    const load = failOnce(1);
+    const Section = deferredSection(load);
+    const { unmount } = render(
+      <LocaleProvider>
+        <Section label="nine" />
+      </LocaleProvider>,
+    );
+    await screen.findByRole("alert");
+    unmount();
+    render(
+      <LocaleProvider>
+        <Section label="nine" />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByText("Section body nine")).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("with no connection at all, it never offers a reload and asks again in place", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof fetch;
+    const reload = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload } as Location);
+    const load = failOnce(2);
+    const Section = deferredSection(load);
+    render(
+      <LocaleProvider>
+        <Section label="ten" />
+      </LocaleProvider>,
+    );
+    const offline = "This page did not load because there is no connection. When the connection is back, press Try again; you do not need to reload.";
+    expect(await screen.findByText(offline)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(offline)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reload the page" })).toBeNull();
+    serveSession(404); // the connection is back
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Section body ten")).toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
+    noteConnection("ok");
+  });
+
+  it("a session that has ended shows the sign-in link that leads back to this page", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    noteAccess(200, "GET"); // this page had loaded something before
+    const paths = serveSession(401);
+    window.history.replaceState(null, "", "/#/writing");
+    const Section = deferredSection(failOnce(99));
+    render(
+      <LocaleProvider>
+        <Section label="eight" />
+      </LocaleProvider>,
+    );
+    const link = await screen.findByRole("link", { name: "Sign in" });
+    expect(paths).toContain("/api/auth/session");
+    const alert = link.closest("[role=alert]")!;
+    expect(alert).toHaveTextContent("Your sign-in has ended, so this page could not be loaded. Sign in again (a new tab opens and leads back to this page), then press Try again.");
+    expect(link).toHaveAttribute("href", "/api/auth/login");
+    expect(link).toHaveAttribute("target", "_blank");
+    fireEvent.click(link);
+    expect(JSON.parse(localStorage.getItem("flh.return.v1")!).hash).toBe("#/writing");
+    expect(within(alert as HTMLElement).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
   });
 });
 

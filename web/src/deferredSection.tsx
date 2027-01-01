@@ -13,7 +13,9 @@ import { LazySection } from "./LazySection";
 //
 // A failed preload is quiet and forgotten, so showing the section later asks for
 // the file once more (an ordinary first request, not a retry loop); a failure
-// then is the section's own and LazySection reports it.
+// then is the section's own and LazySection reports it. Its "Try again" (DF-005)
+// asks for the file once more through a fresh lazy wrapper, in place; only that
+// press asks again, never a timer.
 export interface DeferredSection<P> {
   (props: P): JSX.Element;
   preload: () => Promise<void>;
@@ -32,13 +34,34 @@ export function deferredSection<C extends ComponentType<any>>(load: () => Promis
         throw error;
       },
     ));
-  const Lazy = lazy(() => get().then((component) => ({ default: component })));
+  // React.lazy keeps a rejected load for good, so a retry needs a new wrapper;
+  // the newest one is shared by every later mount.
+  // A failed wrapper is also replaced for the next mount (going to Home and back
+  // asks for the file again instead of showing the old failure).
+  const makeLazy = (): LazyExoticComponent<C> => {
+    const wrapper = lazy(() =>
+      get().then(
+        (component) => ({ default: component }),
+        (error: unknown) => {
+          if (Lazy === wrapper) Lazy = makeLazy();
+          throw error;
+        },
+      ),
+    );
+    return wrapper;
+  };
+  let Lazy: LazyExoticComponent<C> = makeLazy();
   function Section(props: P) {
-    // Chosen once per mount: switching from the lazy wrapper to the component
-    // later would remount the section and lose its state.
-    const [Shown] = useState<C | LazyExoticComponent<C>>(() => loaded ?? Lazy);
+    // Chosen once per mount (and per retry): switching from the lazy wrapper to
+    // the component later would remount the section and lose its state.
+    const [shown, setShown] = useState<{ Shown: C | LazyExoticComponent<C>; attempt: number }>(() => ({ Shown: loaded ?? Lazy, attempt: 0 }));
+    const retry = () => {
+      Lazy = makeLazy();
+      setShown((s) => ({ Shown: loaded ?? Lazy, attempt: s.attempt + 1 }));
+    };
+    const { Shown } = shown;
     return (
-      <LazySection>
+      <LazySection attempt={shown.attempt} onRetry={retry}>
         <Shown {...props} />
       </LazySection>
     );

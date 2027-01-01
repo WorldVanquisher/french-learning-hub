@@ -4,9 +4,8 @@
 import "./components/AccentBar.css";
 import "./pages/Dictation.css";
 import "./components/WordLookup.css";
-import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { HOME_SECTIONS, LearningHome, type HomeSection, type HomeTarget } from "./pages/LearningHome";
-import { LazySection } from "./LazySection";
 import { deferredSection, prefetchWhenIdle } from "./deferredSection";
 import type { NotebookMode } from "./pages/MistakeNotebook";
 import type { ReviewResume } from "./pages/ReviewQueue";
@@ -33,8 +32,8 @@ import { StarterCourse } from "./pages/StarterCourse";
 // downloads and runs less: the Mock Exam and the Experiment Dashboard. (The
 // Annotation Inspector stays in the main file: a unit inspection opened from a
 // record uses part of it.)
-const MockExam = lazy(() => import("./pages/MockExam").then((m) => ({ default: m.MockExam })));
-const ExperimentDashboard = lazy(() => import("./pages/ExperimentDashboard").then((m) => ({ default: m.ExperimentDashboard })));
+const MockExam = deferredSection(() => import("./pages/MockExam").then((m) => m.MockExam));
+const ExperimentDashboard = deferredSection(() => import("./pages/ExperimentDashboard").then((m) => m.ExperimentDashboard));
 
 // The larger sections a first open does not show (the learning home is the
 // default) are their own files too, so a phone on mobile data downloads, parses
@@ -505,9 +504,7 @@ function Workbench() {
               </>
             } /> : null}
         <Kept view="exam" shown={view} mounted={mounted}>
-          <LazySection>
-            <MockExam onOpenRecord={(entryId) => openRecord(entryId, { kind: "exam" })} />
-          </LazySection>
+          <MockExam onOpenRecord={(entryId) => openRecord(entryId, { kind: "exam" })} />
         </Kept>
         <Kept view="notebook" shown={view} mounted={mounted}>
           <MistakeNotebook
@@ -569,9 +566,7 @@ function Workbench() {
             <AnnotationInspector />
           )
         ) : view === "experiments" ? (
-          <LazySection>
-            <ExperimentDashboard />
-          </LazySection>
+          <ExperimentDashboard />
         ) : null}
       </div>
     </div>
