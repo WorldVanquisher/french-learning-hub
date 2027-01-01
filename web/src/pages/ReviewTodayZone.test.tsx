@@ -230,5 +230,8 @@ describe("Review Today re-read on coming back, when it fails or is slow", () => 
     release();
     await waitFor(() => expect(row()).toBeNull());
     expect(todayReads(reads)).toHaveLength(2);
+    // That read named 01-01: shown again on 01-01 reads nothing more.
+    await showAgain();
+    expect(todayReads(reads)).toHaveLength(2);
   });
 });
