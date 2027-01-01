@@ -4216,7 +4216,10 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   timeout. The page then shows one notice in words (no connection; unsaved
   text in the three editors above is kept on this device, any other only in
   the page) with a check that asks `GET /readyz` and resends
-  nothing; the next response of any status removes it. Each section keeps its
+  nothing; the next response of any status removes it. While the notice
+  shows, the same check also runs by itself, once, when the browser reports
+  it is online again or the tab is shown again; one check at a time, never on
+  a timer. Each section keeps its
   own retry, and a write whose answer was lost is still reported as unknown,
   never resent automatically.
 - **Signed out:** with `FLH_AUTH_MODE=session`, a `401` shows the one sign-in
@@ -4244,7 +4247,9 @@ clipped; `prefers-reduced-motion: reduce` turns every transition off.
   comes back). While there is no connection, the learner is signed out or a
   newer version is known, it shows nothing and the one page notice says what to
   do; going to another section and back asks for the file again. It asks
-  `GET /auth/session` once (`web/src/LazySection.tsx`). Nothing is retried by itself. All styles stay in the one entry stylesheet, and a
+  `GET /auth/session` once (`web/src/LazySection.tsx`). When the connection
+  comes back after none, a section whose file failed asks for it once more by
+  itself; nothing else is retried by itself. All styles stay in the one entry stylesheet, and a
   workbench build leaves the public demo out (`web/vite.config.ts`,
   `WorkbenchBuild.test.ts`). Measured sizes: `docs/validation/SPEED.md`.
 - **Newer version:** `web/src/freshness.tsx` compares the running entry script
