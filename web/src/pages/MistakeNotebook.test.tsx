@@ -514,11 +514,12 @@ describe("Mistake Notebook: the seven sections (FLH sections v1)", () => {
     await atGrammar();
     fireEvent.click(within(await home()).getByRole("button", { name: "Open the Mistake Notebook" }));
     await atMistakes("home card");
-    for (const link of ["Open the Mistake Notebook", "Mistake Notebook"]) {
+    // ST-008: the empty state's one line and the history line each link to the notebook.
+    for (const link of [".today-empty", ".today-history"]) {
       await atGrammar();
       fireEvent.click(screen.getAllByRole("button", { name: "Review Today" })[0]);
-      const today = await screen.findByRole("button", { name: "Open the Mistake Notebook" });
-      fireEvent.click(link === "Mistake Notebook" ? within(today.closest("section") ?? document.body).getAllByRole("button", { name: link }).at(-1)! : today);
+      await waitFor(() => expect(document.querySelector(link)).not.toBeNull());
+      fireEvent.click(within(document.querySelector<HTMLElement>(link)!).getByRole("button", { name: "Mistake Notebook" }));
       await atMistakes(`Review Today: ${link}`);
     }
   });

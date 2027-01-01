@@ -71,7 +71,7 @@ export function ReviewToday({
   // Vocabulary card does. Saved words are never part of this queue.
   onOpenVocabulary?: () => void;
 }) {
-  const { t, tp, locale } = useI18n();
+  const { t, tp, tn, locale } = useI18n();
   const word = (prefix: string, code: string) => {
     const key = catalogKey(prefix, code);
     return key ? t(key) : code;
@@ -292,41 +292,37 @@ export function ReviewToday({
         </p>
       ) : null;
     if (items.length === 0 && hiddenHere > 0) return showHidden;
-    // An empty queue also says where saved words are (DF-001): a learner who
-    // saved words yesterday would otherwise think they were lost.
-    // withNotebook: the "nothing yet" state has no notebook button of its own.
-    const vocabulary = (withNotebook: boolean) => (
-      <p className="hint today-vocabulary">
-        {t("today.vocabularyHint")}{" "}
-        {onOpenVocabulary ? (
-          <button type="button" className="ghost" onClick={onOpenVocabulary}>
-            {t("today.openVocabulary")}
+    // An empty queue is one line that says what is true (ST-008): nothing waits
+    // here, saved words are in Vocabulary and saved mistakes in the Mistake
+    // Notebook (DF-001), and a mistake comes here once it is marked for retry.
+    // It never says "all done" to a learner whose saved mistakes are unmarked.
+    if (items.length === 0) {
+      const links = {
+        vocabulary: onOpenVocabulary ? (
+          <button type="button" className="link-button" onClick={onOpenVocabulary}>
+            {t("today.emptyVocabulary")}
           </button>
-        ) : null}{" "}
-        {withNotebook ? (
-          <button type="button" className="ghost" onClick={() => onShow("notebook")}>
-            {t("today.openNotebook")}
+        ) : (
+          t("today.emptyVocabulary")
+        ),
+        notebook: (
+          <button type="button" className="link-button" onClick={() => onShow("notebook")}>
+            {t("today.emptyNotebook")}
           </button>
-        ) : null}
-      </p>
-    );
-    if (items.length === 0)
+        ),
+      };
       return hasHistory ? (
         <div className="today-empty" data-empty="all-done">
-          <p>{t("today.allDone")}</p>
+          <p>{tn("today.emptyAllDone", links)}</p>
           <div className="actions">
-            <button type="button" className="primary" onClick={() => onShow("notebook")}>
-              {t("today.openNotebook")}
-            </button>
             <button type="button" className="ghost" onClick={() => onShow("speaking")}>
               {t("today.openSpeaking")}
             </button>
           </div>
-          {vocabulary(false)}
         </div>
       ) : (
         <div className="today-empty" data-empty="nothing-yet">
-          <p>{t("today.nothingYet")}</p>
+          <p>{tn("today.emptyNothingYet", links)}</p>
           <div className="actions">
             <button type="button" className="primary" onClick={() => onShow("speaking")}>
               {t("today.startSpeaking")}
@@ -335,9 +331,9 @@ export function ReviewToday({
               {t("today.startWorkbook")}
             </button>
           </div>
-          {vocabulary(true)}
         </div>
       );
+    }
     return (
       <>
         <p className="hint">{t("today.keys")}</p>

@@ -172,7 +172,7 @@ describe("Review Today (R4)", () => {
     first.unmount();
     state.items = [];
     renderPage();
-    await screen.findByText(/All done for now/);
+    await screen.findByText(/Nothing needs reviewing right now/);
     await waitFor(() => expect(screen.getByRole("heading", { name: "Review Today" })).toHaveFocus());
   });
 

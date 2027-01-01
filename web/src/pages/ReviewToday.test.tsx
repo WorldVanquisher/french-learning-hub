@@ -143,9 +143,9 @@ describe("Review Today", () => {
     cleanup();
     serve({ items: [], history: { notebook_items: 3, speaking_exercises: 1, speaking_takes: 4 } });
     props = renderPage();
-    expect(await screen.findByText(/All done for now/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing needs reviewing right now/)).toBeInTheDocument();
     expect(screen.queryByText(/Nothing to review yet/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Open the Mistake Notebook" }));
+    fireEvent.click(within(document.querySelector<HTMLElement>(".today-empty")!).getByRole("button", { name: "Mistake Notebook" }));
     expect(props.onShow).toHaveBeenCalledWith("notebook");
   });
 });
