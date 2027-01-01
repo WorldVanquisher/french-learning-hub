@@ -130,23 +130,51 @@ export function useBackOnline(again: () => void, enabled: boolean): void {
 // ConnectionNotice: one notice for "no answer at all", in words, with a check
 // that asks the server without resending anything. Each section keeps its own
 // Retry for what it was doing; the notice goes away with the next answer.
+// While it shows, the same check also runs by itself when the browser says it
+// is online again or the tab is shown again (LF-002): one GET, never resent,
+// never on a timer, and never a second one while one is running. A success
+// clears the notice; a section whose file had not arrived then asks for it
+// once more (LazySection).
 function ConnectionNotice() {
   const { t } = useI18n();
   const [check, setCheck] = useState<"idle" | "checking" | "still-lost">("idle");
-  const run = async () => {
+  const run = useRef<() => Promise<void>>(async () => undefined);
+  run.current = async () => {
     setCheck("checking");
-    const answered = await checkConnection();
+    const answered = await checkOnce();
     setCheck(answered ? "idle" : "still-lost");
   };
+  useEffect(() => {
+    const onOnline = () => void run.current();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void run.current();
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
   return (
     <div className="banner info connection-notice" role="alert">
       {t("app.connection.lost")}{" "}
-      <button type="button" className="ghost" disabled={check === "checking"} onClick={() => void run()}>
+      <button type="button" className="ghost" disabled={check === "checking"} onClick={() => void run.current()}>
         {check === "checking" ? t("app.connection.checking") : t("app.connection.check")}
       </button>
       {check === "still-lost" ? <span role="status"> {t("app.connection.stillLost")}</span> : null}
     </div>
   );
+}
+
+// The connection check running now, if any: the button, the online event and
+// the tab shown again share it, so there is never a second one at a time.
+let checking: Promise<boolean> | null = null;
+function checkOnce(): Promise<boolean> {
+  checking ??= checkConnection().finally(() => {
+    checking = null;
+  });
+  return checking;
 }
 
 // failureKey: the plain-words message for a failure that is about the

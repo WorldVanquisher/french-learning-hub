@@ -1,5 +1,5 @@
-import { Component, Suspense, useEffect, useState, type ReactNode } from "react";
-import { noteAccess } from "./api/access";
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { currentConnection, noteAccess, onConnectionChange } from "./api/access";
 import { fetchOrNetworkError } from "./api/client";
 import { useNewerSeen } from "./freshness";
 import { useI18n } from "./i18n";
@@ -24,7 +24,11 @@ const BASE = import.meta.env.VITE_FLH_API_BASE || "/api";
 //   is no connection, the learner is signed out or a newer version is known, it
 //   shows nothing and the one notice above says what to do. It appears once
 //   those are gone (after signing in in another tab, Try again is here).
-// It never retries by itself. Vite's vite:preloadError also reaches
+// - When the connection comes back after none (LF-002: the connection notice's
+//   check, or any request, gets an answer), a failed section asks for its file
+//   once more, as if Try again had been pressed: once per failure, never on a
+//   timer. If that fails too, the usual message shows.
+// Otherwise it never retries by itself. Vite's vite:preloadError also reaches
 // freshness.tsx, which then checks for a newer version.
 export function LazySection({ children, attempt = 0, onRetry }: { children: ReactNode; attempt?: number; onRetry?: () => void }) {
   return (
@@ -68,6 +72,7 @@ function SectionFailed({ retried, onRetry }: { retried: boolean; onRetry?: () =>
       active = false;
     };
   }, []);
+  useRetryWhenBackOnline(onRetry);
   // A higher notice is showing (PageNotice): one box at a time.
   if (access !== "ok" || connection === "lost" || newer) return null;
   if ((!retried || !checked) && onRetry)
@@ -87,6 +92,26 @@ function SectionFailed({ retried, onRetry }: { retried: boolean; onRetry?: () =>
       </button>
     </div>
   );
+}
+
+// useRetryWhenBackOnline calls `retry` once, the first time the connection goes
+// from "lost" back to "ok" while this failure is shown (LF-002).
+function useRetryWhenBackOnline(retry: (() => void) | undefined) {
+  const ref = useRef(retry);
+  ref.current = retry;
+  useEffect(() => {
+    let was = currentConnection();
+    let done = false;
+    const off = onConnectionChange(() => {
+      const now = currentConnection();
+      if (!done && was === "lost" && now === "ok" && ref.current) {
+        done = true;
+        ref.current();
+      }
+      was = now;
+    });
+    return off;
+  }, []);
 }
 
 class LoadBoundary extends Component<{ children: ReactNode; failed: ReactNode }, { failed: boolean }> {

@@ -241,14 +241,15 @@ describe("deferredSection: a failed load (DF-005)", () => {
       </LocaleProvider>,
     );
 
-  it("with no connection at all, only the connection notice shows; Try again comes back with the connection, never a reload", async () => {
+  it("with no connection at all, only the connection notice shows; with the connection back, the section loads by itself once, never a reload", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     globalThis.fetch = vi.fn(async () => {
       throw new TypeError("Failed to fetch");
     }) as unknown as typeof fetch;
     const reload = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload } as Location);
-    const Section = deferredSection(failOnce(1));
+    const load = failOnce(1);
+    const Section = deferredSection(load);
     const { container } = withNotice(Section, "ten");
     expect(await screen.findByText(/No connection/)).toBeInTheDocument();
     expect(container.querySelectorAll(".banner")).toHaveLength(1);
@@ -256,8 +257,9 @@ describe("deferredSection: a failed load (DF-005)", () => {
     expect(screen.queryByRole("button", { name: "Reload the page" })).toBeNull();
     serveSession(404); // the connection is back
     fireEvent.click(screen.getByRole("button", { name: "Check connection" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    // LF-002: the answer clears the notice and the section asks for its file once more.
     expect(await screen.findByText("Section body ten")).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(2);
     expect(reload).not.toHaveBeenCalled();
     noteConnection("ok");
   });
